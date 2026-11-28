@@ -630,8 +630,17 @@ async def add_family() -> None:
         print(f"  {factoid.id}  {factoid.label}")
 
 
+# (the label of the last thing `add_comparisons` writes: what says it ran to its end)
+JUDGEMENT_LABEL = "Disagrees: Leo crowns Charlemagne and Leo crowns Charlemagne in the Lateran"
+
+
 async def comparisons_missing() -> bool:
-    return await ZoteroObject.get(id=url("source", "liber-pontificalis")) is None
+    """Whether `add_comparisons` has not run to its end: its last write, the judgement, is not there (its first, a
+    source, would be there after a run that failed halfway)"""
+    found = await models.StatementJudgement.search(
+        Match(where={"label": {"eq": JUDGEMENT_LABEL}})
+    )
+    return not found.results
 
 
 async def entity_named(model, label: str, **fields) -> dict:
@@ -1008,7 +1017,7 @@ async def add_comparisons() -> None:
     crowned = await statement_named("Charlemagne is crowned emperor", "Leo crowns Charlemagne")
     lateran_statement = told_otherwise.statements[0]
     judgement = await models.StatementJudgement.Create(
-        label="Disagrees: Leo crowns Charlemagne and Leo crowns Charlemagne in the Lateran",
+        label=JUDGEMENT_LABEL,
         statement=crowned,
         other={"type": lateran_statement.type, "id": str(lateran_statement.id)},
         verdict="disagree",

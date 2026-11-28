@@ -40,6 +40,7 @@ What the brief of the step left open, as settled here:
 import dataclasses
 import json
 import math
+from decimal import Decimal, InvalidOperation
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -115,10 +116,16 @@ class Prescribed:
 VALUE = "="
 
 
-def value_member(value: Any) -> str:
-    """The made-up member a plain value is in `Told.fields` (`"=male"`, `"=3"`, `"=true"`): two values are the same
-    where their members are. A text as it is, any other value as JSON"""
-    return VALUE + (value if isinstance(value, str) else json.dumps(value, default=str))
+def value_member(value: Any, decimal: bool = False) -> str:
+    """The made-up member a plain value is in `Told.fields` (`'="male"'`, `"=3"`, `"=true"`): two values are the same
+    where their members are. A value as JSON, so the text `"3"` is not the number 3. A `Decimal` (`decimal`, stored as
+    its text) by its number, not by how it was written: `20` and `20.0` are one member, `"=20"`"""
+    if decimal:
+        try:
+            return VALUE + f"{Decimal(str(value)).normalize() + 0:f}"
+        except InvalidOperation:
+            pass
+    return VALUE + json.dumps(value, default=str, ensure_ascii=False)
 
 
 @dataclasses.dataclass(frozen=True)

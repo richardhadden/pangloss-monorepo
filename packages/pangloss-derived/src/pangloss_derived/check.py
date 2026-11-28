@@ -410,6 +410,7 @@ RESERVED = frozenset(
         "plain",
         "status",
         "statuses",
+        "status_counts",
         "standing",
         "context_label",
         "context_labels",

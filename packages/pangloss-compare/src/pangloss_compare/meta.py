@@ -29,7 +29,8 @@ documents that have it). With none anywhere, a class is not compared.
 - `recurs`: the same entities do this again and again (dues paid each year). Not with `once_per`.
 - `values`: the names of the class's plain fields (an enum, a choice, a text, a number, a bool) whose value is part
   of what a statement says (`gender` of a gendering, `quantity` of a gift). Two statements of one event that give
-  different values disagree on that field; one that gives none is silent on it. None by default: a field a class does
+  different values disagree on that field; one that gives none (or an empty text) is silent on it; a `Decimal` is
+  compared by its number (`20` and `20.0` are the same). None by default: a field a class does
   not name is not compared (a text or a label differs between any two reports). Not an identifying field, never: a
   value says nothing of which event a statement tells of, only what it says of it.
 - `compared`: `False` leaves the class out. On a semantic space, the statements inside it are left out of comparison;
@@ -427,6 +428,21 @@ def _not_a_value(definition: Any) -> str | None:
     if literals.search_kind_of(annotated) == "temporal":
         return "a date or time (comparison compares the dates of pangloss_dates, `Date`, by their bounds)"
     return None
+
+
+def decimal_fields(model: type, names: Sequence[str]) -> frozenset[str]:
+    """Those of the fields `names` of a class that hold a `Decimal`: stored as text (to keep its exact value), and
+    compared by its number (`maths.value_member`), so `20` and `20.0` are the same value"""
+    from pangloss_models import literals
+
+    fields = _fields_of(model)
+    return frozenset(
+        name
+        for name in names
+        if name in fields
+        and _not_a_value(fields[name]) is None
+        and literals.search_kind_of(fields[name].annotated_type) == "decimal"
+    )
 
 
 def _check_values(name: str, model: type, meta: CompareMeta) -> None:

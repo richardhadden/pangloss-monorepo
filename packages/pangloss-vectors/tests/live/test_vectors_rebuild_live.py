@@ -641,3 +641,41 @@ async def test_a_class_newly_excluded_makes_a_rebuild_due_is_left_out_at_once_an
         == 0
     )
     assert await similar_ids(made["testimony"]) == {made["witness"], made["hearing"]}
+
+
+@no_type_check
+async def test_two_parts_of_one_profile_that_are_both_due_are_said_to_be_rebuilt_together(
+    class_part, parts_of_the_test, settings_changed
+):
+    """(each alone would be held back by the other: "rebuild the other first" could never be followed)"""
+    m = declare_events()
+    await saved_events(m, **EVENTS)
+    a = SizedPart("a")
+    parts_of_the_test(a)
+    settings_changed("VECTORS_PROFILES", {"default": {"class": 1, "a": 1}})
+    await rebuild()
+    settings_changed("VECTORS_CLASS_DECAY", 0.3)
+    a.setting = "changed"
+    found = await status()
+    assert sorted(p.part for p in found.parts if p.rebuild_due) == ["a", "class"]
+
+    one = await rebuild("a")
+    other = await rebuild("class")
+
+    assert one.parts == [] and other.parts == []
+    assert one.skipped == {
+        "part a": "the profile default weighs it, but the class part that profile weighs is due for a rebuild too, "
+        "and neither can be rebuilt without the other: rebuild them together (pangloss vectors rebuild)",
+        "profile default": "it weighs the a part, which was to be rebuilt, but the class part it weighs is due for "
+        "a rebuild too, and neither can be rebuilt without the other: rebuild them together "
+        "(pangloss vectors rebuild)",
+    }
+    assert (
+        "rebuild them together (pangloss vectors rebuild)"
+        in other.skipped["part class"]
+    )
+
+    whole = await rebuild()
+
+    assert sorted(p.part for p in whole.parts) == ["a", "class"]
+    assert whole.skipped == {} and not (await status()).rebuild_due

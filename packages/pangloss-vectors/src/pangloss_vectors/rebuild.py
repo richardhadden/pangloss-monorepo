@@ -395,8 +395,24 @@ def _behind(
     ]
 
 
-def _first(why: str, behind: list[str], weighs: str = "it weighs") -> str:
-    """Why a profile (or a part it weighs) was skipped: the part the profile weighs that has to be rebuilt first"""
+def _due(name: str, found: store.States, sees: str) -> bool:
+    """Whether a part that has been built is due for a rebuild (`part_reasons`)"""
+    return name in found.parts and bool(
+        part_reasons(part(name), found.parts[name], sees)
+    )
+
+
+def _first(
+    why: str, behind: list[str], weighs: str = "it weighs", together: bool = False
+) -> str:
+    """Why a profile (or a part it weighs) was skipped: the part the profile weighs that has to be rebuilt first. Or
+    `together` with it, where the part skipped is due itself: neither can be rebuilt alone (each would be held back
+    by the other), so what is said to run is the whole rebuild"""
+    if together:
+        return (
+            f"{why}, but the {', '.join(behind)} part {weighs} is due for a rebuild too, and neither can be "
+            "rebuilt without the other: rebuild them together (pangloss vectors rebuild)"
+        )
     return (
         f"{why}, but the {', '.join(behind)} part {weighs} has to be rebuilt first "
         f"(pangloss vectors rebuild --part {behind[0]})"
@@ -410,7 +426,8 @@ def _held_back(
     due for a rebuild and not among them (`_behind`). Such a profile cannot be combined (from that part's vectors in
     use, perhaps of another dimension, `store.combine` refuses), and a part cannot be switched to without every
     profile that weighs it (`store.switch`): the part and the profile are skipped, and said (found measuring step 9:
-    a part rebuilt alone raised `VectorLengthError` where the class part was due)"""
+    a part rebuilt alone raised `VectorLengthError` where the class part was due). Where the part held back is due
+    itself, the other could not be rebuilt alone either, and what is said is to rebuild them together"""
     kept = list(available)
     while True:
         names = [p.name for p in kept]
@@ -426,12 +443,20 @@ def _held_back(
             return kept
         for name, (profile_name, behind) in held.items():
             weighed = [n for n in names if n in profiles()[profile_name]]
+            due = [n for n in weighed if _due(n, found, sees)]
             done.skipped[f"part {name}"] = _first(
-                f"the profile {profile_name} weighs it", behind, "that profile weighs"
+                f"the profile {profile_name} weighs it",
+                behind,
+                "that profile weighs",
+                together=name in due,
             )
             done.skipped.setdefault(
                 f"profile {profile_name}",
-                _first(f"it weighs {_named(weighed)}, which was to be rebuilt", behind),
+                _first(
+                    f"it weighs {_named(weighed)}, which was to be rebuilt",
+                    behind,
+                    together=bool(due),
+                ),
             )
         kept = [p for p in kept if p.name not in held]
 

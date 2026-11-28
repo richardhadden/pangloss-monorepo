@@ -2316,7 +2316,7 @@ also evidence that it happened. **Decide first** (D9): its options.
 
 | Step | What | Tests | Who | State |
 |---|---|---|---|---|
-| **9.1 The demo** | The fields on its spaces, no migration: `Negative` (`logical="not"`), `Hypothetical` (`Modal("possibility", "epistemic")`), the two subjunctives as commands (`Modal("necessity", "command")`, with `of_not=True` for the negative one; `fit="prescribes"`). `CompareMeta` on its classes (phase 12's 12.7: `Gendering` once per `gendered`; `ChildOf` identifying `child` and `parent`, not recurring; `Sibling` identifying `people`; `MemberOf` recurs; the creation chain once per object; `Activity`, `Transfer`, `Order` recur, identifying the agents); `Addressee()` on `Order.ordered_to`, `Holder()` on `ordered_by`; its judgement class and its migration, read and not applied to `:7688`. **Decide** (D10): split `Negative` into a denial and a "not", or `Order.thing_ordered` into `Ordered[Statement \| Not[Statement]]` (a migration each); whether `Hypothetical` is compared, as "might have". (The demo's database already waits for `pangloss migrate`: library 0005, demo 0027, reconcile 0003.) Stubs made again | The demo's tests; `pangloss check` clean | `builder` | Decide |
+| **9.1 The demo** | The fields on its spaces, no migration: `Negative` (`logical="not"`), `Hypothetical` (`Modal("possibility", "epistemic")`), the two subjunctives as commands (`Modal("necessity", "command")`, with `of_not=True` for the negative one; `fit="prescribes"`). `CompareMeta` on its classes (phase 12's 12.7: `Gendering` once per `gendered`; `ChildOf` identifying `child` and `parent`, not recurring; `Sibling` identifying `people`; `MemberOf` recurs; the creation chain once per object; `Activity`, `Transfer`, `Order` recur, identifying the agents); `Addressee()` on `Order.ordered_to`, `Holder()` on `ordered_by`; its judgement class and its migration, read and not applied to `:7688`. **Decide** (D10): split `Negative` into a denial and a "not", or `Order.thing_ordered` into `Ordered[Statement \| Not[Statement]]` (a migration each); whether `Hypothetical` is compared, as "might have". (The demo's database already waits for `pangloss migrate`: library 0005, demo 0027, reconcile 0003.) Stubs made again | The demo's tests; `pangloss check` clean | `builder` | **Done** 2026-11-28 ([as built](#91-as-built-2026-11-28)) |
 | **9.2 The guide** | For modellers: spaces (the four fields, a family class, statement types that bring their spaces, the walk in two examples); comparison (`CompareMeta`, the relations, judgements, learning). For the people who enter data: [the paragraph](semantic-space-fields.md#how-to-explain-it-to-people), as a page a project can hand on | — | `builder`, read by main | **Done** 2026-11-28 |
 | **9.3 Measured at size** | One run each, bounded, on both backends: the route's lookup at 300,000 nodes (phase 12's 12.10); the second graph part's rebuild and refresh (5.4) beside what phase 13 of the similarity plan lists; 4.1's status on the demo's rules | The floors of 6.2 and 6.6 | Main | **Measured** 2026-11-28, in part ([as measured](#93-as-measured-2026-11-28)) |
 | **9.4 Finished** | "As built" on every step; `implementation_docs/compare.md`; [semantic-spaces.md](semantic-spaces.md), the design pages and [the summary](semantic-spaces-summary.md) say what is built; `status.md`, `packages.md`, `TODO.md`; the skill (`pangloss-compare`'s row, the fields; `check_skill.py`); `/code-review` on the work's diff; `./run_tests.sh` whole | The whole suite | Main, `test-runner` | To do |
@@ -2386,6 +2386,15 @@ switched to without the profile, `store.switch`), and both are said with the par
 is one made-up member of `Told.fields`, so the maths, fulfilment's details and the route needed no change; the demo's
 `Gendering` (`gender`) and `Transfer` (`item`, `quantity`) name theirs, and `add_comparisons` writes Irene gendered
 twice.
+
+**The second reading (9.4, 2026-11-28)**, of the branch's diff by an agent that ran nothing: seven points, none that
+spoils data. Five mended: two parts of one profile that are both due each said "rebuild the other first", which
+could never be followed (now: rebuild them together, `pangloss vectors rebuild`); `status_counts` is a name a
+derived class's field cannot have (`check.RESERVED`); a `Decimal` value compared is a member by its number (it is
+stored as text: `20` and `20.0` disagreed); an empty text in a field of `values` says nothing, and a value is a
+member as JSON, so the text `"3"` is not the number 3; the demo's `populate.py` asks for the last thing
+`add_comparisons` writes (the judgement), not the first. One left as it is and documented: the counts of a derived
+fact's statuses include justifications in documents the reader may not see, as the count beside "Why" always has.
 
 ## Decisions for the user
 

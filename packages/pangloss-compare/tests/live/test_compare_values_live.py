@@ -5,6 +5,7 @@ camelCase name, a judgement naming it, and a class that names none unchanged."""
 
 import enum
 import importlib
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import no_type_check
 
@@ -39,8 +40,12 @@ def declare() -> SimpleNamespace:
         gendered: Person
         stated_gender: Gender | None = None
         note: str = ""
+        rank: str = ""
+        tithe: Decimal | None = None
         _compare_meta = CompareMeta(
-            identifying=["gendered"], once_per="gendered", values=["stated_gender"]
+            identifying=["gendered"],
+            once_per="gendered",
+            values=["stated_gender", "rank", "tithe"],
         )
 
     class Naming(Document):
@@ -110,9 +115,9 @@ async def test_a_value_compared_is_read_with_the_statement_as_one_made_up_member
 
     assert told[ids["female"]].fields == {
         "gendered": frozenset({ids["irene"]}),
-        "stated_gender": frozenset({"=female"}),
+        "stated_gender": frozenset({'="female"'}),
     }
-    assert told[ids["male"]].fields["stated_gender"] == {"=male"}
+    assert told[ids["male"]].fields["stated_gender"] == {'="male"'}
     # (no value, no field; a text the class does not name is not read)
     assert told[ids["unsaid"]].fields == {"gendered": frozenset({ids["irene"]})}
     assert told[ids["named once"]].fields == {"named": frozenset({ids["irene"]})}
@@ -168,3 +173,31 @@ async def test_a_judgement_may_name_a_value_compared(clear_database, db_driver):
     (entry,) = [e for e in found["pairs"] if e["other"]["label"] == "male"]
     assert entry["relation"] == "disagree" and entry["fields"] == ["statedGender"]
     assert entry["judgements"][0]["fields"] == ["statedGender"]
+
+
+@no_type_check
+async def test_an_empty_text_says_nothing_and_a_decimal_is_compared_by_its_number(
+    clear_database, db_driver
+):
+    """(the genderings of `irene` have the empty text as their rank, which the first test finds is no field)"""
+    m = declare()
+    person = (await m.Person.Create(label="Irene").save()).id
+    ref = {"type": "Person", "id": person}
+    ids = {}
+    for label, tithe, rank in (("a", "20", "3"), ("b", "20.0", ""), ("c", "20.5", "3")):
+        made = m.Gendering.Create(label=label, gendered=ref, tithe=Decimal(tithe), rank=rank)  # fmt: skip
+        ids[label] = str((await made.save()).id)
+    stored = run(db_driver, "MATCH (n:Gendering) RETURN n.tithe AS tithe ORDER BY n.label")  # fmt: skip
+    assert [r["tithe"] for r in stored] == ["20", "20.0", "20.5"]
+
+    told = await read_all(list(ids.values()))
+
+    assert told[ids["a"]].fields["tithe"] == told[ids["b"]].fields["tithe"] == {"=20"}
+    assert told[ids["c"]].fields["tithe"] == {"=20.5"}
+    assert told[ids["a"]].fields["rank"] == {'="3"'} and "rank" not in told[ids["b"]].fields  # fmt: skip
+    from pangloss_compare.rules import rules as compare_rules
+
+    rules = compare_rules()
+    assert maths.verdict(told[ids["a"]], told[ids["b"]], rules).relation == "agree"
+    found = maths.verdict(told[ids["a"]], told[ids["c"]], rules)
+    assert (found.relation, found.fields) == ("disagree", ("tithe",))

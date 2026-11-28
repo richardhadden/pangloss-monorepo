@@ -278,6 +278,15 @@ WRONG_ENDS = {
         False,
         "a field cannot be called 'qualifiers'",
     ),
+    "a field with the name of the counts of the stored node": (
+        lambda m: {
+            "a": Annotated[m.Person, Subject()],
+            "b": Annotated[m.Person, Object()],
+            "status_counts": str,
+        },
+        False,
+        "a field cannot be called 'status_counts'",
+    ),
 }
 
 

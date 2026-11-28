@@ -18,8 +18,8 @@ For each id that is a document of a compared class (a head, or nested in one), i
   entity; an entity merged into another counts as the one kept (`merged_into` followed to the end:
   `pangloss_cypher.validate_write.survivors_of`);
 - the plain values the class names (`CompareMeta(values=...)`), each in `fields` under its own name as one made-up
-  member (`maths.value_member`, `"=male"`; none where the value is none), read with the node: an enum as its stored
-  value;
+  member (`maths.value_member`, `'="male"'`; none where the value is none or an empty text), read with the node: an
+  enum as its stored value, a `Decimal` by its number;
 - `dates`: each field of the class that holds a date of `pangloss_dates` itself, as the date's widest stored bounds
   (`maths.Span`); a date only unknown, or with a bound not stored, gives none;
 - `signature`: the walk over its stored path (`pangloss_models.spaces.signature`, with the models' grounds; a head by
@@ -103,6 +103,8 @@ class Shape:
     """The fields that hold a date itself"""
     values: tuple[str, ...] = ()
     """The plain fields whose values are compared (`CompareMeta.values`)"""
+    decimals: frozenset[str] = frozenset()
+    """Those of `values` that hold a `Decimal` (stored as text, compared by its number: `maths.value_member`)"""
 
 
 def _model(name: str) -> type | None:
@@ -188,6 +190,9 @@ class Known:
                     _entity_fields(model, top or model),
                     _date_fields(model),
                     tuple(dict.fromkeys(setting.values)) if setting else (),
+                    meta.decimal_fields(model, setting.values)
+                    if setting
+                    else frozenset(),
                 )
         return self._shapes[name]
 
@@ -375,7 +380,8 @@ async def _nodes(
             None if r["head"] is None else str(r["head"]),
             stored_path(r["path"]),
             dates,
-            {str(k): v for k, v in r["values"] if v is not None},
+            # (no value, or an empty text: nothing said)
+            {str(k): v for k, v in r["values"] if v is not None and v != ""},
         )
     return found
 
@@ -501,7 +507,9 @@ async def read(
                 fields.setdefault(name, set()).update(mine[edge])
         for field in shape.values:
             if field in node.values:
-                fields[field] = {maths.value_member(node.values[field])}
+                fields[field] = {
+                    maths.value_member(node.values[field], field in shape.decimals)
+                }
         source = None
         named: set[str] = set()
         if signature.grounded_by is not None:

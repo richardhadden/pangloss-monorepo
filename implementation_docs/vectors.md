@@ -412,7 +412,9 @@ rebuild of 257,000 items, step 3.5.) Then each profile it did not combine whose 
 or dimension are not those its state says (or that was never built) is combined again alone from the parts in use,
 unless one of its parts is itself due (then it is skipped, and said). A part to be rebuilt that a profile weighs
 which also weighs a part that is due and not being rebuilt is skipped too, with the profile, and both are said
-(`part graph: skipped, the profile default weighs it, but the class part that profile weighs has to be rebuilt first
+(where the part asked for is due too, neither can be rebuilt alone, and what is said is to rebuild them together,
+`pangloss vectors rebuild`;
+`part graph: skipped, the profile default weighs it, but the class part that profile weighs has to be rebuilt first
 (pangloss vectors rebuild --part class)`): the profile could not be combined from that part's vectors in use (of
 another dimension, perhaps, which `combine` refuses), and a part is not switched to without every profile that weighs
 it. (Found measuring step 9 of `spaces-and-comparison-plan.md`, 2026-11-28: before, a part rebuilt alone raised

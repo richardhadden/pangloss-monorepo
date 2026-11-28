@@ -147,8 +147,10 @@ genderings of one person by two sources, one `gender="female"` and one `"male"`,
 no fields. `CompareMeta(values=["gender"])` names the plain fields whose values count. Each is read with the
 statement (`reading.py`: `[k IN $values | [k, n[k]]]` in the read of the nodes, the names of every compared class's
 `values`; an enum is stored as its value) and enters `Told.fields` under its own name as **one made-up member**,
-`maths.value_member(value)`: `"="` and the value (a text as it is, any other as JSON: `"=male"`, `"=3"`, `"=true"`);
-no id of an entity can begin with `"="`. A value of none is no field. So the maths needs nothing new: the value is
+`maths.value_member(value)`: `"="` and the value as JSON (`'="male"'`, `"=3"`, `"=true"`: the text `"3"` is not the
+number 3); no id of an entity can begin with `"="`. A value of none, or an empty text, is no field (nothing said). A
+`Decimal`, which is stored as its text, is a member by its number (`20` and `20.0` are both `"=20"`:
+`meta.decimal_fields`, `Shape.decimals`). So the maths needs nothing new: the value is
 `same`, `different` or `silent` as entities are (`compare_entities`), it is among the *other* fields, never an
 identifying one, so it feeds `other_same` / `other_different` of the logistic, and a different value is a
 disagreement on that field (`disagree`, `fields: ["gender"]`, `how: {"gender": "different"}`). Of a prescription and

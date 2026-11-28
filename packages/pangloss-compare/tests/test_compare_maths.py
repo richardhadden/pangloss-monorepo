@@ -127,7 +127,7 @@ def test_a_value_compared_is_a_field_of_one_made_up_member_disagreed_on_where_tw
     on the gender (`CompareMeta(values=["gender"])`; before, plain values were never compared and the two agreed)"""
     rules = {"Gendering": Rules(("gendered",), once_per="gendered", values=("gender",))}
     female, male = maths.value_member("female"), maths.value_member("male")
-    assert (female, male) == ("=female", "=male")
+    assert (female, male) == ('="female"', '="male"')
     one = told("Gendering", source="a", gendered="irene", gender=female)
     other = told("Gendering", source="b", gendered="irene", gender=male)
     found = verdict(one, other, rules)
@@ -149,8 +149,21 @@ def test_a_value_compared_counts_among_the_other_fields_of_the_logistic():
     assert verdict(a, other, RULES).fields == ("occasion",)
 
 
-def test_values_of_other_kinds_are_members_as_json():
+def test_values_are_members_as_json_so_a_text_is_not_the_number_it_spells():
     assert [maths.value_member(v) for v in (3, 2.5, True, None)] == ["=3", "=2.5", "=true", "=null"]  # fmt: skip
+    assert maths.value_member("3") == '="3"' != maths.value_member(3)
+    assert maths.value_member("true") != maths.value_member(True)
+    assert maths.value_member("Köln") == '="Köln"'
+
+
+def test_a_decimal_is_a_member_by_its_number_not_by_how_it_was_written():
+    """(a `Decimal` is stored as its text: `20` and `20.0` were two values, and two tellings disagreed on them)"""
+    members = {maths.value_member(v, decimal=True) for v in ("20", "20.0", "20.00", "2E+1")}  # fmt: skip
+    assert members == {"=20"}
+    assert maths.value_member("0.50", decimal=True) == "=0.5" != maths.value_member("0.05", decimal=True)  # fmt: skip
+    assert maths.value_member("-0.0", decimal=True) == maths.value_member("0", decimal=True) == "=0"  # fmt: skip
+    # (a text that is no number, which the models would not have stored, is a member as any text is)
+    assert maths.value_member("many", decimal=True) == '="many"'
 
 
 def test_no_identifying_entity_in_common_is_two_events():

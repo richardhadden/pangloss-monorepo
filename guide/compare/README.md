@@ -94,7 +94,7 @@ class Gendering(Statement):
 ```
 
 Two sources that give one person two genders now *disagree*, on the gender (without `values` they agreed: one
-gendering per person, nothing else to differ). One that gives no value is silent on it. Of an order and what was done,
+gendering per person, nothing else to differ). One that gives no value (or an empty text) is silent on it; a `Decimal` is compared by its number, so `20` and `20.0` are the same. Of an order and what was done,
 a value is a detail like a date: an order to give three horses and a gift of two is "carried out otherwise".
 
 A subclass has its parent's setting unless it sets its own, which replaces it whole; a trait's counts for the
