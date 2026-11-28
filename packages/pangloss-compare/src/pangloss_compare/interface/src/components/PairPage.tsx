@@ -661,25 +661,37 @@ function Loaded(props: { type: string; a: string; b: string }) {
   // (each asked again after a judgement is recorded or deleted: only the one the pair's entry came from)
   const [ruleVersion, setRuleVersion] = createSignal(0);
   const [nearVersion, setNearVersion] = createSignal(0);
-  const [askedVersion, setAskedVersion] = createSignal(0);
   const path = () => comparePath(props.type, props.a);
-  const comparison = createMemo(() => {
+  // (one that is not there, or not the reader's to see, is none)
+  const itemOrNone = (type: string, id: string) =>
+    getItem(api, type, id, { incomingLimit: 0, extras: false }).catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    });
+  // The comparison, the two by themselves (`?other=`, for a pair the comparison does not have: found by neither
+  // the rule nor the near entities, or cut) and the two statements, all asked together: each read after another is a
+  // pass of the server's render (`SSR_BOUNDARY_WATERFALL`), and the pair by itself is a small read (one transaction of
+  // at most seven statements) where waiting for the comparison to know whether it is needed was a pass more. The
+  // statements by the class in the address, which `a` is and `b` is too unless the two have no class in common. Read
+  // again on login and logout, and after a judgement of a pair by rule or by itself
+  const loaded = createMemo(() => {
     session();
     ruleVersion();
-    return comparisonOrNone(getComparison(api, path()));
+    return Promise.all([
+      comparisonOrNone(getComparison(api, path())),
+      itemOrNone(props.type, props.a),
+      itemOrNone(props.type, props.b),
+      comparisonOrNone(getPair(api, path(), props.b)),
+    ]);
   });
-  // (`b` not among the pairs by rule: the two by themselves, `?other=` (found by neither, or cut); and, in the browser
-  // only, the pairs through near entities, whose searches cost far more: one there is preferred once it has come. A
-  // failure of those is no failure of the page)
+  const comparison = () => loaded()[0];
+  // (`b` not among the pairs by rule: in the browser only, the pairs through near entities, whose searches cost far
+  // more: one there is preferred to the pair by itself once it has come. A failure of those is no failure of the page)
   const missing = () => {
     const found = comparison();
     return found !== null && pairWith(found, props.b) === undefined;
   };
-  const asked = createMemo(() => {
-    session();
-    askedVersion();
-    return missing() ? comparisonOrNone(getPair(api, path(), props.b)) : null;
-  });
+  const asked = () => (missing() ? loaded()[3] : null);
   const near = createMemo(() => {
     session();
     nearVersion();
@@ -691,30 +703,28 @@ function Loaded(props: { type: string; a: string; b: string }) {
     const found = comparison();
     return found ? pairOf(found, near(), asked(), props.b) : undefined;
   };
-  // (each statement by its own class, as the route names it: the nearest class both are may be none. Read again on
-  // login and logout, and only when the two change: one the reader may not see is no page)
-  const which = createMemo(() => {
+  // (`b` of no class in common with `a`: read by its own, as the route names it, once that is known)
+  const otherClass = createMemo(() => {
+    const [, , read] = loaded();
+    if (read) return null;
     const shown = pair();
-    return shown ? JSON.stringify([shown.first.type, shown.first.id, shown.second.type, shown.second.id]) : null;
+    const other = shown && (shown.first.id === props.b ? shown.first : shown.second);
+    return other && other.type !== props.type ? other.type : null;
   });
-  const items = createMemo(() => {
+  const other = createMemo(() => {
     session();
-    const key = which();
-    if (!key) return null;
-    const [firstType, firstId, secondType, secondId] = JSON.parse(key) as string[];
-    return Promise.all([
-      getItem(api, firstType!, firstId!, { incomingLimit: 0, extras: false }),
-      getItem(api, secondType!, secondId!, { incomingLimit: 0, extras: false }),
-    ]).catch((error: unknown) => {
-      if (error instanceof ApiError && error.status === 404) return null;
-      throw error;
-    });
+    const type = otherClass();
+    return type ? itemOrNone(type, props.b) : null;
   });
-  const byId = (id: string) => (items()?.find((item) => item.id === id) ?? {}) as Data;
+  const items = () => {
+    const [, first, second] = loaded();
+    const both = [first, second ?? other()];
+    return both.every((item) => item) ? both : null;
+  };
+  const byId = (id: string) => (items()?.find((item) => item?.id === id) ?? {}) as Data;
   const changed = () => {
     const found = pair()?.entry?.found;
     if (found === "near") setNearVersion((n) => n + 1);
-    else if (found === "asked") setAskedVersion((n) => n + 1);
     else setRuleVersion((n) => n + 1);
   };
   return (

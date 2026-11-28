@@ -940,6 +940,46 @@ def console_messages(page: Page) -> list[str]:
     return found
 
 
+@pytest.fixture
+def server_reports(stack):
+    """What the development server's log says from now on (`development_warnings`: the diagnostics of a render on the
+    server, `[SSR_BOUNDARY_WATERFALL]` among them), so that a test can hold its own pages to it: the session's check at
+    the end names no test, only the last one to have run"""
+    from conftest import development_warnings
+
+    log = stack.project / "dev.log"
+    start = len(log.read_text()) if log.exists() else 0
+    return lambda: development_warnings(log.read_text()[start:])
+
+
+def test_the_page_of_two_is_rendered_on_the_server_in_one_wait(
+    page: Page, accounts, dev_url: str, errors: list[str], server_reports
+):
+    """The page of two side by side, hard-loaded again and again (rendered on the server each time, logged in): a pair
+    by rule, a judged one, an order and what was done, and a pair the comparison does not find (`?other=`). Its reads
+    (the comparison, the pair by itself and the two statements) start together, so the server waits once: no
+    `[SSR_BOUNDARY_WATERFALL]` (it was 3 and 4 waits, every time, before they did)"""
+    from conftest import PASSWORD, USERNAME
+
+    response = page.request.post(f"{dev_url}/api/users/session", form={"username": USERNAME, "password": PASSWORD})
+    assert response.ok, response.text()
+    paths = [
+        f"/compare/Baptism/{accounts.baptism}/{accounts.differs}",
+        f"/compare/Baptism/{accounts.baptism}/{accounts.agrees}",
+        f"/compare/Journey/{accounts.ordered}/{accounts.done}",
+        f"/compare/Baptism/{accounts.lonely}/{accounts.baptism}",
+    ]
+    for _ in range(3):
+        for path in paths:
+            page.goto(f"{dev_url}{path}")
+            hydrated(page)
+            expect(page.get_by_test_id("compare-page")).to_be_visible()
+    # (the browser's warnings reach the log through Vite a moment after)
+    page.wait_for_timeout(1000)
+    assert errors == []
+    assert server_reports() == []
+
+
 def test_the_compared_section_and_whose_claim_a_head_holds(
     page: Page, accounts, dev_url: str, errors: list[str], console_messages: list[str]
 ):

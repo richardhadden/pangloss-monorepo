@@ -760,15 +760,19 @@ Tests: `SimilarLabels.test.tsx`, `compared.test.ts`; vectors' `SimilarSection.te
 
 ### The page of two side by side ✅
 
-Step 7.5: the module's route `/compare/:type/:a/:b` (`PairPage.tsx`; each row's relation links there). The page reads
-`GET /api/compare/{type}/{a}` and takes the entry of `b`; without one, the pair by itself (`?other=b`, [above](#the-route-otherid-)),
-and, in the browser only, `?near=true` (its searches cost far more: never on the server, never where the plain answer
-has the pair; a failure of it is no failure of the page), whose entry is preferred once it has come. A pair the
-section links is always in the plain answer or the near one (the same cut); one found by neither (typed in, or judged
-where the comparison found nothing) has its judgements only in `?other=`. The two statements are read by the ordinary
-`GET /api/{type}/{id}`, **each by its own class** (the route gives it: the nearest class both are may be none). All of
-it is read again on login and logout; after a judgement is recorded or deleted, only the answer the pair's entry came
-from.
+Step 7.5: the module's route `/compare/:type/:a/:b` (`PairPage.tsx`; each row's relation links there). The page asks
+**together**, in one read, `GET /api/compare/{type}/{a}`, the pair by itself (`?other=b`, [above](#the-route-otherid-))
+and the two statements (the ordinary `GET /api/{type}/{id}`, by the class in the address, which `a` is and `b` is too
+unless the two have no class in common: then `b` is read by its own class, which the route names, after). It takes
+the entry of `b` from the comparison, else, in the browser only, from `?near=true` (its searches cost far more: never on
+the server, never where the plain answer has the pair; a failure of it is no failure of the page), else from
+`?other=b`. Asked one after another, as first built (the statements waiting for the pair's classes, `?other=` for the
+comparison to lack the pair), the server rendered the page in four or five passes, every time, which the development
+build reports (`[SSR_BOUNDARY_WATERFALL]`; `e2e/test_dev_mode.py::test_the_page_of_two_is_rendered_on_the_server_in_one_wait`);
+the pair by itself costs at most seven statements, less than a pass. A pair the section links is always in the plain
+answer or the near one (the same cut); one found by neither (typed in, or judged where the comparison found nothing)
+has its judgements only in `?other=`. All of it is read again on login and logout; after a judgement is recorded or
+deleted, the near answer alone where the pair's entry came from it, else the rest.
 
 - **Not found** (the interface's ordinary page): a class that is not compared, an unknown id or class, a statement
   the reader may not see (logged in through the dialog, the page appears without a reload), or one the route has no

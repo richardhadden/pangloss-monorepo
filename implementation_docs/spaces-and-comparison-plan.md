@@ -2729,3 +2729,9 @@ suite** (`./run_tests.sh`, on `2e84d33a`): Memgraph 2,305, no database 5,161, `p
 2 failed under load that pass alone (a reconcile test counting a worker's statement; a search timeout), e2e 395;
 after the mends the whole e2e 397. **Phase 7 is built but 7.7** (with derived). On `compare-7-interface`, pushed,
 **not in `dev`: the user's word awaited.** Then: phase 8 (with 6.7) and phase 9.
+
+2026-11-28, after: **the dev build's waterfall report at the page of two is mended**: the page's reads each began
+only when the one before had answered (three waits on the server, four for a pair found only by `?other=`); one
+memo now asks the comparison, the two statements and `?other=` together (so `?other=` is asked on every load, at
+most 7 statements). 19 hard loads of 20 reported before, none of 84 after; a dev test that hard-loads the page and
+reads the server's log itself (`server_reports`). The whole e2e: 398. **Still awaited: the user's word for `dev`.**
