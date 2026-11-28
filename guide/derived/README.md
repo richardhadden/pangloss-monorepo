@@ -122,8 +122,12 @@ weighted alternative). In Python: `await SameGroup.list(entity=einhard)`, `await
 
 ## 7. Contexts
 
-A statement inside `Negative[...]` still derives, but the edge says so (`contextLabels: ["Negative"]`, and
-`plain: false` if that is all it rests on). A reified relation (an identification, a role) and a conjunction are
+What a space does to a derivation follows what the space says of its contents
+([statements that are not simply asserted](../spaces/README.md)): a statement in a space that sets no option
+still derives, but the edge says so (`contextLabels: ["Hypothetical"]`, `plain: false` if that is all it rests on,
+and a status, `reported`); a statement that is **denied** (in a "not") or forbidden derives nothing, unless the
+rule asks for it (`.when(..., status=["denied"])`). A fact says what its justifications come to (`status`:
+asserted, contested, reported...) and how many say what. A reified relation (an identification, a role) and a conjunction are
 read through as if they were not there. Say otherwise on the class:
 `_derived_meta = DerivedMeta(derivation="block")` to derive nothing from one, `"transparent"` to count a space as
 nothing, `"qualify"` to have an identification put what is derived through it in doubt, and

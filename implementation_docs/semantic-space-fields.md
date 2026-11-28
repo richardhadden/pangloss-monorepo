@@ -708,7 +708,7 @@ Three things still need saying, because they are easy to get wrong:
   7.3): where it is listed without its bands, a statement whose path the walk reads as denied, forbidden, reported
   at a degree, prescribed or saying nothing has a mark that says so, and a space's degree is beside its head, on the
   page and in the form ([semantic-spaces.md](semantic-spaces.md#what-the-interface-shows-)). Its relation in
-  "Similar" is phase 7's 7.6, not built.
+  "Similar" is built too (7.6: [compare.md](compare.md#the-interface-)).
 
 ## Negatives that record a relation
 

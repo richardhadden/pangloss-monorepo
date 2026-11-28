@@ -109,7 +109,7 @@ person), `Making` (once per thing made; `MakingOfPicture` inherits it), `Activit
 with `declare(reviewed=True)`. The tests: `packages/pangloss-compare/tests/test_compare_meta.py` (no
 database) and `tests/live/` (a factoid with a birth written and read back, on both backends in `run_tests.sh`).
 
-## The verdict ✅ (pure; nothing calls it yet)
+## The verdict ✅ (pure; called by `compare.compare`)
 
 `pangloss_compare.maths.verdict(a, b, rules) -> Verdict`, with no database in it: two statements as plain data
 (`Told`: class, entities by field, dates as spans of days, the walk's signature, head, source, and of what is

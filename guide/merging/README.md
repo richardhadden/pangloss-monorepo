@@ -224,8 +224,8 @@ Paderborn".
 One source says A is B, another that B is C. The three are then a **cluster**, and A's page says so under the list:
 "And so, through others, the same as C, through B", and how many entities the statements join. It warns when the
 group is large (more than five: one mistaken statement may have joined two groups) and when a statement in a
-semantic space is about two of its members (it may say they are *not* the same). Only statements in no semantic
-space join anything.
+semantic space is about two of its members (it may say they are *not* the same). Only statements the source asserts join anything: one in no semantic space, or in spaces that leave it asserted;
+one that is denied is listed as "said to be different".
 
 Nothing mixes the entities unless you ask:
 

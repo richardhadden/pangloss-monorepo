@@ -270,17 +270,16 @@ class Hypothetical[T](SemanticSpace[T]):
 
 ### Not built yet ⏳
 
-- Any other package that reads the walk: criteria's `$derived` (step 4.2, which waits for `$derived` in stored
-  criteria, not built: step 13 of [matches criteria](matches-criteria.md)), the graph part and the parts after it
-  (phase 5, 5.3 on) and comparison (phase 6). These follow it (2026-11-25): derived (each justification has a status
+- One reader of the walk: criteria's `$derived` (step 4.2, which waits for `$derived` in stored
+  criteria, not built: step 13 of [matches criteria](matches-criteria.md)). These follow it: the graph part's second network (5.4), reconciliation (5.5) and comparison (phase 6:
+  [compare.md](compare.md)); and (2026-11-25): derived (each justification has a status
   by the walk, the derivation follows it, and a fact's status is summed up: [derived.md](derived.md#through-semantic-spaces-how-a-justification-holds-));
   identity clusters (a claim asserted joins, one denied is "said to be different":
   [entity-identity.md](entity-identity.md)); the RDF export (what is asserted has its direct triples:
   [rdf.md](rdf.md#shape-of-the-data-)); and (2026-11-26) the time part of similarity (a date whose holder is denied
   counts for nothing; the degree of what is prescribed is not weighed: [dates-vectors.md](dates-vectors.md#whose-vector-a-date-is)). Elsewhere a space's options change no behaviour but the length of its
   `contents`, and what `signature` gives.
-- Fulfilment, which reads `Attribution` (step 6.2).
-- In the interface (phase 7): the rest of phase 7 after 7.3b. Built with 7.3: the walk in TypeScript, the mark of
+- In the interface, phase 7 is built (comparison's pages are in [compare.md](compare.md#the-interface-)). With 7.3: the walk in TypeScript, the mark of
   what is not asserted, and the degree beside a space's head; with 7.3b, a pattern over a band by the kind of space
   ([below](#what-the-interface-shows-)).
 - A judgement of a statement made outside its entry (an `Expectation`, a rule's proposal: phase 8).
@@ -483,7 +482,8 @@ every head reads as its kind's default. `UnknownHeadError` is thrown by both (`s
 mark of a list's row (`SpaceBands.tsx`) and the library's reading of identity claims (`identity.ts`) give the
 grounds, so the marks in lists follow a head's ground. Its Vitest test reads `pangloss-models/tests/space_cases.json`
 where it is (a case of the head itself has `head`, and `grounds` stand beside `spaces`), and passes every case. How a
-ground is **shown** (a page's head saying "according to" its source, or "record") is not built ⏳: open with the user.
+ground is **shown** ✅ (7.4): a page's head says "According to" with its source as a chip, under the title
+(`accordingTo` in the core's `schema/spaces.ts`, `Item.tsx`).
 
 **Who reads the ground** ✅. The identity clusters do (`pangloss_library.clusters`, with
 `registered_grounds()`): a claim of identity in a document whose ground leaves what it holds neither asserted nor
@@ -494,7 +494,8 @@ from its ground, and a justification and a fact have a standing, `"claim"` or `"
 under a head whose ground does not assert has its direct triples ([RDF](rdf.md#shape-of-the-data-)). The time part
 of similarity gives an empty table (`{}`) on purpose, so that every head reads as asserted: what a rumour says did
 not happen is denied as what a charter says did not. The planted world for comparison declares
-`Ground(by="source")` on its factoids (5.1b). Comparison's use of the ground (phase 6) is not built ⏳.
+`Ground(by="source")` on its factoids (5.1b). Comparison reads it too (phase 6): a statement's signature is walked from its head's ground, and its sources are
+what the ground names ([compare.md](compare.md)).
 
 **From what is stored**: `n.meta.path` of a row a query returns, or `meta.path` of any view, is what `signature`
 takes. A query that returns only `meta.semantic_spaces` cannot be walked: derived's and the identity clusters' rows
