@@ -266,10 +266,7 @@ def candidates(
 
 def named_in(told: maths.Told) -> frozenset[str]:
     """Every entity a statement names: in any of its fields, or as its source"""
-    return frozenset(
-        {e for ids in told.fields.values() for e in ids}
-        | ({told.source} if told.source else set())
-    )
+    return maths.entities_in(told) | ({told.source} if told.source else set())
 
 
 def not_both(

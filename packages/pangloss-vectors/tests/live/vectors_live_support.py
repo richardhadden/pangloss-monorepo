@@ -123,11 +123,13 @@ async def build(part_name: str, rows: list[VectorRow] | None = None) -> int:
 
 
 @no_type_check
-def declare_events(reviewed: bool = False) -> SimpleNamespace:
+def declare_events(
+    reviewed: bool = False, more_events: tuple[str, ...] = ()
+) -> SimpleNamespace:
     """A hierarchy of events and people (step 2.5, and phase 2's "documents of a like class"): `Event` above `Birth`
     and `Creation`, `Creation` above `CreationOfArtwork`, which is above `CreationOfPainting` and
     `CreationOfSculpture`; `Person` (a group) above `Saint`. With `reviewed`, a painting is reviewed (and saved
-    unpublished)"""
+    unpublished). `more_events`: the names of further classes below `Event` (the models gained classes)"""
     import pytest
     from pangloss_models import Document, Entity, ModelRegistry, initialise
     from pangloss_vectors import VectorsMeta
@@ -167,6 +169,9 @@ def declare_events(reviewed: bool = False) -> SimpleNamespace:
 
     class CreationOfSculpture(CreationOfArtwork):
         pass
+
+    for name in more_events:
+        type(name, (Event,), {"__module__": __name__})
 
     initialise()
     return SimpleNamespace(

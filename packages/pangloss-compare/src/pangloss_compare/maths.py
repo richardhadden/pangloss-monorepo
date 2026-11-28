@@ -4,7 +4,8 @@ step 6.2; the table is implementation_docs/semantic-space-fields.md, "Contents f
     verdict(a, b, rules) -> Verdict
 
 `a` and `b` are statements read as plain data (`Told`): the class and those above it, the entities in each field
-(a narrowed field under the name of the field it narrows; what is behind a wrapper as if it were in the field), the
+(a narrowed field under the name of the field it narrows; what is behind a wrapper as if it were in the field), and
+each plain value the class names (`CompareMeta(values=...)`) as a field of one made-up member (`value_member`), the
 dates as spans of days, the signature the walk gives the statement's path (`pangloss_models.spaces.signature`), its
 head and its source, and, of what is prescribed, who prescribed it, to whom and when (`Prescribed`: the
 `Attribution` of the field holding the space, read of the statement that holds it). `rules` is each compared
@@ -37,6 +38,7 @@ What the brief of the step left open, as settled here:
 """
 
 import dataclasses
+import json
 import math
 from collections.abc import Iterable, Mapping
 from typing import Any
@@ -108,6 +110,17 @@ class Prescribed:
     """Whether what answers it comes `after` it was prescribed, or `before` (`CompareMeta.orientation`)"""
 
 
+# What begins the one member of a field that holds a plain value (`value_member`): no id of an entity (a UUID) can
+# begin with it
+VALUE = "="
+
+
+def value_member(value: Any) -> str:
+    """The made-up member a plain value is in `Told.fields` (`"=male"`, `"=3"`, `"=true"`): two values are the same
+    where their members are. A text as it is, any other value as JSON"""
+    return VALUE + (value if isinstance(value, str) else json.dumps(value, default=str))
+
+
 @dataclasses.dataclass(frozen=True)
 class Told:
     """A statement as plain data"""
@@ -117,7 +130,11 @@ class Told:
     """Its class and the compared classes above it, nearest first"""
     signature: Signature
     fields: Mapping[str, frozenset[str]] = dataclasses.field(default_factory=dict)
-    """The ids of the entities in each field; a field that narrows another under the name of the one it narrows"""
+    """The ids of the entities in each field; a field that narrows another under the name of the one it narrows.
+    And each plain value its class names (`CompareMeta(values=...)`) under its field's name, as a single made-up
+    member (`value_member`: the value after `VALUE`, `"="`, which no id begins with); absent where the value is none.
+    So a value is the same, different or one silent as entities are, and counts among the other fields, never the
+    identifying ones"""
     dates: Mapping[str, Span] = dataclasses.field(default_factory=dict)
     head: str | None = None
     """The id of its head (its factoid)"""
@@ -133,6 +150,13 @@ class Told:
         return self.classes[0]
 
 
+def entities_in(told: Told) -> frozenset[str]:
+    """The ids of the entities a statement names in its fields (not the members of its plain values)"""
+    return frozenset(
+        e for ids in told.fields.values() for e in ids if not e.startswith(VALUE)
+    )
+
+
 @dataclasses.dataclass(frozen=True)
 class Rules:
     """A class's `CompareMeta`"""
@@ -140,6 +164,9 @@ class Rules:
     identifying: tuple[str, ...]
     once_per: str | None = None
     recurs: bool = False
+    values: tuple[str, ...] = ()
+    """The plain fields compared (`CompareMeta.values`): read into `Told.fields`, so the maths needs only that they
+    are not identifying; here for the signature of a fit (`learning.signature`)"""
 
 
 @dataclasses.dataclass(frozen=True)

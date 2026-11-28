@@ -17,6 +17,7 @@ SHIPPED = {
         "0002_models",
         "0003_field_names",
         "0004_verdicts",
+        "0005_fits_by_label",
     ],
 }
 

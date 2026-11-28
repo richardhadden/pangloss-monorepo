@@ -2376,6 +2376,17 @@ On the world of 32,000 people (2.7M nodes; `:7716`, `:7717`), one backend at a t
 With its builder: the label index of `:PGCompareModel`; a single part's rebuild that says what is due and does not
 raise; `CompareMeta(values=[...])`, the plain values that are part of what a statement says.
 
+**As built (2026-11-28)**: the index is `pangloss_compare`'s `migrations/0005_fits_by_label.py` (nothing made on
+Neo4j); not measured again at size (a live test checks the plan has no `ScanAll`). `pangloss-reconcile`'s fits
+(`PGReconcileModel`, read on every request of its stored route) had the same shape, and its examples (read whole to learn from): mended alike by main
+(`pangloss_reconcile`'s `migrations/0004_by_label.py`). A part
+rebuilt alone, one of whose profiles weighs another part that is due, is skipped with that profile (it could not be
+switched to without the profile, `store.switch`), and both are said with the part to rebuild first
+([vectors](vectors.md#rebuild-and-status)). `values` as [compare.md](compare.md#plain-values-compared-) has it: a value
+is one made-up member of `Told.fields`, so the maths, fulfilment's details and the route needed no change; the demo's
+`Gendering` (`gender`) and `Transfer` (`item`, `quantity`) name theirs, and `add_comparisons` writes Irene gendered
+twice.
+
 ## Decisions for the user
 
 Each is asked where its step says **decide**; none blocks the steps before it. On 2026-11-25 the user took main's

@@ -35,7 +35,7 @@ def made(db_driver, clear_database, command_backend):
     m = worker_models()
 
     async def make():
-        for name in ["0001_initial", "0002_models", "0003_suggested"]:
+        for name in ["0001_initial", "0002_models", "0003_suggested", "0004_by_label"]:
             migration = load("pangloss_reconcile", name)
             await apply_changes(
                 backends.current().database(), EMPTY_SNAPSHOT, list(migration.changes)

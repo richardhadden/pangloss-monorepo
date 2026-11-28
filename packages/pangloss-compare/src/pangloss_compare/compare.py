@@ -506,7 +506,7 @@ async def compare_near(
         statement = (await reading.read(tx, [key], see_unpublished=see_unpublished)).get(key)  # fmt: skip
         if statement is None:
             return None, {}
-        entities = sorted({e for ids in statement.fields.values() for e in ids})
+        entities = sorted(maths.entities_in(statement))
         return statement, await _named(tx, [statement], entities if profile else ())
 
     statement, own = await first()

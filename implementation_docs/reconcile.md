@@ -328,7 +328,9 @@ The limits of what is kept and learnt from are in "Known limits", below.
 **The migration**: `migrations/0001_initial.py` makes what `structure.py` says: unique `PGReconcileShown(stand_in,
 user)` (a composite key, made by both backends) and an index of `PGReconcileShown(stand_in)`; unique
 `PGReconcileExample(stand_in)` and an index of it (Memgraph's unique constraints make no index; on Neo4j the
-constraint's serves). Reading every example is a scan of the label. A project needs `pangloss migrate`.
+constraint's serves). Reading every example reads the label's nodes: on Memgraph by a label index
+(`migrations/0004_by_label.py`, 2026-11-28, with one of `PGReconcileModel` for the fit in use; without one every node
+of the database was read), on Neo4j by its lookup index of labels. A project needs `pangloss migrate`.
 
 **The cost** (measured 2026-11-23 on Memgraph, the live tests' small world): what was offered kept is one write
 transaction of two statements more on a GET of a stored stand-in (the migration lock every write looks for, and the

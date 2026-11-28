@@ -34,7 +34,9 @@ class Birth(Statement):
 class Transfer(Statement):
     given_by: Agent
     given_to: Agent | Identification[WeightedAlternative[Person]]
-    _compare_meta = CompareMeta(identifying=["given_by", "given_to"], recurs=True)
+    item: str
+    quantity: int | None = None
+    _compare_meta = CompareMeta(identifying=["given_by", "given_to"], recurs=True, values=["item", "quantity"])
 
 
 class Fiction[T](SemanticSpace[T]):
@@ -54,6 +56,7 @@ own, which replaces it whole; a trait's counts for the documents that have it.
 | `identifying` | `()` | a class of documents | The fields whose entities say which event a statement tells of. A class with none is not compared |
 | `once_per` | `None` | a class of documents | One of `identifying`: one event of the class for each entity in it (a birth for a person) |
 | `recurs` | `False` | a class of documents | The same entities do this again and again (dues paid each year) |
+| `values` | `()` | a class of documents | The class's plain fields (an enum, a choice, a text, a number, a bool) whose value is part of what a statement says: two of one event that give different values disagree on it ([below](#plain-values-compared-)). None by default: a text or a label differs between any two reports |
 | `compared` | `True` | both | `False`: on a class, it (and its subclasses, unless they set their own) is left out; on a space, the statements inside it are |
 | `orientation` | `"after"` | a semantic space | Whether what answers a prescription of the space comes after it was prescribed (an order) or before (D5 of the plan) |
 
@@ -84,7 +87,11 @@ On `ModelRegistry.after_finalise`, each a `PanglossMetaError` by the name of the
 - a name that is not a field of a class (not abstract, not generic) that has the setting, nor narrowed by one of its
   fields (with the nearest name); a field that is not a relation, or a relation that reaches no entity (only
   documents);
-- `once_per` that is not one of `identifying` (with the nearest name); `once_per` with `recurs=True`.
+- `once_per` that is not one of `identifying` (with the nearest name); `once_per` with `recurs=True`;
+- `values` given as a string, or with something that is not a name in it; on a semantic space; a name of it that is
+  no field of the class (with the nearest of its plain fields); one that is a relation, a date (of `pangloss_dates`,
+  compared already, or a plain `datetime.date`, `datetime` or `time`), an embedded object, a list, a map (a
+  `TypedDict`) or an annotated value.
 
 A class that is not compared (no `identifying`, or `compared=False`) is not checked for its fields.
 
@@ -131,7 +138,28 @@ on the planted world (99.9% of the planted pairs as the truth has them), is in
 [the plan](spaces-and-comparison-plan.md#62-as-built-2026-11-27).
 
 The rules each compared class gives the verdict, `pangloss_compare.rules.rules()`: `{name: maths.Rules(identifying,
-once_per, recurs)}` of `compared_classes()`.
+once_per, recurs, values)}` of `compared_classes()`.
+
+### Plain values compared ✅
+
+Found in step 9 (2026-11-28): the verdict compared only the entities of relation fields and the dates, so two
+genderings of one person by two sources, one `gender="female"` and one `"male"`, came back `agree`, likelihood 1,
+no fields. `CompareMeta(values=["gender"])` names the plain fields whose values count. Each is read with the
+statement (`reading.py`: `[k IN $values | [k, n[k]]]` in the read of the nodes, the names of every compared class's
+`values`; an enum is stored as its value) and enters `Told.fields` under its own name as **one made-up member**,
+`maths.value_member(value)`: `"="` and the value (a text as it is, any other as JSON: `"=male"`, `"=3"`, `"=true"`);
+no id of an entity can begin with `"="`. A value of none is no field. So the maths needs nothing new: the value is
+`same`, `different` or `silent` as entities are (`compare_entities`), it is among the *other* fields, never an
+identifying one, so it feeds `other_same` / `other_different` of the logistic, and a different value is a
+disagreement on that field (`disagree`, `fields: ["gender"]`, `how: {"gender": "different"}`). Of a prescription and
+what came of it, a value is a detail like any other field (`_targets`): an order to give three horses and a gift of
+two is `carried_out_otherwise` with `how: {"quantity": "different"}`; a gift that says no quantity misses nothing.
+What reads a statement's entities (`maths.entities_in`: the chips' labels, the near entities' search, "names both X
+and X′") leaves the members of values out.
+
+A class that names none is as before, and so is its fit's signature (`learning.signature` gives a class's `values`
+only where it names some): naming values changes the features of the examples, so a fit made before is then of
+another signature and not used until `pangloss compare learn` is run again.
 
 ## Stored statements as plain data ✅
 
@@ -249,7 +277,7 @@ it cites (not a list, not `| None`, not a `Cites` with `protect = False`, which 
 `PanglossModelError` naming the class, the field and what to write. (No `fix=`: no add-on's refusal has one.) A cited
 basis beside the citation, which an installed app may add to every `Cites` field, is allowed. The app ships
 `migrations/0001_initial.py` (the abstract class and the index of its label) `0003_field_names.py` (`fields` a
-list of `FieldName`, the models only) and `0004_verdicts.py` (the three verdicts added, the models only); the project's class is in the project's migrations.
+list of `FieldName`, the models only) and `0004_verdicts.py` (the three verdicts added, the models only), and `0005_fits_by_label.py` (below); the project's class is in the project's migrations.
 
 A judgement is written by the **ordinary `POST /api/NAME`** of the project's class, logged in, as any document is
 (any logged-in user may: call 6). Citing what is not a statement of the class the field allows (a factoid, an
@@ -387,6 +415,9 @@ where it prescribes nothing or leans neither way), and what it says of its conte
 `asserts`, `denies`, `for`, `against`, or `neither`, which says nothing either way): the page of two side by side
 offers the verdicts that fit by these two, not by the relation the maths gives the pair.
 A judgement gives its `label` too, for its chip.
+A plain value the class compares (`values`, [above](#plain-values-compared-)) is a field like any other in `fields`
+and the keys of `how`, by its camelCase name (two genderings: `"fields": ["gender"], "how": {"gender": "different"}`),
+and a judgement may name it (`EventJudgement.fields` resolves any field of the two classes).
 `found` is `"rule"` for every pair here (the pairs through near entities are asked apart, `?near=true`, below);
 `near` is null. `more`: some pairs were cut at
 `COMPARE_MOST_PAIRS`. `model`: the fit of people's judgements the verdicts were worked out with (below), or null:
@@ -479,7 +510,10 @@ the two statements as they are now, so a cited statement edited (its judgement t
 merged (a pair through near entities now one by rule, or an example's features changed), is something new too. A
 dry run still fits and compares, and says that a run would write nothing. A fit is of a **signature** (`learning.signature`): the features of both models, `maths.WEIGHTS`,
 `maths.ANSWER_WEIGHTS` and each compared class's rules. Change any of them and a fit of before is used by nothing.
-`structure.py` and `migrations/0002_models.py` make `PGCompareModel` unique by `id`, and indexed by it.
+`structure.py` and `migrations/0002_models.py` make `PGCompareModel` unique by `id`, and indexed by it;
+`migrations/0005_fits_by_label.py` gives it a label index, which Memgraph needs to find the fit in use, read on every
+request of the route, without reading every node of the database (92-95 ms a request at 2.7 million nodes,
+2026-11-28; about 8 ms with it; Neo4j's lookup index of labels serves, and nothing is made there).
 
 **The route uses it and says so**: `compare` reads the fit in use in its transaction (one statement); if it is of
 today's signature, `maths.verdict(fitted=...)` is given the models of it that passed (`learning.as_fitted`), and the

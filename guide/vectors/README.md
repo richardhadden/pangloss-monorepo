@@ -186,7 +186,9 @@ underscores; a profile that names a part that is not installed, a weight below 0
 models are initialised.
 
 Changing a profile's weights makes a rebuild due (`pangloss vectors status` says so); `pangloss vectors rebuild` makes
-the profile again.
+the profile again. `pangloss vectors rebuild --part NAME` makes one part again; where a profile that weighs it also
+weighs another part that is due (the class part, after the models gained a class), it does nothing and says which part
+to rebuild first.
 
 **Who met whom: the actual network.** `pangloss_fastrp` has a second part, `actual`. It is the graph part, except
 that a statement counts by what its place says of it: one in a "not" (a semantic space that denies) or reported *not*

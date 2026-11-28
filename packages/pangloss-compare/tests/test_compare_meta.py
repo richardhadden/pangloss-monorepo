@@ -441,6 +441,7 @@ def test_a_trait_s_setting_on_an_entity_is_refused_by_the_trait():
         (CompareMeta(identifying=["person"]), "`identifying`"),
         (CompareMeta(once_per="person"), "`once_per`"),
         (CompareMeta(recurs=True, compared=False), "`recurs`"),
+        (CompareMeta(values=["gender"]), "`values`"),
     ],
 )
 def test_a_space_may_set_only_compared_and_orientation(setting, named):
@@ -655,6 +656,179 @@ def test_once_per_and_recurs_together_are_refused():
         PanglossMetaError,
         match=r"^Birth: CompareMeta\(once_per='person', recurs=True\) says both that there is one for each "
         r"'person' and that it happens again and again: say one$",
+    ):
+        initialise()
+
+
+# ---------------------------------------------------------------------------
+# Values compared
+# ---------------------------------------------------------------------------
+
+
+@no_type_check
+def test_values_are_plain_fields_of_the_class_and_none_by_default():
+    import enum
+    from typing import Literal
+
+    Person, _ = people()
+
+    class Gender(enum.Enum):
+        FEMALE = "female"
+        MALE = "male"
+
+    class Gendering(Document):
+        gendered: Person
+        gender: Gender | None = None
+        _compare_meta = CompareMeta(identifying=["gendered"], once_per="gendered", values=["gender"])  # fmt: skip
+
+    class Transfer(Document):
+        given_by: Person
+        item: str
+        quantity: int | None = None
+        paid: bool = False
+        kind: Literal["gift", "sale"] = "gift"
+        weight: float | None = None
+        _compare_meta = CompareMeta(identifying=["given_by"], values=["item", "quantity", "paid", "kind", "weight"])  # fmt: skip
+
+    class Birth(Document):
+        person: Person
+        note: str = ""
+        _compare_meta = CompareMeta(identifying=["person"])
+
+    initialise()
+    assert compare_meta(Gendering).values == ["gender"]
+    assert list(compare_meta(Transfer).values) == ["item", "quantity", "paid", "kind", "weight"]  # fmt: skip
+    assert compare_meta(Birth).values == ()
+
+
+@no_type_check
+def test_a_subclass_has_its_parent_s_values_and_its_own_setting_replaces_them():
+    Person, _ = people()
+
+    class Gendering(Document):
+        gendered: Person
+        gender: str | None = None
+        _compare_meta = CompareMeta(identifying=["gendered"], values=["gender"])
+
+    class SelfGendering(Gendering):
+        pass
+
+    class Ascribed(Gendering):
+        by_whom: str = ""
+        _compare_meta = CompareMeta(identifying=["gendered"], values=["by_whom"])
+
+    initialise()
+    assert compare_meta(SelfGendering).values == ["gender"]
+    assert compare_meta(Ascribed).values == ["by_whom"]
+
+
+@no_type_check
+def test_values_given_as_a_string_is_refused():
+    Person, _ = people()
+
+    class Gendering(Document):
+        gendered: Person
+        gender: str
+        _compare_meta = CompareMeta(identifying=["gendered"], values="gender")
+
+    with pytest.raises(
+        PanglossMetaError,
+        match=r"^Gendering: CompareMeta\(values=\.\.\.\) is a list of the names of fields \(\['gender'\]\), not 'gender'$",  # fmt: skip
+    ):
+        initialise()
+
+
+@no_type_check
+def test_a_value_the_class_has_not_is_refused_with_the_nearest_name():
+    Person, _ = people()
+
+    class Gendering(Document):
+        gendered: Person
+        gender: str
+        _compare_meta = CompareMeta(identifying=["gendered"], values=["gendre"])
+
+    with pytest.raises(
+        PanglossMetaError,
+        match=r"^Gendering: CompareMeta\(values=\.\.\.\) names 'gendre', which is not a field of Gendering\. "
+        r"Did you mean 'gender'\?$",
+    ):
+        initialise()
+
+
+@no_type_check
+def test_a_value_a_subclass_has_not_is_refused_by_the_class_that_says_it():
+    Person, _ = people()
+
+    class Event(Document):
+        by: Person
+        _compare_meta = CompareMeta(identifying=["by"], values=["fee"])
+
+    class Paid(Event):
+        fee: int
+
+    class Unpaid(Event):
+        pass
+
+    with pytest.raises(
+        PanglossMetaError,
+        match=r"^Event: CompareMeta\(values=\.\.\.\) names 'fee', which is not a field of Event\.",
+    ):
+        initialise()
+
+
+@no_type_check
+@pytest.mark.parametrize(
+    "annotation, what",
+    [
+        (
+            "relation",
+            r"a relation \(a relation to an entity that says which event it is goes in `identifying`\)",
+        ),  # fmt: skip
+        ("list", r"a list"),
+        ("typed_dict", r"a map \(a TypedDict\), not a single value"),
+        (
+            "day",
+            r"a date or time \(comparison compares the dates of pangloss_dates, `Date`, by their bounds\)",
+        ),  # fmt: skip
+        ("date", r"a date, which comparison compares already"),
+    ],
+)
+def test_a_value_that_is_no_single_plain_value_is_refused(annotation, what):
+    import datetime
+    import importlib
+    from typing import TypedDict
+
+    import pangloss_dates.models
+
+    importlib.reload(pangloss_dates.models)
+    Date = pangloss_dates.models.Date
+    Person, Place = people()
+
+    class Measure(TypedDict):
+        amount: int
+        unit: str
+
+    annotations = {
+        "relation": Place,
+        "list": list[str],
+        "typed_dict": Measure,
+        "day": datetime.date,
+        "date": Date,
+    }
+    Going = type(
+        "Going",
+        (Document,),
+        {
+            "__module__": __name__,
+            "__annotations__": {"goer": Person, "it": annotations[annotation]},
+            "_compare_meta": CompareMeta(identifying=["goer"], values=["it"]),
+        },
+    )
+    assert Going
+    with pytest.raises(
+        PanglossMetaError,
+        match=rf"^Going: CompareMeta\(values=\.\.\.\) names 'it', which in Going is {what}\. A value compared is a "
+        r"single plain value: an enum, a choice \(`Literal\[\.\.\.\]`\), a text, a number or a bool$",
     ):
         initialise()
 

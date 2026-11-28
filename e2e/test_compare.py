@@ -222,6 +222,29 @@ def test_a_statement_s_page_says_how_the_others_stand_to_it(page: Page, accounts
     expect(group.get_by_test_id("compare-merge")).to_have_count(0)
 
 
+def test_two_tellings_that_give_different_rites_disagree_on_the_rite(page: Page, types: Stack):
+    """A plain value the class compares (`CompareMeta(values=["rite"])`): two chronicles baptise Clara, one solemnly
+    and one privately, and the section says they disagree on the rite"""
+    api = types.admin()
+    clara = made(api, "Person", "Clara Moens", has_role=[])
+    annals, letters = (made(api, "Chronicle", name) for name in ("The annals of Ghent", "The letters of Joos"))
+
+    def account(label: str, source: str, rite: str) -> str:
+        said = {**baptism(f"Clara is baptised, {rite}", clara), "rite": rite}
+        return told(api, made(api, "Account", label, source=ref("Chronicle", source), told=[said]))[0]["id"]
+
+    solemn, private = account("The annals, of Clara", annals, "solemn"), account("Joos's letter, of Clara", letters, "private")  # fmt: skip
+
+    page.goto(f"/Baptism/{solemn}")
+    hydrated(page)
+    rows = rows_of(compared_section(page).get_by_test_id("compare-by-rule"))
+    expect(rows).to_have_count(1)
+    row = rows.first
+    expect(row).to_have_attribute("data-other", private)
+    expect(row.get_by_test_id("compare-relation")).to_have_text("Disagrees")
+    expect(row.get_by_test_id("compare-fields")).to_have_text("on Rite")
+
+
 def test_someone_logged_in_is_offered_to_merge_two_near_entities(logged_in: Page, accounts):
     page = logged_in
     until_near(accounts.api, "Baptism", accounts.baptism)

@@ -354,7 +354,9 @@ def as_fitted(model: Model) -> dict[str, float]:
 
 def signature(rules: Mapping[str, maths.Rules]) -> str:
     """What makes fits comparable, as JSON text: the features of both models, the hand-set weights a fit corrects
-    (`maths.WEIGHTS`, `maths.ANSWER_WEIGHTS`), and each compared class's rules"""
+    (`maths.WEIGHTS`, `maths.ANSWER_WEIGHTS`), and each compared class's rules. A class's `values` count where it
+    names some (they are among the other fields an example's features count, and what a detail missed is): one that
+    names none has the signature it had before the option was made"""
     return json.dumps(
         {
             "features": {
@@ -368,6 +370,7 @@ def signature(rules: Mapping[str, maths.Rules]) -> str:
                     "identifying": list(of.identifying),
                     "once_per": of.once_per,
                     "recurs": of.recurs,
+                    **({"values": list(of.values)} if of.values else {}),
                 }
                 for name, of in rules.items()
             },

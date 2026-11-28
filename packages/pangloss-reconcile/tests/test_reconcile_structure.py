@@ -13,6 +13,7 @@ def test_the_migrations_make_every_index_and_constraint_of_the_structure_and_not
         "0001_initial",
         "0002_models",
         "0003_suggested",
+        "0004_by_label",
     ]
     changes = [change for m in migrations for change in m.changes]
     made = [change.index for change in changes if isinstance(change, c.AddIndex)]

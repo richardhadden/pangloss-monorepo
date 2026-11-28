@@ -52,7 +52,7 @@ def database(db_driver, clear_database):
 @pytest_asyncio.fixture(loop_scope="session", autouse=True)
 async def structure(database):
     """The package's migrations applied, as `pangloss migrate` would"""
-    for name in ["0001_initial", "0002_models", "0003_suggested"]:
+    for name in ["0001_initial", "0002_models", "0003_suggested", "0004_by_label"]:
         migration = load("pangloss_reconcile", name)
         await apply_changes(
             backend.current().database(), EMPTY_SNAPSHOT, list(migration.changes)

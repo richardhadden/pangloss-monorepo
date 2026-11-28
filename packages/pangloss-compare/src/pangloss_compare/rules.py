@@ -8,7 +8,10 @@ def rules() -> dict[str, maths.Rules]:
     """The rules of every compared class (`meta.compared_classes`), by name: what `maths.verdict` is given"""
     return {
         name: maths.Rules(
-            tuple(dict.fromkeys(meta.identifying)), meta.once_per, meta.recurs
+            tuple(dict.fromkeys(meta.identifying)),
+            meta.once_per,
+            meta.recurs,
+            tuple(dict.fromkeys(meta.values)),
         )
         for name, meta in compared_classes().items()
     }

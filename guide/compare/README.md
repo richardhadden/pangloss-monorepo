@@ -64,6 +64,7 @@ class Payment(Statement):
 | `identifying` | `()` | a class of documents | The fields whose entities say which event a statement tells of. With none, the class is not compared. Each must reach an entity, directly, in a list, or through a wrapper (`InRole[Person]`) |
 | `once_per` | `None` | a class of documents | One of `identifying`: there is one event of the class for each entity in it. Two births of one person are one birth, told twice |
 | `recurs` | `False` | a class of documents | The same entities do this again and again (rent paid each year): dates apart are two events. Not with `once_per` |
+| `values` | `()` | a class of documents | The plain fields (an enum, a choice, a text, a number, a bool) whose value is part of what a statement says: two tellings of one event that give different values disagree on that field. None by default |
 | `compared` | `True` | either | `False` on a class leaves it out (and its subclasses, unless they say otherwise); on a semantic space, the statements inside it |
 | `orientation` | `"after"` | a semantic space | Whether what answers a prescription of the space comes after it (an order) or before it (a confirmation of what was done) |
 
@@ -81,6 +82,21 @@ class Confirmed[T](Prescribed[T]):
     _compare_meta = CompareMeta(orientation="before")  # it is answered by what came before it
 ```
 
+**Plain values are compared only when named.** By default two statements are compared by their entities and dates
+alone: a text or a note differs between any two reports and says nothing of whether they agree. Name the fields whose
+value is part of what is said:
+
+```python
+class Gendering(Statement):
+    gendered: Person
+    gender: Gender                      # an enum
+    _compare_meta = CompareMeta(identifying=["gendered"], once_per="gendered", values=["gender"])
+```
+
+Two sources that give one person two genders now *disagree*, on the gender (without `values` they agreed: one
+gendering per person, nothing else to differ). One that gives no value is silent on it. Of an order and what was done,
+a value is a detail like a date: an order to give three horses and a gift of two is "carried out otherwise".
+
 A subclass has its parent's setting unless it sets its own, which replaces it whole; a trait's counts for the
 documents that have it. A field that a subclass narrows counts as the field it narrows. Whether a statement is
 denied, ordered or likely is not said here: it comes from its spaces. Who gave an order and to whom comes from
@@ -90,7 +106,8 @@ claim a statement is from the head's `Ground(by=...)`.
 
 `initialise()` refuses, by the class's name, the setting on an entity or a reified relation, `identifying` or
 `once_per` or `recurs` on a space, an `orientation` other than `"after"` on a document, a name that is no field of the class (with the nearest name), a
-field that reaches no entity, `once_per` not among `identifying`, and `once_per` with `recurs=True`.
+field that reaches no entity, `once_per` not among `identifying`, `once_per` with `recurs=True`, `values` on a space,
+and a name in `values` that is a relation, a date, a list or a map.
 
 **Which statements are paired.** A statement is compared with the statements of the same class, or of one above or
 below it, that name one of the same entities in the same identifying field; and a prescribed one also with those that

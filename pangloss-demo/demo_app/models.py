@@ -358,8 +358,11 @@ class Transfer(Statement):
         )
     ]
     # (compared: by the giver and the receiver; given again and again. What answers an order of a transfer is
-    # matched on these too: who was ordered to give, to whom, and when)
-    _compare_meta = CompareMeta(identifying=["given_by", "given_to"], recurs=True)
+    # matched on these too: who was ordered to give, to whom, and when. What was given, and how much, is part of what
+    # is said: a gift of 12 horses where 20 were ordered is carried out otherwise)
+    _compare_meta = CompareMeta(
+        identifying=["given_by", "given_to"], recurs=True, values=["item", "quantity"]
+    )
 
     item: str
     quantity: Decimal
@@ -446,8 +449,10 @@ class Gendering(Statement):
 
     # "Robert Bruce: male"
     _meta = Document.Meta(label_template="{gendered}: {gender}")
-    # (compared: one for each person, so two of the same person are one, whatever else they say)
-    _compare_meta = CompareMeta(identifying=["gendered"], once_per="gendered")
+    # (compared: one for each person, so two of the same person are one, and disagree where they give two genders)
+    _compare_meta = CompareMeta(
+        identifying=["gendered"], once_per="gendered", values=["gender"]
+    )
 
     text: Annotated[str, MinLen(5)] | None = None
     date: Date | None = None

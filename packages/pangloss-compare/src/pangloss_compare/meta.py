@@ -8,7 +8,8 @@
     class Transfer(Statement):
         given_by: Agent
         given_to: Agent
-        _compare_meta = CompareMeta(identifying=["given_by", "given_to"], recurs=True)
+        quantity: int | None = None
+        _compare_meta = CompareMeta(identifying=["given_by", "given_to"], recurs=True, values=["quantity"])
 
     class Ordered[T](SemanticSpace[T]):
         _meta = SemanticSpace.Meta(logical=Modal("necessity", "command"), fit="prescribes")
@@ -26,6 +27,11 @@ documents that have it). With none anywhere, a class is not compared.
 - `once_per`: one of `identifying`; there is one event of the class for each entity in that field (a birth for a
   person).
 - `recurs`: the same entities do this again and again (dues paid each year). Not with `once_per`.
+- `values`: the names of the class's plain fields (an enum, a choice, a text, a number, a bool) whose value is part
+  of what a statement says (`gender` of a gendering, `quantity` of a gift). Two statements of one event that give
+  different values disagree on that field; one that gives none is silent on it. None by default: a field a class does
+  not name is not compared (a text or a label differs between any two reports). Not an identifying field, never: a
+  value says nothing of which event a statement tells of, only what it says of it.
 - `compared`: `False` leaves the class out. On a semantic space, the statements inside it are left out of comparison;
   on a document class, that class, and its subclasses unless they set their own.
 - `orientation`: only on a semantic space: whether what answers a prescription of the space comes `"after"` it was
@@ -35,9 +41,10 @@ Negation and strength are not here: they are the core's (`SemanticSpaceMeta`: `l
 
 Refused at `initialise()`, each a `PanglossMetaError` by the name of the class that says it: the slot on anything but
 a class of documents, a trait documents have, or a semantic space; on a space anything but `compared` and
-`orientation`; on a document `orientation`; `identifying` that is not a list of names; a name that is not a field of
-a class that has the setting, or a field that reaches no entity; `once_per` not one of `identifying`; `once_per` with
-`recurs=True`.
+`orientation`; on a document `orientation`; `identifying` or `values` that is not a list of names; a name that is not a
+field of a class that has the setting, or (of `identifying`) a field that reaches no entity; a name of `values` that
+is a relation, a date (of `pangloss_dates`, compared already, or a plain date or time), an embedded object, a list, a
+map (`TypedDict`) or an annotated value; `once_per` not one of `identifying`; `once_per` with `recurs=True`.
 """
 
 import dataclasses
@@ -54,7 +61,7 @@ SLOT = "_compare_meta"
 ORIENTATIONS = ("after", "before")
 
 # (the fields of the setting that a semantic space may not set: what a statement inside it is, not the space's)
-OF_STATEMENTS = ("identifying", "once_per", "recurs")
+OF_STATEMENTS = ("identifying", "once_per", "recurs", "values")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -74,6 +81,10 @@ class CompareMeta:
     orientation: Literal["after", "before"] = "after"
     """Only on a semantic space: whether what answers a prescription of the space comes after it was prescribed (an
     order) or before"""
+
+    values: Sequence[str] = ()
+    """The class's plain fields (an enum, a choice, a text, a number, a bool) whose value is part of what a statement
+    says: two of one event that give different values disagree on it. None by default"""
 
 
 register_meta_slot(SLOT, CompareMeta)
@@ -303,6 +314,16 @@ def _check_declared(name: str, model: Any, meta: CompareMeta) -> None:
             f"{name}: CompareMeta(identifying=...) is a list of the names of fields, and {list(meta.identifying)!r} "
             "has something else in it"
         )
+    if isinstance(meta.values, str) or not isinstance(meta.values, Sequence):
+        raise PanglossMetaError(
+            f"{name}: CompareMeta(values=...) is a list of the names of fields ([{meta.values!r}]), not "
+            f"{meta.values!r}"
+        )
+    if not all(isinstance(field, str) for field in meta.values):
+        raise PanglossMetaError(
+            f"{name}: CompareMeta(values=...) is a list of the names of fields, and {list(meta.values)!r} has "
+            "something else in it"
+        )
     if meta.orientation not in ORIENTATIONS:
         raise PanglossMetaError(
             f"{name}: CompareMeta(orientation={meta.orientation!r}) is 'after' or 'before'"
@@ -371,6 +392,62 @@ def _check_fields(name: str, model: type, meta: CompareMeta) -> None:
             )
 
 
+def _not_a_value(definition: Any) -> str | None:
+    """Why a field cannot be one of `values` (what it is), or None: a single plain value that is not a date or time"""
+    from pangloss_models import literals
+    from pangloss_models.field_definitions import (
+        AnnotatedValueFieldDefinition,
+        EmbeddedFieldDefinition,
+        ListFieldDefinition,
+        LiteralFieldDefinition,
+        RelationFieldDefinition,
+    )
+
+    if isinstance(definition, RelationFieldDefinition):
+        return "a relation (a relation to an entity that says which event it is goes in `identifying`)"
+    if isinstance(definition, EmbeddedFieldDefinition):
+        date = ModelRegistry._model_dict.get("Date")
+        annotated = definition.annotated_type
+        if (
+            isinstance(date, type)
+            and isinstance(annotated, type)
+            and issubclass(annotated, date)
+        ):
+            return "a date, which comparison compares already"
+        return "an embedded object"
+    if isinstance(definition, ListFieldDefinition):
+        return "a list"
+    if isinstance(definition, AnnotatedValueFieldDefinition):
+        return "an annotated value (a map)"
+    if not isinstance(definition, LiteralFieldDefinition):
+        return "not a plain value"
+    annotated = literals.without_none(definition.annotated_type)
+    if not literals.is_scalar_literal(annotated):
+        return "a map (a TypedDict), not a single value"
+    if literals.search_kind_of(annotated) == "temporal":
+        return "a date or time (comparison compares the dates of pangloss_dates, `Date`, by their bounds)"
+    return None
+
+
+def _check_values(name: str, model: type, meta: CompareMeta) -> None:
+    """That each of `values` is a plain field of the class"""
+    said = declarer(model)
+    fields = _fields_of(model)
+    plain = [field for field, d in fields.items() if _not_a_value(d) is None]
+    for field in dict.fromkeys(meta.values):
+        definition = fields.get(field)
+        if definition is None:
+            raise PanglossMetaError(
+                f"{said}: CompareMeta(values=...) names {field!r}, which is not a field of {name}."
+                f"{did_you_mean(field, plain or list(fields))}"
+            )
+        if (what := _not_a_value(definition)) is not None:
+            raise PanglossMetaError(
+                f"{said}: CompareMeta(values=...) names {field!r}, which in {name} is {what}. A value compared is a "
+                "single plain value: an enum, a choice (`Literal[...]`), a text, a number or a bool"
+            )
+
+
 def check_meta() -> None:
     """(`ModelRegistry.after_finalise`, when the fields of every class are known) refuse what a `CompareMeta` cannot
     mean, by the name of the class that says it"""
@@ -403,6 +480,7 @@ def check_meta() -> None:
             continue
         if compare_meta(model) is not None:
             _check_fields(name, model, meta)
+            _check_values(name, model, meta)
 
 
 def install() -> None:

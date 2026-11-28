@@ -17,6 +17,9 @@ For each id that is a document of a compared class (a head, or nested in one), i
   confirmed (`hooks.unconfirmed_classes()`, the rule of `pangloss_reconcile.reasons.unconfirmed`), no deleted
   entity; an entity merged into another counts as the one kept (`merged_into` followed to the end:
   `pangloss_cypher.validate_write.survivors_of`);
+- the plain values the class names (`CompareMeta(values=...)`), each in `fields` under its own name as one made-up
+  member (`maths.value_member`, `"=male"`; none where the value is none), read with the node: an enum as its stored
+  value;
 - `dates`: each field of the class that holds a date of `pangloss_dates` itself, as the date's widest stored bounds
   (`maths.Span`); a date only unknown, or with a bound not stored, gives none;
 - `signature`: the walk over its stored path (`pangloss_models.spaces.signature`, with the models' grounds; a head by
@@ -98,6 +101,8 @@ class Shape:
     """Of each relation field that reaches an entity (the type of its edge): the name it counts as"""
     dates: tuple[str, ...]
     """The fields that hold a date itself"""
+    values: tuple[str, ...] = ()
+    """The plain fields whose values are compared (`CompareMeta.values`)"""
 
 
 def _model(name: str) -> type | None:
@@ -177,12 +182,18 @@ class Known:
                 if classes and classes[0] != name:
                     classes = ()
                 top = _model(classes[-1]) if classes else model
+                setting = meta.compare_meta(model) if classes else None
                 self._shapes[name] = Shape(
                     classes,
                     _entity_fields(model, top or model),
                     _date_fields(model),
+                    tuple(dict.fromkeys(setting.values)) if setting else (),
                 )
         return self._shapes[name]
+
+    def values(self) -> list[str]:
+        """The names of the plain fields any compared class compares (what the read of the nodes asks for)"""
+        return sorted({field for m in self.compared.values() for field in m.values})
 
     def compared_path(self, path: Sequence[Mapping[str, Any]]) -> bool:
         """Whether no space of the path leaves what is inside it out (`CompareMeta(compared=False)`)"""
@@ -233,8 +244,9 @@ def unconfirmed(node: str, names: Sequence[str], dialect: Any) -> str:
 
 
 def nodes_query(fragments: Any, dialect: Any) -> str:
-    """The documents of the ids `$ids` the reader may see: id, class, head, stored path, and each date it holds itself
-    (`[field, earliest, latest, precision]`)"""
+    """The documents of the ids `$ids` the reader may see: id, class, head, stored path, each date it holds itself
+    (`[field, earliest, latest, precision]`), and the value of each property of `$values` (`[name, value]`: the plain
+    fields compared, `Known.values`)"""
     head = fragments.head_of("n", "n_head")
     return f"""
         UNWIND $ids AS nid
@@ -246,7 +258,8 @@ def nodes_query(fragments: Any, dialect: Any) -> str:
         RETURN n.id AS id, n.type AS type, n.head_node_id AS head,
             {dialect.meta_property("n", "path")} AS path,
             [(n)-[e]->(d:{DATE}) WHERE NOT coalesce(e.reverse, false) |
-                [type(e), d.earliest_fuzzy, d.latest_fuzzy, d.precision]] AS dates
+                [type(e), d.earliest_fuzzy, d.latest_fuzzy, d.precision]] AS dates,
+            [k IN $values | [k, n[k]]] AS values
     """
 
 
@@ -328,6 +341,7 @@ class _Node:
     head: str | None
     path: list[Any]
     dates: dict[str, maths.Span]
+    values: dict[str, Any] = dataclasses.field(default_factory=dict)
 
 
 def _span(earliest: Any, latest: Any, precision: Any) -> maths.Span | None:
@@ -337,12 +351,18 @@ def _span(earliest: Any, latest: Any, precision: Any) -> maths.Span | None:
 
 
 async def _nodes(
-    tx: Any, ids: Iterable[str], query: str, see_unpublished: bool
+    tx: Any,
+    ids: Iterable[str],
+    query: str,
+    see_unpublished: bool,
+    values: Sequence[str] = (),
 ) -> dict[str, _Node]:
     ids = sorted(set(ids))
     if not ids:
         return {}
-    result = await tx.run(query, ids=ids, see_unpublished=see_unpublished)
+    result = await tx.run(
+        query, ids=ids, see_unpublished=see_unpublished, values=list(values)
+    )
     found: dict[str, _Node] = {}
     async for r in result:
         dates: dict[str, maths.Span] = {}
@@ -355,6 +375,7 @@ async def _nodes(
             None if r["head"] is None else str(r["head"]),
             stored_path(r["path"]),
             dates,
+            {str(k): v for k, v in r["values"] if v is not None},
         )
     return found
 
@@ -420,7 +441,9 @@ async def read(
     if not known.compared:
         return {}
     node_query = nodes_query(fragments, dialect)
-    nodes = await _nodes(tx, (str(id) for id in ids), node_query, see_unpublished)
+    nodes = await _nodes(
+        tx, (str(id) for id in ids), node_query, see_unpublished, known.values()
+    )
 
     statements: dict[str, tuple[_Node, Shape, Any]] = {}
     for node in nodes.values():
@@ -476,6 +499,9 @@ async def read(
         for edge, name in shape.fields.items():
             if mine.get(edge):
                 fields.setdefault(name, set()).update(mine[edge])
+        for field in shape.values:
+            if field in node.values:
+                fields[field] = {maths.value_member(node.values[field])}
         source = None
         named: set[str] = set()
         if signature.grounded_by is not None:

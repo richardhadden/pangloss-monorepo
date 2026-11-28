@@ -292,6 +292,14 @@ def test_the_signature_changes_with_the_features_the_hand_set_weights_and_the_ru
     assert learning.signature(RULES) != today
 
 
+def test_the_signature_changes_with_the_values_a_class_compares_and_not_without_any():
+    """(a value compared is among the other fields an example's features count: `CompareMeta(values=...)`)"""
+    today = learning.signature(RULES)
+    assert learning.signature({**RULES, "Birth": maths.Rules(("person",), once_per="person", values=())}) == today  # fmt: skip
+    valued = {**RULES, "Birth": maths.Rules(("person",), once_per="person", values=("sex",))}  # fmt: skip
+    assert learning.signature(valued) != today
+
+
 # ---------------------------------------------------------------------------
 # The planted world
 # ---------------------------------------------------------------------------

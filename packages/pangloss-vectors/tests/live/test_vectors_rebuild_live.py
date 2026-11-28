@@ -408,6 +408,47 @@ async def test_a_profile_is_not_recombined_alone_from_a_part_that_is_itself_due(
     }
 
 
+@no_type_check
+async def test_a_rebuild_of_one_part_whose_profile_weighs_a_part_that_is_due_is_skipped_and_says_which_first(
+    db_driver, class_part, parts_of_the_test, settings_changed
+):
+    """(found measuring step 9: the models had gained two classes since the class part's vectors were made, and the
+    graph part rebuilt alone raised `VectorLengthError` combining the profile from class vectors of the old
+    dimension. The part is not rebuilt either: it could not be switched to without the profile, `store.switch`)"""
+    m = declare_events()
+    await saved_events(m, **EVENTS)
+    parts_of_the_test(SizedPart("a"))
+    settings_changed("VECTORS_PROFILES", {"default": {"class": 1, "a": 1}})
+    first = await rebuild()
+    dimension = PART.dimension()
+    before = {p.part: p.generation for p in first.parts}
+    profile_before = first.profiles[0].generation
+
+    declare_events(more_events=("Wedding", "Funeral"))
+    assert PART.dimension() == dimension + 2
+    done = await rebuild("a")
+
+    assert done.parts == [] and done.profiles == []
+    assert done.skipped == {
+        "part a": "the profile default weighs it, but the class part that profile weighs has to be rebuilt first "
+        "(pangloss vectors rebuild --part class)",
+        "profile default": "it weighs the a part, which was to be rebuilt, but the class part it weighs has to be "
+        "rebuilt first (pangloss vectors rebuild --part class)",
+    }
+    found = await store.states()
+    assert {name: s.generation for name, s in found.parts.items()} == before
+    assert found.profiles["default"].generation == profile_before
+    assert generations(db_driver, "PGProfileVector") == [profile_before]
+    assert (await status()).profile("default").rebuild_due
+
+    # (the part that was due rebuilt first: the profile is combined with it, from both, and nothing is due)
+    after = await rebuild("class")
+    assert [p.profile for p in after.profiles] == ["default"] and after.skipped == {}
+    assert not (await status()).rebuild_due
+    again = await rebuild("a")
+    assert [p.part for p in again.parts] == ["a"] and again.skipped == {}
+
+
 # ---------------------------------------------------------------------------
 # The counts
 # ---------------------------------------------------------------------------

@@ -289,7 +289,8 @@ async def _rebuild_parts(
 ) -> None:
     """A new generation of each of these parts, written one after another, with what each keeps (`Part.kept`); then
     each profile that weighs any of them combined once, from all their new generations (and the generation in use of
-    a part it weighs that is not among them); then one switch to all of them; then the older generations dropped"""
+    a part it weighs that is not among them: `rebuild` has left out a part one of whose profiles weighs a part that
+    is due, `_held_back`); then one switch to all of them; then the older generations dropped"""
     first = await store.next_generation()
     # (numbers given out here, as `next_generation` cannot: a part that wrote nothing, and kept nothing, leaves no
     # trace of its number)
@@ -374,6 +375,67 @@ async def _rebuild_parts(
         combined_now.add(made_profile.profile)
 
 
+def _behind(
+    weights: dict[str, float],
+    found: store.States,
+    sees: str,
+    rebuilt_now: Iterable[str] = (),
+) -> list[str]:
+    """The parts a profile weighs (but those `rebuilt_now`) that are due for a rebuild themselves (`part_reasons`):
+    combined from their vectors in use, the profile would be of what they made before (perhaps of another
+    dimension, which `store.combine` refuses). A part never built, or one the backend cannot build, is not"""
+    leaving_out = set(rebuilt_now)
+    return [
+        p
+        for p in sorted(weights)
+        if p not in leaving_out
+        and p in found.parts
+        and unavailable(part(p)) is None
+        and part_reasons(part(p), found.parts[p], sees)
+    ]
+
+
+def _first(why: str, behind: list[str], weighs: str = "it weighs") -> str:
+    """Why a profile (or a part it weighs) was skipped: the part the profile weighs that has to be rebuilt first"""
+    return (
+        f"{why}, but the {', '.join(behind)} part {weighs} has to be rebuilt first "
+        f"(pangloss vectors rebuild --part {behind[0]})"
+    )
+
+
+def _held_back(
+    available: list[Part], found: store.States, sees: str, done: Rebuilt
+) -> list[Part]:
+    """Of the parts to be rebuilt, those that can be: not one that a profile weighs which also weighs a part that is
+    due for a rebuild and not among them (`_behind`). Such a profile cannot be combined (from that part's vectors in
+    use, perhaps of another dimension, `store.combine` refuses), and a part cannot be switched to without every
+    profile that weighs it (`store.switch`): the part and the profile are skipped, and said (found measuring step 9:
+    a part rebuilt alone raised `VectorLengthError` where the class part was due)"""
+    kept = list(available)
+    while True:
+        names = [p.name for p in kept]
+        held = {}
+        for made in kept:
+            for profile_name in store.profiles_weighing(made.name):
+                behind = _behind(
+                    profiles()[profile_name], found, sees, rebuilt_now=names
+                )
+                if behind:
+                    held.setdefault(made.name, (profile_name, behind))
+        if not held:
+            return kept
+        for name, (profile_name, behind) in held.items():
+            weighed = [n for n in names if n in profiles()[profile_name]]
+            done.skipped[f"part {name}"] = _first(
+                f"the profile {profile_name} weighs it", behind, "that profile weighs"
+            )
+            done.skipped.setdefault(
+                f"profile {profile_name}",
+                _first(f"it weighs {_named(weighed)}, which was to be rebuilt", behind),
+            )
+        kept = [p for p in kept if p.name not in held]
+
+
 def _recombine_reason(
     name: str, weights: dict[str, float], state: store.ProfileState | None
 ) -> str | None:
@@ -414,8 +476,10 @@ async def rebuild(
     """Rebuild one part (`part_name`) or every registered part, in the order of their names: a new generation of the
     vectors of each, then each profile that weighs one of them combined once from all the new generations, then one
     switch to all of them, then the older generations dropped. Then each profile not combined so whose weights or
-    dimension are not those it was built with (or that was never built) is combined again from the parts in use,
-    unless one of its parts is due for a rebuild itself. A part whose `requires` the backend lacks is skipped and said.
+    dimension are not those it was built with (or that was never built) is combined again from the parts in use.
+    A profile one of whose other parts is due for a rebuild itself is combined in neither case: it is skipped, and
+    `skipped` says which part to rebuild first; a part it weighs is then not rebuilt either (it could not be switched
+    to without the profile), and is said too. A part whose `requires` the backend lacks is skipped and said.
     Raises `VectorsRebuildBusy` if another rebuild is running; waits for a batch the worker has in hand to be done"""
     started = time.monotonic()
     names = [part(part_name).name] if part_name is not None else list(parts())
@@ -433,31 +497,25 @@ async def rebuild(
                 done.skipped[f"part {name}"] = why_not
                 continue
             available.append(made)
+        found = await store.states()
+        sees = graph_sees()
+        available = _held_back(available, found, sees, done)
         steps = len(available) + 1
         if available:
             await _rebuild_parts(available, lease, done, combined_now, progress, steps)
         elif progress is not None:
             progress(steps, steps, "the profiles")
         found = await store.states()
-        sees = graph_sees()
         for name, weights in profiles().items():
-            if name in combined_now or not weights:
+            # (one skipped above, as a part it weighs is due, is said once)
+            if name in combined_now or f"profile {name}" in done.skipped or not weights:
                 continue
             why = _recombine_reason(name, weights, found.profiles.get(name))
             if why is None:
                 continue
-            behind = [
-                p
-                for p in sorted(weights)
-                if p in found.parts
-                and unavailable(part(p)) is None
-                and part_reasons(part(p), found.parts[p], sees)
-            ]
+            behind = _behind(weights, found, sees)
             if behind:
-                done.skipped[f"profile {name}"] = (
-                    f"{why}, but the {', '.join(behind)} part it weighs has to be rebuilt first "
-                    f"(pangloss vectors rebuild --part {behind[0]})"
-                )
+                done.skipped[f"profile {name}"] = _first(why, behind)
                 continue
             await _recombine(name, why, lease, done)
     done.seconds = round(time.monotonic() - started, 3)

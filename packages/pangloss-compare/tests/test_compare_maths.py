@@ -122,6 +122,37 @@ def test_dates_agree_where_they_overlap_and_disagree_beyond_both_uncertainties()
     assert relation(gathering(), gathering(when=None)) == "agree"
 
 
+def test_a_value_compared_is_a_field_of_one_made_up_member_disagreed_on_where_two_differ():
+    """Two sources give Irene a gender, one female and one male: once per person, so one event, and a disagreement
+    on the gender (`CompareMeta(values=["gender"])`; before, plain values were never compared and the two agreed)"""
+    rules = {"Gendering": Rules(("gendered",), once_per="gendered", values=("gender",))}
+    female, male = maths.value_member("female"), maths.value_member("male")
+    assert (female, male) == ("=female", "=male")
+    one = told("Gendering", source="a", gendered="irene", gender=female)
+    other = told("Gendering", source="b", gendered="irene", gender=male)
+    found = verdict(one, other, rules)
+    assert (found.relation, found.likelihood) == ("disagree", 1.0)
+    assert (found.fields, found.how) == (("gender",), {"gender": "different"})
+    # (the same value agrees; one that gives none is silent on it)
+    assert verdict(one, told("Gendering", gendered="irene", gender=female), rules).relation == "agree"  # fmt: skip
+    assert verdict(one, told("Gendering", gendered="irene"), rules).relation == "agree"
+    # (a value is never an entity a statement names)
+    assert maths.entities_in(one) == {"irene"}
+
+
+def test_a_value_compared_counts_among_the_other_fields_of_the_logistic():
+    a = gathering(occasion=maths.value_member("feast"))
+    same = maths.compare_fields(a, gathering(occasion=maths.value_member("feast")), RULES["Activity"])  # fmt: skip
+    assert same.others == {"occasion": "same"} and "occasion" not in same.identifying
+    other = gathering(occasion=maths.value_member("fast"))
+    assert maths.features(a, other, maths.compare_fields(a, other, RULES["Activity"]), RULES["Activity"])["other_different"] == 1  # fmt: skip
+    assert verdict(a, other, RULES).fields == ("occasion",)
+
+
+def test_values_of_other_kinds_are_members_as_json():
+    assert [maths.value_member(v) for v in (3, 2.5, True, None)] == ["=3", "=2.5", "=true", "=null"]  # fmt: skip
+
+
 def test_no_identifying_entity_in_common_is_two_events():
     other = told("Activity", when=day(1500, 5, 1), carried_out_by="x", participants=("y",))  # fmt: skip
     assert relation(gathering(), other) == "two"
@@ -254,6 +285,23 @@ def test_the_prescribed_details_are_targets():
     assert verdict(order, elsewhere, RULES).how == {"place": "different"}
     in_part = told("Going", when=TUESDAY, goer="john", to="shops", companions=("x",))
     assert verdict(order, in_part, RULES).how == {"companions": "in_part"}
+
+
+def test_a_value_prescribed_and_another_given_is_a_detail_missed():
+    """An order to give three horses, and a gift of two: carried out otherwise, the quantity missed; with no
+    quantity said of the gift, carried out"""
+    rules = {"Transfer": Rules(("given_by", "given_to"), recurs=True, values=("quantity",))}  # fmt: skip
+    by_pope = Prescribed(
+        by=frozenset({"pope"}), to=frozenset({"duke"}), at=day(1500, 5, 1)
+    )
+    order = told("Transfer", ORDERED, day(1500, 5, 20), prescribed=by_pope, given_by="duke", given_to="pope", quantity=maths.value_member(3))  # fmt: skip
+    two = told("Transfer", when=day(1500, 5, 20), given_by="duke", given_to="pope", quantity=maths.value_member(2))  # fmt: skip
+    found = verdict(order, two, rules)
+    assert (found.relation, found.how) == ("carried_out_otherwise", {"quantity": "different"})  # fmt: skip
+    three = told("Transfer", when=day(1500, 5, 20), given_by="duke", given_to="pope", quantity=maths.value_member(3))  # fmt: skip
+    assert verdict(order, three, rules).relation == "carried_out"
+    unsaid = told("Transfer", when=day(1500, 5, 20), given_by="duke", given_to="pope")
+    assert verdict(order, unsaid, rules).relation == "carried_out"
 
 
 def test_done_by_another_or_before_it_was_prescribed_is_done_but_not_carried_out():

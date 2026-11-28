@@ -664,6 +664,8 @@ async def add_comparisons() -> None:
     - orders and what came of them: carried out, carried out late, done by another than the one ordered, not carried
       out; two prohibitions, one breached, one complied with;
     - who made the mosaic of the Lateran (one making of one thing, two makers: disagree);
+    - Irene a woman by the Lorsch annals and an emperor, a man, by the Liber pontificalis (one person's gender, two
+      genders: disagree, on the gender);
     - a membership asserted and denied (a contradiction; the denial also gives a derived "said not to be a member of",
       `derived.py`).
 
@@ -979,6 +981,13 @@ async def add_comparisons() -> None:
 
     await write(made(pontificalis, "Life of Leo III, ch. 39", leo, "Leo has the triclinium mosaic made"))
     await write(made(lorsch, "s.a. 798", charlemagne, "Charlemagne has the triclinium mosaic made"))
+
+    # --- One person, two genders -------------------------------------------------------------------------------
+    def gendering(label: str, text: str, gender: str) -> dict:
+        return {"type": "Gendering", "label": label, "text": text, "gendered": irene, "gender": gender, "places": []}
+
+    await write(factoid("Irene, a woman", lorsch, "s.a. 801", [gendering("Irene: female", "The Greeks were ruled by a woman", "female")]))  # fmt: skip
+    await write(factoid("Irene, the emperor", pontificalis, "Life of Leo III, ch. 21", [gendering("Irene: male", "Irene, the emperor of the Greeks", "male")]))  # fmt: skip
 
     # --- A membership, said and denied ------------------------------------------------------------------------
     def member(label: str) -> dict:

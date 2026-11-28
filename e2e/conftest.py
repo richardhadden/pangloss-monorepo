@@ -507,11 +507,18 @@ MODELS = textwrap.dedent(
         when: Date | None = None
 
 
+    class Rite(Enum):
+        SOLEMN = "solemn"
+        PRIVATE = "private"
+
+
     class Baptism(Occurrence):
-        _compare_meta = CompareMeta(identifying=["baptised"], once_per="baptised")
+        # (the rite is part of what a telling says: two that give different rites disagree on it)
+        _compare_meta = CompareMeta(identifying=["baptised"], once_per="baptised", values=["rite"])
 
         baptised: Person
         town: Town | None = None
+        rite: Rite | None = None
 
 
     class Journey(Occurrence):
