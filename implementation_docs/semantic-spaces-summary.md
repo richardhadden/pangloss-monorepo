@@ -1,4 +1,6 @@
-# Semantic spaces formalised: a summary ⏳
+# Semantic spaces formalised: a summary
+
+**2026-11-28:** built, but the negatives that record a relation (phase 8 of [the build plan](spaces-and-comparison-plan.md)): the fields, the walk, the ground, the packages that read them, comparison ([compare.md](compare.md)) and its interface. For how to use it: [the guide to spaces](../guide/spaces/README.md) and [to comparison](../guide/compare/README.md). What follows is the account as written before the build.
 
 **2026-11-25:** the lists were replaced by `meta.path`, and the fault described below can no longer be written; what is recorded now is in [semantic spaces](semantic-spaces.md).
 

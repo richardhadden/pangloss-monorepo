@@ -327,11 +327,12 @@ always answering the commoner, or against a likelihood set by hand (`baseline=`)
 ranking and "none of these" models, steps 11.5 and 11.6) and `pangloss-compare` (step 6.6 of the spaces plan). See [Learning](learn.md) and [the build plan](similarity-build-plan.md),
 phase 11.
 
-## pangloss-compare 🚧
+## pangloss-compare ✅
 
-An app, being built (phase 6 of [the spaces plan](spaces-and-comparison-plan.md#phase-6-pangloss-compare)): the
+An app (phase 6 of [the spaces plan](spaces-and-comparison-plan.md#phase-6-pangloss-compare); not built: how
+expected a negative was, its phase 8 and step 6.7): the
 comparison of statements, which tell of one event and how they stand to each other. Built (step 6.1): `CompareMeta`
-(`_compare_meta`: `identifying`, `once_per`, `recurs`, `compared`, and on a semantic space `orientation`), inherited,
+(`_compare_meta`: `identifying`, `once_per`, `recurs`, `values`, `compared`, and on a semantic space `orientation`), inherited,
 checked at `initialise()`, and its readers (`pangloss_compare.meta`); the verdict on two statements as plain data
 (step 6.2, `maths.py`); stored statements read as that data and the pairs by rule (step 6.3, `reading.py`,
 `pairs.py`, the setting `COMPARE_MOST_PAIRS`, `requires = {"cypher"}`); a person's judgement of a pair and the route
@@ -343,7 +344,9 @@ is worked out); learning from the judgements (step 6.6, `learning.py`, `fits.py`
 `migrations/0002_models.py`; each model used by the route past `COMPARE_LEARN_FROM` (100) judgements when no worse
 than the hand-set score on judgements held out). Depends on `pangloss-core`, `pangloss-cypher`,
 `pangloss-models`, `pangloss-dates` and `pangloss-learn`; `pangloss-vectors` only as a dev dependency (pairs by vectors
-are optional). See [Comparison of statements](compare.md).
+are optional); pairs through near entities (6.4, `near.py`); and its interface module (7.4 to 7.6: the section
+"Compared", the page of two statements with judgements, the labels and filters of "Similar"). See
+[Comparison of statements](compare.md) and the guide, [Where sources agree and where they do not](../guide/compare/README.md).
 
 ## pangloss-testing
 

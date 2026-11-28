@@ -608,6 +608,13 @@ Checked at `initialise()` with the app installed (`settings.py`):
 | `COMPARE_NEAR_K` | 5 | How many near entities each identifying entity is given. A whole number of 1 or more |
 | `COMPARE_NEAR` | 0.6 | The least score (`Hit.score`) of a near entity. A number from 0 to 1. Only a floor: the score does not tell the right entity from a namesake ([measured](spaces-and-comparison-plan.md#64-the-entities-measured-2026-11-27-shown-to-the-user-before-building)); `COMPARE_NEAR_K` and the verdict decide |
 
+**What it costs** (measured 2026-11-28 at 38,564 people on Neo4j,
+[step 9.3](spaces-and-comparison-plan.md#93-as-measured-2026-11-28)): each search for the entities near one took 300
+to 330 ms where the entity's class was **no group of similarity**, since a search narrowed to classes that are no
+group reads every vector of them; so 350 ms for a statement of one identifying entity and 1.5 s for one of four.
+Give the classes it covers `VectorsMeta(searchable=True)`, which gives each its own index. Not measured with a
+group, nor on Memgraph.
+
 ### The route: `?near=true`
 
 `GET /api/compare/{type}/{ref}?near=true` gives the same shape as without it, but `pairs` holds **only** the pairs

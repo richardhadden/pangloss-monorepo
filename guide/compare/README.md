@@ -193,6 +193,10 @@ pair.
 | `COMPARE_NEAR_K` | `5` | How many near entities each entity is given |
 | `COMPARE_NEAR` | `0.6` | The least score of a near entity, from 0 to 1. Only a floor: the score does not tell the right person from a namesake |
 
+Make the entity classes it searches (the people, usually) a group of similarity, `VectorsMeta(searchable=True)`
+([similar items](../vectors/README.md)): without that each search reads every vector of the class, a third of a
+second at 38,000 people.
+
 ## 6. Judgements
 
 What a person says of a pair is a document of the project's own class below `EventJudgement`, which cites the two
