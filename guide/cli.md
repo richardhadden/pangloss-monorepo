@@ -14,7 +14,7 @@ How the command finds your project, and how an app adds commands of its own, is 
   [`pangloss-calendar`](#pangloss-calendar), [`pangloss-typology`](#pangloss-typology),
   [`pangloss-derived`](#pangloss-derived), [`pangloss-zotero`](#pangloss-zotero), [`pangloss-rdf`](#pangloss-rdf),
   [`pangloss-vectors`](#pangloss-vectors), [`pangloss-names`](#pangloss-names),
-  [`pangloss-reconcile`](#pangloss-reconcile), [`pangloss-admin`](#pangloss-admin)
+  [`pangloss-reconcile`](#pangloss-reconcile), [`pangloss-compare`](#pangloss-compare), [`pangloss-admin`](#pangloss-admin)
 - Commands of their own: [`pangloss-sdk`](#pangloss-sdk-the-client), [`pangloss-lsp`](#pangloss-lsp)
 - [Packages with no commands](#packages-with-no-commands)
 - [What to type when](#what-to-type-when)
@@ -300,11 +300,12 @@ group is `reconcile`.
 ## `pangloss-compare`
 
 `"pangloss_compare"` in `INSTALLED_APPS`: which statements tell of one event, and how they stand to each other. See
-[the comparison page](../implementation_docs/compare.md). The group is `compare`.
+[Where sources agree and where they do not](compare/README.md) and [the comparison page](../implementation_docs/compare.md).
+The group is `compare`.
 
 | Command | What it does |
 |---|---|
-| `pangloss compare learn [--dry-run] [--use ID]` | Learns from people's judgements of pairs: reads every judgement (the newest of each pair, of the statements as they are now), fits "one event or two" and "does this answer that", compares each with the hand-set score on judgements held out, and writes the fit, in use for each model that is of `COMPARE_LEARN_FROM` judgements or more (100) and no worse than the hand-set score. Prints what it did, line by line, with what was left out and why. `--dry-run`: all of it, writing nothing. `--use ID`: nothing fitted, an earlier fit put in use through the same check (refused, exit code 1, with why, also when the hand-set weights or the classes' rules have changed since); `--use none`: no fit in use. The same as the admin job "compare_learn" |
+| `pangloss compare learn [--dry-run] [--use ID]` | Learns from people's judgements of pairs: reads every judgement (the newest of each pair, of the statements as they are now), fits "one event or two" and "does this answer that", compares each with the hand-set score on judgements held out, and writes the fit, in use for each model that is of `COMPARE_LEARN_FROM` judgements or more (100) and not worse than the hand-set score by more than chance (`COMPARE_LEARN_MARGIN`, 1.0; 0 is "no worse"), unless it would lose a model the fit in use has (it is then written, not in use, with why). Prints what it did, line by line, with what was left out and why; with nothing new since the newest fit, fits and writes nothing. `--dry-run`: all of it, writing nothing. `--use ID`: nothing fitted, an earlier fit put in use through the same check (refused, exit code 1, with why, also when the hand-set weights or the classes' rules have changed since); `--use none`: no fit in use. The same as the admin job "compare_learn" |
 | `pangloss compare status` | The fit in use and which of its two models, whether it is still of today's weights and rules, how many judgements there are, and how many more `COMPARE_LEARN_FROM` asks for |
 
 ## `pangloss-admin`
@@ -333,7 +334,7 @@ it shows comes from `pangloss check --json`. See [the reference](../implementati
 ## Packages with no commands
 
 `pangloss-core`, `pangloss-models`, `pangloss-cypher`, `pangloss-users` (its commands are `pangloss users`, in
-`pangloss-cli`), `pangloss-api` (started by `pangloss run`), `pangloss-dates`, `pangloss-library`, `pangloss-fastrp` and `pangloss-dates-vectors` (their parts are
+`pangloss-cli`), `pangloss-api` (started by `pangloss run`), `pangloss-dates`, `pangloss-library`, `pangloss-learn`, `pangloss-fastrp` and `pangloss-dates-vectors` (their parts are
 rebuilt by `pangloss vectors rebuild`), `pangloss-testing`.
 
 ## What to type when
