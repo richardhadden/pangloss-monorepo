@@ -1,0 +1,5 @@
+# derived, memgraph (bolt://localhost:7716): rules same_group, siblings
+  before: {'PGDerived': 0, 'PGJustification': 0, 'DerivedFactoid': 0}
+memgraph | derived, one head with a MemberOf | n 20 | find ms median 11.2 90% 38.4 worst 209.1 | write and sum up ms median 6.4 90% 11.6 worst 58.1 | derived documents' records ms median 0.9 90% 1.5 worst 2.0 | rows found median 13 most 25; justifications new median 13 most 25
+memgraph | derived, one head with a ChildOf | n 20 | find ms median 5.1 90% 6.7 worst 229.0 | write and sum up ms median 1.2 90% 1.3 worst 1.7 | derived documents' records ms median 7.2 90% 7.8 worst 9.1 | rows found median 6 most 8; justifications new median 0 most 0
+  after: {'PGDerived': 304, 'PGJustification': 404, 'DerivedFactoid': 0}

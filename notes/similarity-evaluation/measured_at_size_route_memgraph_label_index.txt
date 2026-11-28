@@ -1,0 +1,18 @@
+# AGAIN WITH A LABEL INDEX ON :PGCompareModel MADE BY HAND ON THE SCRATCH WORLD (not what the package ships)
+# route, memgraph (bolt://localhost:7716): compare.compare(id, True), then compare_pairs with 50 others of the class
+memgraph | compare | Activity | n 60 | wall ms median 8.4 90% 27.8 worst 166.2 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 12 most 26; none (404) 0
+memgraph | compare | Transfer | n 60 | wall ms median 11.5 90% 14.2 worst 41.0 | server ms median 0.0 90% 0.0 worst 0.0 | statements 10 | pairs median 3 most 24; none (404) 0
+memgraph | compare | Attendance | n 60 | wall ms median 9.1 90% 9.7 worst 11.0 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 5 most 7; none (404) 0
+memgraph | compare | Birth | n 60 | wall ms median 7.9 90% 9.0 worst 10.4 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 1 most 3; none (404) 0
+memgraph | compare | Making | n 60 | wall ms median 8.9 90% 9.6 worst 10.4 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 1 most 3; none (404) 0
+memgraph | compare | MakingOfPicture | n 60 | wall ms median 8.3 90% 9.3 worst 10.2 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 1 most 3; none (404) 0
+memgraph | compare | Order | n 60 | wall ms median 5.8 90% 8.1 worst 8.7 | server ms median 0.0 90% 0.0 worst 0.0 | statements 6 | pairs median 0 most 2; none (404) 0
+memgraph | compare | Rule | n 60 | wall ms median 6.6 90% 8.3 worst 9.5 | server ms median 0.0 90% 0.0 worst 0.0 | statements 6 | pairs median 0 most 2; none (404) 0
+memgraph | compare_pairs, 50 others | Activity | n 60 | wall ms median 57.8 90% 60.1 worst 74.6 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+memgraph | compare_pairs, 50 others | Transfer | n 60 | wall ms median 62.5 90% 66.2 worst 74.0 | server ms median 0.0 90% 0.0 worst 0.0 | statements 6 | entries median 50
+memgraph | compare_pairs, 50 others | Attendance | n 60 | wall ms median 55.8 90% 59.4 worst 64.8 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+memgraph | compare_pairs, 50 others | Birth | n 60 | wall ms median 56.2 90% 60.0 worst 72.3 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+memgraph | compare_pairs, 50 others | Making | n 60 | wall ms median 55.9 90% 58.5 worst 66.6 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+memgraph | compare_pairs, 50 others | MakingOfPicture | n 60 | wall ms median 56.4 90% 59.5 worst 63.8 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+memgraph | compare_pairs, 50 others | Order | n 60 | wall ms median 55.8 90% 58.2 worst 61.6 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+memgraph | compare_pairs, 50 others | Rule | n 60 | wall ms median 56.1 90% 58.4 worst 63.3 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50

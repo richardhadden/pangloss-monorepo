@@ -2317,9 +2317,64 @@ also evidence that it happened. **Decide first** (D9): its options.
 | Step | What | Tests | Who | State |
 |---|---|---|---|---|
 | **9.1 The demo** | The fields on its spaces, no migration: `Negative` (`logical="not"`), `Hypothetical` (`Modal("possibility", "epistemic")`), the two subjunctives as commands (`Modal("necessity", "command")`, with `of_not=True` for the negative one; `fit="prescribes"`). `CompareMeta` on its classes (phase 12's 12.7: `Gendering` once per `gendered`; `ChildOf` identifying `child` and `parent`, not recurring; `Sibling` identifying `people`; `MemberOf` recurs; the creation chain once per object; `Activity`, `Transfer`, `Order` recur, identifying the agents); `Addressee()` on `Order.ordered_to`, `Holder()` on `ordered_by`; its judgement class and its migration, read and not applied to `:7688`. **Decide** (D10): split `Negative` into a denial and a "not", or `Order.thing_ordered` into `Ordered[Statement \| Not[Statement]]` (a migration each); whether `Hypothetical` is compared, as "might have". (The demo's database already waits for `pangloss migrate`: library 0005, demo 0027, reconcile 0003.) Stubs made again | The demo's tests; `pangloss check` clean | `builder` | Decide |
-| **9.2 The guide** | For modellers: spaces (the four fields, a family class, statement types that bring their spaces, the walk in two examples); comparison (`CompareMeta`, the relations, judgements, learning). For the people who enter data: [the paragraph](semantic-space-fields.md#how-to-explain-it-to-people), as a page a project can hand on | — | `builder`, read by main | To do |
-| **9.3 Measured at size** | One run each, bounded, on both backends: the route's lookup at 300,000 nodes (phase 12's 12.10); the second graph part's rebuild and refresh (5.4) beside what phase 13 of the similarity plan lists; 4.1's status on the demo's rules | The floors of 6.2 and 6.6 | Main | To do |
+| **9.2 The guide** | For modellers: spaces (the four fields, a family class, statement types that bring their spaces, the walk in two examples); comparison (`CompareMeta`, the relations, judgements, learning). For the people who enter data: [the paragraph](semantic-space-fields.md#how-to-explain-it-to-people), as a page a project can hand on | — | `builder`, read by main | **Done** 2026-11-28 |
+| **9.3 Measured at size** | One run each, bounded, on both backends: the route's lookup at 300,000 nodes (phase 12's 12.10); the second graph part's rebuild and refresh (5.4) beside what phase 13 of the similarity plan lists; 4.1's status on the demo's rules | The floors of 6.2 and 6.6 | Main | **Measured** 2026-11-28, in part ([as measured](#93-as-measured-2026-11-28)) |
 | **9.4 Finished** | "As built" on every step; `implementation_docs/compare.md`; [semantic-spaces.md](semantic-spaces.md), the design pages and [the summary](semantic-spaces-summary.md) say what is built; `status.md`, `packages.md`, `TODO.md`; the skill (`pangloss-compare`'s row, the fields; `check_skill.py`); `/code-review` on the work's diff; `./run_tests.sh` whole | The whole suite | Main, `test-runner` | To do |
+
+### 9.1 as built (2026-11-28)
+
+`builder` from main's brief, on `spaces-9-end`; checked on a scratch Memgraph of its own, never `:7688`.
+
+- The spaces say what they mean (`Negative` a "not"; `Hypothetical` a possibility, degree "possible"; the two
+  subjunctives a command and a prohibition, `fit="prescribes"`); `Attribution(by="ordered_by", to="ordered_to")` on
+  `Order.thing_ordered`; `Factoid` is its source's claim (`Ground(by="source")`, read through `AtPage`);
+  `DerivedFactoid` keeps the default ground. `FastRPMeta(stop=True)` stays on `Negative` (5.3: the chain from the
+  factoid ends there; the denied statement keeps its joins).
+- Compared: `Activity`, `Transfer`, `Order`, `MemberOf` (recurring), `Gendering` (once per person), `ChildOf`,
+  `Sibling`, the creations (once per object made). Not compared: `Naming`, `Inference`. `StatementJudgement`.
+  `pangloss_compare` installed; `COMPARE_PROFILE = "who"` (the demo has no reconciliation).
+- A rule of what is denied: `SaidNotMemberOf`, `status=["denied"]`.
+- Migration 0028 (the judgement class and the vector indexes of two more classes; no data). By D18 the old
+  database is not carried over: `demo-setup.md` has "Making the demo database afresh", the user's to run.
+- `populate.py`: `add_comparisons()`, 11 factoids of two more sources and one judgement. Every planted relation
+  came back from the route as meant: agree, disagree (and judged), two, contradiction (twice), support, carried
+  out, carried out otherwise (late), done but not carried out, not carried out, breach, complied, and a once-per
+  disagreement (who had the mosaic made).
+- **Found**: comparison reads no plain value, so two genderings of one person that differ agreed. Mended after
+  ([the mends of step 9](#found-in-step-9-and-mended-2026-11-28)).
+
+### 9.3 as measured (2026-11-28)
+
+On the world of 32,000 people (2.7M nodes; `:7716`, `:7717`), one backend at a time.
+`notes/similarity-evaluation/measured_at_size.py` and its `.txt` files. Wall ms unless said.
+
+| | Memgraph | Neo4j |
+|---|---|---|
+| The route's read (`compare`), median by class (worst) | 97 to 109 (237) **as built**; 6 to 12 (166) with a label index on `:PGCompareModel` | 12 to 20, `Activity` 40 (183); the server's share 4 |
+| `compare_pairs`, 50 others | 142 to 144 as built; 56 to 62 with the index | 55 to 63 |
+| The judgements of a statement, 2,000 in the world | 1.1 to 1.5 | 2.5 to 3.0 |
+| `learn`'s read, 300 and 2,000 judgements | 89 and 425 | 81 and 404 |
+| `learn --dry-run` whole, 2,000 | 527 | 552 |
+| Derived for one head (find; write and sum up), a `MemberOf` | 11; 6 | 20; 18 |
+
+- **A fault, Memgraph**: the fit in use is found by a scan of every node on each request (there is no label index
+  of `:PGCompareModel`; 92 to 95 ms). Mended after.
+- **`near=true`** (Neo4j; Memgraph's vectors not made): 350 to 390 ms for most classes, 700 for two identifying
+  entities, 1,470 for an `Activity`: each search for the entities near one is 300 to 330 ms of the server, since
+  the world's `Person` is no group of similarity (`VectorsMeta(searchable=True)`), and a search narrowed to classes
+  that are no group is an exact read of every vector of them (38,564). Not a fault of the route: **the classes the
+  near search covers should be groups**, as the demo's `Person` is; said in `compare.md`. Not measured again with
+  a group.
+- **Not rerun**: the second graph part's rebuild (5.4's trial figures stand: about 310 s more on Memgraph, 160 s on
+  Neo4j) and a refresh turn. A whole rebuild on Memgraph was killed for memory beside the other containers; one on
+  Neo4j without `who_met` took 335 s. Rebuilding one part alone raised where another part was due: mended after.
+- **The scratch worlds now** have 2,000 judgements each and some 300 derived facts; Memgraph's vectors are half
+  written (rebuild before measuring vectors there); both stopped.
+
+### Found in step 9, and mended (2026-11-28)
+
+With its builder: the label index of `:PGCompareModel`; a single part's rebuild that says what is due and does not
+raise; `CompareMeta(values=[...])`, the plain values that are part of what a statement says.
 
 ## Decisions for the user
 
@@ -2763,3 +2818,8 @@ What the plan still has: 7.7 (derived's status shown; 4.1 it waited for is built
 `guide/spaces/entering-data.md`, `guide/compare/README.md`; its writer listed stale statements in
 `guide/derived`, `guide/merging`, `semantic-spaces.md`, `semantic-space-fields.md`, `compare.md`, `learn.md`, to
 mend in 9.4). 9.1 (the demo) is with its builder; then 9.3, 9.4, then phase 8 (D9 was decided 2026-11-25).
+
+2026-11-28, later: **9.1 done** ([as built](#91-as-built-2026-11-28); the demo database is the user's to make
+afresh), **9.3 measured in part** ([as measured](#93-as-measured-2026-11-28)). Three mends from them are with a
+builder ([found in step 9](#found-in-step-9-and-mended-2026-11-28)). Then 9.4 (the review of the diff, the whole
+suite), then phase 8.

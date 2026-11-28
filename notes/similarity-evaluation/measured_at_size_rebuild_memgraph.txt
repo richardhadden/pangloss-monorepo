@@ -1,0 +1,174 @@
+# rebuild --part None, memgraph (bolt://localhost:7716); profiles default, who
+  before: parts actual, class, graph; profiles default, who_met
+  indexes: PGVector(of), PGVector(generation), PGVectorState(part), PGProfileVector(of), PGProfileVector(generation), PGVectorProfile(profile), PGProfileVector(type), PGVectorKept(part), pgv_who_384, pgv_default_156 (0.1 s)
+[#C667]  _: <CONNECTION> error: Failed to read from defunct connection IPv4Address(('localhost', 7716)) (ResolvedIPv6Address(('::1', 7716, 0, 0))): OSError('No data')
+[#C653]  _: <CONNECTION> error: Failed to read from defunct connection IPv4Address(('localhost', 7716)) (ResolvedIPv6Address(('::1', 7716, 0, 0))): OSError('No data')
+Transaction failed and will be retried in 1.1836229001509224s (Failed to read from defunct connection IPv4Address(('localhost', 7716)) (ResolvedIPv6Address(('::1', 7716, 0, 0))))
+Transaction failed and will be retried in 0.8046742759061886s (Failed to read from defunct connection IPv4Address(('localhost', 7716)) (ResolvedIPv6Address(('::1', 7716, 0, 0))))
+Transaction failed and will be retried in 1.6156304108647073s (Couldn't connect to localhost:7716 (resolved to ('[::1]:7716', '127.0.0.1:7716')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7716)) (reason [Errno 61] Connect call failed ('127.0.0.1', 7716)))
+Transaction failed and will be retried in 1.6938413671934405s (Couldn't connect to localhost:7716 (resolved to ('[::1]:7716', '127.0.0.1:7716')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7716)) (reason [Errno 61] Connect call failed ('127.0.0.1', 7716)))
+Transaction failed and will be retried in 3.7928320794959656s (Couldn't connect to localhost:7716 (resolved to ('[::1]:7716', '127.0.0.1:7716')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7716)) (reason [Errno 61] Connect call failed ('127.0.0.1', 7716)))
+Transaction failed and will be retried in 4.41466299857709s (Couldn't connect to localhost:7716 (resolved to ('[::1]:7716', '127.0.0.1:7716')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7716)) (reason [Errno 61] Connect call failed ('127.0.0.1', 7716)))
+Transaction failed and will be retried in 8.564994851501108s (Couldn't connect to localhost:7716 (resolved to ('[::1]:7716', '127.0.0.1:7716')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7716)) (reason [Errno 61] Connect call failed ('127.0.0.1', 7716)))
+Transaction failed and will be retried in 6.564180880625922s (Couldn't connect to localhost:7716 (resolved to ('[::1]:7716', '127.0.0.1:7716')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7716)) (reason [Errno 61] Connect call failed ('127.0.0.1', 7716)))
+The database could not be reached (write transaction Lease.renew.<locals>.renew): Couldn't connect to localhost:7716 (resolved to ('[::1]:7716', '127.0.0.1:7716')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7716)) (reason [Errno 61] Connect call failed ('127.0.0.1', 7716))
+The database could not be reached (write transaction combine.<locals>.write): Couldn't connect to localhost:7716 (resolved to ('[::1]:7716', '127.0.0.1:7716')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7716)) (reason [Errno 61] Connect call failed ('127.0.0.1', 7716))
+Transaction failed and will be retried in 0.8582893535806008s (Couldn't connect to localhost:7716 (resolved to ('[::1]:7716', '127.0.0.1:7716')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7716)) (reason [Errno 61] Connect call failed ('127.0.0.1', 7716)))
+Transaction failed and will be retried in 2.3607706457580138s (Couldn't connect to localhost:7716 (resolved to ('[::1]:7716', '127.0.0.1:7716')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7716)) (reason [Errno 61] Connect call failed ('127.0.0.1', 7716)))
+Transaction failed and will be retried in 3.4107661352935077s (Couldn't connect to localhost:7716 (resolved to ('[::1]:7716', '127.0.0.1:7716')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7716)) (reason [Errno 61] Connect call failed ('127.0.0.1', 7716)))
+Transaction failed and will be retried in 8.759766124548436s (Couldn't connect to localhost:7716 (resolved to ('[::1]:7716', '127.0.0.1:7716')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7716)) (reason [Errno 61] Connect call failed ('127.0.0.1', 7716)))
+The database could not be reached (write transaction Lease.give_up.<locals>.give_up): Couldn't connect to localhost:7716 (resolved to ('[::1]:7716', '127.0.0.1:7716')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7716)) (reason [Errno 61] Connect call failed ('127.0.0.1', 7716))
+Traceback (most recent call last):
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async_compat/network/_bolt_socket.py", line 275, in _connect_secure
+    await wait_for(loop.sock_connect(s, resolved_address), timeout)
+  File "/Users/rhadden/.local/share/uv/python/cpython-3.15.1-macos-aarch64-none/lib/python3.15/asyncio/tasks.py", line 495, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "/Users/rhadden/.local/share/uv/python/cpython-3.15.1-macos-aarch64-none/lib/python3.15/asyncio/selector_events.py", line 646, in sock_connect
+    return await fut
+           ^^^^^^^^^
+  File "/Users/rhadden/.local/share/uv/python/cpython-3.15.1-macos-aarch64-none/lib/python3.15/asyncio/selector_events.py", line 686, in _sock_connect_cb
+    raise OSError(err, f'Connect call failed {address}')
+ConnectionRefusedError: [Errno 61] Connect call failed ('::1', 7716, 0, 0)
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/io/_bolt_socket.py", line 329, in connect
+    s = await cls._connect_secure(
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async_compat/network/_bolt_socket.py", line 357, in _connect_secure
+    raise ServiceUnavailable(
+    ...<2 lines>...
+    ) from error
+neo4j.exceptions.ServiceUnavailable: Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/rhadden/Development/pangloss-monorepo/notes/similarity-evaluation/measured_at_size.py", line 585, in <module>
+    if args.part == "all":
+    ^^
+  File "/Users/rhadden/Development/pangloss-monorepo/notes/similarity-evaluation/measured_at_size.py", line 582, in main
+    args = parser.parse_args()
+  File "/Users/rhadden/.local/share/uv/python/cpython-3.15.1-macos-aarch64-none/lib/python3.15/asyncio/runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/Users/rhadden/.local/share/uv/python/cpython-3.15.1-macos-aarch64-none/lib/python3.15/asyncio/runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/rhadden/.local/share/uv/python/cpython-3.15.1-macos-aarch64-none/lib/python3.15/asyncio/base_events.py", line 724, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/Users/rhadden/Development/pangloss-monorepo/notes/similarity-evaluation/measured_at_size.py", line 424, in rebuild
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-vectors/src/pangloss_vectors/rebuild.py", line 425, in rebuild
+    async with lease.kept():
+               ~~~~~~~~~~^^
+  File "/Users/rhadden/.local/share/uv/python/cpython-3.15.1-macos-aarch64-none/lib/python3.15/contextlib.py", line 297, in __aexit__
+    await self.gen.athrow(value)
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-vectors/src/pangloss_vectors/rebuild.py", line 267, in kept
+    await self.give_up()
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-vectors/src/pangloss_vectors/rebuild.py", line 212, in give_up
+    await give_up()
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-cypher/src/pangloss_cypher/transactions.py", line 268, in wrapper
+    return await self.run_write(func, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-cypher/src/pangloss_cypher/transactions.py", line 244, in run_write
+    return await timed(self, "write", func, run)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-cypher/src/pangloss_cypher/transactions.py", line 73, in timed
+    return await run()
+           ^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-cypher/src/pangloss_cypher/transactions.py", line 240, in run
+    return await session.execute_write(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        logging_queries(not_while_migrating, self), *args, **kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/work/session.py", line 754, in execute_write
+    return await self._run_transaction(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/work/session.py", line 618, in _run_transaction
+    raise errors[-1]
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/work/session.py", line 566, in _run_transaction
+    await self._open_transaction(
+    ...<6 lines>...
+    )
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/work/session.py", line 432, in _open_transaction
+    await self._connect(access_mode=access_mode)
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/work/session.py", line 128, in _connect
+    await super()._connect(
+        access_mode, auth=self._config.auth, **acquire_kwargs
+    )
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/work/workspace.py", line 184, in _connect
+    self._connection = await self._pool.acquire(**acquire_kwargs_)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/io/_pool.py", line 681, in acquire
+    return await self._acquire(
+           ^^^^^^^^^^^^^^^^^^^^
+        self.address, auth, deadline, liveness_check_timeout, unprepared
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/io/_pool.py", line 421, in _acquire
+    return await connection_creator()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/io/_pool.py", line 234, in connection_creator
+    connection = await self.opener(
+                 ^^^^^^^^^^^^^^^^^^
+        address, auth or self.pool_config.auth, deadline
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/io/_pool.py", line 641, in opener
+    return await AsyncBolt.open(
+           ^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/io/_bolt.py", line 366, in open
+    s, protocol_version = await AsyncBoltSocket.connect(
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+    )
+    ^
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/io/_bolt_socket.py", line 380, in connect
+    raise ServiceUnavailable(
+    ...<2 lines>...
+    ) from errors[0]
+neo4j.exceptions.ServiceUnavailable: Couldn't connect to localhost:7716 (resolved to ('[::1]:7716', '127.0.0.1:7716')):
+Failed to establish connection to ResolvedIPv6Address(('::1', 7716, 0, 0)) (reason [Errno 61] Connect call failed ('::1', 7716, 0, 0))
+Failed to establish connection to ResolvedIPv4Address(('127.0.0.1', 7716)) (reason [Errno 61] Connect call failed ('127.0.0.1', 7716))

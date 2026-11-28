@@ -1,0 +1,17 @@
+# route, memgraph (bolt://localhost:7716): compare.compare(id, True), then compare_pairs with 50 others of the class
+memgraph | compare | Activity | n 60 | wall ms median 108.7 90% 130.2 worst 237.0 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 12 most 26; none (404) 0
+memgraph | compare | Transfer | n 60 | wall ms median 103.0 90% 106.9 worst 131.7 | server ms median 0.0 90% 0.0 worst 0.0 | statements 10 | pairs median 3 most 24; none (404) 0
+memgraph | compare | Attendance | n 60 | wall ms median 101.9 90% 104.0 worst 106.8 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 5 most 7; none (404) 0
+memgraph | compare | Birth | n 60 | wall ms median 102.4 90% 106.8 worst 115.2 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 1 most 3; none (404) 0
+memgraph | compare | Making | n 60 | wall ms median 100.9 90% 104.5 worst 105.8 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 1 most 3; none (404) 0
+memgraph | compare | MakingOfPicture | n 60 | wall ms median 100.4 90% 102.3 worst 104.2 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 1 most 3; none (404) 0
+memgraph | compare | Order | n 60 | wall ms median 97.4 90% 100.0 worst 103.2 | server ms median 0.0 90% 0.0 worst 0.0 | statements 6 | pairs median 0 most 2; none (404) 0
+memgraph | compare | Rule | n 60 | wall ms median 97.6 90% 103.2 worst 117.8 | server ms median 0.0 90% 0.0 worst 0.0 | statements 6 | pairs median 0 most 2; none (404) 0
+memgraph | compare_pairs, 50 others | Activity | n 60 | wall ms median 143.0 90% 146.4 worst 148.3 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+memgraph | compare_pairs, 50 others | Transfer | n 60 | wall ms median 144.2 90% 148.7 worst 156.8 | server ms median 0.0 90% 0.0 worst 0.0 | statements 6 | entries median 50
+memgraph | compare_pairs, 50 others | Attendance | n 60 | wall ms median 142.2 90% 145.4 worst 167.5 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+memgraph | compare_pairs, 50 others | Birth | n 60 | wall ms median 143.6 90% 149.2 worst 162.7 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+memgraph | compare_pairs, 50 others | Making | n 60 | wall ms median 144.1 90% 149.3 worst 154.8 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+memgraph | compare_pairs, 50 others | MakingOfPicture | n 60 | wall ms median 143.3 90% 145.5 worst 163.6 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+memgraph | compare_pairs, 50 others | Order | n 60 | wall ms median 143.2 90% 147.9 worst 153.9 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+memgraph | compare_pairs, 50 others | Rule | n 60 | wall ms median 143.3 90% 146.0 worst 147.5 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50

@@ -1,0 +1,73 @@
+# rebuild --part actual, memgraph (bolt://localhost:7716); profiles default, who_met, who
+  before: parts actual, class, graph; profiles default, who_met
+  indexes: PGVector(of), PGVector(generation), PGVectorState(part), PGProfileVector(of), PGProfileVector(generation), PGVectorProfile(profile), PGProfileVector(type), PGVectorKept(part), pgv_who_met_156, pgv_who_384, pgv_default_156 (0.1 s)
+Traceback (most recent call last):
+  File "/Users/rhadden/Development/pangloss-monorepo/notes/similarity-evaluation/measured_at_size.py", line 519, in <module>
+    db = database()
+    ^^
+  File "/Users/rhadden/Development/pangloss-monorepo/notes/similarity-evaluation/measured_at_size.py", line 516, in main
+    from pangloss_models.migrations import changes as c
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rhadden/.local/share/uv/python/cpython-3.15.1-macos-aarch64-none/lib/python3.15/asyncio/runners.py", line 205, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/Users/rhadden/.local/share/uv/python/cpython-3.15.1-macos-aarch64-none/lib/python3.15/asyncio/runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/rhadden/.local/share/uv/python/cpython-3.15.1-macos-aarch64-none/lib/python3.15/asyncio/base_events.py", line 724, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/Users/rhadden/Development/pangloss-monorepo/notes/similarity-evaluation/measured_at_size.py", line 424, in rebuild
+    done = await rebuild_module.rebuild(args.part)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-vectors/src/pangloss_vectors/rebuild.py", line 438, in rebuild
+    await _rebuild_parts(available, lease, done, combined_now, progress, steps)
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-vectors/src/pangloss_vectors/rebuild.py", line 342, in _rebuild_parts
+    made_profile = await store.combine(profile_name, offset, using=using)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-vectors/src/pangloss_vectors/store.py", line 610, in combine
+    count += await write(await read(ofs))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-cypher/src/pangloss_cypher/transactions.py", line 268, in wrapper
+    return await self.run_write(func, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-cypher/src/pangloss_cypher/transactions.py", line 244, in run_write
+    return await timed(self, "write", func, run)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-cypher/src/pangloss_cypher/transactions.py", line 73, in timed
+    return await run()
+           ^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-cypher/src/pangloss_cypher/transactions.py", line 240, in run
+    return await session.execute_write(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        logging_queries(not_while_migrating, self), *args, **kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/work/session.py", line 754, in execute_write
+    return await self._run_transaction(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "/Users/rhadden/Development/pangloss-monorepo/.venv/lib/python3.15/site-packages/neo4j/_async/work/session.py", line 577, in _run_transaction
+    result = await transaction_function(tx, *args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-cypher/src/pangloss_cypher/transactions.py", line 129, in logged
+    return await func(tx, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-cypher/src/pangloss_cypher/transactions.py", line 234, in not_while_migrating
+    return await func(tx, *a, **k)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-vectors/src/pangloss_vectors/store.py", line 606, in write
+    return await _write_combined(tx, lay, generation, read_)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-vectors/src/pangloss_vectors/store.py", line 530, in _write_combined
+    vector = lay.combine(vectors)
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-vectors/src/pangloss_vectors/store.py", line 174, in combine
+    values = check_length(name, "an item", vector, dimension)
+  File "/Users/rhadden/Development/pangloss-monorepo/packages/pangloss-vectors/src/pangloss_vectors/store.py", line 111, in check_length
+    raise VectorLengthError(
+        f"The {part_name} vector of {of} has {len(vector)} numbers; the part's dimension is {dimension}"
+    )
+pangloss_vectors.store.VectorLengthError: The class vector of an item has 26 numbers; the part's dimension is 28

@@ -1,0 +1,5 @@
+# derived, neo4j (bolt://localhost:7717): rules same_group, siblings
+  before: {'PGDerived': 0, 'PGJustification': 0, 'DerivedFactoid': 0}
+neo4j | derived, one head with a MemberOf | n 20 | find ms median 19.5 90% 30.6 worst 810.7 | write and sum up ms median 17.6 90% 141.4 worst 236.7 | derived documents' records ms median 1.8 90% 2.0 worst 20.9 | rows found median 14 most 21; justifications new median 14 most 21
+neo4j | derived, one head with a ChildOf | n 20 | find ms median 6.2 90% 8.7 worst 2518.6 | write and sum up ms median 1.7 90% 1.9 worst 3.1 | derived documents' records ms median 10.2 90% 14.9 worst 78.0 | rows found median 6 most 8; justifications new median 0 most 0
+  after: {'PGDerived': 288, 'PGJustification': 392, 'DerivedFactoid': 0}

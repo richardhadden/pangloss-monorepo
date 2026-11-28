@@ -1,0 +1,45 @@
+# judgements, memgraph (bolt://localhost:7716): 2000 judgements in the database
+memgraph | judgements_of (its own transaction) | with judgements | n 60 | wall ms median 1.1 90% 2.1 worst 2.6 | server ms median 0.0 90% 0.0 worst 0.0 | statements 1 | others asked median 4 most 23; judgements found median 2 most 4
+memgraph | judgements_of (its own transaction) | without | n 60 | wall ms median 1.5 90% 1.8 worst 2.3 | server ms median 0.0 90% 0.0 worst 0.0 | statements 1 | others asked median 9 most 27; judgements found median 0 most 2
+memgraph | compare | statements with judgements | n 60 | wall ms median 153.4 90% 204.7 worst 236.2 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9
+# the plan of the judgements' statement:
+    * Produce {id, type, label, verdict, fields, note, other, changed, created_by, created_when} | hits 5 |  12.142440 %
+    * RollUpApply (list) | hits 5 |   2.918856 %
+    |\ | hits  | 
+    | * Produce {anon7} | hits 8 |   5.429072 %
+    | * Filter (maker :PGUser) | hits 8 |   0.700525 %
+    | * Expand (creation)-[made_by:created_by]->(maker) | hits 8 |   0.583771 %
+    | * Once | hits 8 |   0.058377 %
+    * Optional | hits 5 |   1.342674 %
+    |\ | hits  | 
+    | * Filter (creation :PGCreation) | hits 8 |  14.886165 %
+    | * Expand (made)<-[anon5:is_creation_of]-(creation) | hits 8 |   1.342674 %
+    | * Once | hits 8 |   0.000000 %
+    * Produce {c, c2, j, made} | hits 5 |  11.792177 %
+    * Filter Generic {j, j_head} | hits 5 |   2.101576 %
+    * Produce {c, c2, j, j_head} | hits 5 |   0.291886 %
+    * Optional | hits 5 |   4.786924 %
+    |\ | hits  | 
+    | * ScanAllByLabelProperties (j_head :HeadNode {id}) | hits 4 |   1.284297 %
+    | * Once | hits 8 |   0.000000 %
+    * Filter (c2 :PGCitation), Generic {e, e2}, Generic {e2}, {c2.target_id} | hits 5 |   6.071220 %
+    * Expand (j)-[e2]->(c2) | hits 9 |   2.043199 %
+    * Filter (j :EventJudgement) | hits 5 |   0.817280 %
+    * Produce {c, e, j} | hits 5 |   1.167542 %
+    * Filter Generic {e} | hits 5 |   8.231173 %
+    * Expand (c)<-[e]-(j) | hits 5 |   2.918856 %
+    * Produce {c} | hits 5 |   3.035610 %
+    * ScanAllByLabelProperties (c :PGCitation {target_id}) | hits 5 |  16.053707 %
+    * Once | hits 2 |   0.000000 %
+# learn, memgraph (bolt://localhost:7716): 2000 judgements in the database
+memgraph | fits.judged_in (learn's read, one transaction) | 2000 judgements | n 6 | wall ms median 424.6 90% 520.9 worst 528.0 | server ms median 0.0 90% 0.0 worst 0.0 | statements 4 | judged read 2000, both statements read of 2000
+memgraph | fits.learn(dry_run=True), whole | 2000 judgements | n 3 | wall ms median 526.8 90% 526.8 worst 693.9
+    2,000 judgements read
+    1 judgement left out: both prescribe
+    620 judgements left out: the rules settle one event or two with no weighing
+    30 judgements left out: what may answer the prescription is not of the thing prescribed
+    1,311 judgements of "one event or two"
+    38 judgements of "does this answer that"
+    "One event or two": fitted on 1,311 judgements; of 1,311 held out, called rightly in 1,311 by the fit, 1,311 by the hand-set score, 0 called differently; used
+    "Does this answer that": not fitted (All 38 examples are yes: a model needs some of each); not used: it is of 38 judgements, fewer than COMPARE_LEARN_FROM (100); it could not be fitted (All 38 examples are yes: a model needs some of each)
+    Nothing written (a dry run): the fit would be put in use, for "one event or two"

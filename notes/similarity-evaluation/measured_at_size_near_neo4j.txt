@@ -1,0 +1,9 @@
+# near, neo4j (bolt://localhost:7717): compare.compare_near(id, True); profile who, k 5, floor 0.6
+neo4j | compare_near | Activity | n 60 | wall ms median 1469.5 90% 1526.0 worst 1634.5 | server ms median 1365.5 90% 1418.0 worst 1564.0 | statements 30 | pairs median 0 most 2; with any 1; cut 0; states {'ok': 60}
+neo4j | compare_near | Transfer | n 60 | wall ms median 717.2 90% 1062.3 worst 1088.8 | server ms median 674.0 90% 1007.0 worst 1018.0 | statements 21 | pairs median 0 most 1; with any 1; cut 0; states {'ok': 60}
+neo4j | compare_near | Attendance | n 60 | wall ms median 374.9 90% 382.2 worst 388.4 | server ms median 338.0 90% 344.0 worst 349.0 | statements 20 | pairs median 0 most 0; with any 0; cut 0; states {'ok': 60}
+neo4j | compare_near | Birth | n 60 | wall ms median 347.8 90% 353.6 worst 361.0 | server ms median 323.0 90% 326.0 worst 335.0 | statements 12 | pairs median 0 most 4; with any 10; cut 0; states {'ok': 60}
+neo4j | compare_near | Making | n 60 | wall ms median 392.1 90% 397.1 worst 403.4 | server ms median 356.0 90% 361.0 worst 365.0 | statements 17 | pairs median 0 most 3; with any 8; cut 0; states {'ok': 60}
+neo4j | compare_near | MakingOfPicture | n 60 | wall ms median 392.9 90% 398.4 worst 400.7 | server ms median 357.0 90% 361.0 worst 365.0 | statements 17 | pairs median 0 most 2; with any 9; cut 0; states {'ok': 60}
+neo4j | compare_near | Order | n 60 | wall ms median 708.2 90% 715.4 worst 743.9 | server ms median 669.5 90% 677.0 worst 702.0 | statements 20 | pairs median 0 most 0; with any 0; cut 0; states {'ok': 60}
+neo4j | compare_near | Rule | n 60 | wall ms median 383.4 90% 393.6 worst 497.6 | server ms median 348.5 90% 357.0 worst 459.0 | statements 17 | pairs median 0 most 0; with any 0; cut 0; states {'ok': 60}

@@ -1,0 +1,17 @@
+# route, neo4j (bolt://localhost:7717): compare.compare(id, True), then compare_pairs with 50 others of the class
+neo4j | compare | Activity | n 60 | wall ms median 39.5 90% 73.3 worst 183.2 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 14 most 45; none (404) 0
+neo4j | compare | Transfer | n 60 | wall ms median 19.9 90% 29.7 worst 36.5 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 2 most 27; none (404) 0
+neo4j | compare | Attendance | n 60 | wall ms median 18.8 90% 20.9 worst 38.4 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 5 most 8; none (404) 0
+neo4j | compare | Birth | n 60 | wall ms median 15.3 90% 17.1 worst 26.4 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 1 most 1; none (404) 0
+neo4j | compare | Making | n 60 | wall ms median 15.6 90% 18.7 worst 32.1 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 1 most 3; none (404) 0
+neo4j | compare | MakingOfPicture | n 60 | wall ms median 15.2 90% 16.7 worst 23.7 | server ms median 0.0 90% 0.0 worst 0.0 | statements 9 | pairs median 1 most 3; none (404) 0
+neo4j | compare | Order | n 60 | wall ms median 12.4 90% 17.9 worst 27.1 | server ms median 0.0 90% 0.0 worst 0.0 | statements 6 | pairs median 0 most 3; none (404) 0
+neo4j | compare | Rule | n 60 | wall ms median 12.1 90% 16.2 worst 21.3 | server ms median 0.0 90% 0.0 worst 0.0 | statements 6 | pairs median 0 most 2; none (404) 0
+neo4j | compare_pairs, 50 others | Activity | n 60 | wall ms median 56.9 90% 68.3 worst 190.7 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+neo4j | compare_pairs, 50 others | Transfer | n 60 | wall ms median 55.3 90% 60.5 worst 67.4 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+neo4j | compare_pairs, 50 others | Attendance | n 60 | wall ms median 56.7 90% 68.3 worst 90.7 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+neo4j | compare_pairs, 50 others | Birth | n 60 | wall ms median 62.6 90% 70.4 worst 78.6 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+neo4j | compare_pairs, 50 others | Making | n 60 | wall ms median 56.0 90% 67.6 worst 74.7 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+neo4j | compare_pairs, 50 others | MakingOfPicture | n 60 | wall ms median 56.0 90% 71.0 worst 83.4 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+neo4j | compare_pairs, 50 others | Order | n 60 | wall ms median 55.1 90% 65.8 worst 75.1 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
+neo4j | compare_pairs, 50 others | Rule | n 60 | wall ms median 55.2 90% 64.9 worst 74.8 | server ms median 0.0 90% 0.0 worst 0.0 | statements 5 | entries median 50
