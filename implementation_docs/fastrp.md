@@ -128,7 +128,9 @@ class Activity(Statement):
     bystanders: list[Person]
 ```
 
-**`stop`**: what is said not to be so does not join its statement to the people in it (the demo's `Negative`).
+**`stop`**: the chain from the head ends at the space (the demo's `Negative`): the factoid is not joined through it
+to the people of what it denies. The denied statement itself keeps its joins to them (measured, 5.3 of
+[the spaces plan](spaces-and-comparison-plan.md)); the network of what the sources say happened is the part `actual`.
 
 ```python
 class Negative[T](SemanticSpace[T]):

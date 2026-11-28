@@ -13,7 +13,15 @@ initialised: `DerivedEdge.named("GaveTo")`, or `from demo_app.models import Gave
 
 from typing import Annotated
 
-from pangloss_derived import DerivedEdge, SymmetricLabel, Var, rule, unordered
+from pangloss_derived import (
+    DerivedEdge,
+    Object,
+    Subject,
+    SymmetricLabel,
+    Var,
+    rule,
+    unordered,
+)
 
 from demo_app.models import (
     ChildOf,
@@ -43,6 +51,23 @@ def same_group(a: Var[Person], b: Var[Person], group: Var[Group]):
     return SameGroup.Derive(first=a, second=b, group=group).when(
         MemberOf.Where(member=a, group=group),
         MemberOf.Where(member=b, group=group),
+    )
+
+
+class SaidNotMemberOf(DerivedEdge):
+    """Said by a source not to have been a member of a group"""
+
+    member: Annotated[Person, Subject()]
+    group: Annotated[Group, Object(reverse_name="not_a_member")]
+
+
+# What sources deny, as relations of their own: a rule takes what is asserted, reported or ordered unless it names the
+# statuses it takes (`status=`), and this one takes only what is denied (a `MemberOf` in a `Negative`)
+@rule(types=[family])
+def said_not_member_of(a: Var[Person], group: Var[Group]):
+    """Someone a source says was not a member of a group"""
+    return SaidNotMemberOf.Derive(member=a, group=group).when(
+        MemberOf.Where(member=a, group=group), status=["denied"]
     )
 
 

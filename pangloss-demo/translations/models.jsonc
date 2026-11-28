@@ -1,7 +1,54 @@
-// The project's own translations, for models of installed packages (pangloss_dates, pangloss_calendar) that the
+// The project's own translations, for models of installed packages (pangloss_dates, pangloss_calendar, pangloss_compare) that the
 // apps' files do not hold. Same shape as an app's models.jsonc; `generate` never changes this file.
 {
   "models": {
+    "EventJudgement": {
+      "en": {
+        "name": "Judgement",
+        "plural": "Judgements",
+        "fields": {
+          "verdict": {
+            "name": "Verdict"
+          },
+          "fields": {
+            "name": "Fields"
+          },
+          "note": {
+            "name": "Note"
+          }
+        }
+      },
+      "de": {
+        "name": "Urteil",
+        "plural": "Urteile",
+        "fields": {
+          "verdict": {
+            "name": "Urteil"
+          },
+          "fields": {
+            "name": "Felder"
+          },
+          "note": {
+            "name": "Anmerkung"
+          }
+        }
+      },
+      "fr": {
+        "name": "Jugement",
+        "plural": "Jugements",
+        "fields": {
+          "verdict": {
+            "name": "Verdict"
+          },
+          "fields": {
+            "name": "Champs"
+          },
+          "note": {
+            "name": "Note"
+          }
+        }
+      }
+    },
     "Date": {
       "en": {
         "name": "Date",

@@ -2868,6 +2868,70 @@
         }
       }
     },
+    "StatementJudgement": {
+      "en": {
+        "name": "Statement judgement",
+        "plural": "Statement judgements",
+        "description": "What a person says of two statements: one event told alike or otherwise, two events, or what came of an order",
+        "help": "",
+        "fields": {
+          "statement": {
+            "name": "Statement",
+            "plural": "",
+            "help": ""
+          },
+          "other": {
+            "name": "Other statement",
+            "plural": "",
+            "help": ""
+          }
+        }
+      },
+      "de": {
+        // en: Statement judgement
+        "name": "Urteil über Aussagen",
+        "plural": "Urteile über Aussagen",
+        // en: What a person says of two statements: one event told alike or otherwise, two events, or what came of an order
+        "description": "Was eine Person über zwei Aussagen sagt: ein Ereignis, gleich oder anders erzählt, zwei Ereignisse, oder was aus einem Befehl wurde",
+        "help": "",
+        "fields": {
+          "statement": {
+            // en: Statement
+            "name": "Aussage",
+            "plural": "",
+            "help": ""
+          },
+          "other": {
+            // en: Other
+            "name": "Andere Aussage",
+            "plural": "",
+            "help": ""
+          }
+        }
+      },
+      "fr": {
+        // en: Statement judgement
+        "name": "Jugement sur des énoncés",
+        "plural": "Jugements sur des énoncés",
+        // en: What a person says of two statements: one event told alike or otherwise, two events, or what came of an order
+        "description": "Ce qu’une personne dit de deux énoncés : un même événement raconté de même ou autrement, deux événements, ou ce qu’il advint d’un ordre",
+        "help": "",
+        "fields": {
+          "statement": {
+            // en: Statement
+            "name": "Énoncé",
+            "plural": "",
+            "help": ""
+          },
+          "other": {
+            // en: Other
+            "name": "Autre énoncé",
+            "plural": "",
+            "help": ""
+          }
+        }
+      }
+    },
     "Transfer": {
       "en": {
         "name": "Transfer",
@@ -3227,6 +3291,93 @@
           "group": {
             // en: Group
             "name": "Groupe",
+            "plural": "",
+            "help": ""
+          }
+        }
+      }
+    },
+    "SaidNotMemberOf": {
+      "en": {
+        "name": "Said not member of",
+        "plural": "",
+        "description": "Said by a source not to have been a member of a group",
+        "help": "",
+        "fields": {
+          "member": {
+            "name": "Member",
+            "plural": "",
+            "help": ""
+          },
+          "group": {
+            "name": "Group",
+            "plural": "",
+            "help": ""
+          }
+        },
+        "incoming": {
+          "not_a_member": {
+            "name": "Not a member",
+            "plural": "",
+            "help": ""
+          }
+        }
+      },
+      "de": {
+        // en: Said not member of
+        "name": "Angeblich nicht Mitglied von",
+        "plural": "",
+        // en: Said by a source not to have been a member of a group
+        "description": "Laut einer Quelle nicht Mitglied einer Gruppe",
+        "help": "",
+        "fields": {
+          "member": {
+            // en: Member
+            "name": "Mitglied",
+            "plural": "",
+            "help": ""
+          },
+          "group": {
+            // en: Group
+            "name": "Gruppe",
+            "plural": "",
+            "help": ""
+          }
+        },
+        "incoming": {
+          "not_a_member": {
+            // en: Not a member
+            "name": "Nicht Mitglied",
+            "plural": "",
+            "help": ""
+          }
+        }
+      },
+      "fr": {
+        // en: Said not member of
+        "name": "Dit non membre de",
+        "plural": "",
+        // en: Said by a source not to have been a member of a group
+        "description": "Selon une source, n’a pas été membre d’un groupe",
+        "help": "",
+        "fields": {
+          "member": {
+            // en: Member
+            "name": "Membre",
+            "plural": "",
+            "help": ""
+          },
+          "group": {
+            // en: Group
+            "name": "Groupe",
+            "plural": "",
+            "help": ""
+          }
+        },
+        "incoming": {
+          "not_a_member": {
+            // en: Not a member
+            "name": "Non membre",
             "plural": "",
             "help": ""
           }

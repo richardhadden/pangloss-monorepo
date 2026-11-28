@@ -6548,6 +6548,201 @@
       "source": "Positive subjunctives",
       "seen": "Subjonctifs positifs"
     },
+    "models/SaidNotMemberOf/de/description": {
+      "base": "",
+      "source": "Said by a source not to have been a member of a group",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/de/fields/group/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/de/fields/group/name": {
+      "base": "",
+      "source": "Group",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/de/fields/group/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/de/fields/member/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/de/fields/member/name": {
+      "base": "",
+      "source": "Member",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/de/fields/member/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/de/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/de/incoming/not_a_member/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/de/incoming/not_a_member/name": {
+      "base": "",
+      "source": "Not a member",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/de/incoming/not_a_member/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/de/name": {
+      "base": "",
+      "source": "Said not member of",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/de/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/en/description": {
+      "base": "Said by a source not to have been a member of a group",
+      "source": "Said by a source not to have been a member of a group",
+      "seen": "Said by a source not to have been a member of a group"
+    },
+    "models/SaidNotMemberOf/en/fields/group/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/en/fields/group/name": {
+      "base": "Group",
+      "source": "Group",
+      "seen": "Group"
+    },
+    "models/SaidNotMemberOf/en/fields/group/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/en/fields/member/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/en/fields/member/name": {
+      "base": "Member",
+      "source": "Member",
+      "seen": "Member"
+    },
+    "models/SaidNotMemberOf/en/fields/member/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/en/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/en/incoming/not_a_member/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/en/incoming/not_a_member/name": {
+      "base": "Not a member",
+      "source": "Not a member",
+      "seen": "Not a member"
+    },
+    "models/SaidNotMemberOf/en/incoming/not_a_member/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/en/name": {
+      "base": "Said not member of",
+      "source": "Said not member of",
+      "seen": "Said not member of"
+    },
+    "models/SaidNotMemberOf/en/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/fr/description": {
+      "base": "",
+      "source": "Said by a source not to have been a member of a group",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/fr/fields/group/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/fr/fields/group/name": {
+      "base": "",
+      "source": "Group",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/fr/fields/group/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/fr/fields/member/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/fr/fields/member/name": {
+      "base": "",
+      "source": "Member",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/fr/fields/member/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/fr/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/fr/incoming/not_a_member/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/fr/incoming/not_a_member/name": {
+      "base": "",
+      "source": "Not a member",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/fr/incoming/not_a_member/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/fr/name": {
+      "base": "",
+      "source": "Said not member of",
+      "seen": ""
+    },
+    "models/SaidNotMemberOf/fr/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
     "models/SameGroup/de/description": {
       "base": "",
       "source": "Members of the same group (a family, an order, an army)",
@@ -7679,6 +7874,156 @@
       "base": "",
       "source": "Statements",
       "seen": "Énoncés"
+    },
+    "models/StatementJudgement/de/description": {
+      "base": "",
+      "source": "What a person says of two statements: one event told alike or otherwise, two events, or what came of an order",
+      "seen": ""
+    },
+    "models/StatementJudgement/de/fields/other/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/de/fields/other/name": {
+      "base": "",
+      "source": "Other",
+      "seen": ""
+    },
+    "models/StatementJudgement/de/fields/other/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/de/fields/statement/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/de/fields/statement/name": {
+      "base": "",
+      "source": "Statement",
+      "seen": ""
+    },
+    "models/StatementJudgement/de/fields/statement/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/de/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/de/name": {
+      "base": "",
+      "source": "Statement judgement",
+      "seen": ""
+    },
+    "models/StatementJudgement/de/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/en/description": {
+      "base": "What a person says of two statements: one event told alike or otherwise, two events, or what came of an order",
+      "source": "What a person says of two statements: one event told alike or otherwise, two events, or what came of an order",
+      "seen": "What a person says of two statements: one event told alike or otherwise, two events, or what came of an order"
+    },
+    "models/StatementJudgement/en/fields/other/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/en/fields/other/name": {
+      "base": "Other",
+      "source": "Other",
+      "seen": "Other"
+    },
+    "models/StatementJudgement/en/fields/other/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/en/fields/statement/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/en/fields/statement/name": {
+      "base": "Statement",
+      "source": "Statement",
+      "seen": "Statement"
+    },
+    "models/StatementJudgement/en/fields/statement/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/en/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/en/name": {
+      "base": "Statement judgement",
+      "source": "Statement judgement",
+      "seen": "Statement judgement"
+    },
+    "models/StatementJudgement/en/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/fr/description": {
+      "base": "",
+      "source": "What a person says of two statements: one event told alike or otherwise, two events, or what came of an order",
+      "seen": ""
+    },
+    "models/StatementJudgement/fr/fields/other/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/fr/fields/other/name": {
+      "base": "",
+      "source": "Other",
+      "seen": ""
+    },
+    "models/StatementJudgement/fr/fields/other/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/fr/fields/statement/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/fr/fields/statement/name": {
+      "base": "",
+      "source": "Statement",
+      "seen": ""
+    },
+    "models/StatementJudgement/fr/fields/statement/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/fr/help": {
+      "base": "",
+      "source": "",
+      "seen": ""
+    },
+    "models/StatementJudgement/fr/name": {
+      "base": "",
+      "source": "Statement judgement",
+      "seen": ""
+    },
+    "models/StatementJudgement/fr/plural": {
+      "base": "",
+      "source": "",
+      "seen": ""
     },
     "models/Transfer/de/description": {
       "base": "",

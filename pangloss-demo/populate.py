@@ -1,11 +1,18 @@
-"""Put some data in the demo database: a few factoids about the year 800.
+"""Put some data in the demo database: a few factoids about the years 796 to 803.
 
     python populate.py            # (from this directory; see implementation_docs/demo-setup.md)
 
-The database must be set up (`pangloss setup-database`) and have a user called `demo`
+The database must be set up (`pangloss setup-database`, `pangloss migrate`) and have a user called `demo`
 (`pangloss users create`): what is written is recorded as written by them. It refuses to
-run twice, as the entities have fixed URLs. Afterwards, `pangloss vectors rebuild` makes the vectors of
+run twice, as the entities have fixed URLs; on a database that has an older demo it writes only the parts that are
+missing (`add_...`, each with its `..._missing()` check). Afterwards, `pangloss vectors rebuild` makes the vectors of
 similarity (the section "Similar"), which the server then keeps current.
+
+Four sources tell of the same events: the Frankish annals, Einhard's life of Charlemagne (with Alcuin's letter),
+the Liber pontificalis and the Lorsch annals (the last two in `add_comparisons`), so that comparison
+(`pangloss-compare`) finds statements that agree, disagree, contradict and support one another, and orders carried
+out, carried out late, done by another, not carried out, breached and complied with; and one judgement of a pair by
+the user `demo`.
 """
 
 import asyncio
@@ -264,6 +271,7 @@ async def populate() -> None:
     await add_order_chain()
     await add_same_person()
     await add_family()
+    await add_comparisons()
 
 
 async def same_person_missing() -> bool:
@@ -622,6 +630,389 @@ async def add_family() -> None:
         print(f"  {factoid.id}  {factoid.label}")
 
 
+async def comparisons_missing() -> bool:
+    return await ZoteroObject.get(id=url("source", "liber-pontificalis")) is None
+
+
+async def entity_named(model, label: str, **fields) -> dict:
+    """A reference to a demo entity that has no fixed address, found by its label: made now if there is none"""
+    found = await model.search(Match(where={"label": {"eq": label}}))
+    if found.results:
+        return ref(found.results[0])
+    return ref(await model.Create(label=label, **fields).save())
+
+
+async def person_made(name: str, label: str) -> dict:
+    """A reference to a demo person with a fixed address, made now if there is none (by itself, not inline: some
+    are named twice in one factoid)"""
+    address = url("person", name)
+    if await models.Person.get(id=address) is None:
+        await models.Person.Create(id=address, create_new=True, label=label).save()
+    return {"type": "Person", "id": address}
+
+
+async def add_comparisons() -> None:
+    """Factoids of two more sources about the same years, so that comparison (`pangloss-compare`) has something to
+    find: each statement's page has a section "Compared" ("Carried out?" on what was ordered), each row a link to the
+    two side by side. On purpose:
+
+    - the coronation told again: alike by the Liber pontificalis (agree), in another place by the Lorsch annals
+      (disagree, on the place; a person's judgement says so too), and on another day (two events: a ceremony is held
+      again and again);
+    - that Charlemagne came knowing he was to be crowned, which Einhard denies (a contradiction);
+    - the pope at Paderborn in 799, which the annals say the coronation "perhaps" was (support: "might have");
+    - orders and what came of them: carried out, carried out late, done by another than the one ordered, not carried
+      out; two prohibitions, one breached, one complied with;
+    - who made the mosaic of the Lateran (one making of one thing, two makers: disagree);
+    - a membership asserted and denied (a contradiction; the denial also gives a derived "said not to be a member of",
+      `derived.py`).
+
+    Safe to run on a database that has the rest of the demo: it adds only this, and makes what it names if missing."""
+    charlemagne = by_id("person", "charlemagne", "Person")
+    leo = by_id("person", "leo-iii", "Person")
+    annales = by_id("source", "annales-regni-francorum", "ZoteroObject")
+    angilbert = await person_made("angilbert", "Angilbert of Saint-Riquier")
+    arn = await person_made("arn-of-salzburg", "Arn of Salzburg")
+    hildebald = await person_made("hildebald-of-cologne", "Hildebald of Cologne")
+    grimoald = await person_made("grimoald-of-benevento", "Grimoald of Benevento")
+    irene = await person_made("irene", "Empress Irene")
+    pippin = await person_made("pippin-of-italy", "Pippin of Italy")
+    peters = await entity_named(models.Place, "Old St Peter's Basilica")
+    paderborn = await entity_named(models.Place, "Paderborn")
+    rome = await entity_named(models.Place, "Rome")
+    lateran = await entity_named(models.Place, "The Lateran")
+    army = await entity_named(models.Group, "The Frankish army", name="Franks")
+    mosaic = await entity_named(models.Artwork, "The mosaic of the Lateran triclinium")
+    lorsch = by_id("source", "annales-laureshamenses", "ZoteroObject")
+    pontificalis = by_id("source", "liber-pontificalis", "ZoteroObject")
+
+    def activity(label, text, when, by, participants, places, kind="ceremony", certainty=5) -> dict:
+        return {
+            "type": "Activity",
+            "label": label,
+            "text": text,
+            "date": when,
+            "activity_type": kind,
+            "carried_out_by": {**by, "edge_properties": {"level": certainty}},
+            "participants": participants,
+            "places": places,
+        }
+
+    def transfer(label, text, when, item, quantity, given_to, given_by=None, places=()) -> dict:
+        # (in an order, `given_by` is left out: it is the one the order is given to, `Order.ordered_to`)
+        made = {
+            "type": "Transfer",
+            "label": label,
+            "text": text,
+            "date": when,
+            "item": item,
+            "quantity": quantity,
+            "given_to": given_to,
+            "places": list(places),
+        }
+        return made if given_by is None else {**made, "given_by": given_by}
+
+    def order(label, text, when, to, wished, space="PositiveSubjunctive") -> dict:
+        return {
+            "type": "Order",
+            "label": label,
+            "text": text,
+            "date": when,
+            "ordered_by": charlemagne,
+            "ordered_to": to,
+            "places": [],
+            "thing_ordered": {"type": space, "contents": [wished]},
+        }
+
+    def negative(statement: dict) -> dict:
+        return {"type": "Negative", "contents": [statement]}
+
+    def factoid(label, source, page, statements) -> dict:
+        return {
+            "label": label,
+            "source": {"type": "AtPage", "page": page, "target": [source]},
+            "statements": statements,
+        }
+
+    def participant(entity: dict, role: str = "participant") -> dict:
+        return {"type": "InRole", "role": role, "target": [entity]}
+
+    written = []
+
+    async def write(payload: dict):
+        saved = await models.Factoid.Create(**payload).save(detail=True)
+        written.append(saved)
+        return saved
+
+    # --- The Liber pontificalis (the life of Leo III): its source made in the same write ----------------------
+    await write(
+        {
+            **factoid(
+                "The Liber pontificalis on the coronation",
+                {
+                    "type": "ZoteroObject",
+                    "id": pontificalis["id"],
+                    "create_new": True,
+                    "label": "Liber pontificalis",
+                    "item_type": "book",
+                    "title": "Liber pontificalis",
+                    "date": "9th century",
+                },
+                "Life of Leo III, ch. 23",
+                [
+                    # (as the annals tell it: they agree)
+                    activity(
+                        "Leo crowns Charlemagne at St Peter's",
+                        "The venerable pope crowned him with his own hands with a most precious crown",
+                        date(800, 12, 25),
+                        leo,
+                        [participant(charlemagne)],
+                        [peters],
+                    )
+                ],
+            )
+        }
+    )
+    await write(
+        factoid(
+            "The pope at Paderborn",
+            pontificalis,
+            "Life of Leo III, ch. 19",
+            [
+                # (the annals say a coronation was perhaps planned there, then: what is said "perhaps" is supported)
+                activity(
+                    "Leo meets Charlemagne at Paderborn",
+                    "The pope came to the king at Paderborn and was received with honour",
+                    date(799, 7),
+                    leo,
+                    [participant(charlemagne, "leader")],
+                    [paderborn],
+                    kind="meeting",
+                )
+            ],
+        )
+    )
+    # --- The Lorsch annals: their source made in the same write -------------------------------------------------
+    told_otherwise = await write(
+        {
+            **factoid(
+                "The Lorsch annals on the coronation",
+                {
+                    "type": "ZoteroObject",
+                    "id": lorsch["id"],
+                    "create_new": True,
+                    "label": "Annales Laureshamenses",
+                    "item_type": "book",
+                    "title": "Annales Laureshamenses",
+                    "date": "803",
+                },
+                "s.a. 801",
+                [
+                    # (another place: they disagree, on the place)
+                    activity(
+                        "Leo crowns Charlemagne in the Lateran",
+                        "In the Lateran the pope set the crown on the king's head",
+                        date(800, 12, 25),
+                        leo,
+                        [participant(charlemagne)],
+                        [lateran],
+                    ),
+                    # (what Einhard denies: a contradiction)
+                    activity(
+                        "Charlemagne comes to be crowned",
+                        "The king came to St Peter's knowing that the pope would crown him",
+                        date(800, 12, 25),
+                        charlemagne,
+                        [participant(leo, "leader")],
+                        [peters],
+                        certainty=3,
+                    ),
+                ],
+            )
+        }
+    )
+    await write(
+        factoid(
+            "A crowning on St Stephen's day",
+            lorsch,
+            "s.a. 801, a line on",
+            [
+                # (another day: a ceremony is held again and again, so another day is another event)
+                activity(
+                    "Leo crowns Charlemagne on St Stephen's day",
+                    "On the feast of St Stephen the pope crowned the king",
+                    date(800, 12, 26),
+                    leo,
+                    [participant(charlemagne)],
+                    [peters],
+                )
+            ],
+        )
+    )
+
+    # --- Orders, in the Frankish annals; what came of them, in the other two ------------------------------------
+    await write(
+        factoid(
+            "Charlemagne's orders and prohibitions",
+            annales,
+            "s.a. 796-801",
+            [
+                order(
+                    "Charlemagne sends Angilbert with the Avar treasure",
+                    "The king sent Angilbert to carry a great part of the Avar treasure to the pope",
+                    date(796),
+                    angilbert,
+                    transfer(
+                        "The Avar treasure for the pope",
+                        "A part of the treasure of the Avars was to go to Rome",
+                        date(796),
+                        "treasure of the Avars",
+                        "1",
+                        leo,
+                        places=[rome],
+                    ),
+                ),
+                order(
+                    "Charlemagne orders Arn to give the pope horses",
+                    "The king ordered Arn to see the pope home with horses in October",
+                    date(799, 9),
+                    arn,
+                    transfer("Horses for the pope", "Horses for the pope's journey home", date(799, 10), "horses", "20", leo),
+                ),
+                order(
+                    "Charlemagne orders Grimoald to pay tribute",
+                    "The king ordered the duke of Benevento to pay his tribute",
+                    date(800, 4),
+                    grimoald,
+                    transfer("Grimoald's tribute", "The tribute owed by Benevento", date(800), "gold solidi", "7000", charlemagne),
+                ),
+                order(
+                    "Charlemagne forbids Grimoald gifts to Irene",
+                    "The king forbade the duke to send gifts to the empress",
+                    date(801, 3),
+                    grimoald,
+                    transfer("Gifts for Irene", "Gifts for the empress at Constantinople", date(801), "gifts", "1", irene),
+                    space="NegativeSubjunctive",
+                ),
+                order(
+                    "Charlemagne forbids Pippin to help Grimoald",
+                    "The king forbade his son to send help to the duke",
+                    date(801, 3),
+                    pippin,
+                    transfer("Help for Grimoald", "Troops for the duke of Benevento", date(801), "troops", "100", grimoald),
+                    space="NegativeSubjunctive",
+                ),
+            ],
+        )
+    )
+    await write(
+        factoid(
+            "Gifts to the pope",
+            pontificalis,
+            "Life of Leo III, ch. 20",
+            [
+                # (as ordered: carried out)
+                transfer(
+                    "Angilbert brings the Avar treasure",
+                    "Angilbert brought the pope the treasure the king had sent",
+                    date(796, 6),
+                    "treasure of the Avars",
+                    "1",
+                    leo,
+                    given_by=angilbert,
+                    places=[rome],
+                ),
+                # (a month late: carried out otherwise)
+                transfer(
+                    "Arn gives the pope horses",
+                    "Arn gave the pope horses when he came to Rome",
+                    date(799, 11, 29),
+                    "horses",
+                    "20",
+                    leo,
+                    given_by=arn,
+                    places=[rome],
+                ),
+            ],
+        )
+    )
+    await write(
+        factoid(
+            "What came of the king's orders",
+            lorsch,
+            "s.a. 799-801",
+            [
+                # (done, when it was to be done, by another than the one ordered)
+                transfer("Hildebald gives the pope horses", "Hildebald gave the pope horses", date(799, 10), "horses", "12", leo, given_by=hildebald),
+                # (not done: not carried out)
+                negative(
+                    transfer("Grimoald pays tribute", "The duke paid no tribute that year", date(800), "gold solidi", "7000", charlemagne, given_by=grimoald)
+                ),
+                # (done though forbidden: breached)
+                transfer("Grimoald sends gifts to Irene", "The duke sent gifts to Constantinople", date(801, 8), "gifts", "1", irene, given_by=grimoald),
+                # (not done, as forbidden: complied with)
+                negative(
+                    transfer("Pippin helps Grimoald", "Pippin sent the duke no help", date(801), "troops", "100", grimoald, given_by=pippin)
+                ),
+            ],
+        )
+    )
+
+    # --- One thing made, and two makers ----------------------------------------------------------------------
+    def made(source: dict, page: str, by: dict, label: str) -> dict:
+        return factoid(
+            label,
+            source,
+            page,
+            [
+                {
+                    "type": "CreationOfArtwork",
+                    "label": label,
+                    "text": "The mosaic of the hall of the Lateran was made",
+                    "date": date(798),
+                    "created_by": by,
+                    "artwork_created": mosaic,
+                    "places": [lateran],
+                }
+            ],
+        )
+
+    await write(made(pontificalis, "Life of Leo III, ch. 39", leo, "Leo has the triclinium mosaic made"))
+    await write(made(lorsch, "s.a. 798", charlemagne, "Charlemagne has the triclinium mosaic made"))
+
+    # --- A membership, said and denied ------------------------------------------------------------------------
+    def member(label: str) -> dict:
+        return {
+            "type": "MemberOf",
+            "label": label,
+            "text": "Grimoald served in the Frankish army as a hostage",
+            "date": date(787),
+            "member": grimoald,
+            "group": army,
+            "places": [],
+        }
+
+    await write(factoid("Grimoald among the Franks", lorsch, "s.a. 787", [member("Grimoald in the Frankish army")]))
+    await write(factoid("Grimoald never among the Franks", pontificalis, "Life of Hadrian I, ch. 88", [negative(member("Grimoald in the Frankish army"))]))
+
+    # --- A person's judgement of one of the pairs: the place of the coronation ---------------------------------
+    crowned = await statement_named("Charlemagne is crowned emperor", "Leo crowns Charlemagne")
+    lateran_statement = told_otherwise.statements[0]
+    judgement = await models.StatementJudgement.Create(
+        label="Disagrees: Leo crowns Charlemagne and Leo crowns Charlemagne in the Lateran",
+        statement=crowned,
+        other={"type": lateran_statement.type, "id": str(lateran_statement.id)},
+        verdict="disagree",
+        fields=["places"],
+        note="Only the Lorsch annals have the Lateran; the rest have St Peter's",
+    ).save()
+
+    print(f"Wrote {len(written)} factoids to compare, and a judgement:")
+    for saved in written:
+        print(f"  {saved.id}  {saved.label}")
+    print(f"  {judgement.id}  {judgement.label}")
+
+
 async def main() -> None:
     project = load_project()
     if project.settings is None:
@@ -642,7 +1033,8 @@ async def main() -> None:
             # (the rest is there: only what was added to the demo since is written)
             chain, same = await order_chain_missing(), await same_person_missing()
             family = await family_missing()
-            if not (chain or same or family):
+            comparisons = await comparisons_missing()
+            if not (chain or same or family or comparisons):
                 sys.exit("The database already has the demo data: nothing was written")
             if chain:
                 await add_order_chain()
@@ -650,6 +1042,8 @@ async def main() -> None:
                 await add_same_person()
             if family:
                 await add_family()
+            if comparisons:
+                await add_comparisons()
         else:
             await populate()
     finally:

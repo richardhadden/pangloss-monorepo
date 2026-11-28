@@ -4,6 +4,7 @@
 import datetime
 import decimal
 import pangloss_calendar.models
+import pangloss_compare.field_names
 import pangloss_dates.dateable
 import pangloss_dates.models
 import pangloss_derived.check
@@ -31,13 +32,14 @@ from enum import Enum
 from typing import Annotated, TypedDict
 from annotated_types import Ge, MaxLen, MinLen
 from pangloss_calendar import DateCharacterisation
+from pangloss_compare import CompareMeta, EventJudgement
 from pangloss_dates import Date, Dateable
 from pangloss_fastrp import FastRPMeta
 from pangloss_derived import DerivedDocument, DerivedFrom, DerivedMeta, DerivesEdge, RuleType
 from pangloss_criteria import CriteriaMeta, NoCriteria
 from pangloss_interface import InterfaceMeta
 from pangloss_library import Identification, IdentificationByToolchain, IdentityClaim, SameEntity, WeightedAlternative
-from pangloss_models import AnnotatedValue, Cites, Companion, CompanionPart, Conjunction, CopyFromOuter, Document, EdgeModel, Entity, FieldBinding, FieldSubclassing, ReifiedRelation, RelationConfig, SemanticSpace, SemanticTrait, Standalone, ViaEdge, Within
+from pangloss_models import AnnotatedValue, Attribution, Cites, Companion, CompanionPart, Conjunction, CopyFromOuter, Document, EdgeModel, Entity, FieldBinding, FieldSubclassing, Ground, Modal, ReifiedRelation, RelationConfig, SemanticSpace, SemanticTrait, Standalone, ViaEdge, Within
 from pangloss_rdf import RDFField
 from pangloss_rdf.ontologies.crm import E5_Event, E7_Activity, E21_Person, E39_Actor, E53_Place, E74_Group, P7_took_place_at, P14_carried_out_by
 from pangloss_review import ReviewMeta
@@ -869,6 +871,7 @@ class Statement(Document, Dateable, E5_Event):
 class Activity(Statement, E7_Activity):
     _meta = ...
     _derives = ...
+    _compare_meta = ...
     activity_type: ActivityType
     carried_out_by: Annotated[ViaEdge[Agent, Certainty], RelationConfig(reverse_name='carried_out', subclasses_parent_fields=[FieldSubclassing('involves', field_on_model=Statement)]), RDFField(parent=P14_carried_out_by)]
     participants: Annotated[list[InRole[Agent]], RelationConfig(default_reified_type=InRole)]
@@ -945,6 +948,7 @@ class Activity(Statement, E7_Activity):
 class Transfer(Statement):
     _meta = ...
     _derives = ...
+    _compare_meta = ...
     item: str
     quantity: Decimal
     given_by: Annotated[Agent | Identification[WeightedAlternative[Person]] | IdentificationByToolchain[WeightedAlternative[Person]], RelationConfig(reverse_name='gave', subclasses_parent_fields=[FieldSubclassing('involves', field_on_model=Statement)])]
@@ -1220,6 +1224,7 @@ class Naming(Statement):
 
 class Gendering(Statement):
     _meta = ...
+    _compare_meta = ...
     text: Annotated[str, MinLen(5)] | None = None
     date: Date | None = None
     gendered: Annotated[Person, RelationConfig(reverse_name='gendered_in', subclasses_parent_fields=[FieldSubclassing('involves', field_on_model=Statement)])]
@@ -1293,6 +1298,7 @@ class Gendering(Statement):
 
 class MemberOf(Statement):
     _meta = ...
+    _compare_meta = ...
     member: Annotated[Agent | Identification[WeightedAlternative[Person]] | IdentificationByToolchain[WeightedAlternative[Person]], RelationConfig(reverse_name='member_of', subclasses_parent_fields=[FieldSubclassing('involves', field_on_model=Statement)])]
     group: Annotated[Group, RelationConfig(reverse_name='has_member')]
     class ReferenceView(pangloss_models.model_bases.document._DocumentReferenceViewBase):  # type: ignore
@@ -1362,6 +1368,7 @@ class MemberOf(Statement):
 
 class ChildOf(Statement):
     _meta = ...
+    _compare_meta = ...
     text: Annotated[str, MinLen(5)] | None = None
     date: Date | None = None
     child: Annotated[Person, RelationConfig(reverse_name='child_in', subclasses_parent_fields=[FieldSubclassing('involves', field_on_model=Statement)])]
@@ -1435,6 +1442,7 @@ class ChildOf(Statement):
 
 class Sibling(Statement):
     _meta = ...
+    _compare_meta = ...
     text: Annotated[str, MinLen(5)] | None = None
     date: Date | None = None
     people: Annotated[list[Person], MinLen(2), MaxLen(2), RelationConfig(reverse_name='sibling_in', subclasses_parent_fields=[FieldSubclassing('involves', field_on_model=Statement)])]
@@ -1502,9 +1510,10 @@ class Sibling(Statement):
 
 class Order(Statement):
     _meta = ...
+    _compare_meta = ...
     ordered_by: Annotated[Agent | Identification[WeightedAlternative[Person]] | IdentificationByToolchain[WeightedAlternative[Person]], RelationConfig(reverse_name='ordered', subclasses_parent_fields=[FieldSubclassing('involves', field_on_model=Statement)])]
     ordered_to: Annotated[Agent | Identification[WeightedAlternative[Person]] | IdentificationByToolchain[WeightedAlternative[Person]], RelationConfig(reverse_name='received_order')]
-    thing_ordered: Annotated[PositiveSubjunctive[Statement] | NegativeSubjunctive[Statement], RelationConfig(bind_to_child_field=[FieldBinding(bound_field='ordered_to', child_fields=['given_by', 'ordered_by'])])]
+    thing_ordered: Annotated[PositiveSubjunctive[Statement] | NegativeSubjunctive[Statement], Attribution(by='ordered_by', to='ordered_to'), RelationConfig(bind_to_child_field=[FieldBinding(bound_field='ordered_to', child_fields=['given_by', 'ordered_by'])])]
     class ReferenceView(pangloss_models.model_bases.document._DocumentReferenceViewBase):  # type: ignore
         type: typing.Literal['Order'] = ...
         date_sort_day: int | None = ...
@@ -1577,6 +1586,7 @@ class Order(Statement):
 
 class PositiveSubjunctive[T](SemanticSpace[T]):
     _interface_meta = ...
+    _meta = ...
     class Create(pangloss_models.model_bases.semantic_space._SemanticSpaceCreateBase):  # type: ignore
         type: typing.Literal['PositiveSubjunctive'] = ...
 
@@ -1923,6 +1933,7 @@ class Painting(Artwork):
 
 class CreationOfPhysicalObject(Statement):
     _meta = ...
+    _compare_meta = ...
     created_by: Annotated[Person, RelationConfig(subclasses_parent_fields=[FieldSubclassing(field_name='involves', field_on_model=Statement)])]
     object_created: PhysicalObject
     class ReferenceView(pangloss_models.model_bases.document._DocumentReferenceViewBase):  # type: ignore
@@ -2261,6 +2272,58 @@ class DerivedFactoid(AbstractFactoid, DerivedDocument):
         label: pangloss_models.search.Var[str] | str = ...
         statements: list[Activity.Template | ChildOf.Template | CreationOfArtwork.Template | CreationOfPainting.Template | CreationOfPhysicalObject.Template | Gendering.Template | Inference.Template | MemberOf.Template | Naming.Template | Order.Template | Sibling.Template | Transfer.Template]
         def __init__(self, *, statements: list[Activity.Template | ChildOf.Template | CreationOfArtwork.Template | CreationOfPainting.Template | CreationOfPhysicalObject.Template | Gendering.Template | Inference.Template | MemberOf.Template | Naming.Template | Order.Template | Sibling.Template | Transfer.Template], label: pangloss_models.search.Var[str] | str = ...) -> None: ...  # type: ignore
+
+class StatementJudgement(EventJudgement):
+    statement: Cites[Statement]
+    other: Cites[Statement]
+    class ReferenceView(pangloss_models.model_bases.document._DocumentReferenceViewBase):  # type: ignore
+        type: typing.Literal['StatementJudgement'] = ...
+
+    class Create(pangloss_models.model_bases.document._DocumentCreateBase):  # type: ignore
+        type: typing.Literal['StatementJudgement'] = ...
+        label: str
+        verdict: typing.Literal['agree', 'disagree', 'two_events', 'carried_out', 'carried_out_otherwise', 'not_carried_out', 'breach', 'complied', 'permission_used', 'done_not_carried_out']
+        fields: list[pangloss_compare.field_names.FieldName] = ...
+        note: str = ...
+        statement: typing.Any
+        other: typing.Any
+
+    class Update(pangloss_models.model_bases.document._DocumentUpdateBase):  # type: ignore
+        type: typing.Literal['StatementJudgement'] = ...
+        label: str
+        verdict: typing.Literal['agree', 'disagree', 'two_events', 'carried_out', 'carried_out_otherwise', 'not_carried_out', 'breach', 'complied', 'permission_used', 'done_not_carried_out']
+        fields: list[pangloss_compare.field_names.FieldName] = ...
+        note: str = ...
+        statement: typing.Any
+        other: typing.Any
+
+    class View(pangloss_models.model_bases.document._DocumentViewBase):  # type: ignore
+        type: typing.Literal['StatementJudgement'] = ...
+        label: str
+        verdict: typing.Literal['agree', 'disagree', 'two_events', 'carried_out', 'carried_out_otherwise', 'not_carried_out', 'breach', 'complied', 'permission_used', 'done_not_carried_out']
+        fields: list[pangloss_compare.field_names.FieldName] = ...
+        note: str = ...
+        statement: typing.Any
+        other: typing.Any
+
+    class HeadView(pangloss_models.model_bases.document._DocumentHeadViewBase, StatementJudgement.View):  # type: ignore
+        ...
+
+    class Where(pangloss_models.search_where.DocumentWhere):  # type: ignore
+        is_: pangloss_models.search.Var[StatementJudgement] | None = ...  # type: ignore
+        all_: list[StatementJudgement.Where] | None = ...  # type: ignore
+        any_of_: list[StatementJudgement.Where] | None = ...  # type: ignore
+        not_: StatementJudgement.Where | None = ...  # type: ignore
+        verdict: pangloss_models.search.Var[typing.Literal['agree', 'disagree', 'two_events', 'carried_out', 'carried_out_otherwise', 'not_carried_out', 'breach', 'complied', 'permission_used', 'done_not_carried_out']] | pangloss_models.search_where.Choice[typing.Literal['agree', 'disagree', 'two_events', 'carried_out', 'carried_out_otherwise', 'not_carried_out', 'breach', 'complied', 'permission_used', 'done_not_carried_out']] | None = ...
+        fields: pangloss_models.search.Var[pangloss_compare.field_names.FieldName] | pangloss_models.search_where.Items[pangloss_compare.field_names.FieldName] | None = ...
+        note: pangloss_models.search.Var[str] | pangloss_models.search_where.Text | None = ...
+        statement: typing.Any = ...
+        other: typing.Any = ...
+        derived_document_: bool | None = ...
+        def __init__(self, *, is_: pangloss_models.search.Var[StatementJudgement] | None = ..., all_: list[StatementJudgement.Where] | None = ..., any_of_: list[StatementJudgement.Where] | None = ..., not_: StatementJudgement.Where | None = ..., any_: pangloss_models.search_where.AnyRel | None = ..., label: pangloss_models.search_where.Text | None = ..., published: pangloss_models.search_where.Choice[bool] | None = ..., review_status: pangloss_models.search_where.Text | None = ..., mentions_: pangloss_models.search_where.AnyRel | None = ..., somewhere_: list[pangloss_models.search_where.DocumentWhere] | None = ..., spaces_: typing.Any = ..., verdict: pangloss_models.search.Var[typing.Literal['agree', 'disagree', 'two_events', 'carried_out', 'carried_out_otherwise', 'not_carried_out', 'breach', 'complied', 'permission_used', 'done_not_carried_out']] | pangloss_models.search_where.Choice[typing.Literal['agree', 'disagree', 'two_events', 'carried_out', 'carried_out_otherwise', 'not_carried_out', 'breach', 'complied', 'permission_used', 'done_not_carried_out']] | None = ..., fields: pangloss_models.search.Var[pangloss_compare.field_names.FieldName] | pangloss_models.search_where.Items[pangloss_compare.field_names.FieldName] | None = ..., note: pangloss_models.search.Var[str] | pangloss_models.search_where.Text | None = ..., statement: typing.Any = ..., other: typing.Any = ..., derived_document_: bool | None = ...) -> None: ...  # type: ignore
+
+    class Order(pangloss_models.search.OrderBy):  # type: ignore
+        field: typing.Literal['label', 'note']  # type: ignore
 
 class OccupationType(pangloss_models.model_bases.entity.Entity):
     class ReferenceSet(pangloss_models.model_bases.entity._EntityReferenceSetBase):  # type: ignore

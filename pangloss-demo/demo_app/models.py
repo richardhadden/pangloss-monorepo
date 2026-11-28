@@ -33,9 +33,15 @@ small, and between them use most of what Pangloss has:
 | Literals: enums, dates, decimals, a TypedDict, lists, validators | throughout |
 | A document offered with a new entity, and written with it if filled in (a companion) | `Person`: a `Factoid` of a `Naming` and a `Gendering` |
 | A statement that two people are one, with the statements of other factoids it rests on (`IdentityClaim()`, `Cites[T]`) | `SamePerson` |
-| Items like this one, by the hierarchy of classes and by what an item is joined to (`pangloss-vectors`, `pangloss-fastrp`): groups a search can be narrowed to, a trait that is a class, a space that joins nothing | `Person`, `Statement` (`VectorsMeta(searchable=True)`), `Agent` (`SemanticTrait`), `Negative` (`FastRPMeta(stop=True)`) |
+| Items like this one, by the hierarchy of classes and by what an item is joined to (`pangloss-vectors`, `pangloss-fastrp`): groups a search can be narrowed to, a trait that is a class, a space that ends the chain from its factoid | `Person`, `Statement` (`VectorsMeta(searchable=True)`), `Agent` (`SemanticTrait`), `Negative` (`FastRPMeta(stop=True)`) |
 | A document a rule writes, its parent shared with what people write (`pangloss-derived`: `DerivedDocument`, `DerivedFrom[T]`) | `AbstractFactoid` -> `Factoid`, `DerivedFactoid`; the rule `siblings` in `derived.py` |
 | What a space or a conjunction does to a derived relation (`pangloss-derived`; the rules are in `derived.py`) | `WeightedAlternative` (exclusive), `InRole` |
+| What a space says of its contents (`SemanticSpace.Meta(logical=, fit=, degree=)`): a "not", a possibility, a command and a prohibition | `Negative`, `Hypothetical`, `PositiveSubjunctive`, `NegativeSubjunctive` |
+| Whose attitude a space is, and whom it is addressed to (`Attribution(by=, to=)`) | `Order.thing_ordered` |
+| The ground: what a head says of what it holds outside any space, here its source's claim (`Ground(by=)`) | `Factoid` |
+| Which statements tell of one event, and how they stand to each other (`pangloss-compare`: `CompareMeta`, once per, recurring): agree, disagree, contradict, support; an order carried out, otherwise, not; a prohibition breached or kept | `Activity`, `Transfer`, `Order`, `Gendering`, `MemberOf`, `ChildOf`, `Sibling`, `CreationOfPhysicalObject` and below |
+| A person's judgement of two statements, citing both, never changed (`EventJudgement`) | `StatementJudgement` |
+| A derived relation of what sources deny (`.when(..., status=["denied"])`) | `SaidNotMemberOf` in `derived.py` |
 """
 
 import datetime
@@ -45,6 +51,7 @@ from typing import Annotated, TypedDict
 
 from annotated_types import Ge, MaxLen, MinLen
 from pangloss_calendar import DateCharacterisation
+from pangloss_compare import CompareMeta, EventJudgement
 from pangloss_dates import Date, Dateable
 from pangloss_fastrp import FastRPMeta
 from pangloss_derived import (
@@ -65,6 +72,7 @@ from pangloss_library import (
 )
 from pangloss_models import (
     AnnotatedValue,
+    Attribution,
     Cites,
     Companion,
     CompanionPart,
@@ -75,6 +83,8 @@ from pangloss_models import (
     Entity,
     FieldBinding,
     FieldSubclassing,
+    Ground,
+    Modal,
     ReifiedRelation,
     RelationConfig,
     SemanticSpace,
@@ -303,6 +313,9 @@ class Activity(Statement, E7_Activity):
             description="Took part in the same activity",
         )
     ]
+    # (compared, `pangloss-compare`: two activities of one agent may be one told twice; an agent does things again and
+    # again, so a day apart is another time)
+    _compare_meta = CompareMeta(identifying=["carried_out_by"], recurs=True)
 
     activity_type: ActivityType
     # Narrows `involves` (which it also fills): it must be one agent, and it says how sure
@@ -344,6 +357,9 @@ class Transfer(Statement):
             description="Gave something to",
         )
     ]
+    # (compared: by the giver and the receiver; given again and again. What answers an order of a transfer is
+    # matched on these too: who was ordered to give, to whom, and when)
+    _compare_meta = CompareMeta(identifying=["given_by", "given_to"], recurs=True)
 
     item: str
     quantity: Decimal
@@ -368,6 +384,8 @@ class Transfer(Statement):
 
 class Inference(Statement):
     """What is concluded from statements of other factoids, which it cites as evidence"""
+
+    # (not compared: a conclusion is no event, and what it rests on is compared itself)
 
     # (`Cites[Statement]`: the statements are named by id, not copied, and stay where they are. One that is cited
     # cannot be removed, and a change to it has to be confirmed and marks the citation "changed since cited")
@@ -404,6 +422,7 @@ class Naming(Statement):
     _meta = Document.Meta(
         label_template="{named}: [{title} ][{first_name}][ {family_name}]"
     )
+    # (not compared: a person is named again and again, in as many ways, and a naming is hardly an event)
 
     # (a naming says what it says in its fields: no text or date needed)
     text: Annotated[str, MinLen(5)] | None = None
@@ -427,6 +446,8 @@ class Gendering(Statement):
 
     # "Robert Bruce: male"
     _meta = Document.Meta(label_template="{gendered}: {gender}")
+    # (compared: one for each person, so two of the same person are one, whatever else they say)
+    _compare_meta = CompareMeta(identifying=["gendered"], once_per="gendered")
 
     text: Annotated[str, MinLen(5)] | None = None
     date: Date | None = None
@@ -448,6 +469,8 @@ class MemberOf(Statement):
 
     # "Robert Bruce, member of the Bruce family, 1290"
     _meta = Document.Meta(label_template="{member}, member of {group}[, {date}]")
+    # (compared by the member and the group; someone joins, leaves and is a member again)
+    _compare_meta = CompareMeta(identifying=["member", "group"], recurs=True)
 
     member: Annotated[
         Agent
@@ -469,6 +492,8 @@ class ChildOf(Statement):
 
     # "Pippin of Italy, child of Charlemagne"
     _meta = Document.Meta(label_template="{child}, child of {parent}[, {date}]")
+    # (compared by the child and the parent: not once per child, who has two parents)
+    _compare_meta = CompareMeta(identifying=["child", "parent"])
 
     text: Annotated[str, MinLen(5)] | None = None
     date: Date | None = None
@@ -489,6 +514,7 @@ class Sibling(Statement):
 
     # "Pippin of Italy and Louis the Pious, siblings"
     _meta = Document.Meta(label_template='{people|join(" and ")}, siblings[, {date}]')
+    _compare_meta = CompareMeta(identifying=["people"])
 
     text: Annotated[str, MinLen(5)] | None = None
     date: Date | None = None
@@ -513,6 +539,9 @@ class Order(Statement):
     _meta = Document.Meta(
         label_template="Order from {ordered_by} to {ordered_to}[, {date}][: {thing_ordered}]"
     )
+    # (compared as a statement by who gave the order and who received it; what was ordered is compared with what
+    # was done, by the `Attribution` of `thing_ordered`)
+    _compare_meta = CompareMeta(identifying=["ordered_by", "ordered_to"], recurs=True)
 
     ordered_by: Annotated[
         Agent
@@ -533,8 +562,11 @@ class Order(Statement):
         | IdentificationByToolchain[WeightedAlternative[Person]],
         RelationConfig(reverse_name="received_order"),
     ]
+    # (`Attribution`: whose order it is, and whom it is addressed to, for comparison: what was done is held against
+    # what was ordered, by whom and after when; the date of the order is when it was given)
     thing_ordered: Annotated[
         PositiveSubjunctive[Statement] | NegativeSubjunctive[Statement],
+        Attribution(by="ordered_by", to="ordered_to"),
         RelationConfig(
             bind_to_child_field=[
                 FieldBinding(
@@ -549,6 +581,9 @@ class PositiveSubjunctive[T](SemanticSpace[T]):
     """It was wished that this should happen (it did not necessarily)"""
 
     _interface_meta = InterfaceMeta(colour="green")
+    # (a command: it must be so, by order; neither asserted nor denied, and prescribing what it holds, so what was done
+    # is compared with it as what came of an order: carried out, otherwise, not)
+    _meta = SemanticSpace.Meta(logical=Modal("necessity", "command"), fit="prescribes")
 
 
 class NegativeSubjunctive[T](SemanticSpace[T]):
@@ -556,16 +591,23 @@ class NegativeSubjunctive[T](SemanticSpace[T]):
 
     _interface_meta = InterfaceMeta(colour="orange")
     # (a positive subjunctive has no template: it reads as what it holds, which the order's label says was wished)
-    _meta = SemanticSpace.Meta(label_template='not: {contents|join("; ")}')
+    # (a command that it must not be so: a prohibition, breached or complied with; of one statement only, as a "not")
+    _meta = SemanticSpace.Meta(
+        label_template='not: {contents|join("; ")}',
+        logical=Modal("necessity", "command", of_not=True),
+        fit="prescribes",
+    )
 
 
 class Negative[T](SemanticSpace[T]):
     """It is *not* the case that..."""
 
     _interface_meta = InterfaceMeta(colour="rose")
-    _meta = SemanticSpace.Meta(label_template='not: {contents|join("; ")}')
-    # (what is said not to be so does not join its statement to the people in it: the graph part of similarity
-    # stops at it, `pangloss-fastrp`)
+    # (a "not": what it holds is denied, one statement only. Against what another source asserts, a contradiction)
+    _meta = SemanticSpace.Meta(label_template='not: {contents|join("; ")}', logical="not")
+    # (the structural network of similarity, the graph part of `pangloss-fastrp`, ends the chain from the factoid at
+    # it: the denied statement keeps its joins to the people in it, so that comparison can still find it near what it
+    # denies. A network of what the sources say happened leaves it out by the walk: the part `actual`)
     _fastrp_meta = FastRPMeta(stop=True)
 
 
@@ -573,7 +615,13 @@ class Hypothetical[T](SemanticSpace[T]):
     """The source says it might have been so..."""
 
     _interface_meta = InterfaceMeta(colour="yellow")
-    _meta = SemanticSpace.Meta(label_template='perhaps: {contents|join("; ")}')
+    # (it may have been so: neither asserted nor denied, leaning for it. Compared, as "might have": against an
+    # assertion, support; against a denial, tension)
+    _meta = SemanticSpace.Meta(
+        label_template='perhaps: {contents|join("; ")}',
+        logical=Modal("possibility", "epistemic"),
+        degree="possible",
+    )
 
 
 class Causes[TCause, TResult](Conjunction):
@@ -606,6 +654,10 @@ class Painting(Artwork):
 
 class CreationOfPhysicalObject(Statement):
     _meta = Document.Meta(label_template="{created_by} made {object_created}[, {date}]")
+    # (compared once for each thing made: two that say who made one thing are of one making, and disagree if they
+    # name two makers. Inherited by the narrower creations, where `artwork_created` and `painting_created` count as
+    # `object_created`)
+    _compare_meta = CompareMeta(identifying=["object_created"], once_per="object_created")
 
     created_by: Annotated[
         Person,
@@ -664,13 +716,17 @@ class Factoid(AbstractFactoid):
 
     # (checked by another user before it is published; the unreconciled mentions offered to be reconciled together
     # with one of a factoid's are those of the factoids of the same source)
+    # (`ground`: what a factoid holds outside any space is its source's claim, not the record: two factoids of two
+    # sources that disagree are two claims, and comparison says "according to" each source)
     _review_meta = ReviewMeta(reviewable=True, reconcile_together=("source",))
     _interface_meta = InterfaceMeta(colour="orange")
     # "Chronicle of Lanercost, p. 12: Meeting by Edward I...; not: Robert Bruce gave..." (lists cut it short)
     # (`cited_with`: the source is part of what is cited when one of its statements is, so a change of it is a
     # change to each statement that another factoid cites)
     _meta = Document.Meta(
-        label_template='{source}[: {statements|join("; ")}]', cited_with=["source"]
+        label_template='{source}[: {statements|join("; ")}]',
+        cited_with=["source"],
+        ground=Ground(by="source"),
     )
 
     source: AtPage[ZoteroBacked]
@@ -692,9 +748,23 @@ class DerivedFactoid(AbstractFactoid, DerivedDocument):
     say it themselves makes it a `Factoid` of their own (the class it shares a parent with), and gives it a source"""
 
     _interface_meta = InterfaceMeta(colour="amber")
+    # (no ground of its own: a document's default, a claim of no one in particular. Whose each part is, is said by the
+    # factoids it rests on, and derived walks each of them from its own ground; it has no source to name, and
+    # `sources` names documents, which a ground's `by` cannot)
     _meta = Document.Meta(label_template='Derived[: {statements|join("; ")}]')
 
     # (written by the worker: the factoids its derivation rests on. `DerivedFrom` cites without protecting, so a
     # source can still be changed and deleted, and this follows)
     sources: list[DerivedFrom[Factoid]]
     statements: list[Statement]
+
+
+class StatementJudgement(EventJudgement):
+    """What a person says of two statements: one event told alike or otherwise, two events, or what came of an order"""
+
+    # (made on the page of the two side by side; never changed: a new one is a change of mind, and the newest decides)
+
+    # (`pangloss-compare`: the statements cited, not copied. Of an order and what came of it, the statement ordered
+    # in `statement`)
+    statement: Cites[Statement]
+    other: Cites[Statement]

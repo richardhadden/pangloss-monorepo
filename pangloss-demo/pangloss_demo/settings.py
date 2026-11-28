@@ -36,6 +36,9 @@ class Settings(BaseSettings[MemgraphDatabaseSettings]):
         "pangloss_names",
         # (the time part: the dates of a document, in the profile "when", for the other reports of an event)
         "pangloss_dates_vectors",
+        # (comparison of statements: the section "Compared" on a statement's page, the page of two side by side, and
+        # "Similar" labelled by how each statement stands to this one)
+        "pangloss_compare",
         "demo_app",
         "pangloss_interface",
         "pangloss_history",
@@ -74,6 +77,10 @@ class Settings(BaseSettings[MemgraphDatabaseSettings]):
     # The table of given-name variants of the name part (`pangloss_names`), beside this file: a canonical form and
     # its variants on each line
     NAMES_VARIANTS: str | None = "name_variants.csv"
+    # Comparison (`pangloss_compare`): the profile of the entities near those a statement names, for the pairs that
+    # are one event if two entities are one ("If these are the same person"). Its default is reconciliation's, and
+    # the demo has no `pangloss_reconcile`: without this there are none
+    COMPARE_PROFILE: str | None = "who"
 
     INTERFACE_LANGUAGES: list[str] = ["en", "de", "fr"]
     ENTITY_BASE_URL: AnyHttpUrl = AnyHttpUrl("http://pangloss-demo-rdf.com/entity/")

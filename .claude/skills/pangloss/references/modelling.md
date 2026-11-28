@@ -86,7 +86,7 @@ library's `IdentityClaim()`) is left where it is when the entity it names is mer
 `Attribution(by="ordered_by", to="ordered_to")` on the field that holds a semantic space
 (`Annotated[Ordered[Statement], Attribution(...)]`) names the fields that say whose attitude or act it is and whom it
 is addressed to: each another relation of the class that reaches an entity, checked at `initialise()`, exported as
-the field's `attribution`, not data; nothing reads it yet.
+the field's `attribution`, not data; `pangloss-compare` reads it (who was ordered, for what carries out an order).
 The library's `SameEntity[Person]` is a ready-made statement that two entities are one (its `target` is an
 `IdentityClaim()`); an entity's page lists what it is said to be the same as. A relation's markers are exported to
 the interface (`markers`), which asks what a marker says (`identityClaim`), not its name. Nothing reads through

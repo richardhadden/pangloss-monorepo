@@ -8,7 +8,7 @@ import pangloss_models.search
 import typing
 
 from typing import Annotated
-from pangloss_derived import DerivedEdge, SymmetricLabel, Var, rule, unordered
+from pangloss_derived import DerivedEdge, Object, Subject, SymmetricLabel, Var, rule, unordered
 from demo_app.models import ChildOf, DerivedFactoid, Group, MemberOf, Person, Sibling, family, social
 
 class SameGroup(DerivedEdge):
@@ -38,6 +38,31 @@ class SameGroup(DerivedEdge):
 
 @rule(types=[family, social])
 def same_group(a: Var[Person], b: Var[Person], group: Var[Group]):
+    ...
+
+class SaidNotMemberOf(DerivedEdge):
+    member: Annotated[Person, Subject()]
+    group: Annotated[Group, Object(reverse_name='not_a_member')]
+    class Derive(pangloss_derived.check.DeriveBase):  # type: ignore
+        member: pangloss_models.search.Var[demo_app.models.Person]
+        group: pangloss_models.search.Var[demo_app.models.Group]
+        def __init__(self, *, member: pangloss_models.search.Var[demo_app.models.Person], group: pangloss_models.search.Var[demo_app.models.Group]) -> None: ...  # type: ignore
+
+    class Qualifiers(pangloss_derived.views.Qualifiers):  # type: ignore
+        ...
+
+    class View(pangloss_derived.views.DerivedView):  # type: ignore
+        type: typing.Literal['SaidNotMemberOf'] = ...  # type: ignore
+        qualifiers: SaidNotMemberOf.Qualifiers
+        member: pangloss_derived.views.Ref
+        group: pangloss_derived.views.Ref
+
+    class Where(pangloss_derived.views.DerivedWhere):  # type: ignore
+        member: typing.Any = ...
+        group: typing.Any = ...
+
+@rule(types=[family])
+def said_not_member_of(a: Var[Person], group: Var[Group]):
     ...
 
 @rule(types=[family])

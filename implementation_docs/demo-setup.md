@@ -3,7 +3,7 @@
 `pangloss-demo/` (in the root of the repository, not one of the packages) is a project made with the
 installer, with one app, `demo_app`, which has a small model of **factoids**: what a source says,
 at a page of it, as a list of statements about people, groups and places. `populate.py` puts some data in it
-(four factoids, about the years 799 to 802).
+(twenty-one factoids of four sources, about the years 796 to 803: [what it shows](#what-the-data-shows)).
 
 This is every command a person runs to make it, in order. (Python names cannot have hyphens, so the
 directory is `pangloss-demo`, the project `pangloss_demo`, and the app `demo_app`.)
@@ -12,7 +12,7 @@ directory is `pangloss-demo`, the project `pangloss_demo`, and the app `demo_app
 
 ```bash
 # In the root of the repository: install every package of the workspace
-uv sync --all-packages
+uv sync --all-packages --all-groups --all-extras
 
 # The Memgraph for the demo. It is a container of its own, `pangloss-memgraph-demo`, with the
 # user `test` (password `test`) and the database `memgraph`, on bolt://localhost:7688.
@@ -75,8 +75,8 @@ After that, when `demo_app/models.py` changes: `pangloss makemigrations` (it ask
 ## 4. Put data in it
 
 ```bash
-pangloss migrate                       # (answer y if it asks: the database is empty of demo data)
-pangloss calendar seed                 # the days of 730 to 830 (a minute or two)
+pangloss migrate --no-backup           # (answer y: the database is empty of demo data)
+pangloss calendar seed                 # the days of 730 to 830 (seconds)
 python populate.py                     # run in pangloss-demo/; refuses to run twice
 pangloss vectors rebuild               # the vectors of similarity, for the section "Similar" and a search by a name
 pangloss names search "Guido of Spoleto" --type Person     # (Wido of Spoleto, by the table of variants)
@@ -88,18 +88,45 @@ After that the server keeps them. (`Factoid` is reviewed, so what `populate.py` 
 `VECTORS_GRAPH_SEES` at its default, `"everyone"`, it adds nothing to the graph part until it is published: until
 then the demo's "Similar" is by class. The demo does not set `"logged_in"`.)
 
-To start again, empty the database (for the demo's only; this is not undoable) and repeat step 3 if the
-user went too:
+The derived relations and documents (`demo_app/derived.py`) are written by the worker in the server, once it is
+started (step 5); `pangloss derive rebuild` writes them without it. Comparison needs nothing built: the section
+"Compared" and the page of two are worked out when they are asked for. (`pangloss compare learn` fits the verdicts to
+people's judgements, and does nothing under 100 of them: the demo has one.)
+
+### Making the demo database afresh
+
+A change of what is stored is not carried over to an older database (the plan of semantic spaces, D18): when the
+models change that way, the demo database is made again, from an empty Memgraph. This removes everything in the
+demo's database, users included, and is not undoable. From `pangloss-demo/`, with the repository's environment
+(`source ../.venv/bin/activate`, or `../.venv/bin/pangloss` for `pangloss` and `../.venv/bin/python` for `python`):
 
 ```bash
-python - <<'PY'
-from neo4j import GraphDatabase
-driver = GraphDatabase.driver("bolt://localhost:7688", auth=("test", "test"))
-driver.execute_query("MATCH (n) WHERE NOT n:PGUser DETACH DELETE n")   # (the user is kept)
-PY
+# 1. An empty Memgraph on 7688: the container made again, as it was
+docker rm -f pangloss-memgraph-demo
+docker run -d --name pangloss-memgraph-demo -p 7688:7687 -p 7445:7444 \
+    -e MEMGRAPH_USER=test -e MEMGRAPH_PASSWORD=test \
+    memgraph/memgraph-mage:3.14.0 --query-execution-timeout-sec=15 --experimental-enabled=commit-lock-narrowing
+
+# 2. What the database needs, and every migration (the demo's and the packages')
+pangloss setup-database
+pangloss migrate --no-backup           # it asks "Some of these lose data. Go on?": y (there is nothing to lose)
+
+# 3. The user the data is written as, and the data
+pangloss users create --username demo --email demo@example.org \
+    --password demo-password --full-name "Demo User" --admin
+pangloss calendar seed
 python populate.py
 pangloss vectors rebuild
+
+# 4. The server (its workers derive what derived.py says, and keep the vectors current)
+pangloss dev
 ```
+
+`populate.py` run a second time says "The database already has the demo data: nothing was written". These steps
+were run as written (2026-11-28) against a scratch container of the same image on another port, the database's
+address given by the environment (`DATABASE='{"DB_URL": "bolt://localhost:7696", "DB_USERNAME": "test",
+"DB_PASSWORD": "test", "DATABASE_NAME": "memgraph"}'`, which `settings.py`'s `DATABASE` is read from before its
+default), not against the demo's own.
 
 ## 5. Use it (optional)
 
@@ -117,7 +144,8 @@ runs on Memgraph): `pangloss_users`, `pangloss_api`, `pangloss_dates` and `pangl
 `pangloss_sdk_server` and `pangloss_interface`, and `pangloss_vectors` with `pangloss_fastrp` (similarity: the
 section "Similar"; [vectors](vectors.md), [FastRP](fastrp.md)) and `pangloss_names` (the name part, in the profile
 `who`, and `pangloss names search`; [names](names.md)) and `pangloss_dates_vectors` (the time part, in the profile
-`when`; [the time part](dates-vectors.md)). Dates use the calendar-neutral `Date` of `pangloss_dates.models`, in the Julian calendar by
+`when`; [the time part](dates-vectors.md)), and `pangloss_compare` (comparison of statements: the section "Compared",
+the page of two side by side; [comparison](compare.md)). Dates use the calendar-neutral `Date` of `pangloss_dates.models`, in the Julian calendar by
 the setting `DATES_DEFAULT_CALENDAR`: the Julian family classes (`JulianDate`) are models of `pangloss_dates`, and a project that
 used them would have `makemigrations` write their migration into the package.
 
@@ -157,6 +185,24 @@ The home page lists the models of the demo (`Factoid`, `Person`, ...) from the e
 `/Factoid` and the like list the fields of a model. `.pangloss/interface/` can be committed or ignored (its
 own `.gitignore` leaves out `node_modules` and `dist`).
 
+## What the data shows
+
+`Factoid` is reviewed, so everything `populate.py` writes is unpublished: **log in as `demo`** (`demo-password`) to
+see it in the interface (`pangloss interface serve`, or the dev server). A statement's page is reached from its
+factoid's page (each statement is a chip there), or from a person's.
+
+| To see | Where |
+|---|---|
+| Two sources that **agree** | The factoid "Charlemagne is crowned emperor" (the Frankish annals): the page of its statement "Leo crowns Charlemagne". Its section **Compared** has "Agrees" with "Leo crowns Charlemagne at St Peter's" (the Liber pontificalis) |
+| Two that **disagree**, and a person's **judgement** | The same section: "Disagrees, on Places" with "Leo crowns Charlemagne in the Lateran" (the Lorsch annals), "Judged" by Demo User. The link of the row is the page of the two side by side (`/compare/Activity/{a}/{b}`), with the judgement and its note below, and "Your judgement" to record another |
+| **Two events** | "Leo crowns Charlemagne on St Stephen's day" (Lorsch, a day later): a ceremony recurs (`recurs=True`), so another day is another event, and it is not listed (the route has it as `two`) |
+| A **contradiction** | "Charlemagne comes to be crowned" (Lorsch) and Einhard's "Charlemagne knew of the coronation", in a `Negative` (the factoid "Charlemagne did not expect to be crowned"); and "Grimoald in the Frankish army", said by Lorsch and denied by the Liber pontificalis (whose denial is also a derived relation, "Said not member of", on Grimoald's page) |
+| **Support** ("might have") | "A coronation at Paderborn" (in a `Hypothetical` of the annals) and "Leo meets Charlemagne at Paderborn" (the Liber pontificalis) |
+| An order **carried out**, **carried out otherwise**, **done by another**, **not carried out** | The factoid "Charlemagne's orders and prohibitions" (the annals): the pages of what is ordered ("The Avar treasure for the pope", "Horses for the pope", "Grimoald's tribute"), whose section is headed **Carried out?**: Angilbert brought the treasure; Arn gave the horses a month late ("When: late"), and Hildebald gave horses when they were to be given, which is not Arn's doing it; the Lorsch annals deny the tribute was paid |
+| A prohibition **breached**, and one **complied with** | The same factoid: "Gifts for Irene" (Grimoald sent gifts all the same) and "Help for Grimoald" (Pippin sent none) |
+| One thing made, two makers (**once per**) | "Leo has the triclinium mosaic made" and "Charlemagne has the triclinium mosaic made": one making of the mosaic (`once_per="object_created"`), "Disagrees, on Created by" |
+| "Similar", labelled | The section "Similar" of any of these statements labels each statement it lists with how it stands to this one, with two filters |
+
 ## What is in it
 
 | | |
@@ -169,8 +215,10 @@ own `.gitignore` leaves out `node_modules` and `dist`).
 | Identifications | `Identification[WeightedAlternative[Person]]` where a statement points to a person (`Order.ordered_by`, `Transfer.given_by` and `given_to`): the source says "Wido" (`identified_by`), and the one `WeightedAlternative` holds the men it could be, each with a `Likelihood` (percent, a slider; they add up to 100) |
 | Descriptions | `Person` says `CriteriaMeta(allowed=True)` (`pangloss-criteria`): wherever a person goes, a `MatchesCriteria` may stand, someone described and not named, linked to everyone the description fits. `SamePerson.people` refuses it (`NoCriteria()`). The interface has no editor for the criteria yet |
 | Dates, types, review | `Date` (Julian by setting) for `Statement.date` and `Person.born`; `OccupationTypology` for `Person.has_type`; `Factoid` is reviewable |
-| Similarity | `Person` and `Statement` are groups (`VectorsMeta(searchable=True)`: "people like this one", "statements like this one"); `Agent` is a `SemanticTrait`, a dimension of the class part; `Negative` says `FastRPMeta(stop=True)`, so what is said not to be so does not join its statement to the people in it. Migration `0024` makes the three vector indexes of `default`. A second profile, `who` (`VECTORS_PROFILES = {"who": {"name": 1, "graph": 0.25}}`, the name part of `pangloss_names` with a little graph), for a search by a name (`pangloss names search "Guido" --type Person`), with a table of given-name variants, `pangloss_demo/name_variants.csv` (`NAMES_VARIANTS`); `default` is not given, so it is as before. Every entity has names by its label (no class says `NamesMeta`). Migration `0025` makes the three vector indexes of `who`. A third profile, `when` (`{"graph": 1, "class": 0.1, "time": 0.5}`: the default's parts and the time part of `pangloss_dates_vectors`), for the other reports of an event; `DATES_VECTOR_WIDTH` and `DATES_VECTOR_DIMENSION` are the defaults. Every kind of `Statement`, `Factoid`, `DerivedFactoid` and `Feast` have dates. Migration `0026` makes the three vector indexes of `when` |
+| Similarity | `Person` and `Statement` are groups (`VectorsMeta(searchable=True)`: "people like this one", "statements like this one"); `Agent` is a `SemanticTrait`, a dimension of the class part; `Negative` says `FastRPMeta(stop=True)`, so the graph part's chain from a factoid ends at it (the denied statement keeps its own joins to the people in it: [FastRP](fastrp.md)). Migration `0024` makes the three vector indexes of `default`. A second profile, `who` (`VECTORS_PROFILES = {"who": {"name": 1, "graph": 0.25}}`, the name part of `pangloss_names` with a little graph), for a search by a name (`pangloss names search "Guido" --type Person`), with a table of given-name variants, `pangloss_demo/name_variants.csv` (`NAMES_VARIANTS`); `default` is not given, so it is as before. Every entity has names by its label (no class says `NamesMeta`). Migration `0025` makes the three vector indexes of `who`. A third profile, `when` (`{"graph": 1, "class": 0.1, "time": 0.5}`: the default's parts and the time part of `pangloss_dates_vectors`), for the other reports of an event; `DATES_VECTOR_WIDTH` and `DATES_VECTOR_DIMENSION` are the defaults. Every kind of `Statement`, `Factoid`, `DerivedFactoid` and `Feast` have dates. Migration `0026` makes the three vector indexes of `when` |
 | Values | an embedded `Date`, an annotated `WithCertainty[str]`, enums, a `TypedDict`, `Decimal`, lists, validators |
+| Spaces | `Negative` is a "not" (`logical="not"`), `Hypothetical` a possibility (`Modal("possibility", "epistemic")`, degree `"possible"`), `PositiveSubjunctive` a command and `NegativeSubjunctive` a prohibition (`Modal("necessity", "command")`, `of_not=True`; both `fit="prescribes"`); `Order.thing_ordered` says whose order it is and to whom (`Attribution(by="ordered_by", to="ordered_to")`); a `Factoid` is its source's claim (`Ground(by="source")`) ([semantic spaces](semantic-spaces.md)) |
+| Comparison | `pangloss_compare` is installed: `CompareMeta` on `Activity`, `Transfer`, `Order` (recurring), `Gendering` (once per person), `MemberOf` (recurring), `ChildOf`, `Sibling` and `CreationOfPhysicalObject` (once per thing made, and the classes below it); `Naming` and `Inference` are not compared. `StatementJudgement` is the project's judgement (migration `0028`). `COMPARE_PROFILE = "who"`: the demo has no `pangloss_reconcile`, whose profile is the default ([comparison](compare.md)) |
 
 ## Found while making it
 
