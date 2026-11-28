@@ -99,6 +99,10 @@ class DerivedView(Read):
     prescribed, denied or nothing"""
     statuses: list[Status] = Field(default_factory=list)
     """The statuses of its justifications, each once, in the order of `pangloss_derived.status.STATUSES`"""
+    status_counts: dict[Status, int] = Field(default_factory=dict)
+    """How many of its justifications have each status: only the statuses present, in the order of `statuses`
+    (`pangloss_derived.status.counted`; "asserted by 2, denied by 1"). Kept with the fact, so it counts the
+    justifications `statuses` and `status` do: every one, those a reader may not see too"""
     standing: Standing
     """`"record"` where every justification is of the record, else `"claim"`
     (`pangloss_derived.status.summed_standing`)"""

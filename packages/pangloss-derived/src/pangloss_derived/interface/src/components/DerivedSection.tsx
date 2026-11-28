@@ -58,6 +58,11 @@ interface DerivedItem {
   status: FactStatus;
   /** The statuses of its justifications, each once */
   statuses: JustificationStatus[];
+  /**
+   * How many of its justifications have each status, in the order of `statuses` (`pangloss_derived.status.counted`);
+   * none in a row of an older shape
+   */
+  statusCounts?: Partial<Record<JustificationStatus, number>>;
   standing: Standing;
   justifications?: number;
   justificationCount?: number;
@@ -181,6 +186,52 @@ function StatusMark(props: { status: FactStatus | JustificationStatus }) {
   );
 }
 
+/**
+ * How many justifications say what, in words ("Asserted by 2, denied by 1"), where they do not all say one thing: after
+ * the fact's mark. Nothing where there is one status, or no counts (a row of an older shape)
+ */
+function StatusCounts(props: { statuses: JustificationStatus[]; counts?: Partial<Record<JustificationStatus, number>> }) {
+  const { t } = useTranslations();
+  const words = (status: JustificationStatus, count: number): string => {
+    switch (status) {
+      case "asserted":
+        return t("derived_status_count_asserted", "asserted by {count}", { count });
+      case "reported":
+        return t("derived_status_count_reported", "reported by {count}", { count });
+      case "prescribed":
+        return t("derived_status_count_prescribed", "prescribed by {count}", { count });
+      case "denied":
+        return t("derived_status_count_denied", "denied by {count}", { count });
+      case "reported_not":
+        return t("derived_status_count_reported_not", "reported not by {count}", { count });
+      case "prescribed_not":
+        return t("derived_status_count_prescribed_not", "forbidden by {count}", { count });
+      case "nothing":
+        return t("derived_status_count_nothing", "not said either way by {count}", { count });
+      default:
+        return "";
+    }
+  };
+  const text = () => {
+    const counts = props.counts;
+    if (props.statuses.length < 2 || !counts) return "";
+    const parts = props.statuses.flatMap((status) => {
+      const count = counts[status];
+      return count === undefined ? [] : [words(status, count)];
+    });
+    if (parts.length < props.statuses.length) return "";
+    const joined = parts.join(", ");
+    return joined.charAt(0).toLocaleUpperCase() + joined.slice(1);
+  };
+  return (
+    <Show when={text()}>
+      <span data-status-counts class="text-xs text-slate-600">
+        {text()}
+      </span>
+    </Show>
+  );
+}
+
 /** A fact of the record, beside its status: told apart from one a source says, which has no mark */
 function StandingMark(props: { standing: Standing }) {
   const { t } = useTranslations();
@@ -274,6 +325,7 @@ function Fact(props: { item: DerivedItem; itemId: string; own: string[]; symmetr
           )}
         </For>
         <StatusMark status={props.item.status} />
+        <StatusCounts statuses={props.item.statuses ?? []} counts={props.item.statusCounts} />
         <StandingMark standing={props.item.standing} />
         <Show when={props.item.qualifiedOnly}>
           <span

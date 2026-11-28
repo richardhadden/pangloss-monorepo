@@ -19,7 +19,8 @@ buy from").
 
 A fact is **summed up** from the statuses of its justifications (`summed`, and the same rule in Cypher,
 `pangloss_derived.store.SUMMARY_QUERY`): `asserted`, `contested` (asserted, and denied, reported not or forbidden),
-`reported`, `prescribed`, `denied` (every justification denied, reported not or forbidden) or `nothing`.
+`reported`, `prescribed`, `denied` (every justification denied, reported not or forbidden) or `nothing`; with the
+distinct statuses (`statuses`, `ordered`) and how many justifications have each (`status_counts`, `counted`).
 
 Each part is walked from the **ground** of its head's class (`pangloss_models.spaces`, "The ground"): a statement
 directly in a document whose class leaves what it holds neither asserted nor denied is `reported`. The ground also
@@ -84,6 +85,25 @@ def ordered(statuses: Iterable[str]) -> list[str]:
     """The distinct statuses, in the order of `STATUSES`"""
     present = set(statuses)
     return [status for status in STATUSES if status in present]
+
+
+def counted(statuses: Iterable[str]) -> dict[str, int]:
+    """How many of a fact's justifications have each status (one status for each justification): only the statuses
+    present, in the order of `STATUSES`. `pangloss_derived.store.SUMMARY_QUERY` says the same in Cypher, kept as
+    `status_counts` beside `statuses`, and `stored_counts` reads it back"""
+    given = list(statuses)
+    return {status: given.count(status) for status in STATUSES if status in given}
+
+
+def stored_counts(
+    statuses: Sequence[str] | None, counts: Sequence[int] | None
+) -> dict[str, int]:
+    """A fact's `status_counts` as the views give it, from what is stored: a count for each of `statuses`, in step
+    (a list of numbers, as a node of either backend can hold; a map it cannot). Nothing where there are no counts, or
+    not one for each status (a fact summed up before the counts were kept)"""
+    if not statuses or not counts or len(statuses) != len(counts):
+        return {}
+    return dict(zip(statuses, (int(count) for count in counts), strict=True))
 
 
 def summed(statuses: Iterable[str]) -> str:

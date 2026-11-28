@@ -1,7 +1,7 @@
 """Facts and their justifications, in the graph; and the work of finding them again for some documents.
 
     (:PGDerived:SameFamily {key, type, pg_subject, pg_object, derived_at, context_labels, qualified_only, types,
-                            status, statuses, standing, ...literal qualifiers})
+                            status, statuses, status_counts, standing, ...literal qualifiers})
         -[:first]->(x:Person)  -[:second]->(y:Person)  -[:family]->(a:Group)
     (:PGJustification {key, rule, rule_hash, types, nodes, values, context, context_labels, status, standing,
                        derived_at, generation})
@@ -13,7 +13,8 @@ that a reading needs no class to know them; its other fields qualify it. Its `ke
 its qualifiers (not of a `PerJustification()` value, which is kept on each justification, in `values`); a
 justification's, of its rule, its fact, the node of each pattern and its own values. Both are unique, so that a fact found twice is one, and what is found again is not written again.
 A justification's `status` is how it holds, by the walk (`pangloss_derived.status`); a fact's, the sum of its
-justifications' (`status.summed`), with the distinct ones (`statuses`). A justification's `standing` is whose it is
+justifications' (`status.summed`), with the distinct ones (`statuses`) and how many justifications have each
+(`status_counts`, a list of numbers in step with `statuses`: `status.counted`, `status.stored_counts`). A justification's `standing` is whose it is
 (`"claim"` or `"record"`, by the grounds of what it rests on: `status.standing`); a fact's, `"record"` where every
 justification's is (`status.summed_standing`).
 Nothing is ever written from an entity or into a document's tree, so no update of either touches them.
@@ -505,8 +506,8 @@ def cypher_list(names: Sequence[str]) -> str:
     return "[" + ", ".join(f"'{name}'" for name in names) + "]"
 
 
-# (a fact's status is `status.summed` of its justifications', its standing `status.summed_standing`; a test compares
-# the two with these on mixed facts)
+# (a fact's status is `status.summed` of its justifications', its statuses `status.ordered`, their counts
+# `status.counted`, its standing `status.summed_standing`; a test compares the two with these on mixed facts)
 SUMMARY_QUERY = f"""
 UNWIND $facts AS key
 MATCH (d:{FACT} {{key: key}})<-[:justifies]-(j:{JUSTIFICATION})
@@ -517,6 +518,7 @@ SET d.context_labels = reduce(acc = [], j IN js | acc + [l IN j.context_labels W
     d.types = reduce(acc = [], j IN js | acc + [t IN j.types WHERE NOT t IN acc]),
     d.justifications = size(js),
     d.statuses = statuses,
+    d.status_counts = [s IN statuses | size([j IN js WHERE j.status = s])],
     d.status = CASE
         WHEN '{ASSERTED}' IN statuses AND any(s IN statuses WHERE s IN {cypher_list(AGAINST_IT)}) THEN '{CONTESTED}'
         WHEN '{ASSERTED}' IN statuses THEN '{ASSERTED}'

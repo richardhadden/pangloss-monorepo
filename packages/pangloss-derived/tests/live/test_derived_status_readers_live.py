@@ -18,7 +18,7 @@ from pangloss_derived import (
     rule,
 )
 from pangloss_derived.export import graphml
-from pangloss_derived.status import STATUSES, ordered, summed
+from pangloss_derived.status import STATUSES, counted, ordered, summed
 from pangloss_derived.worker import run_pending_derivations
 from pangloss_models import Document, Entity, Modal, SemanticSpace, initialise
 from pangloss_testing.live import run
@@ -227,12 +227,16 @@ async def test_a_fact_is_summed_up_in_the_database_as_status_summed_says(
         db_driver,
         "MATCH (d:PGDerived:SaidToHaveBoughtFrom)<-[:justifies]-(j:PGJustification) "
         "MATCH (d)-[:buyer]->(p) "
-        "RETURN p.label AS buyer, d.status AS status, d.statuses AS statuses, collect(j.status) AS js",
+        "RETURN p.label AS buyer, d.status AS status, d.statuses AS statuses, "
+        "d.status_counts AS counts, collect(j.status) AS js",
     )
     assert len(rows) == len(MIXED)
     for row in rows:
         assert row["status"] == summed(row["js"]), row
         assert list(row["statuses"]) == ordered(row["js"]), row
+        assert dict(zip(row["statuses"], row["counts"], strict=True)) == counted(
+            row["js"]
+        ), row
         assert row["status"] == MIXED[row["buyer"]][1], row
     # (the view says the same)
     assert {
@@ -310,6 +314,12 @@ async def test_the_readers_filter_by_the_status_and_give_it(clear_database):
         "asserted",
         "denied",
     ]
+    assert item["statusCounts"] == {"asserted": 1, "denied": 1}
+    forbidden = await read.derived_of_entity(
+        m["Person"], people["forbidden and done"].id
+    )
+    (item,) = forbidden["SaidToHaveBoughtFrom"]["items"]
+    assert item["statusCounts"] == {"asserted": 1, "prescribed": 1, "prescribed_not": 1}
 
     app = create_app()
     async with httpx.AsyncClient(
@@ -323,6 +333,7 @@ async def test_the_readers_filter_by_the_status_and_give_it(clear_database):
         assert fact["buyer"]["label"] == "ordered and forbidden"
         assert fact["status"] == "prescribed"
         assert fact["statuses"] == ["prescribed", "prescribed_not"]
+        assert fact["statusCounts"] == {"prescribed": 1, "prescribed_not": 1}
         one = await client.get(f"/api/derived/SaidToHaveBoughtFrom/{fact['id']}")
         assert sorted(j["status"] for j in one.json()["justifications"]) == [
             "prescribed",

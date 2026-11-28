@@ -265,9 +265,10 @@ MODELS = textwrap.dedent(
         source: ZoteroObject | Book
 
 
-    # (a person said to be a member of a group: two such make the derived fact that they are of one group)
+    # (a person said to be a member of a group: two such make the derived fact that they are of one group; or said not to
+    # be one, `Not` below: with a plain one, a justification that is denied, `test_derived.py`)
     class Membership(Document):
-        member: Person
+        member: Person | Not[Person]
         group: Group
 
 
@@ -576,7 +577,8 @@ MODELS = textwrap.dedent(
         other: Cites[Occurrence]
     """
 )
-# What the project derives (`pangloss_derived`): the members of one group, from two memberships
+# What the project derives (`pangloss_derived`): the members of one group, from two memberships (and from a membership
+# denied)
 DERIVED = textwrap.dedent(
     """
     from typing import Annotated
@@ -604,6 +606,17 @@ DERIVED = textwrap.dedent(
         return SameGroup.Derive(first=a, second=b, group=group).when(
             Membership.Where(member=a, group=group),
             Membership.Where(member=b, group=group),
+        )
+
+
+    # (the same fact from a denial: with `same_group`'s, a fact that is contested, `test_derived.py`)
+    @rule
+    def said_not_of_one_group(a: Var[Person], b: Var[Person], group: Var[Group]):
+        \"\"\"One said to be a member of a group, the other said not to be\"\"\"
+        return SameGroup.Derive(first=a, second=b, group=group).when(
+            Membership.Where(member=a, group=group),
+            Membership.Where(member=b, group=group),
+            status=["denied"],
         )
 
 

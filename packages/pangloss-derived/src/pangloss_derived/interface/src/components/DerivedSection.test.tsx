@@ -518,6 +518,69 @@ describe("DerivedSection", () => {
     ]);
   });
 
+  it("says how many justifications say what, where they do not all say one thing", () => {
+    const fact = (id: string, status: string, statuses: string[], statusCounts?: Record<string, number>) => ({
+      id,
+      type: "SameGroup",
+      as: ["first"],
+      other: { id: `p-${id}`, type: "Person", label: id },
+      otherField: "second",
+      fields: {},
+      contextLabels: [],
+      qualifiedOnly: false,
+      status,
+      statuses,
+      statusCounts,
+      types: ["family"],
+      justifications: 3,
+    });
+    const counted = {
+      SameGroup: {
+        ...derived.SameGroup,
+        count: 5,
+        items: [
+          fact("f1", "contested", ["asserted", "denied"], { asserted: 2, denied: 1 }),
+          fact("f2", "prescribed", ["prescribed", "prescribed_not"], { prescribed: 1, prescribed_not: 12 }),
+          // (one status: the mark alone, or nothing for what is asserted)
+          fact("f3", "asserted", ["asserted"], { asserted: 3 }),
+          fact("f4", "reported", ["reported"], { reported: 3 }),
+          // (a row of an older shape, with no counts)
+          fact("f5", "contested", ["asserted", "denied"]),
+        ],
+      },
+    };
+    const root = document.createElement("div");
+    render(
+      () => (
+        <Providers api={{} as ApiClient}>
+          <DerivedSection {...section(counted)} />
+        </Providers>
+      ),
+      root,
+    );
+    flush();
+    const facts = [...root.querySelectorAll("dd > ul > li")];
+    expect(facts).toHaveLength(5);
+    expect(facts.map((li) => li.querySelector("[data-status-counts]")?.textContent ?? null)).toEqual([
+      "Asserted by 2, denied by 1",
+      "Prescribed by 1, forbidden by 12",
+      null,
+      null,
+      null,
+    ]);
+    const counts = facts[0].querySelector("[data-status-counts]")!;
+    expect(counts.className).toContain("text-slate-600");
+    // (after the fact's mark)
+    expect(counts.previousElementSibling?.getAttribute("data-status")).toBe("contested");
+    expect(facts.map((li) => li.querySelector("[data-status]")?.textContent ?? null)).toEqual([
+      "Contested",
+      "Prescribed",
+      null,
+      "Reported",
+      "Contested",
+    ]);
+  });
+
   it("marks a fact of the record beside its status, and nothing for a claim", () => {
     const fact = (id: string, label: string, status: string, standing: string) => ({
       id,

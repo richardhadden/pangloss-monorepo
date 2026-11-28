@@ -606,7 +606,10 @@ Built 2026-11-25 (step 4.1 of [the spaces plan](spaces-and-comparison-plan.md); 
   found again with another context (`store.write_contexts`, `written.CHANGED_QUERY`).
 - **Summed up on the fact** (`store.SUMMARY_QUERY`, and `status.summed`, which says the same in Python and is
   compared with it on mixed facts): `statuses`, the distinct statuses of its justifications in the order of
-  `STATUSES`; and `status`, one of `status.SUMMED`:
+  `STATUSES`; `status_counts` (JSON `statusCounts`), how many justifications have each of them, in the same order
+  (`{"asserted": 2, "denied": 1}`; `status.counted`; stored as a list of numbers in step with `statuses`, which either
+  backend can hold on a node, and read back by `status.stored_counts`: a fact summed up before it was kept has none,
+  and is given `{}` until it is summed up again); and `status`, one of `status.SUMMED`:
   - `asserted`: one is asserted, and none denied, reported not or forbidden;
   - `contested`: one is asserted, and one denied, reported not or forbidden;
   - otherwise `reported` if one is reported, `prescribed` if one is prescribed;
@@ -614,14 +617,19 @@ Built 2026-11-25 (step 4.1 of [the spaces plan](spaces-and-comparison-plan.md); 
   - otherwise `nothing`.
 
   `plain`, `qualified_only` and `context_labels` are as they were.
-- **Read**: the view of a fact has `status` and `statuses`, each justification its `status`; a page of facts, a
+- **Read**: the view of a fact has `status`, `statuses` and `statusCounts` (also each row of `_derived`), each
+  justification its `status`; a page of facts, a
   search's `$derived` and the API filter by it (`SameGroup.Where(status="contested")`,
   `GET /api/derived/{Class}?status=contested`: a status of `SUMMED`, anything else a 422); `why` of a derived
   document gives its justification's `status`; the graph of a type, its CSV and GraphML, and an export
   (`read.edges_with_evidence`) give each edge's status **of the justifications the reader sees** (as their `plain`
   is), summed up the same way; derived's RDF writes `pgo:derivedStatus` on the statement of an edge that is not
   plain, or plain and not asserted (a direct triple is still written only of a plain edge). The interface's
-  "Derived" section marks a fact that is not asserted with its status, and each justification in "Why" with its own.
+  "Derived" section marks a fact that is not asserted with its status, and each justification in "Why" with its own;
+  where a fact's justifications do not all say one thing (two statuses or more), after its mark how many say what,
+  small and slate: "Asserted by 2, denied by 1" (`derived_status_count_<status>`, "asserted by {count}", one key for
+  each status; step 7.7 of the plan). Like `status`, the stored `statuses` and `statusCounts` count every
+  justification, those a reader may not see too.
 - Not built: "likely" (prescribed contents whose degree is above a setting) and the degree or liveness of a
   justification as a `PerJustification()` value (phase 8 of the plan). Nothing stored before this is carried over
   (no migration): a fact or justification stored without `status` cannot be read (its view needs one), and a
@@ -691,7 +699,8 @@ Built 2026-11-26 (step 4.5 of [the spaces plan](spaces-and-comparison-plan.md#th
 {"type": "GaveTo", "id": "…", "ends": ["giver", "receiver"], "symmetric": false,
  "giver": {"id": "…", "type": "Person", "label": "A"}, "receiver": {"id": "…", "type": "Person", "label": "B"},
  "qualifiers": {"year": 1500}, "plain": true, "qualifiedOnly": false, "contextLabels": [], "types": ["exchange"],
- "status": "asserted", "statuses": ["asserted"], "standing": "claim", "justificationCount": 2,
+ "status": "asserted", "statuses": ["asserted"], "statusCounts": {"asserted": 2}, "standing": "claim",
+ "justificationCount": 2,
  "justifications": [{"rule": "gave_to", "values": {"amount": 80}, "status": "asserted", "standing": "claim",
                      "evidence": […], …}]}
 ```
@@ -735,7 +744,7 @@ As RDF, with `pangloss-rdf`: `pangloss rdf dump --include-derived` ([rdf.md](rdf
 
 ## Storage
 
-`(:PGDerived:SameGroup {key, type, pg_subject, pg_object, status, statuses, standing, context_labels, qualified_only, ...literal
+`(:PGDerived:SameGroup {key, type, pg_subject, pg_object, status, statuses, status_counts, standing, context_labels, qualified_only, ...literal
 qualifiers})-[:first]->(person)` and so on (an edge to each end and to each qualifier that is an entity, by the name
 of its field), and `(:PGJustification {key, rule, types, nodes, values, context, context_labels,
 status, standing})-[:justifies]->(fact)` with `-[:evidence]->` to the head node of

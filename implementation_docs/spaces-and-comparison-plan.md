@@ -2056,7 +2056,25 @@ diff.
 | **7.4 "Compared"** | A module of `pangloss-compare` (phase 12's 12.7): an item section on a statement's page, as "Similar" is: each pair's relation (by rule or by vectors, within one source or not), a judgement's chip; on an order's page, "Carried out?" | The module's unit tests; `e2e/test_compare.py` on the e2e project's models | `builder` | **Done** 2026-11-28 ([compare.md](compare.md), "The interface"; "Where the work stands") |
 | **7.5 Side by side, and recording** | Phase 12's 12.8: `align` and `AlignedCell` moved from `pangloss-history` into `interface-core` (history imports them; its tests unchanged), with a pairing of parts by field and place where there are no shared ids; a page `/compare/:type/:a/:b` (a module route), the two statements on the fields of their nearest common class, the relation above (for a fulfilment, each target met or missed); logged in, a judgement recorded (6.5) and the page showing it; from a pair by vectors, a link to merging the two entities | Unit tests of the pairing; e2e: each verdict recorded, the section changes; history's e2e unchanged | `builder` | **Done** 2026-11-28 ([compare.md](compare.md), "The interface"; "Where the work stands") |
 | **7.6 "Similar" by relation** | `pangloss-vectors`' section keeps its order, by content, and labels each statement by its relation to this one (6.2): "contradicts", "carried out", "reported", "might have"; filters "only what the sources assert" and "only contradictions" | The module's tests; e2e | `builder` | **Done** 2026-11-28 ([compare.md](compare.md), "The interface"; "Where the work stands") |
-| **7.7 Derived's status shown** | Derived's section (`DerivedSection.tsx`) gives a fact's status ("asserted by two, denied by one") from 4.1 | The module's tests; e2e | `builder` | After 4.1 |
+| **7.7 Derived's status shown** | Derived's section (`DerivedSection.tsx`) gives a fact's status ("asserted by two, denied by one") from 4.1 | The module's tests; e2e | `builder` | **Done** 2026-11-28 ([as built](#77-as-built-2026-11-28)) |
+
+### 7.7 as built (2026-11-28)
+
+On `spaces-9-end` (from `dev`). The mark of a fact's summed status and of each justification under "Why" was 4.1
+(c)'s; what was missing was how many say what, and a browser test.
+
+- A fact keeps `status_counts` beside `statuses`: how many of its justifications have each status
+  (`status.counted`; in `SUMMARY_QUERY` a list of numbers in step with `statuses`, since a node of Neo4j holds no
+  map; `status.stored_counts` reads it back). `statusCounts` in the fact's view, the API and each `_derived` row.
+  It counts what `statuses` does: every justification, those a reader may not see too.
+- The row says it after the mark where the justifications do not all say one thing: "Asserted by 1, denied by 1"
+  (digits; seven keys in en/de/fr; the German and French are the builder's).
+- A fact summed up before this has no counts (nothing is summed again, by D18): the mark alone.
+- The e2e project: `Membership.member: Person | Not[Person]` and a second rule of `SameGroup` with
+  `status=["denied"]`; `test_derived.py` has the contested fact, its counts, and each justification's mark under
+  "Why".
+- Tests: derived 491 on Memgraph, its database tests 167 on Neo4j; Vitest 19 and the typecheck; `e2e/test_derived.py`
+  9. Read by main; no separate second reading (one small component).
 
 ### 7.4 to 7.6, talked through with the user (2026-11-27)
 
@@ -2739,3 +2757,9 @@ reads the server's log itself (`server_reports`). The whole e2e: 398. **Still aw
 2026-11-28, last: **`compare-7-interface` is in `dev`** (fast-forward to `a6d16b66`, pushed), at the user's word.
 What the plan still has: 7.7 (derived's status shown; 4.1 it waited for is built), 4.2 (waits for criteria's step
 13), phase 8 with 6.7 (D9 to decide first), phase 9 (the demo, the guide, measured at size, the end).
+
+2026-11-28, `spaces-9-end` (from `dev`), the user's order: 7.7, phase 9, then phase 8. **7.7 done**
+([as built](#77-as-built-2026-11-28)) and **9.2 done** (the guide: `guide/spaces/README.md`,
+`guide/spaces/entering-data.md`, `guide/compare/README.md`; its writer listed stale statements in
+`guide/derived`, `guide/merging`, `semantic-spaces.md`, `semantic-space-fields.md`, `compare.md`, `learn.md`, to
+mend in 9.4). 9.1 (the demo) is with its builder; then 9.3, 9.4, then phase 8 (D9 was decided 2026-11-25).

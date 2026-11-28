@@ -19,7 +19,7 @@ from pangloss_cypher.values import native_datetime
 
 from pangloss_derived.check import ends_of
 from pangloss_derived.registry import DerivedRegistry, PanglossDerivedError
-from pangloss_derived.status import summed, summed_standing
+from pangloss_derived.status import stored_counts, summed, summed_standing
 from pangloss_derived.store import FACT, JUSTIFICATION
 from pangloss_derived.views import JustificationView, ids
 
@@ -77,6 +77,7 @@ def view_of(
         qualified_only=qualified_only,
         status=fact["status"],
         statuses=fact.get("statuses") or [],
+        status_counts=stored_counts(fact.get("statuses"), fact.get("status_counts")),
         standing=fact["standing"],
         types=fact.get("types") or [],
         justification_count=fact.get("justifications") or 0,
@@ -566,6 +567,7 @@ async def derived_of_entity(owner: type, id: Any) -> dict[str, Any]:
                     "plain": data["plain"],
                     "status": data["status"],
                     "statuses": data["statuses"],
+                    "statusCounts": data["statusCounts"],
                     "standing": data["standing"],
                     "types": data["types"],
                     "justifications": data["justificationCount"],

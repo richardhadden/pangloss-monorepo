@@ -3,7 +3,10 @@ contents (`itemSections.Derived`). The e2e project's rule `same_group` derives t
 group are of the same group. (The fixture `grouped` is in conftest.py.)"""
 
 import re
+import time
 
+import pytest
+from conftest import Stack, forget
 from helpers import expand_nav, hydrated, outside_similar
 from playwright.sync_api import Page, expect
 
@@ -196,3 +199,62 @@ def test_a_group_lists_the_edges_it_qualifies_with_both_their_ends(page: Page, g
     section.get_by_role("button", name="and 300 more").click()
     expect(facts_of(section)).to_have_count(50)
     expect(section.locator(f'a[href="/Person/{grouped.pieter}"]')).to_have_count(0)
+
+
+@pytest.fixture
+def contested(types: Stack):
+    """Anna and Bram, each said to be a member of the bakers' guild, and Bram said in a second membership not to be
+    (`member: Person | Not[Person]`): `same_group` derives from the first two that they are of one group (asserted),
+    `said_not_of_one_group` from Anna's and the denial (denied), so the one fact is contested. People of its own, not
+    `grouped`'s. Waits for the worker to have derived both justifications."""
+    forget("Membership", "Group", "PGDerived", "PGJustification")
+    api = types.admin()
+
+    def made(kind: str, label: str, **fields) -> str:
+        return api.ok("POST", f"/api/{kind}", {"label": label, **fields})["id"]
+
+    guild = made("Group", "The bakers' guild")
+    anna, bram = (made("Person", name, has_role=[]) for name in ("Anna", "Bram"))
+    group = {"type": "Group", "id": guild}
+    made("Membership", "Anna in the guild", member={"type": "Person", "id": anna}, group=group)
+    made("Membership", "Bram in the guild", member={"type": "Person", "id": bram}, group=group)
+    made(
+        "Membership",
+        "Bram not in the guild",
+        member={"type": "Not", "contents": [{"type": "Person", "id": bram}]},
+        group=group,
+    )
+    deadline = time.monotonic() + 60
+    while (
+        (page := api.ok("GET", f"/api/derived/SameGroup?entity={anna}"))["count"] < 1
+        or page["results"][0]["justificationCount"] < 2
+    ):
+        assert time.monotonic() < deadline, "the worker did not derive the facts"
+        time.sleep(0.3)
+    yield anna
+    forget("Membership", "Group", "PGDerived", "PGJustification")
+
+
+def test_a_fact_says_how_many_justifications_say_what_and_why_marks_each(
+    page: Page, contested
+):
+    # (one fact, of two justifications that do not say one thing: its mark, and how many say what, in words)
+    page.goto(f"/Person/{contested}")
+    hydrated(page)
+    facts = facts_of(derived(page))
+    expect(facts).to_have_count(1)
+    fact = facts.first
+    expect(fact).to_contain_text("Bram")
+    expect(fact.locator(":scope > span > [data-status]")).to_have_text("Contested")
+    counts = fact.locator("[data-status-counts]")
+    expect(counts).to_have_text("Asserted by 1, denied by 1")
+    expect(counts).to_have_class(re.compile(r"\btext-slate-600\b"))
+    # (Why: each justification by its own rule, and with its own mark: none for what is asserted)
+    fact.get_by_role("button", name="Why (2)").click()
+    justifications = fact.locator("ul li")
+    expect(justifications).to_have_count(2)
+    asserted = justifications.filter(has_text="Two people said to be members of one group")
+    denied = justifications.filter(has_text="One said to be a member of a group, the other said not to be")
+    expect(asserted.locator("[data-status]")).to_have_count(0)
+    expect(denied.locator("[data-status]")).to_have_text("Denied")
+    expect(denied.get_by_role("link", name=re.compile("Bram not in the guild"))).to_be_visible()

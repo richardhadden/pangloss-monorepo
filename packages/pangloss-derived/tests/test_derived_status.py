@@ -12,11 +12,13 @@ from pangloss_derived.status import (
     DERIVES,
     STATUSES,
     SUMMED,
+    counted,
     holds,
     ordered,
     standing,
     status_of,
     status_of_row,
+    stored_counts,
     summed,
     summed_standing,
     together,
@@ -266,6 +268,21 @@ def test_the_statuses_of_a_fact_are_each_once_in_the_order_of_the_names():
         "denied",
         "nothing",
     ]
+
+
+def test_a_fact_counts_its_justifications_of_each_status_in_the_order_of_the_names():
+    counts = counted(["denied", "asserted", "nothing", "asserted"])
+    assert counts == {"asserted": 2, "denied": 1, "nothing": 1}
+    assert list(counts) == ordered(["denied", "asserted", "nothing"])
+    assert counted([]) == {}
+
+
+def test_the_stored_counts_are_read_in_step_with_the_statuses():
+    assert stored_counts(["asserted", "denied"], [2, 1]) == {"asserted": 2, "denied": 1}
+    # (a fact summed up before the counts were kept, or counts out of step: none)
+    assert stored_counts(["asserted"], None) == {}
+    assert stored_counts(["asserted", "denied"], [2]) == {}
+    assert stored_counts(None, None) == {}
 
 
 def test_the_views_name_the_same_statuses():
