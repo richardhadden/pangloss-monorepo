@@ -2735,3 +2735,7 @@ only when the one before had answered (three waits on the server, four for a pai
 memo now asks the comparison, the two statements and `?other=` together (so `?other=` is asked on every load, at
 most 7 statements). 19 hard loads of 20 reported before, none of 84 after; a dev test that hard-loads the page and
 reads the server's log itself (`server_reports`). The whole e2e: 398. **Still awaited: the user's word for `dev`.**
+
+2026-11-28, last: **`compare-7-interface` is in `dev`** (fast-forward to `a6d16b66`, pushed), at the user's word.
+What the plan still has: 7.7 (derived's status shown; 4.1 it waited for is built), 4.2 (waits for criteria's step
+13), phase 8 with 6.7 (D9 to decide first), phase 9 (the demo, the guide, measured at size, the end).
