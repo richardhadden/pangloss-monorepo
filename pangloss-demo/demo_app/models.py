@@ -41,6 +41,7 @@ small, and between them use most of what Pangloss has:
 | The ground: what a head says of what it holds outside any space, here its source's claim (`Ground(by=)`) | `Factoid` |
 | Which statements tell of one event, and how they stand to each other (`pangloss-compare`: `CompareMeta`, once per, recurring): agree, disagree, contradict, support; an order carried out, otherwise, not; a prohibition breached or kept | `Activity`, `Transfer`, `Order`, `Gendering`, `MemberOf`, `ChildOf`, `Sibling`, `CreationOfPhysicalObject` and below |
 | A person's judgement of two statements, citing both, never changed (`EventJudgement`) | `StatementJudgement` |
+| How expected a denied statement was, or how likely an ordered one was carried out, citing it and what it rests on (`Expectation`, `pangloss-library`) | `NegativeExpectation` |
 | A derived relation of what sources deny (`.when(..., status=["denied"])`) | `SaidNotMemberOf` in `derived.py` |
 """
 
@@ -64,6 +65,7 @@ from pangloss_derived import (
 from pangloss_criteria import CriteriaMeta, NoCriteria
 from pangloss_interface import InterfaceMeta
 from pangloss_library import (
+    Expectation,
     Identification,
     IdentificationByToolchain,
     IdentityClaim,
@@ -773,3 +775,14 @@ class StatementJudgement(EventJudgement):
     # in `statement`)
     statement: Cites[Statement]
     other: Cites[Statement]
+
+
+class NegativeExpectation(Expectation):
+    """How much a statement that a source denies was to be expected otherwise (or how likely one that was ordered was
+    carried out), as a person judges it: "Grimoald was never among the Franks", when the Lorsch annals have him in
+    their army"""
+
+    # (`pangloss-library`: the statement cited, not copied, and the statements the judgement rests on; it may be
+    # edited, and its history kept)
+    statement: Cites[Statement]
+    grounds: list[Cites[Statement]]

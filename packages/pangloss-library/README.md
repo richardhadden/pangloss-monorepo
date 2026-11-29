@@ -20,6 +20,13 @@ Ready-made models for Pangloss, built from its primitives.
   steps (or `steps="one"`), with the statements and what to warn of; `GET /api/identity/{id}/cluster`; and the
   search key `$same_as` (`Person.Where(same_as_=a)`). Read when asked, never stored, and used by nothing that
   does not ask. It needs a backend that runs Cypher (or the SDK, which asks the API).
+- `Expectation` (an abstract `Document`): a person's judgement of how expected a denied statement was (or how likely
+  one that was ordered was carried out): `how_expected` (five steps, impossible to expected), `how_defeated`, `note`,
+  and what was proposed when it was judged (`computed_how_expected`, `computed_grounds`, set by the server). The
+  project's class below it cites the statement and what it rests on (`statement: Cites[Statement]`, `grounds:
+  list[Cites[Statement]]`); an app adds what proposes an expectation to `pangloss_library.expectations.proposers`;
+  `GET /api/expectations/{type}/{ref}`; the section "How expected was it?" on a statement's page
+  ([expectations](../../implementation_docs/expectations.md)). It needs a backend that runs Cypher.
 
 On an item's page a `WeightedAlternative` has its own card (its interface module, `pangloss_library:WeightedAlternativeCard`):
 no head, each alternative with its likelihood at the end of its chip ("19%"), and the name of the field only when

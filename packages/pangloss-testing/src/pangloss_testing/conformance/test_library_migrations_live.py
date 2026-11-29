@@ -80,7 +80,14 @@ async def test_the_library_migrations_apply_in_order_and_give_its_models(
     db_driver, clear_database
 ):
     migrations = graph_of(["pangloss_library"]).order()
-    assert [m.name[:4] for m in migrations] == ["0001", "0002", "0003", "0004", "0005"]
+    assert [m.name[:4] for m in migrations] == [
+        "0001",
+        "0002",
+        "0003",
+        "0004",
+        "0005",
+        "0006",
+    ]
     await backend.ensure_ready()
     state = await backend.apply(migrations, EMPTY_SNAPSHOT)
 
@@ -93,7 +100,9 @@ async def test_the_library_migrations_apply_in_order_and_give_its_models(
     models["constraints"] = []
     # (nothing left between what the migrations made and the models)
     assert not diff(state, models).changes
-    assert [index["label"] for index in models["indexes"]] == [
+    # (and of `Expectation`, 0006)
+    assert sorted(index["label"] for index in models["indexes"]) == [
+        "Expectation",
         "IdentificationByToolchain",
         "IdentificationByToolchainFromText",
     ]

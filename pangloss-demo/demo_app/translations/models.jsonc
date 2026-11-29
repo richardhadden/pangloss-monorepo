@@ -1625,6 +1625,62 @@
         }
       }
     },
+    "NegativeExpectation": {
+      "en": {
+        "name": "Negative expectation",
+        "plural": "",
+        "description": "How much a statement that a source denies was to be expected otherwise (or how likely one that was ordered was\ncarried out), as a person judges it: \"Grimoald was never among the Franks\", when the Lorsch annals have him in\ntheir army",
+        "help": "",
+        "fields": {
+          "statement": {
+            "name": "Statement",
+            "plural": "",
+            "help": ""
+          },
+          "grounds": {
+            "name": "Grounds",
+            "plural": "",
+            "help": ""
+          }
+        }
+      },
+      "de": {
+        "name": "Erwartung des Verneinten",
+        "plural": "Erwartungen des Verneinten",
+        "description": "Wie sehr eine Aussage, die eine Quelle verneint, sonst zu erwarten war (oder wie wahrscheinlich eine befohlene ausgeführt wurde), wie eine Person es beurteilt: „Grimoald war nie bei den Franken“, wenn die Lorscher Annalen ihn in ihrem Heer haben",
+        "help": "",
+        "fields": {
+          "statement": {
+            "name": "Aussage",
+            "plural": "",
+            "help": ""
+          },
+          "grounds": {
+            "name": "Gründe",
+            "plural": "",
+            "help": ""
+          }
+        }
+      },
+      "fr": {
+        "name": "Attente du nié",
+        "plural": "Attentes du nié",
+        "description": "À quel point un énoncé qu’une source nie était à attendre autrement (ou la probabilité qu’un énoncé ordonné ait été exécuté), selon le jugement d’une personne : « Grimoald ne fut jamais chez les Francs », quand les Annales de Lorsch le placent dans leur armée",
+        "help": "",
+        "fields": {
+          "statement": {
+            "name": "Énoncé",
+            "plural": "",
+            "help": ""
+          },
+          "grounds": {
+            "name": "Fondements",
+            "plural": "",
+            "help": ""
+          }
+        }
+      }
+    },
     "NegativeSubjunctive": {
       "en": {
         "name": "Negative subjunctive",

@@ -293,6 +293,50 @@ def test_the_not_toggle_in_a_form(page: Page, data, dev_url: str, errors: list[s
     assert errors == []
 
 
+def test_how_expected_a_denied_claim_was(
+    page: Page, deposition, dev_url: str, errors: list[str], console_messages: list[str], server_reports
+):
+    """`pangloss_library`'s section "How expected was it?" on a denied claim's page, loaded straight (rendered on the
+    server, then hydrated) with one expectation and its ground, then "+" and its dialog, saved (`test_expectations.py`)"""
+    from conftest import PASSWORD, USERNAME
+
+    response = page.request.post(
+        f"{dev_url}/api/users/session",
+        form={"username": USERNAME, "password": PASSWORD},
+    )
+    assert response.ok, response.text()
+    deposition.api.ok(
+        "POST",
+        "/api/ClaimExpectation",
+        {
+            "label": "Expected at court",
+            "statement": {"type": "Claim", "id": deposition.absent},
+            "grounds": [{"type": "Claim", "id": deposition.served}],
+            "howExpected": "expected",
+        },
+    )
+    page.goto(f"{dev_url}/Claim/{deposition.absent}")
+    hydrated(page)
+    section = page.get_by_test_id("expectations-section")
+    expect(section.get_by_test_id("expectation")).to_have_count(1)
+    expect(section.get_by_test_id("expectation-ground")).to_contain_text("Marie served the duke")
+    section.get_by_test_id("expectation-add").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Label", exact=True).fill("Likely at court")
+    dialog.get_by_role("radiogroup", name="How expected").get_by_role("radio", name="likely", exact=True).click()
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_have_count(0)
+    expect(section.get_by_test_id("expectation")).to_have_count(2)
+    expect(page.get_by_test_id("similar-section")).to_be_visible()
+    expect(page.locator("main")).not_to_contain_text(SOLID_ERROR)
+    assert errors == []
+    reported = [text for text in console_messages if SOLID_ERROR.search(text) or "module failed" in text or "hydrat" in text.lower()]  # fmt: skip
+    assert reported == [], reported
+    # (the browser's warnings reach the log through Vite a moment after)
+    page.wait_for_timeout(1000)
+    assert server_reports() == []
+
+
 def test_a_mark_of_what_is_not_asserted_and_the_degree_in_a_head(page: Page, data, dev_url: str, errors: list[str]):
     """A list with a claim marked "Denied" (in `Not`), and a hearsay's form with the degree of its space in the
     head's bar (`test_assertion_marks.py`)"""

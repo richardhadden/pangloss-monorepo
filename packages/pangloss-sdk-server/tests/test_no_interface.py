@@ -112,6 +112,13 @@ def test_the_package_and_its_stubs_do_not_name_the_interface(shown):
 
 
 def test_the_sdk_builds_and_passes_the_check_on_a_client_without_the_interface(shown):
+    # (the library's models declared again: the registry was reset, and a module is only run once. A client that
+    # imports the library has its abstract `Expectation` too, which the server compares as it does the others)
+    import importlib
+
+    import pangloss_library.models
+
+    importlib.reload(pangloss_library.models)
     load_models()
 
     built = publish.build(shown, settings_for())
@@ -119,7 +126,7 @@ def test_the_sdk_builds_and_passes_the_check_on_a_client_without_the_interface(s
     assert built.changed
     # (the check ran in a process where `pangloss_interface` cannot be imported; again, to see what it made)
     schemas = check.run_in_clean_process(built.directory, "shop_sdk")
-    assert set(schemas) == {"Person", "Statement"}
+    assert set(schemas) == {"Person", "Statement", "Expectation"}
     assert "certainty" in schemas["Statement"]["Create"]["properties"]
 
 

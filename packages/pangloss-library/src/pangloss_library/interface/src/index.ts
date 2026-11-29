@@ -13,6 +13,10 @@ export default defineModule({
   // (above an entity's contents: what it is said to be the same as, by statements with an `IdentityClaim()` relation)
   itemNotices: { Identity: () => import("./components/IdentitySection") },
   // (after them, if the page's address asks: what is said of the other entities of its cluster)
-  itemSections: { IdentityIncluded: () => import("./components/IdentityIncluded") },
+  // (and, on a statement that a class of expectation may cite: how expected it was, as people judged it)
+  itemSections: {
+    IdentityIncluded: () => import("./components/IdentityIncluded"),
+    Expectations: () => import("./components/ExpectationsSection"),
+  },
   routes: [],
 });

@@ -58,6 +58,107 @@
           }
         }
       },
+    "Expectation": {
+      "en": {
+        "name": "Expectation",
+        "plural": "Expectations",
+        "description": "A person's judgement of how much a statement that is denied was to be expected otherwise (or, of one that is ordered or forbidden, how likely it was carried out)",
+        "help": "",
+        "fields": {
+          "how_expected": {
+            "name": "How expected",
+            "plural": "",
+            "help": ""
+          },
+          "how_defeated": {
+            "name": "How the expectation failed",
+            "plural": "",
+            "help": ""
+          },
+          "note": {
+            "name": "Note",
+            "plural": "",
+            "help": ""
+          },
+          "computed_how_expected": {
+            "name": "Proposed when judged",
+            "plural": "",
+            "help": ""
+          },
+          "computed_grounds": {
+            "name": "What the proposal rested on",
+            "plural": "",
+            "help": ""
+          }
+        }
+      },
+      "de": {
+        "name": "Erwartung",
+        "plural": "Erwartungen",
+        "description": "Die Beurteilung einer Person, wie sehr eine verneinte Aussage sonst zu erwarten war (oder, bei einer befohlenen oder verbotenen, wie wahrscheinlich sie ausgeführt wurde)",
+        "help": "",
+        "fields": {
+          "how_expected": {
+            "name": "Wie sehr erwartet",
+            "plural": "",
+            "help": ""
+          },
+          "how_defeated": {
+            "name": "Wie die Erwartung scheiterte",
+            "plural": "",
+            "help": ""
+          },
+          "note": {
+            "name": "Anmerkung",
+            "plural": "",
+            "help": ""
+          },
+          "computed_how_expected": {
+            "name": "Vorgeschlagen bei der Beurteilung",
+            "plural": "",
+            "help": ""
+          },
+          "computed_grounds": {
+            "name": "Worauf der Vorschlag beruhte",
+            "plural": "",
+            "help": ""
+          }
+        }
+      },
+      "fr": {
+        "name": "Attente",
+        "plural": "Attentes",
+        "description": "Le jugement d’une personne sur ce qui était à attendre d’un énoncé nié (ou, d’un énoncé ordonné ou interdit, sur la probabilité qu’il ait été exécuté)",
+        "help": "",
+        "fields": {
+          "how_expected": {
+            "name": "À quel point attendu",
+            "plural": "",
+            "help": ""
+          },
+          "how_defeated": {
+            "name": "Comment l’attente a échoué",
+            "plural": "",
+            "help": ""
+          },
+          "note": {
+            "name": "Note",
+            "plural": "",
+            "help": ""
+          },
+          "computed_how_expected": {
+            "name": "Proposé lors du jugement",
+            "plural": "",
+            "help": ""
+          },
+          "computed_grounds": {
+            "name": "Ce sur quoi la proposition reposait",
+            "plural": "",
+            "help": ""
+          }
+        }
+      }
+    },
     "Likelihood": {
       "en": {
         "name": "Likelihood",

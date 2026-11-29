@@ -28,5 +28,19 @@
   "identity_include_one": { "en": "Only of those named directly", "de": "Nur über die direkt genannten", "fr": "Seulement de celles nommées directement" },
   "identity_included": { "en": "Said of the entities said to be the same", "de": "Über die als identisch bezeichneten Entitäten ausgesagt", "fr": "Dit des entités dites identiques" },
   "identity_included_note": { "en": "What follows is said of other entities, which statements say are the same as this one. It is not said of this one.", "de": "Das Folgende wird über andere Entitäten ausgesagt, die laut Aussagen mit dieser identisch sind. Es wird nicht über diese ausgesagt.", "fr": "Ce qui suit est dit d’autres entités, que des énoncés disent identiques à celle-ci. Ce n’est pas dit de celle-ci." },
-  "identity_said_of": { "en": "Said of", "de": "Ausgesagt über", "fr": "Dit de" }
+  "identity_said_of": { "en": "Said of", "de": "Ausgesagt über", "fr": "Dit de" },
+  // How expected a statement that is denied (or prescribed) was: the section after its contents
+  "expectation_heading": { "en": "How expected was it?", "de": "Wie sehr war es zu erwarten?", "fr": "À quel point était-ce attendu ?" },
+  "expectation_none": { "en": "No one has judged how expected this was", "de": "Niemand hat beurteilt, wie sehr dies zu erwarten war", "fr": "Personne n’a encore jugé à quel point c’était attendu" },
+  "expectation_add": { "en": "+ Judge how expected it was", "de": "+ Beurteilen, wie sehr es zu erwarten war", "fr": "+ Juger à quel point c’était attendu" },
+  "expectation_how_label": { "en": "How expected", "de": "Wie sehr erwartet", "fr": "À quel point attendu" },
+  "expectation_ground_failed": { "en": "What it rested on did not hold", "de": "Worauf es beruhte, traf nicht zu", "fr": "Ce sur quoi elle reposait ne tenait pas" },
+  "expectation_exception": { "en": "It held, and this was the exception", "de": "Es traf zu, und dies war die Ausnahme", "fr": "Elle tenait, et ce fut l’exception" },
+  "expectation_not_said": { "en": "No reason given", "de": "Kein Grund angegeben", "fr": "Aucune raison donnée" },
+  "expectation_by": { "en": "by", "de": "von", "fr": "par" },
+  "expectation_changed": { "en": "What it cites has changed since it was judged", "de": "Was es zitiert, hat sich seit der Beurteilung geändert", "fr": "Ce qu’elle cite a changé depuis qu’elle a été jugée" },
+  "expectation_new_evidence": { "en": "New evidence since this was judged", "de": "Neue Belege seit dieser Beurteilung", "fr": "De nouveaux éléments depuis ce jugement" },
+  "expectation_rests_on": { "en": "Rests on", "de": "Beruht auf", "fr": "Repose sur" },
+  "expectation_ground_changed": { "en": "changed since cited", "de": "seit dem Zitieren geändert", "fr": "modifié depuis la citation" },
+  "expectation_hidden": { "en": "Something in a document that is not yet published", "de": "Etwas in einem noch nicht veröffentlichten Dokument", "fr": "Quelque chose dans un document qui n’est pas encore publié" }
 }

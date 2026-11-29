@@ -3,7 +3,7 @@
 Keep this current: when a page or feature is added to the interface (or a test is added here), change its row.
 ✅ tested · 🚧 partly · ⬜ not yet · — not built, so nothing to test
 
-332 tests. The e2e project (`conftest.py`) has `Person` (`has_role: list[Role]`), `Role` (`has_type`), `RoleType` (a
+335 tests. The e2e project (`conftest.py`) has `Person` (`has_role: list[Role]`), `Role` (`has_type`), `RoleType` (a
 typology, also a `Role`) with Clerk > Secretary and Advisor, and `Statement` (a document: `text`, `about: Person`). The `data`
 fixture adds Maximilian (his secretary: a `Role` of the type Secretary), Marie of Burgundy (her advisor, and a statement
 about her "held court at Ghent") and Charles the Bold (no role); `types` has only the types; `stack` has one admin user.
@@ -515,3 +515,16 @@ API is not there (a 502, and "The interface cannot reach the API" on the page) i
 | The section's own reading of the claims by the walk (spaces plan, step 7.3): a claim in `Not[...]` is under "Said to be different from", not among those that say the two are the same (its count there is of the plain claim alone), and "said otherwise too"; one in `Known[...]` or `Not[Not[...]]` with those said plainly; a plain space under its name as before | ✅ | `test_assertion_marks.py::test_a_claim_of_identity_in_not_says_the_two_are_different_and_joins_nothing` (`Not`); the rest: Vitest (`identity.test.ts`: the path built from what holds the claim, or its stored one; `Known`; `Not[Not]`; a space the models do not know) |
 | A cluster that was not followed to its end ("more than were followed") | ⬜ | the API's side: `conformance/test_identity_clusters.py` |
 | The development build: the cluster, the others switched on (both ways) and off, and from the server with the choice in the address | ✅ | `test_dev_mode.py::test_the_cluster_of_an_entity_and_what_is_said_of_the_others` |
+
+## How expected a denied statement was (`pangloss_library`'s `Expectation`)
+
+The e2e project's `ClaimExpectation` cites a `Claim` and the claims it rests on; the `deposition` fixture is an
+`Affidavit` in which Marie served the duke (asserted) and was not at the court (in `Not`, denied).
+
+| Area | State | Where / notes |
+| --- | --- | --- |
+| "How expected was it?" after a denied claim's contents (`itemSections.Expectations`; only for a class some expectation may cite, `extras.expectedBy`: no request for another): "No one has judged how expected this was"; a claim that is plainly asserted, judged by no one, has no section (the route's `expectable`) | ✅ | `test_expectations.py::test_an_expectation_is_made_from_the_denied_claim_s_page_and_shown_there`; a class none may cite, a 404, `expectable` false with expectations listed and no "+": Vitest `ExpectationsSection.test.tsx` |
+| "+" (logged in): the form of a new expectation in a dialog (core's `NewEntityDialog`), its `statement` the claim of the page as a citation chip; the five steps and the three ways of failing as pills, a note; saved, it is in the section at once: its chip (to its own page), the step (five cells and the word, core's `useDegreeName`), how it failed in words, the note | ✅ | the same test; no "+" logged out: Vitest |
+| What an expectation rests on as chips (each with the mark of what its path says); "What it cites has changed since it was judged" and "changed since cited" on the ground, once the ground is changed (acknowledged over the API) | ✅ | `test_expectations.py::test_what_an_expectation_rests_on_is_chips_and_a_change_to_it_is_said`; a ground the reader may not see, "New evidence since this was judged": Vitest `ExpectationsSection.test.tsx`; the route's answer on both backends: `conformance/test_expectations_live.py` |
+| "New evidence since this was judged" in a browser | ⬜ | nothing proposes in 8.1 (the proposers of 8.2 and 8.3 will): Vitest and `conformance/test_expectations_live.py` (a made-up proposer) |
+| The development build: the section loaded straight with an expectation and its ground, "+" and a save, nothing in the console or the server's log | ✅ | `test_dev_mode.py::test_how_expected_a_denied_claim_was` |

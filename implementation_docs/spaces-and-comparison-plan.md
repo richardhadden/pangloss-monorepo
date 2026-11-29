@@ -2305,12 +2305,47 @@ also evidence that it happened. **Decide first** (D9): its options.
 
 | Step | What | Tests | Who | State |
 |---|---|---|---|---|
-| **8.1 `Expectation[T]`** | The citing document, in `pangloss-library` (0.5), of a negative or of a prescription: `statement: Cites[T]`; `how_expected` in five steps (impossible, unlikely, possible, likely, expected), which for a prescription is its degree; `grounds: list[Cites[Statement]]`; `how_defeated` (the ground failed, an exception, not said: [the three kinds](semantic-space-fields.md#whose-expectation-a-negative-answers)); a note; and what was computed when it was judged (8.2, 8.3: the suggestion offered and its grounds), so that **new evidence since it was judged** shows: a changed ground is flagged by its citation ("changed since cited"), and a new statement that bears on it, not among its grounds, by the computed value now differing from the one kept ("new evidence since this was judged", on its card); its migration; a card on the statement's page. If D9 wants the source's side: `Not(answers=..., corrects=...)`, whose expectation the negative answers (the people of the time, the reader, a claim, cited) | Pure: the model and its checks; live: written, cited, "changed since cited"; a statement written after the judgement that changes what is computed shows "new evidence since this was judged" | `builder` | Decide |
+| **8.1 `Expectation[T]`** | The citing document, in `pangloss-library` (0.5), of a negative or of a prescription: `statement: Cites[T]`; `how_expected` in five steps (impossible, unlikely, possible, likely, expected), which for a prescription is its degree; `grounds: list[Cites[Statement]]`; `how_defeated` (the ground failed, an exception, not said: [the three kinds](semantic-space-fields.md#whose-expectation-a-negative-answers)); a note; and what was computed when it was judged (8.2, 8.3: the suggestion offered and its grounds), so that **new evidence since it was judged** shows: a changed ground is flagged by its citation ("changed since cited"), and a new statement that bears on it, not among its grounds, by the computed value now differing from the one kept ("new evidence since this was judged", on its card); its migration; a card on the statement's page. If D9 wants the source's side: `Not(answers=..., corrects=...)`, whose expectation the negative answers (the people of the time, the reader, a claim, cited) | Pure: the model and its checks; live: written, cited, "changed since cited"; a statement written after the judgement that changes what is computed shows "new evidence since this was judged" | `builder` | **Done** 2026-11-29 ([as built](#81-as-built-2026-11-29)) |
 | **8.2 The guard of feasibility** | "Impossible" with nobody judging, only where the data says so: a lifespan that does not reach the statement's date (`pangloss-dates`' bounds); a stand-in, or a class the project marks as fictional. **Missing data is "not judged", never "impossible"**: an unknown lifespan says nothing. **Uncertain data stays uncertain**: "impossible" only when even the widest reading of the dates excludes it, "possible" otherwise, with the uncertainty shown. Worked out when shown, so a lifespan recorded later counts at once | Pure: each case, an unknown lifespan and an uncertain one among them; live on the planted world's absences | `builder` | Decide |
 | **8.3 Expectations by rules** | Rules of the project (`pangloss-derived`) deriving an "expected at" relation, its grounds read from the justifications; and **rules of authority** for prescriptions: an order from the addressee's superior (in the manmax model, `personreportstoperson` and the offices of `roleoccupation`) raises its degree, a request to a superior or an order from someone with no standing lowers it, and with no such data the degree is the class's default; the e2e project and the demo with one each (a member of a group expected at what the group took part in). **New data counts without anyone asking**: a rule's expectation is derived again when a write touches what it reads (a membership or a whereabouts recorded later makes or strengthens it). **What defeats an expectation cannot be in the rule** (a rule cannot say "unless"), so it is weighed when the expectation is shown: the reason the source gives with the negative (a `Causes`), and statements of classes the project names as defeating a rule of expectation (illness, captivity: an option of the rule, **decide**), found then and not derived. Nothing asks a rule for arithmetic on dates; where the data has nothing that bears on it, the expectation is as the rule gives it, and the person judges the rest. With 4.1 (d): virtual edge classes from denied or prescribed contents ("expected but absent", "was to give to"), and a notable absence from an expectation with its denial, if 0.4 finds a rule can read another's edges. Worked out when shown, stored when confirmed | Live, both backends: the planted world's expected absences found; a vacuous negative given none; a membership written later making an expectation; a defeating statement written later shown against it | `builder` | Decide |
 | **8.4 Weighted joins** | The graph part weighs a negated statement's joins by its liveness, and a prescription's contents by their degree (an `Expectation`, a rule's proposal, else the class's default); the empty end joins nothing; the reader looks the value up as it reads citations. The part's signature takes it in | The part's suite; measured on 5.1's world | Main measures, `builder` builds | Decide |
 | **8.5 In the interface** | "How expected was it?" on a negative, in five steps, with the computed reasons as chips; on an event's and a person's page, notable absences; in review, a negative judged impossible ("worth recording?") | The module's tests; e2e; `COVERAGE.md` | `builder`; `solidjs-v2-reviewer` (main) | Decide |
 | **8.6 Suggested grounds** | A negative's missing grounds suggested for a person to confirm, never where the source undermines them; a suggestion of a statement is new (today only of an entity, `hooks.unconfirmed`) | — | — | Later |
+
+### 8.1 as built (2026-11-29)
+
+`builder` from main's brief, on `spaces-8-negatives`, not committed. The page is [Expectations](expectations.md).
+
+- **The model**: `pangloss_library.Expectation`, an abstract `Document` (not `Expectation[T]`, by 0.5), its project
+  class declaring `statement: Cites[...]` and `grounds: list[Cites[...]]`, checked at `initialise()`
+  (`expectations.check_expectation_classes`: one protecting citation, a list of them; refused by name otherwise).
+  `how_expected` is `DegreeStep` (the five steps of a space's degree, the same values the brief named),
+  `how_defeated` the three kinds (default `not_said`), `note`, and `computed_how_expected` / `computed_grounds` (a
+  list of ids as text), set by the server on every create and update, whatever was sent (plain fields with defaults,
+  overwritten in the write check; left off forms by `InterfaceMeta(hide_on_forms=...)`; not `Protection`, which would
+  refuse a sent value instead of overwriting it). The write check (`@before_create` and `@before_update`,
+  `expectations.checked`) reads the cited node's stored path and refuses a statement the walk does not deny
+  (`veridical -1`) or prescribe (`fit` prescribes): plainly asserted, or neither (a statement that leans against, in
+  `Reported[Not[...]]`, is refused too: the brief said "denied or prescribed"); and a ground that is the statement.
+  Editable. A relation field's default does not make it optional in a `Create` (as for every relation), so
+  `grounds` must be given (`[]` will do): the brief's `= []` is left out of the docs and the message.
+- **Proposers**: `pangloss_library.expectations.proposers`, async functions of `Asked(id, type)` giving a
+  `Proposal(how_expected, grounds)` or None; the first that proposes decides. Asked at write (kept) and once per
+  read of a statement's expectations (`newEvidence` where it differs, grounds compared as a set). Not given who
+  reads: what a proposer sees is its own business (8.2 and 8.3 to decide).
+- **The route**: `GET /api/expectations/{type}/{ref}` in the library's `api.py` (whose `router` now includes two:
+  `/api/identity` and `/api/expectations`): `statement`, `classes`, `expectable` (added: whether one may be written
+  of it now, so that the interface offers "+" only there and draws no section for an asserted statement no one has
+  judged), `expectations` newest first, each with its statement and grounds as references (`path`, `state`,
+  `changedSinceCited` each), `changedSinceCited`, `newEvidence`, creators. Three statements in one read
+  transaction; not measured at size.
+- **The interface**: `itemSections.Expectations` in the library's module, asked only for a class in
+  `extras.expectedBy` (`hooks.definition_extras`, registered by the library's `__init__`); "+" opens core's
+  `NewEntityDialog` with `statement` filled; the step drawn as five cells and core's `useDegreeName`.
+- **Migrations**: `pangloss_library` 0006; the demo's 0029, which also replaces the demo's vector indexes (the class
+  part's dimension follows the number of classes, 167 to 169), written and read, not applied.
+- **Not done**: anything that proposes (8.2, 8.3); "new evidence" in a browser (nothing proposes in a project);
+  the five steps and the three ways in the form are the stored values (`likely`, `ground_failed`), not words.
 
 ## Phase 9: the demo, the guide, the measurements, the end
 

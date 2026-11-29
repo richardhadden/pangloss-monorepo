@@ -93,7 +93,10 @@ the interface (`markers`), which asks what a marker says (`identityClaim`), not 
 these claims unless asked: `await pangloss_library.clusters.cluster(a)` is the entities joined to A by claims whose
 path the walk asserts (in no space, or `Known[...]`; one it denies, `Not[...]`, says two are different:
 `said_different`; read from the graph each time, not stored or derived), and a search asks for any of them with
-`Person.Where(same_as_=a)` (`$same_as`).
+`Person.Where(same_as_=a)` (`$same_as`). The library's `Expectation` is a person's judgement of how expected a denied
+(or prescribed) statement was: abstract, and a project declares `class NegativeExpectation(Expectation)` with
+`statement: Cites[Statement]` and `grounds: list[Cites[Statement]]` (checked at `initialise()`); writing one of a
+statement the walk asserts is refused (`implementation_docs/expectations.md`).
 
 **A citation** is the one relation to a document that does not contain it: `evidence: list[Cites[Statement]]`
 (`Cites[Note] | None`, `Cites[Note | Factoid]`). The payload is a reference, `{"type": "Birth", "id": "…"}`; what is

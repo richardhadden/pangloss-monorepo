@@ -336,12 +336,59 @@ what it gives at once. The interface has the same walk in TypeScript.
 |---|---|---|
 | `pangloss-derived` | Each justification of a derived fact has a status (asserted, reported, prescribed, denied, reported not, forbidden, nothing); by default a rule derives from the first three only, so a denial or a prohibition makes no positive edge. A fact is summed up (asserted, contested, reported...), and has a standing (claim or record) | [Derived relations](../derived/README.md), [reference](../../implementation_docs/derived.md#through-semantic-spaces-how-a-justification-holds-) |
 | `pangloss-library` (identity) | A `SameEntity` asserted joins its two entities; one denied lists them as "Said to be different from"; one only reported joins nothing | [Merging duplicate entities](../merging/README.md), [reference](../../implementation_docs/entity-identity.md) |
+| `pangloss-library` (expectations) | An expectation may cite only a statement that is denied or prescribed | [How expected a denial was](#10-how-expected-a-denial-was) |
 | `pangloss-rdf` | Only what is asserted has its direct triples; everything else keeps its classes and values and says which spaces it is in | [Exporting as RDF](../rdf/README.md) |
 | Similarity | The time part leaves out the dates of what is denied; the `actual` network weighs each statement by its degree, and what is denied joins nothing | [Similar items](../vectors/README.md#5-profiles-weighing-the-parts), [time](../vectors/time.md) |
 | `pangloss-compare` | Turns "are these one event?" into a relation: agree, contradiction, carried out, breach... | [Where sources agree and where they do not](../compare/README.md) |
 
+## 10. How expected a denial was
+
+"Grimoald was never among the Franks" says more when another source has him in the Frankish army: the reader
+expected him there. "Charlemagne never met an alien from Mars" says nothing. How much a denial tells depends on how
+much its positive was to be expected, and the source does not say: a historian judges it. That judgement is not
+written into the source's factoid; it is a document of its own that cites the statement, an **expectation**
+(`pangloss-library`). It works for an order too: there it says how likely the order was carried out.
+
+Declare one class for your project, below the library's `Expectation`, saying which statements it may cite:
+
+```python
+from pangloss_library import Expectation
+from pangloss_models import Cites
+
+
+class NegativeExpectation(Expectation):
+    statement: Cites[Statement]         # the statement that is denied (or ordered)
+    grounds: list[Cites[Statement]]     # the statements the judgement rests on ([] will do)
+```
+
+Then `pangloss makemigrations` (the library brings a migration of its own too) and `pangloss make-stubs`. Each
+expectation has:
+
+| Field | What a person enters |
+|---|---|
+| `how_expected` | One of five steps: `impossible`, `unlikely`, `possible`, `likely`, `expected`. There is no "unknown": if no one has judged it, there is simply no expectation |
+| `how_defeated` | Why it did not happen, as the source tells it: `ground_failed` (what the expectation rested on was not so: "he was too young to serve"), `exception` (it was so, and this was the exception: "he was in the army, but ill on the day"), or `not_said` (the source only denies it). `not_said` if left out |
+| `note` | Anything else |
+
+What it may cite is checked when it is saved: the statement must be one that its path **denies** (inside a "not"
+space) or **prescribes** (inside an order). An expectation of a statement that is simply asserted is refused, with a
+message that says so. An expectation can be edited later; the history keeps each version.
+
+On the page of a statement your class may cite, a section **"How expected was it?"** lists the expectations people
+have made of it, with what each rests on as chips, and offers "+" to make one (the form opens with the statement
+already filled in). It says **"changed since cited"** when the statement or one of its grounds has been changed since
+the expectation was saved, so that someone looks again.
+
+Over the API: `POST /api/NegativeExpectation` makes one, and `GET /api/expectations/{type}/{id}` lists those of a
+statement. The full reference is [Expectations](../../implementation_docs/expectations.md).
+
+**Not yet**: Pangloss does not yet work out an expectation by itself ("he was a member of that army, so he was
+expected"), and so never says "new evidence since this was judged" in a real project. The hook for it is there
+(`pangloss_library.expectations.proposers`); the rules that use it are steps 8.2 and 8.3 of [the build
+plan](../../implementation_docs/spaces-and-comparison-plan.md).
+
 ## Not yet
 
-- A person's judgement of a statement made outside it (how expected a denied meeting was; an order's degree learnt
-  from how often orders were carried out): phase 8 of [the build plan](../../implementation_docs/spaces-and-comparison-plan.md).
+- Expectations worked out from the data (above), and used by similarity and comparison; an order's degree learnt
+  from how often orders were carried out: phase 8 of [the build plan](../../implementation_docs/spaces-and-comparison-plan.md).
 - Criteria reading the walk (`$derived` in stored criteria).

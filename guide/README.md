@@ -31,7 +31,7 @@ Tutorials and how-tos. The reference, with the design of each part and what is b
 | [Finding people by name](vectors/names.md) | A search by a name that finds other spellings, variants and namesakes; a profile that weighs the name, a table of name variants, which fields are names (`pangloss-names`) |
 | [Finding the other reports of an event](vectors/time.md) | Similar items by when: a profile that weighs the dates, so that the other reports of an event, and the same year of an event that recurs, are near (`pangloss-dates-vectors`) |
 | [Who an unidentified person may be](vectors/reconcile.md) | For a mention that is not reconciled, the people it may be, by name and by the company they keep: "Suggested" in review's reconcile dialog, and two routes for a toolchain (`pangloss-reconcile`) |
-| [Statements that are not simply asserted](spaces/README.md) | Semantic spaces for modellers: denied, possible, reported, ordered; the four options, a family of spaces, a statement type that brings its space (`Attribution`), the degree, the ground, the form and the marks, and the walk in two worked examples |
+| [Statements that are not simply asserted](spaces/README.md) | Semantic spaces for modellers: denied, possible, reported, ordered; the four options, a family of spaces, a statement type that brings its space (`Attribution`), the degree, the ground, the form and the marks, the walk in two worked examples, and how expected a denial was (`Expectation`) |
 | [Entering what a source says](spaces/entering-data.md) | A page to hand to the people who enter data: "not", "perhaps", orders and what was ordered, what the marks mean, and the comparison they get for it. No model words |
 | [Where sources agree and where they do not](compare/README.md) | Comparison of statements: `CompareMeta`, the relations (agree, contradiction, carried out, breach...), the "Compared" section and the page of two, people's judgements, learning from them (`pangloss-compare`) |
 | [Zotero](zotero/README.md) | A Zotero library kept in the database as sources and subjects (`pangloss-zotero`) |
@@ -55,6 +55,7 @@ Tutorials and how-tos. The reference, with the design of each part and what is b
 | Get suggestions of who an unidentified person is | [Who an unidentified person may be](vectors/reconcile.md) |
 | Record that a source denies, doubts or orders something | [Statements that are not simply asserted](spaces/README.md) |
 | Explain to the people entering data how to enter "not", "perhaps" and orders | [Entering what a source says](spaces/entering-data.md) |
+| Record how expected something a source denies was (or how likely an order was carried out) | [How expected a denial was](spaces/README.md#10-how-expected-a-denial-was) |
 | See where two sources contradict each other, or whether an order was carried out | [Where sources agree and where they do not](compare/README.md) |
 | Undo a bad edit | [History](history/README.md) |
 | Know what a command is called, or what options it has | [The command line](cli.md) |

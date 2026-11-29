@@ -90,7 +90,7 @@ MODELS = textwrap.dedent(
     from pangloss_criteria import MatchesCriteria
     from pangloss_dates import Date, Dateable
     from pangloss_derived import DerivedDocument, DerivedFrom
-    from pangloss_library import Identification, IdentificationByToolchain, IdentityClaim, SameEntity, WeightedAlternative
+    from pangloss_library import Expectation, Identification, IdentificationByToolchain, IdentityClaim, SameEntity, WeightedAlternative
     from pangloss_review import ReviewMeta
     from pangloss_typology import Typed, Typology, TypologyMeta
     from pangloss_vectors import VectorsMeta
@@ -488,6 +488,13 @@ MODELS = textwrap.dedent(
     class Affidavit(Document):
         deponent: Person | Not[Person]
         claims: list[Claim | Not[Claim]]
+
+
+    # (how expected a claim that is denied was, as a person judges it: `pangloss_library`'s `Expectation`, citing the
+    # claim and the claims it rests on. `test_expectations.py`)
+    class ClaimExpectation(Expectation):
+        statement: Cites[Claim]
+        grounds: list[Cites[Claim]]
 
 
     # (what is compared, `pangloss_compare`: accounts, each its chronicle's claim (`Ground(by="source")`: "According to"
@@ -1406,4 +1413,33 @@ def provenance(types) -> SimpleNamespace:
         artwork_step=artwork_step,
         of_painting=of_painting,
         painting_step=painting_step,
+    )
+
+
+@pytest.fixture
+def deposition(data) -> SimpleNamespace:
+    """An affidavit in which Marie served the duke (a claim, asserted) and was not at the court (a claim in a "not",
+    denied): what an expectation (`ClaimExpectation`, `test_expectations.py`) is of, and rests on"""
+    forget("Affidavit", "Not", "Claim", "ClaimExpectation", "PGCitation")
+    api = data.api
+    made = api.ok(
+        "POST",
+        "/api/Affidavit?detail=true",
+        {
+            "label": "Deposition of Joos",
+            "deponent": {"type": "Person", "id": data.marie},
+            "claims": [
+                {"type": "Claim", "label": "Marie served the duke", "text": "She served the duke that year"},
+                {
+                    "type": "Not",
+                    "contents": [{"type": "Claim", "label": "Marie was not at the court", "text": "She was not at court"}],
+                },
+            ],
+        },
+    )
+    return SimpleNamespace(
+        **vars(data),
+        affidavit=made["id"],
+        served=made["claims"][0]["id"],
+        absent=made["claims"][1]["contents"][0]["id"],
     )

@@ -12,6 +12,10 @@ suggested, for a person to confirm (with `pangloss-review`, a task until someone
 there), and `IdentificationByToolchainFromText[Person]` a toolchain's suggestion that does, which becomes one when it
 is confirmed.
 
+`Expectation` is a person's judgement of how live the positive of a negative statement was (or how likely a
+prescription was carried out): a document that cites the statement, the project's class below it declaring the
+citing fields (`pangloss_library.expectations`).
+
 Each class of suggestion is checked at `initialise()` against the class it becomes (`check_confirmed_classes`, and
 `check_fields_take_confirmed` once the fields are made).
 """
@@ -19,7 +23,7 @@ Each class of suggestion is checked at `initialise()` against the class it becom
 import contextvars
 import dataclasses
 import warnings
-from typing import Annotated, Any, ClassVar
+from typing import Annotated, Any, ClassVar, Literal
 from uuid import UUID
 
 from annotated_types import Ge, Le, MaxLen, MinLen
@@ -27,6 +31,8 @@ from pangloss_derived import DerivedMeta
 from pangloss_library.identity import IdentityClaim
 from pangloss_models import (
     Conjunction,
+    DegreeStep,
+    Document,
     EdgeModel,
     Entity,
     ModelRegistry,
@@ -36,6 +42,7 @@ from pangloss_models import (
     ReifiedRelationDocument,
     SumsTo,
     ViaEdge,
+    before_create,
     before_update,
     create_validator,
     update_validator,
@@ -54,6 +61,7 @@ except ImportError:
     IDENTIFICATION_META = {}
     SUGGESTION_META = {}
     SUGGESTION_FROM_TEXT_META = {}
+    EXPECTATION_META = {}
 else:
     SLIDER = (Slider(unit="%"),)
     INTERFACE_META = {
@@ -80,6 +88,12 @@ else:
         "_interface_meta": InterfaceMeta(
             collapse=True,
             hide_on_forms=("identified_by", "toolchain_version", "uris", "text"),
+        )
+    }
+    # (what was proposed when it was judged is the server's: not asked in a form)
+    EXPECTATION_META = {
+        "_interface_meta": InterfaceMeta(
+            hide_on_forms=("computed_how_expected", "computed_grounds")
         )
     }
 
@@ -516,3 +530,69 @@ class SameEntity[T](ReifiedRelationDocument[T]):
     target: Annotated[list[T], MinLen(2), MaxLen(2), IdentityClaim()]
     argument: str | None = None
     """Why they are taken to be the same, in words"""
+
+
+class Expectation(Document):
+    """A person's judgement of how much a statement that is denied was to be expected otherwise (or, of one that is
+    ordered or forbidden, how likely it was carried out): "Grimoald was never among the Franks", when another source
+    has him in the Frankish army, was against what was expected. Five steps, from impossible to expected; what it
+    rests on (`grounds`), and how the expectation failed, if the source says (`how_defeated`).
+
+    Abstract, and naming no statement class (the package does not know the project's). The project declares the two
+    citing fields, with these names:
+
+        class NegativeExpectation(Expectation):
+            statement: Cites[Statement]
+            grounds: list[Cites[Statement]]
+
+    (A base with a type parameter, `Expectation[T]`, cannot be a top-level document: the plan's "Phase 0 as found",
+    0.5.) Each class below it that is not abstract is checked at `initialise()` (`expectations.check_expectation_classes`).
+    When one is written (created or updated: an expectation may be edited, and `pangloss-history` keeps each version)
+    the statement it cites must be denied or prescribed by its path, and none of its grounds the statement itself; and
+    what the proposers give of the statement (`expectations.proposers`) is kept in `computed_how_expected` and
+    `computed_grounds`, whatever was sent, so that a reader can be told when what they give now differs ("new
+    evidence since this was judged")."""
+
+    _meta = Document.Meta(abstract=True)
+    locals().update(EXPECTATION_META)
+
+    how_expected: DegreeStep
+    """One of the five steps of a degree (`DegreeStep`, as a space's): how live the positive was: how expected (or at least possible) it was that it would happen; of a
+    prescription, how likely it was carried out. An expectation not judged is not there: there is no "unknown\""""
+    how_defeated: Literal["ground_failed", "exception", "not_said"] = "not_said"
+    """How the expectation failed, by the reason the source gives: what it rested on did not hold (`ground_failed`),
+    it held and this was the exception (`exception`), or no reason is given (`not_said`)"""
+    note: str = ""
+    computed_how_expected: DegreeStep | None = None
+    """What was proposed when it was judged (by the first proposer that had something to say), or None: set by the
+    server on every write"""
+    computed_grounds: list[str] = []
+    """The ids of the statements that proposal rested on: set by the server on every write"""
+
+    @before_create
+    async def check_and_keep_proposal(self) -> None:
+        from pangloss_library.expectations import checked
+
+        await checked(self)
+
+    @before_update
+    async def check_and_keep_proposal_again(self, previous: Any) -> None:
+        from pangloss_library.expectations import checked
+
+        await checked(self)
+
+
+def _register_expectation_checks() -> None:
+    from pangloss_library.expectations import check_expectation_classes
+
+    # (once, though the tests run this module, or that one, again)
+    hooks = ModelRegistry.after_finalise
+    hooks[:] = [
+        hook
+        for hook in hooks
+        if getattr(hook, "__qualname__", None) != check_expectation_classes.__qualname__
+        or getattr(hook, "__module__", None) != check_expectation_classes.__module__
+    ] + [check_expectation_classes]
+
+
+_register_expectation_checks()

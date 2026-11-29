@@ -630,15 +630,16 @@ async def add_family() -> None:
         print(f"  {factoid.id}  {factoid.label}")
 
 
-# (the label of the last thing `add_comparisons` writes: what says it ran to its end)
 JUDGEMENT_LABEL = "Disagrees: Leo crowns Charlemagne and Leo crowns Charlemagne in the Lateran"
+# (the label of the last thing `add_comparisons` writes: what says it ran to its end)
+EXPECTATION_LABEL = "Grimoald was expected among the Franks"
 
 
 async def comparisons_missing() -> bool:
-    """Whether `add_comparisons` has not run to its end: its last write, the judgement, is not there (its first, a
+    """Whether `add_comparisons` has not run to its end: its last write, the expectation, is not there (its first, a
     source, would be there after a run that failed halfway)"""
-    found = await models.StatementJudgement.search(
-        Match(where={"label": {"eq": JUDGEMENT_LABEL}})
+    found = await models.NegativeExpectation.search(
+        Match(where={"label": {"eq": EXPECTATION_LABEL}})
     )
     return not found.results
 
@@ -676,7 +677,8 @@ async def add_comparisons() -> None:
     - Irene a woman by the Lorsch annals and an emperor, a man, by the Liber pontificalis (one person's gender, two
       genders: disagree, on the gender);
     - a membership asserted and denied (a contradiction; the denial also gives a derived "said not to be a member of",
-      `derived.py`).
+      `derived.py`), and how expected the denied one was, as a person judged it (a `NegativeExpectation`, resting on
+      the asserted one: the section "How expected was it?" on the denied statement's page).
 
     Safe to run on a database that has the rest of the demo: it adds only this, and makes what it names if missing."""
     charlemagne = by_id("person", "charlemagne", "Person")
@@ -1025,10 +1027,23 @@ async def add_comparisons() -> None:
         note="Only the Lorsch annals have the Lateran; the rest have St Peter's",
     ).save()
 
-    print(f"Wrote {len(written)} factoids to compare, and a judgement:")
+    # --- How expected the denied membership was (`pangloss-library`'s `Expectation`): the Lorsch annals have him in
+    # the army, so a reader of the Liber pontificalis would expect him there; the source gives no reason. Written last:
+    # `comparisons_missing` asks for it
+    expectation = await models.NegativeExpectation.Create(
+        label=EXPECTATION_LABEL,
+        statement=await statement_named("Grimoald never among the Franks", "Grimoald in the Frankish army"),
+        grounds=[await statement_named("Grimoald among the Franks", "Grimoald in the Frankish army")],
+        how_expected="expected",
+        how_defeated="not_said",
+        note="The Lorsch annals have him in the Frankish army as a hostage that year",
+    ).save()
+
+    print(f"Wrote {len(written)} factoids to compare, a judgement and an expectation:")
     for saved in written:
         print(f"  {saved.id}  {saved.label}")
     print(f"  {judgement.id}  {judgement.label}")
+    print(f"  {expectation.id}  {expectation.label}")
 
 
 async def main() -> None:

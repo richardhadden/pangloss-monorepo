@@ -316,6 +316,13 @@ Migrations: 0001 (initial), 0002 (the identifications), 0003 (`uris` on `Identif
 `Identification[...]` takes the two new classes too, so each project with the library has a migration of its own
 for it (`AlterRelationTarget`, safe). See [Shares](shares-plan.md) and [duplicate entities](entity-identity.md).
 
+`Expectation` (step 8.1 of the spaces plan): a person's judgement of how expected a denied statement was (or how
+likely a prescribed one was carried out), an abstract document whose project class cites the statement (`statement`)
+and what it rests on (`grounds`), checked at `initialise()` and when written (the statement denied or prescribed by
+its path), editable; what the proposers of `pangloss_library.expectations` give is kept with it, and "new evidence"
+is said when they give otherwise; `GET /api/expectations/{type}/{ref}`; the section "How expected was it?" on a
+statement's page. Migration 0006. See [Expectations](expectations.md).
+
 ## pangloss-learn 🚧
 
 Not an app: a library with no database and nothing of Pangloss in it (numpy). `fit(examples, features)` makes a
