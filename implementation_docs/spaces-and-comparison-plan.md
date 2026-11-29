@@ -2319,7 +2319,7 @@ also evidence that it happened. **Decide first** (D9): its options.
 | **9.1 The demo** | The fields on its spaces, no migration: `Negative` (`logical="not"`), `Hypothetical` (`Modal("possibility", "epistemic")`), the two subjunctives as commands (`Modal("necessity", "command")`, with `of_not=True` for the negative one; `fit="prescribes"`). `CompareMeta` on its classes (phase 12's 12.7: `Gendering` once per `gendered`; `ChildOf` identifying `child` and `parent`, not recurring; `Sibling` identifying `people`; `MemberOf` recurs; the creation chain once per object; `Activity`, `Transfer`, `Order` recur, identifying the agents); `Addressee()` on `Order.ordered_to`, `Holder()` on `ordered_by`; its judgement class and its migration, read and not applied to `:7688`. **Decide** (D10): split `Negative` into a denial and a "not", or `Order.thing_ordered` into `Ordered[Statement \| Not[Statement]]` (a migration each); whether `Hypothetical` is compared, as "might have". (The demo's database already waits for `pangloss migrate`: library 0005, demo 0027, reconcile 0003.) Stubs made again | The demo's tests; `pangloss check` clean | `builder` | **Done** 2026-11-28 ([as built](#91-as-built-2026-11-28)) |
 | **9.2 The guide** | For modellers: spaces (the four fields, a family class, statement types that bring their spaces, the walk in two examples); comparison (`CompareMeta`, the relations, judgements, learning). For the people who enter data: [the paragraph](semantic-space-fields.md#how-to-explain-it-to-people), as a page a project can hand on | — | `builder`, read by main | **Done** 2026-11-28 |
 | **9.3 Measured at size** | One run each, bounded, on both backends: the route's lookup at 300,000 nodes (phase 12's 12.10); the second graph part's rebuild and refresh (5.4) beside what phase 13 of the similarity plan lists; 4.1's status on the demo's rules | The floors of 6.2 and 6.6 | Main | **Measured** 2026-11-28, in part ([as measured](#93-as-measured-2026-11-28)) |
-| **9.4 Finished** | "As built" on every step; `implementation_docs/compare.md`; [semantic-spaces.md](semantic-spaces.md), the design pages and [the summary](semantic-spaces-summary.md) say what is built; `status.md`, `packages.md`, `TODO.md`; the skill (`pangloss-compare`'s row, the fields; `check_skill.py`); `/code-review` on the work's diff; `./run_tests.sh` whole | The whole suite | Main, `test-runner` | To do |
+| **9.4 Finished** | "As built" on every step; `implementation_docs/compare.md`; [semantic-spaces.md](semantic-spaces.md), the design pages and [the summary](semantic-spaces-summary.md) say what is built; `status.md`, `packages.md`, `TODO.md`; the skill (`pangloss-compare`'s row, the fields; `check_skill.py`); `/code-review` on the work's diff; `./run_tests.sh` whole | The whole suite | Main, `test-runner` | **Done** 2026-11-29 |
 
 ### 9.1 as built (2026-11-28)
 
@@ -2395,6 +2395,13 @@ stored as text: `20` and `20.0` disagreed); an empty text in a field of `values`
 member as JSON, so the text `"3"` is not the number 3; the demo's `populate.py` asks for the last thing
 `add_comparisons` writes (the judgement), not the first. One left as it is and documented: the counts of a derived
 fact's statuses include justifications in documents the reader may not see, as the count beside "Why" always has.
+
+**The whole suite (9.4, 2026-11-29)**: green, Memgraph 2312, without a database 5183, `pangloss-neo4j` 176, Neo4j
+2206, e2e 400 (ty's only diagnostics are of an untracked scratch file of the user's). Two runs before it ran out their
+two hours: each round of declared models stayed alive (about 1 GB a round of the compared world; one file of
+compare's route tests reached 23 GB, the suite the machine's swap), held by pydantic's cache of the generic models it
+makes. `ModelRegistry._reset` now clears it, with typing's and FastAPI's caches (`_clear_caches_of_others`): that
+file at 2.4 GB, the Memgraph part in 11.5 minutes.
 
 ## Decisions for the user
 
@@ -2843,3 +2850,9 @@ mend in 9.4). 9.1 (the demo) is with its builder; then 9.3, 9.4, then phase 8 (D
 afresh), **9.3 measured in part** ([as measured](#93-as-measured-2026-11-28)). Three mends from them are with a
 builder ([found in step 9](#found-in-step-9-and-mended-2026-11-28)). Then 9.4 (the review of the diff, the whole
 suite), then phase 8.
+
+2026-11-29: **phase 9 done**, 9.4 with it ([the second reading and the whole suite](#found-in-step-9-and-mended-2026-11-28)).
+`spaces-9-end` is pushed, not merged into `dev` (the user's word). Next: phase 8, on `spaces-8-negatives`, from 8.1
+(`Expectation` an abstract document in `pangloss-library`, the project's class citing its own statements, as
+`EventJudgement` is: a document class with a type parameter cannot be a top-level document); the source's side
+(`Not(answers=..., corrects=...)`) left out for now.

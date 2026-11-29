@@ -195,6 +195,7 @@ class ModelRegistry:
         from pangloss_models import computed
 
         computed.clear()
+        _clear_caches_of_others()
 
     _models: ClassVar[list[type[_DeclaredClass]]] = []
     _model_set: ClassVar[set[type[_DeclaredClass]]] = set()
@@ -679,3 +680,25 @@ class ModelRegistry:
         together.storage_name = storage.name
         _DocumentUpdateBase.save = exposed_functions.update_head_node
         _EntityUpdateBase.save = exposed_functions.update_head_node
+
+
+def _clear_caches_of_others() -> None:
+    """The caches of other libraries that keep the classes of before a `_reset` alive, each with every class it is
+    joined to (about 1 GB a round of the tests' larger worlds, which no collection freed: a run of one file of tests
+    reached 23 GB, and the whole suite the machine's swap; found 2026-11-29). Pydantic's of the generic models it
+    made (`Cites[Person]`: what held them), cleared whole; `typing`'s of subscripted generics (`typing._cleanups`,
+    what `test.support` clears); FastAPI's of what kind of function a route's is, keyed by the route's function
+    (whose closure has the models), where FastAPI is imported already"""
+    import sys
+    import typing
+
+    from pydantic._internal import _generics
+
+    _generics._GENERIC_TYPES_CACHE.clear()
+
+    for clear in getattr(typing, "_cleanups", ()):
+        clear()
+    dependencies = sys.modules.get("fastapi.dependencies.models")
+    for cached in vars(dependencies).values() if dependencies else ():
+        if callable(getattr(cached, "cache_clear", None)):
+            cached.cache_clear()
