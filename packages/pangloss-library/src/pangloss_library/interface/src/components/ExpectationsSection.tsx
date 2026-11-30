@@ -1,8 +1,7 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, lazy, Show } from "solid-js";
 import {
   ApiError,
   buttonClass,
-  NewEntityDialog,
   readableTime,
   SectionBar,
   useApi,
@@ -23,6 +22,9 @@ import {
   stepOf,
 } from "../expectations";
 import type { Cited, Expectation, Expectations } from "../expectations";
+
+// (core's form, loaded only when "+" is pressed: never by a page someone logged out reads)
+const NewEntityDialog = lazy(() => import("./NewExpectationDialog"));
 
 /** Text of the frame (not content) */
 const frame = "shrink-0 text-xs font-semibold text-slate-500 uppercase select-none";
