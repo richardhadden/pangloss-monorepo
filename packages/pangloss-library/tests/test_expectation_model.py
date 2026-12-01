@@ -352,6 +352,16 @@ def entry(kind: str, type: str, field: str | None = None) -> dict:
             ],
             "neither asserted nor denied",
         ),
+        # (a "not" inside a possibility, "perhaps not": neither, leaning against; accepted, how sure the negative
+        # is being another question than how expected the positive was)
+        (
+            [
+                entry("document", "Factoid", "statements"),
+                entry("space", "Maybe", "contents"),
+                entry("space", "Not", "contents"),
+            ],
+            None,
+        ),
     ],
 )
 def test_what_a_statement_s_path_says_decides_whether_it_can_be_expected(path, refused):

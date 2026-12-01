@@ -323,15 +323,18 @@ async def _stored(id: str) -> Stored | None:
 
 def what_it_says(node: Stored) -> str | None:
     """Why an expectation cannot be of this statement, by what its path says of it (the walk): None where it is
-    denied or prescribed"""
+    denied, leans against (`"perhaps not"`: neither asserted nor denied, leaning against; how sure the negative is
+    is another question than how expected the positive was, the user 2026-12-01) or is prescribed"""
     from pangloss_models import spaces
 
     signature = spaces.signature(node.path, head=node.type if not node.path else None)
     if signature.veridical == -1 or signature.fit == spaces.PRESCRIBES:
         return None
+    if signature.veridical == 0 and signature.lean == "against":
+        return None
     if signature.veridical == 1:
         return "is asserted as it stands (it is said to have happened)"
-    return "is neither asserted nor denied (it is in a space that leaves it open)"
+    return "is neither asserted nor denied, and does not lean against (it is in a space that leaves it open)"
 
 
 async def checked(expectation: Any) -> None:

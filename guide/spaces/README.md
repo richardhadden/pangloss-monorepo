@@ -336,7 +336,7 @@ what it gives at once. The interface has the same walk in TypeScript.
 |---|---|---|
 | `pangloss-derived` | Each justification of a derived fact has a status (asserted, reported, prescribed, denied, reported not, forbidden, nothing); by default a rule derives from the first three only, so a denial or a prohibition makes no positive edge. A fact is summed up (asserted, contested, reported...), and has a standing (claim or record) | [Derived relations](../derived/README.md), [reference](../../implementation_docs/derived.md#through-semantic-spaces-how-a-justification-holds-) |
 | `pangloss-library` (identity) | A `SameEntity` asserted joins its two entities; one denied lists them as "Said to be different from"; one only reported joins nothing | [Merging duplicate entities](../merging/README.md), [reference](../../implementation_docs/entity-identity.md) |
-| `pangloss-library` (expectations) | An expectation may cite only a statement that is denied or prescribed | [How expected a denial was](#10-how-expected-a-denial-was) |
+| `pangloss-library` (expectations) | An expectation may cite only a statement that is denied, leans against ("perhaps not") or is prescribed | [How expected a denial was](#10-how-expected-a-denial-was) |
 | `pangloss-rdf` | Only what is asserted has its direct triples; everything else keeps its classes and values and says which spaces it is in | [Exporting as RDF](../rdf/README.md) |
 | Similarity | The time part leaves out the dates of what is denied; the `actual` network weighs each statement by its degree, and what is denied joins nothing | [Similar items](../vectors/README.md#5-profiles-weighing-the-parts), [time](../vectors/time.md) |
 | `pangloss-compare` | Turns "are these one event?" into a relation: agree, contradiction, carried out, breach... | [Where sources agree and where they do not](../compare/README.md) |
@@ -357,7 +357,7 @@ from pangloss_models import Cites
 
 
 class NegativeExpectation(Expectation):
-    statement: Cites[Statement]         # the statement that is denied (or ordered)
+    statement: Cites[Statement]         # the statement that is denied, "perhaps not", or ordered
     grounds: list[Cites[Statement]]     # the statements the judgement rests on ([] will do)
 ```
 

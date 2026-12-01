@@ -2325,8 +2325,9 @@ also evidence that it happened. **Decide first** (D9): its options.
   overwritten in the write check; left off forms by `InterfaceMeta(hide_on_forms=...)`; not `Protection`, which would
   refuse a sent value instead of overwriting it). The write check (`@before_create` and `@before_update`,
   `expectations.checked`) reads the cited node's stored path and refuses a statement the walk does not deny
-  (`veridical -1`) or prescribe (`fit` prescribes): plainly asserted, or neither (a statement that leans against, in
-  `Reported[Not[...]]`, is refused too: the brief said "denied or prescribed"); and a ground that is the statement.
+  (`veridical -1`) or prescribe (`fit` prescribes): plainly asserted, or neither; and a ground that is the statement.
+  Since 2026-12-01 (the user agreed) one that is neither but leans against ("perhaps not", `Maybe[Not[...]]`) is
+  accepted: how sure the negative is is another question than how expected the positive was.
   Editable. A relation field's default does not make it optional in a `Create` (as for every relation), so
   `grounds` must be given (`[]` will do): the brief's `= []` is left out of the docs and the message.
 - **Proposers**: `pangloss_library.expectations.proposers`, async functions of `Asked(id, type)` giving a

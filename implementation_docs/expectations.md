@@ -62,10 +62,12 @@ Cites[Statement]` and `grounds: list[Cites[Statement]]`
 
 **Checked when written** (`@before_create` and `@before_update`, both `expectations.checked`):
 
-- the statement cited is **denied or prescribed** by its stored path (the walk, `pangloss_models.spaces.signature`):
-  one inside a "not" space, or in a space that prescribes (an order), or held by a head whose ground prescribes.
-  One that is plainly asserted is refused (`PanglossWriteRefused`, a 422 over the API), and so is one that is
-  neither (in a space that leaves it open, `Hypothetical`):
+- the statement cited is **denied, leans against, or is prescribed** by its stored path (the walk,
+  `pangloss_models.spaces.signature`): one inside a "not" space; one neither asserted nor denied that leans against
+  ("perhaps not", a "not" inside a `Hypothetical`: how sure the negative is is another question than how expected the
+  positive was, the user 2026-12-01); one in a space that prescribes (an order), or held by a head whose ground
+  prescribes. One that is plainly asserted is refused (`PanglossWriteRefused`, a 422 over the API), and so is one
+  that is neither and does not lean against (a plain "perhaps", `Hypothetical`):
 
   ```
   An expectation is of a statement that is denied (said not to have happened) or prescribed (ordered, forbidden,
