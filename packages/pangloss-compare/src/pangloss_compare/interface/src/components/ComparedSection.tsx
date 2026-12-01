@@ -29,7 +29,7 @@ import {
   shownPairs,
 } from "../compared";
 import type { NearGroup } from "../compared";
-import { EntityReference, frame, Sources, useFieldsWords, useRelationWords, UserName } from "./parts";
+import { DenialLiveness, EntityReference, frame, Sources, useFieldsWords, useRelationWords, UserName } from "./parts";
 
 const quiet = "text-sm text-slate-500";
 
@@ -77,6 +77,7 @@ function Row(props: { pair: PairEntry; statement: StatementChip }) {
       </span>
       {/* (the rest, in a column of its own that wraps) */}
       <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <DenialLiveness pair={props.pair} statement={props.statement} />
         <Sources sources={other().sources} />
         <Show when={props.pair.within}>
           {(within) => (

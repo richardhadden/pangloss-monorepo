@@ -12,9 +12,11 @@ a marker by which a project says which statements make others impossible, and th
 "impossible" (or "possible") from them, shown in the section with its reasons. **Built (2026-12-01)**: expectations
 by rules (step 8.3): a project's derived facts marked as expectations, what defeats them, and rules of authority over
 an order. **Built (2026-12-01)**: expectations seen from elsewhere (step 8.5): an entity's notable absences, and a
-document's denials of what could not have happened ("worth recording?"). **Not built**: the use of an expectation by
-similarity (8.4); notable absences on an event's page (left to comparison's step 6.7: in a project such as the demo an
-event is a statement, and who was expected at it and was not needs comparison's pairing); the source's side (`Not(answers=..., corrects=...)`,
+document's denials of what could not have happened ("worth recording?"). **Built (2026-12-01)**: an expectation used
+by comparison (its step 6.7): a denial's liveness weighs a contradiction, and "expected, and not there" is a relation
+of its own, which gives an event's page who was expected at it and was not
+([below](#on-an-events-page-comparisons-step-67)). **Not built**: the use of an expectation by
+similarity (8.4); the source's side (`Not(answers=..., corrects=...)`,
 left open by D9); reading the source's own reason (a `Causes`); "expected but absent" as a relation of its own (4.1
 (d)); suggesting missing grounds (8.6).
 
@@ -520,7 +522,18 @@ measured at size.
   import `pangloss-review`.
 
 **Left out** (main's brief, 2026-12-01): **an event's page** ("who was expected and was not"): in the demo an event
-is a statement, so this needs comparison's pairing of statements that tell of one event, and is left to step 6.7.
+is a statement, so this needs comparison's pairing of statements that tell of one event, and is left to step 6.7
+(built since: next).
+
+### On an event's page: comparison's step 6.7 ✅
+
+`pangloss-compare` reads the liveness of each denied (or "perhaps not") statement it compares, as the routes here do:
+`absences.judgements` in its read transaction (the newest expectation the reader may see, in bulk), then
+`absences.steps` after it (the proposers, of those no one judged; at most `MOST`). `steps` is the one function the
+routes here and comparison share. A contradiction, a tension and a notable absence are weighed by it, and an asserted
+event and a denial naming someone more at it, likely or expected, are `notable_absence`: so the event's "Compared"
+section lists who was expected at it and was not, the denial as a chip, with how expected it was. The whole of it is
+in [compare.md](compare.md#liveness-in-the-verdict-).
 
 ## The demo
 

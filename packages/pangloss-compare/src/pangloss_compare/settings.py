@@ -24,7 +24,8 @@ The pairs through near entities (step 6.4, `near.py`):
 - `COMPARE_NEAR` (0.6): the least score (`Hit.score`) of a near entity. A number from 0 to 1.
 
 Checked at `initialise()` when the app is installed (`check`). Neither `pangloss-vectors` nor `pangloss-reconcile` is
-a dependency: each is imported only when it is installed.
+a dependency: each is imported only when it is installed. Nor is `pangloss-library`, whose expectations give a
+denial's liveness (step 6.7, `reading.liveness`): read only where it is installed (`library_installed`).
 """
 
 from typing import Any
@@ -42,11 +43,13 @@ APP = "pangloss_compare"
 VECTORS = "pangloss_vectors"
 RECONCILE = "pangloss_reconcile"
 NAMES = "pangloss_names"
+LIBRARY = "pangloss_library"
 
 __all__ = [
     "check",
     "learn_from",
     "learn_margin",
+    "library_installed",
     "name_parts",
     "most_pairs",
     "near_floor",
@@ -118,6 +121,12 @@ def _importable(name: str) -> bool:
 def vectors_installed(settings: Any = None) -> bool:
     """Whether `pangloss_vectors` is among `INSTALLED_APPS` and can be imported"""
     return VECTORS in _apps(_settings(settings)) and _importable(VECTORS)
+
+
+def library_installed(settings: Any = None) -> bool:
+    """Whether `pangloss_library` is among `INSTALLED_APPS` and can be imported: a denial's liveness (its
+    `Expectation`, or what the library's proposers give) is read only then"""
+    return LIBRARY in _apps(_settings(settings)) and _importable(LIBRARY)
 
 
 def name_parts() -> list[str]:

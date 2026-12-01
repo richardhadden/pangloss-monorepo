@@ -2,6 +2,9 @@ import { describe, expect, test } from "vitest";
 import type { ModelDefinition, ModelDefinitions } from "@pangloss/interface-core";
 import type { PairEntry, Reason } from "./api";
 import {
+  denialLiveness,
+  LIVENESS_WORDS,
+  WEIGHED_BY_LIVENESS,
   askedOthers,
   STANDS_AGAINST,
   standsAgainst,
@@ -32,6 +35,7 @@ const statement = (id: string, type = "Baptism") => ({
   prescribes: false,
   prescription: null,
   says: "asserts" as const,
+  liveness: null,
 });
 
 const pair = (id: string, changes: Partial<PairEntry> = {}): PairEntry => ({
@@ -268,5 +272,41 @@ describe("what is asked of a list", () => {
     expect([...found.entries.keys()]).toEqual(["b2", "b3", "b4"]);
     expect(["b2", "b3", "b4", "p1"].map(found.keeps.asserted)).toEqual([true, false, false, false]);
     expect(["b2", "b3", "b4", "p1"].map(found.keeps.against)).toEqual([false, true, true, false]);
+  });
+});
+
+// --- liveness in the verdict (step 6.7) ---
+
+describe("a denial's liveness and a notable absence", () => {
+  const denied = (liveness: { howExpected: "expected" | "impossible"; judged: boolean } | null) => ({
+    ...statement("b2"),
+    says: "denies" as const,
+    liveness,
+  });
+
+  test("the liveness said is the denying side's, of a contradiction, a tension or a notable absence only", () => {
+    const expected = { howExpected: "expected" as const, judged: true };
+    expect([...WEIGHED_BY_LIVENESS].sort()).toEqual(["contradiction", "notable_absence", "tension"]);
+    expect(denialLiveness(pair("b2", { relation: "contradiction", other: denied(expected) }), statement("b1"))).toEqual(expected);
+    expect(denialLiveness(pair("b2", { relation: "notable_absence", other: denied(expected) }), statement("b1"))).toEqual(expected);
+    // (the statement of the page denies: its own)
+    const own = { ...statement("b1"), says: "against" as const, liveness: { howExpected: "impossible" as const, judged: false } };
+    expect(denialLiveness(pair("b2", { relation: "tension" }), own)).toEqual(own.liveness);
+    // (another relation, or a denial with none: nothing)
+    expect(denialLiveness(pair("b2", { relation: "agree", other: denied(expected) }), statement("b1"))).toBeNull();
+    expect(denialLiveness(pair("b2", { relation: "contradiction", other: denied(null) }), statement("b1"))).toBeNull();
+  });
+
+  test("every step of liveness has its words; a notable absence its words and the fields of what is absent", () => {
+    for (const [slot, words] of Object.values(LIVENESS_WORDS)) {
+      expect(slot).toMatch(/^compare_liveness_/);
+      expect(words).toMatch(/^the denial was of something /);
+    }
+    expect(RELATION_WORDS.notable_absence).toEqual(["compare_notable_absence", "Expected, and not there"]);
+    expect(fieldsSaid(pair("b2", { relation: "notable_absence", fields: ["participants"], how: { participants: "absent" } }))).toEqual([
+      { field: "participants", how: null },
+    ]);
+    // (not evidence set against evidence: "Only what stands against this" leaves it out)
+    expect(standsAgainst(pair("b2", { relation: "notable_absence" }))).toBe(false);
   });
 });

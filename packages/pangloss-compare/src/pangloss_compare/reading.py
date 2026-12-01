@@ -38,7 +38,15 @@ Not returned: an id that is not there, not a document, not of a compared class, 
 
 At most four statements, whatever the number of ids: the nodes (`NODES_QUERY`), the nodes that hold a space that
 prescribes (the same, only when there are some), the entities of every field wanted of every node in one
-(`entities_query`), and the chain of merges, only when an entity found is merged into another."""
+(`entities_query`), and the chain of merges, only when an entity found is merged into another.
+
+**Liveness** (step 6.7; `Told.liveness`, left None by `read`): of the statements read that are denied or lean against
+(`denies`), of a class some `Expectation` of `pangloss-library` may cite, how expected the positive was. In two
+parts, since the library's proposers read in transactions of their own: `judged_in` (in the caller's read
+transaction, one statement for all: the newest judgement the reader may see of each), then `liveness` (after it: the
+proposers asked of those no one judged, `pangloss_library.absences.steps`, the same the library's routes use), and
+`lively` puts it on a statement. Nothing where the library is not installed or the project has no class of
+expectation."""
 
 import dataclasses
 from collections.abc import Iterable, Mapping, Sequence
@@ -442,4 +450,87 @@ def _prescribed(
         to=frozenset(named.get(prescriber.to, ())) if prescriber.to else frozenset(),
         at=at,
         orientation=prescriber.orientation,
+    )
+
+
+# --- liveness (step 6.7) -----------------------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class Liveness:
+    """How expected a denied statement's positive was (`how_expected`, a `DegreeStep`), and whether a person judged so
+    (`judged`: the newest `Expectation` the reader may see) or it is proposed (`pangloss-library`'s proposers)"""
+
+    how_expected: str
+    judged: bool
+
+    def as_json(self) -> dict[str, Any]:
+        return {"howExpected": self.how_expected, "judged": self.judged}
+
+
+def denies(told: maths.Told) -> bool:
+    """Whether a statement is denied, or leans against its contents ("perhaps not"), and is not prescribed: what an
+    `Expectation` may be of (as `pangloss_library.absences.denied`), and what has a liveness"""
+    return not maths.prescribes(told.signature) and maths.stance(told.signature) in (
+        maths.DENIES,
+        maths.AGAINST,
+    )
+
+
+def _asked(told: Iterable[maths.Told]) -> list[Any]:
+    """The denied statements whose class some class of expectation may cite (`absences.statement_classes`), as the
+    library's proposers are asked of them; none where `pangloss-library` is not installed or has no such class"""
+    from pangloss_compare import settings
+
+    if not settings.library_installed():
+        return []
+    from pangloss_library.absences import statement_classes
+    from pangloss_library.expectations import Asked
+
+    denied = {t.id: t for t in told if denies(t)}
+    if not denied:
+        return []
+    classes = statement_classes()
+    return [Asked(t.id, t.type) for t in denied.values() if t.type in classes]
+
+
+async def judged_in(
+    tx: Any, told: Iterable[maths.Told], *, see_unpublished: bool
+) -> dict[str, Any]:
+    """In an open read transaction: the newest `Expectation` the reader may see of each of these statements that has
+    a liveness (`_asked`), by the statement's id (`pangloss_library.absences.judgements`: one statement for all of
+    them, none where there is none to ask of). What `liveness` is given"""
+    asked = _asked(told)
+    if not asked:
+        return {}
+    from pangloss_library.absences import judgements
+
+    return await judgements(tx, [each.id for each in asked], see_unpublished)
+
+
+async def liveness(
+    told: Iterable[maths.Told], judged: Mapping[str, Any]
+) -> dict[str, Liveness]:
+    """The liveness of each of these statements that has one, by id: its judgement (`judged`, from `judged_in`), else,
+    outside any transaction, what the library's proposers give (`pangloss_library.absences.steps`: one statement at a
+    time, each proposer reading in transactions of its own; of at most `absences.MOST` statements, those judged first,
+    the rest left with none). Nothing where `pangloss-library` is not installed, has no class of expectation, or none
+    of them is denied"""
+    asked = _asked(told)
+    if not asked:
+        return {}
+    from pangloss_library.absences import steps
+
+    found = await steps(asked, judged)
+    return {
+        id: Liveness(step.how_expected, step.judged is not None)
+        for id, step in found.by_id.items()
+    }
+
+
+def lively(told: maths.Told, found: Mapping[str, Liveness]) -> maths.Told:
+    """The statement with its liveness (`Told.liveness`), where it has one"""
+    mine = found.get(told.id)
+    return (
+        told if mine is None else dataclasses.replace(told, liveness=mine.how_expected)
     )

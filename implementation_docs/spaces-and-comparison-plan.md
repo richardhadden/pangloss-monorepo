@@ -1510,7 +1510,7 @@ replaced (below), and its steps are these.
 | **6.4 Pairs by vectors** | As phase 12's 12.5 without "less those of the same factoid": `nearest(of=statement, types=related classes, k=COMPARE_NEAR_K)` above `COMPARE_NEAR` (measured), less those 6.3 has; never through a stand-in (main first measures on 5.1's world with `stand_in=True` whether stand-ins pull statements together). Through a profile of the **structural** network (D11): a pair by vectors says why ("one event if X and X′ are one person") and links to merging the two | Live: a pair found only by vectors; none by a stand-in; none without `pangloss-vectors`; the reader's visibility as 6.3; nothing written | Main (measure), then `builder` | **Done** ([as built](#64-as-built-2026-11-27); [the first figures](#64-measured-2026-11-27-waiting-for-the-user), [the entities](#64-the-entities-measured-2026-11-27-shown-to-the-user-before-building)) |
 | **6.5 `EventJudgement` and the route** | `EventJudgement[T]` in `pangloss-compare`, named by the project with its own root (0.5): two citing fields with roles (R7: `statement: Cites[T]` and `other: Cites[T]`, the prescription first where one is; the names in the brief), not a list of two; `verdict`: agree, disagree, two events, carried out, carried out otherwise, not carried out, breach (**decide**, D7); `fields`: the fields disagreed on or the targets missed; `note`. `GET /api/compare/{type}/{ref}`: the pairs (6.3, 6.4), each with its relation (6.2), how it was found, and whether it is within one source; a person's judgement of a pair overrides (the newest wins, all listed with who and when; one on a statement changed since cited still overrides, with that notice). A judgement is written by the ordinary `POST` of its class, logged in; nothing else is written | Live, both backends: a judgement overrides; the newest wins; changed since cited; nothing written by a lookup, on the error paths too; the reader's visibility; a judgement the reader may not see does not show | `builder` ★ | **Done** ([as built](#65-as-built-2026-11-27)) |
 | **6.6 Learning from judgements** | `pangloss compare learn` (`--dry-run`) and an admin job: each judgement is an example of "one event or two" (agree and disagree yes, two no) or of "does this answer that" (carried out, otherwise, not); its features worked out from the statements as they are now (a judgement on a statement changed since cited left out, and counted), among them the same factoid, the same source and the pair of signatures; `compare_calls` against the hand-set logistic; a `PGCompareModel` (one per fit, none deleted, one in use, the features' signature kept), written only past `COMPARE_LEARN_FROM` judgements (100) and when no worse; the route then uses it and says so. And the class defaults of the degree (D5) are learnt from how often prescriptions of each kind, and from each kind of holder, were carried out. Main first: on 5.1's world, how many judgements equal the hand-set rules, and how many cut mistakes by a third | Pure: reproducible; the planted figures as floors. Live: none, too few, a fit, a worse one refused, a model of another signature not used | Main, then `builder` ★ | **Done**, but the degree's class defaults ([as built](#66-as-built-2026-11-28)) |
-| **6.7 Liveness in the verdict** | With 8.1 to 8.3: a contradiction between a denial and an assertion weighed by the denial's liveness; "expected, and did not" as a relation of its own (a notable absence) | Pure: the weights; live: a notable absence on the route | `builder` | After 8.3 |
+| **6.7 Liveness in the verdict** | With 8.1 to 8.3: a contradiction between a denial and an assertion weighed by the denial's liveness; "expected, and did not" as a relation of its own (a notable absence) | Pure: the weights; live: a notable absence on the route | `builder` | **Done** 2026-12-01 ([as built](#67-as-built-2026-12-01)) |
 
 ### 6.1 as built (2026-11-27)
 
@@ -2040,6 +2040,50 @@ By `builder` from main's brief, read by a second reader, mended by `builder` aft
   - `fields` are unchecked where the cited statements are made in the same bulk create;
   - a run of `learn` whose fit the other run's settling unmarks has already said its fit is in use.
 
+### 6.7 as built (2026-12-01)
+
+`builder` from main's brief, on `spaces-8-negatives`, not committed. The page is [compare.md, "Liveness in the
+verdict"](compare.md#liveness-in-the-verdict-).
+
+- **Liveness** (`Told.liveness`, a `DegreeStep` or None): of a statement denied or leaning against, not prescribed,
+  of a class some `Expectation` may cite: the newest judgement the reader may see, else the proposers' pick, else
+  none. `reading.judged_in` in the comparison's read transaction (`pangloss_library.absences.judgements`, one
+  statement), `reading.liveness` after it (`absences.steps`, factored out of the library's two routes, which use it
+  too), `reading.lively`. `compare`, `compare_pairs` and `compare_near` now work the verdicts out after their read
+  transaction (they are pure), so that the proposers, which read in transactions of their own, come between.
+- **Weighed**: `maths.LIVENESS` (impossible 0.1 … expected 1.0, none 1.0) multiplies the `strength` of a
+  `contradiction`, a `tension` and a `notable_absence` by the denying side's liveness; the relation is unchanged.
+- **`notable_absence`** (`maths._notable_absence`), with `how` `absent` for the fields of what is absent, its
+  words "Expected, and not there" (en/de/fr), "the denial was of something …" with "(judged)" or "(suggested)" on a
+  row of "Compared" and on the page of two (`DenialLiveness`); each statement's chip in the route has `liveness`.
+- **The e2e project**: `Muster` compared by its company (`recurs=True`), and the `muster` fixture tells the muster
+  itself with no soldiers named (`mustered`): its page lists Hugo's denied muster as a notable absence.
+- **Decided here, not in the brief** (for main to confirm):
+  - *A tighter rule than the brief's*: in each field where the denial names someone the assertion does not, it must
+    also name everyone the assertion names there (or the assertion be silent there). With the brief's rule alone,
+    "Grimoald was not with the army at Benevento" was a notable absence of the army's taking of Capua (Benevento
+    being "absent" as Grimoald is): a place and a participant cannot be told apart by their shape. So a denial naming
+    Grimoald where the assertion names Arichis is `nothing`, as before, not an absence. Letting a project say which
+    fields hold who may be absent (an option of `CompareMeta`) would allow it: not built, for the user.
+  - Below likely the pair is as it was, which, where the assertion is **silent** on the field (the demo's case), is a
+    `contradiction` (weighed), not `nothing` as the brief supposed: the old rule calls a denial that names more than
+    the assertion a contradiction. Left so.
+  - The strength of a notable absence is likelihood × each side's commitment × liveness (the brief's "likelihood ×
+    liveness" for a plain denial; a "perhaps not" also by its degree, as every other relation).
+  - No setting for `LIVENESS` (compare has none for `WEIGHTS` or `DEGREES`).
+  - `pangloss-library` is no dependency of comparison: imported only when installed (`settings.library_installed`),
+    as vectors and reconcile are; no change to `pyproject.toml` or `uv.lock`.
+  - A person cannot judge a pair `notable_absence` (not added to `EventJudgement`'s verdicts: no migration);
+    learning is unchanged (it learns only from people's verdicts, and `read` leaves liveness None).
+  - Not among "what stands against this" in "Similar".
+- **The demo** (not run: its database is on :7688): the Frankish army taking Capua (asserted, `carried_out_by` the
+  army, no participants, Capua, 787) and "Grimoald with the army at Capua" (denied, the same with Grimoald) are both
+  `Activity`, paired by the army (`carried_out_by`, identifying). Worked out by hand with the maths: one event at
+  about 0.8 to 0.9 (`recurs` −1, the two sources +0.5, the year's overlap +0.84, the place alike); the rule `expected_with` proposes
+  "expected" once the worker has derived the membership, so the army's page should list Grimoald's denial as
+  "Expected, and not there (Participants)". `populate.py` unchanged.
+- **Not done**: measuring at size (the proposers are asked one statement at a time, at most 50 per comparison).
+
 ## Phase 7: the interface
 
 **Decide first** (D8): which of 7.1 to 7.3, and whether a headless space is the default or asked for by
@@ -2309,7 +2353,7 @@ also evidence that it happened. **Decide first** (D9): its options.
 | **8.2 The guard of feasibility** | "Impossible" with nobody judging, only where the data says so: a lifespan that does not reach the statement's date (`pangloss-dates`' bounds); a stand-in, or a class the project marks as fictional. **Missing data is "not judged", never "impossible"**: an unknown lifespan says nothing. **Uncertain data stays uncertain**: "impossible" only when even the widest reading of the dates excludes it, "possible" otherwise, with the uncertainty shown. Worked out when shown, so a lifespan recorded later counts at once | Pure: each case, an unknown lifespan and an uncertain one among them; live on the planted world's absences | `builder` | **Done** 2026-12-01 ([as built](#82-as-built-2026-12-01)) |
 | **8.3 Expectations by rules** | Rules of the project (`pangloss-derived`) deriving an "expected at" relation, its grounds read from the justifications; and **rules of authority** for prescriptions: an order from the addressee's superior (in the manmax model, `personreportstoperson` and the offices of `roleoccupation`) raises its degree, a request to a superior or an order from someone with no standing lowers it, and with no such data the degree is the class's default; the e2e project and the demo with one each (a member of a group expected at what the group took part in). **New data counts without anyone asking**: a rule's expectation is derived again when a write touches what it reads (a membership or a whereabouts recorded later makes or strengthens it). **What defeats an expectation cannot be in the rule** (a rule cannot say "unless"), so it is weighed when the expectation is shown: the reason the source gives with the negative (a `Causes`), and statements of classes the project names as defeating a rule of expectation (illness, captivity: an option of the rule, **decide**), found then and not derived. Nothing asks a rule for arithmetic on dates; where the data has nothing that bears on it, the expectation is as the rule gives it, and the person judges the rest. With 4.1 (d): virtual edge classes from denied or prescribed contents ("expected but absent", "was to give to"), and a notable absence from an expectation with its denial, if 0.4 finds a rule can read another's edges. Worked out when shown, stored when confirmed | Live, both backends: the planted world's expected absences found; a vacuous negative given none; a membership written later making an expectation; a defeating statement written later shown against it | `builder` | **Done** 2026-12-01 ([as built](#83-as-built-2026-12-01)) |
 | **8.4 Weighted joins** | The graph part weighs a negated statement's joins by its liveness, and a prescription's contents by their degree (an `Expectation`, a rule's proposal, else the class's default); the empty end joins nothing; the reader looks the value up as it reads citations. The part's signature takes it in | The part's suite; measured on 5.1's world | Main measures, `builder` builds | Decide |
-| **8.5 In the interface** | "How expected was it?" on a negative, in five steps, with the computed reasons as chips; on an event's and a person's page, notable absences; in review, a negative judged impossible ("worth recording?") | The module's tests; e2e; `COVERAGE.md` | `builder`; `solidjs-v2-reviewer` (main) | **Done** 2026-12-01 but for an event's page, left to 6.7 ([as built](#85-as-built-2026-12-01)) |
+| **8.5 In the interface** | "How expected was it?" on a negative, in five steps, with the computed reasons as chips; on an event's and a person's page, notable absences; in review, a negative judged impossible ("worth recording?") | The module's tests; e2e; `COVERAGE.md` | `builder`; `solidjs-v2-reviewer` (main) | **Done** 2026-12-01 ([as built](#85-as-built-2026-12-01)); an event's page by 6.7 ([as built](#67-as-built-2026-12-01)) |
 | **8.6 Suggested grounds** | A negative's missing grounds suggested for a person to confirm, never where the source undermines them; a suggestion of a statement is new (today only of an entity, `hooks.unconfirmed`) | — | — | Later |
 
 ### 8.1 as built (2026-11-29)

@@ -32,6 +32,7 @@ const statement = (id: string, changes: object = {}) => ({
   prescribes: false,
   prescription: null,
   says: "asserts" as const,
+  liveness: null,
   ...changes,
 });
 

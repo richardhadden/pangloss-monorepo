@@ -131,6 +131,7 @@ thing (the identifying fields, the dates, `once_per`, `recurs`); and then which 
 | `tension` | In tension | One asserts and the other reports it did not happen; or one denies what the other reports. Never a contradiction: "might have" is consistent with "did not" |
 | `compatible` | Compatible | Two that neither assert nor deny, leaning the same way; two prescriptions that point the same way |
 | `at_odds` | At odds | Two reports that lean opposite ways (where news changed as it spread) |
+| `notable_absence` | Expected, and not there | One asserts an event, the other denies (or doubts) it with someone or something more in it, who was expected there: "the army took the town" and "the captain was not with the army at the town", where how expected he was is likely or expected (below) |
 | `carried_out` | Carried out | Something ordered, and an account of someone it was addressed to doing it, after it was ordered |
 | `carried_out_otherwise` | Carried out otherwise | The same, but a target missed: done late, early, elsewhere (`different`) or in part |
 | `done_not_carried_out` | Done, but not carried out | The thing was done, but by someone else, or before it was ordered |
@@ -144,7 +145,16 @@ thing (the identifying fields, the dates, `once_per`, `recurs`); and then which 
 
 What came of a prescription that is only reported has the same relation, marked "Reported". Each verdict also says
 whether the two are within one source or one document, and has a strength (how likely one event, times how far
-each side commits), by which a list is ordered. In the chronicle's terms:
+each side commits), by which a list is ordered.
+
+**How expected a denial was** counts where `pangloss-library` is installed and the project has a class of
+[`Expectation`](../../implementation_docs/expectations.md): a person's judgement of the denied statement, else what the
+library suggests. A contradiction, a tension and a notable absence are weighed by it (the denial of something
+impossible counts for a tenth, of something expected in full; one no one judged and nothing suggests, in full), and
+the row says it ("the denial was of something expected", judged or suggested). A denial that names someone the
+asserted event does not, and in each such field everyone it does, is a notable absence only where it was likely or
+expected; otherwise it is as before (a contradiction where the assertion is silent there). This is how an event's
+page shows who was expected at it and was not. In the chronicle's terms:
 
 | This | That | Relation |
 |---|---|---|
@@ -154,6 +164,7 @@ each side commits), by which a list is ordered. In the chronicle's terms:
 | The king ordered it burnt; the king ordered it not to be burnt (one source) | | Conflicts, within the same document |
 | The king did not order the bridge burnt | The annals: the captain burnt the bridge | Nothing in common |
 | The annals: the captain burnt the bridge | A letter: some say the captain burnt the bridge | Supports |
+| The annals: the army crossed the bridge | The register: the captain was not with the army on the bridge, and he was expected | Expected, and not there |
 
 ## 4. In the interface
 
@@ -283,5 +294,6 @@ null) and `near`. The whole answer is in [the reference](../../implementation_do
 ## Not yet
 
 - Measured at size: the route on a large database.
-- How expected a denied event was, or an order's degree learnt from how often such orders were carried out (phase 8
-  of [the build plan](../../implementation_docs/spaces-and-comparison-plan.md)).
+- An order's degree learnt from how often such orders were carried out (phase 8 of [the build
+  plan](../../implementation_docs/spaces-and-comparison-plan.md)); a person cannot yet judge a pair "Expected, and not
+  there".

@@ -537,7 +537,8 @@ def test_every_relation_given_is_one_of_the_table():
                 b = going(second, when, goer, prescribed=BY_GUILD if second.fit == "prescribes" else None)  # fmt: skip
                 seen.add(verdict(a, b, RULES).relation)
     assert seen <= set(maths.RELATIONS)
-    assert seen >= set(maths.RELATIONS) - {"agree", "disagree", "contradiction", "support", "tension", "at_odds"} - {"conflict"}  # fmt: skip
+    # (a notable absence needs a denial's liveness: `test_compare_liveness.py`)
+    assert seen >= set(maths.RELATIONS) - {"agree", "disagree", "contradiction", "support", "tension", "at_odds"} - {"conflict", "notable_absence"}  # fmt: skip
 
 
 # -- the planted world --

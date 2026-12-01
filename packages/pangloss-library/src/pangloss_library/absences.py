@@ -13,8 +13,9 @@ absences, and denials worth recording"; the plan's step 8.5):
   have happened anyway.
 
 Both find the statements in one query, read the judgements of them in a second (one read transaction), and ask the
-proposers only of those no one has judged, and of at most `MOST` statements (`notConsidered`: how many were left).
-What the reader may not see is kept by its id, with no label, no path and nothing it names."""
+proposers only of those no one has judged, and of at most `MOST` statements (`notConsidered`: how many were left):
+`judgements` and `steps`, which `pangloss-compare` reads a denial's liveness with too. What the reader may not see
+is kept by its id, with no label, no path and nothing it names."""
 
 import dataclasses
 import datetime
@@ -224,15 +225,60 @@ async def judgements(
 
 
 async def _propose_each(
-    nodes: Iterable[Stored],
+    asked: Iterable[Asked],
 ) -> dict[str, Proposal]:
     """What the proposers give of each (one at a time: each reads in transactions of its own)"""
     found: dict[str, Proposal] = {}
-    for node in nodes:
-        proposal = await propose(Asked(node.id, node.type))
+    for each in asked:
+        proposal = await propose(each)
         if proposal is not None:
-            found[node.id] = proposal
+            found[each.id] = proposal
     return found
+
+
+@dataclasses.dataclass(frozen=True)
+class Step:
+    """How expected a denied statement's positive was: by the newest judgement the reader may see (`judged`), else
+    by what the proposers give (`proposal`)"""
+
+    how_expected: str
+    judged: Judged | None = None
+    proposal: Proposal | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class Steps:
+    """`steps`' answer: the step of each statement that has one, by id; the ids considered, in the order considered;
+    how many were left past the cap"""
+
+    by_id: Mapping[str, Step]
+    considered: tuple[str, ...]
+    not_considered: int
+
+
+async def steps(
+    asked: Iterable[Asked], judged: Mapping[str, Judged], most: int = MOST
+) -> Steps:
+    """How expected each of these statements was (a `Step`), as the reader sees it: the newest judgement of it
+    (`judged`, read before by `judgements`, in bulk), else, of those no one has judged, what the proposers give
+    (`expectations.propose`, one statement at a time, outside any transaction: each proposer reads in its own). Of at
+    most `most` statements (`considered`: those judged first, then by id); one with neither has no step. Shared by
+    the routes here and by `pangloss-compare`'s liveness (implementation_docs/compare.md)"""
+    by_id = {each.id: each for each in asked}
+    chosen, left = considered(list(by_id), judged, most)
+    proposals = await _propose_each(by_id[id] for id in chosen if id not in judged)
+    found: dict[str, Step] = {}
+    for id in chosen:
+        mine = judged.get(id)
+        if mine is not None:
+            found[id] = Step(mine.how_expected, judged=mine)
+        elif id in proposals:
+            found[id] = Step(proposals[id].how_expected, proposal=proposals[id])
+    return Steps(found, tuple(chosen), left)
+
+
+def _asked(node: Stored) -> Asked:
+    return Asked(node.id, node.type)
 
 
 def _statement(node: Stored) -> Reference:
@@ -372,19 +418,14 @@ async def notable_absences(
         return None
     entity, nodes, judged = read_found
     by_id = {node.id: node for node in nodes}
-    chosen, left = considered(list(by_id), judged, most)
-    proposals = await _propose_each(by_id[id] for id in chosen if id not in judged)
+    found = await steps(map(_asked, nodes), judged, most)
+    chosen, left = found.considered, found.not_considered
 
-    kept: list[tuple[Stored, str, Judged | None]] = []
-    for each in chosen:
-        mine = judged.get(each)
-        how = (
-            mine.how_expected
-            if mine is not None
-            else (proposals[each].how_expected if each in proposals else None)
-        )
-        if how in NOTABLE:
-            kept.append((by_id[each], how, mine))
+    kept: list[tuple[Stored, str, Judged | None]] = [
+        (by_id[each], step.how_expected, step.judged)
+        for each in chosen
+        if (step := found.by_id.get(each)) is not None and step.how_expected in NOTABLE
+    ]
 
     # (the other entities each names, of those the reader sees)
     seen = [node for node, _, _ in kept if node.visible]
@@ -542,19 +583,15 @@ async def impossible_denials(
         return None
     document, nodes, judged = read_found
     by_id = {node.id: node for node in nodes}
-    chosen, left = considered(list(by_id), judged, most)
-    proposals = await _propose_each(
-        by_id[each] for each in chosen if each not in judged
-    )
+    found = await steps(map(_asked, nodes), judged, most)
+    chosen, left = found.considered, found.not_considered
 
-    kept: list[tuple[Stored, Judged | None, Proposal | None]] = []
-    for each in chosen:
-        mine = judged.get(each)
-        if mine is not None:
-            if mine.how_expected == IMPOSSIBLE:
-                kept.append((by_id[each], mine, None))
-        elif each in proposals and proposals[each].how_expected == IMPOSSIBLE:
-            kept.append((by_id[each], None, proposals[each]))
+    kept: list[tuple[Stored, Judged | None, Proposal | None]] = [
+        (by_id[each], step.judged, step.proposal)
+        for each in chosen
+        if (step := found.by_id.get(each)) is not None
+        and step.how_expected == IMPOSSIBLE
+    ]
 
     cited = sorted({g for _, _, p in kept if p is not None for g in p.grounds})
 

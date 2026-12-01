@@ -16,6 +16,13 @@ contents (`prescribes`) and what kind of prescription it is (`prescription`: `or
 or null). None where `pairs_in` gives no statement (not there, not of a compared class,
 not the reader's to see, inside a space that is `compared=False`).
 
+**Liveness** (step 6.7): in the same transaction, the newest `Expectation` the reader may see of each statement that
+is denied or leans against (`reading.judged_in`, one statement, only where `pangloss-library` is installed and some
+statement read is such, of a class an expectation may cite); after it, the library's proposers of those no one has
+judged (`reading.liveness`, each in transactions of its own); then the verdicts, which weigh a contradiction, a
+tension and a notable absence by it (`maths.LIVENESS`). Each statement's chip says it (`liveness`: `{howExpected,
+judged}`, or null).
+
 **A person's judgement overrides** (`overridden`): where a pair has one, the newest decides the entry's `relation`
 (`two_events` is the relation `two`) and `fields`; `how` is then empty (a judgement says which fields, not how) and
 `reported` false. `worked_out` keeps what the maths said (`relation`, `fields`, `how`, `reported`) on every entry,
@@ -40,6 +47,7 @@ from pangloss_compare import maths
 from pangloss_compare.judgements import Judgement
 from pangloss_compare.near import NEAR, NearPair
 from pangloss_compare.pairs import Pair
+from pangloss_compare.reading import Liveness
 from pydantic.alias_generators import to_camel
 
 # (what a person's verdict says, as a relation of `maths.RELATIONS`: the rest are named alike)
@@ -83,6 +91,9 @@ class Named:
     prescribes: bool = False
     prescription: str | None = None
     says: str | None = None
+    liveness: Liveness | None = None
+    """Of a statement that is denied or leans against: how expected its positive was, and whether a person judged so
+    (`reading.liveness`); None where it has none"""
 
     def as_json(self) -> dict[str, Any]:
         return {
@@ -94,6 +105,7 @@ class Named:
             "prescribes": self.prescribes,
             "prescription": self.prescription,
             "says": self.says,
+            "liveness": None if self.liveness is None else self.liveness.as_json(),
         }
 
 
@@ -271,6 +283,16 @@ def _chip(id: str, named: Mapping[str, Named]) -> dict[str, Any]:
     }
 
 
+def _with_liveness(
+    named: Mapping[str, Named], found: Mapping[str, Liveness]
+) -> dict[str, Named]:
+    """The chips of the statements with their liveness, where they have one"""
+    return {
+        id: dataclasses.replace(chip, liveness=found[id]) if id in found else chip
+        for id, chip in named.items()
+    }
+
+
 def rule_reason(
     field: str, entity: str, kind: str, named: Mapping[str, Named]
 ) -> dict[str, Any]:
@@ -287,46 +309,59 @@ async def compare(
     `most`: `COMPARE_MOST_PAIRS` unless given"""
     from pangloss_core import backend
 
-    from pangloss_compare import fits, judgements, learning, pairs, settings
+    from pangloss_compare import fits, judgements, learning, pairs, reading, settings
     from pangloss_compare.rules import rules
 
     most = settings.most_pairs() if most is None else most
     database = backend.current().database()
 
     @database.read_transaction
-    async def run(tx: Any) -> Comparison | None:
+    async def run(tx: Any) -> tuple[Any, ...] | None:
         statement, others, found = await pairs.pairs_in(tx, id, see_unpublished, most)
         if statement is None:
             return None
         known = rules()
         fitted, model = fits.for_route(await fits.in_use_in(tx), learning.signature(known), logged_in=see_unpublished)  # fmt: skip
         paired = [p for p in found.found if p.id in others]
-        verdicts = [
-            maths.verdict(statement, others[p.id], known, fitted=fitted) for p in paired
-        ]
+        told = [statement, *(others[p.id] for p in paired)]
         judged = await judgements.judgements_of(
             tx, statement.id, [p.id for p in paired], see_unpublished=see_unpublished
         )
         entities = sorted({entity for p in paired for _, entity, _ in p.by})
-        named = await _named(tx, [statement, *(others[p.id] for p in paired)], entities)  # fmt: skip
-        entries = sorted(
-            settle(
-                [
-                    Entry(
-                        named[p.id],
-                        v,
-                        p,
-                        tuple(judged.get(p.id, ())),
-                        reasons=tuple(rule_reason(*by, named) for by in p.by),
-                    )
-                    for p, v in zip(paired, verdicts, strict=True)
-                ]
-            ),
-            key=lambda e: order_key(e.verdict, e.other.id),
-        )
-        return Comparison(named[statement.id], tuple(entries), found.more, model)
+        named = await _named(tx, told, entities)
+        expected = await reading.judged_in(tx, told, see_unpublished=see_unpublished)
+        return statement, others, found, known, fitted, model, paired, judged, named, expected  # fmt: skip
 
-    return await run()
+    read = await run()
+    if read is None:
+        return None
+    statement, others, found, known, fitted, model, paired, judged, named, expected = read  # fmt: skip
+    # (the proposers of liveness read by themselves, outside the transaction; then the verdicts, which weigh it)
+    live = await reading.liveness([statement, *(others[p.id] for p in paired)], expected)  # fmt: skip
+    named = _with_liveness(named, live)
+    statement = reading.lively(statement, live)
+    verdicts = [
+        maths.verdict(
+            statement, reading.lively(others[p.id], live), known, fitted=fitted
+        )
+        for p in paired
+    ]
+    entries = sorted(
+        settle(
+            [
+                Entry(
+                    named[p.id],
+                    v,
+                    p,
+                    tuple(judged.get(p.id, ())),
+                    reasons=tuple(rule_reason(*by, named) for by in p.by),
+                )
+                for p, v in zip(paired, verdicts, strict=True)
+            ]
+        ),
+        key=lambda e: order_key(e.verdict, e.other.id),
+    )
+    return Comparison(named[statement.id], tuple(entries), found.more, model)
 
 
 async def compare_pair(
@@ -354,7 +389,8 @@ async def compare_pairs(
     route checks).
 
     One read transaction, whatever the number of others: the statements (`reading.read`, at most four statements),
-    the fit in use, the judgements of the pairs and the labels: at most seven. Nothing is written"""
+    the fit in use, the judgements of the pairs and the labels, and the expectations of those denied (one, only where
+    there are some to ask of): at most eight; then the proposers of liveness, outside it. Nothing is written"""
     from pangloss_core import backend
 
     from pangloss_compare import fits, judgements, learning, reading
@@ -365,7 +401,7 @@ async def compare_pairs(
     wanted = [o for o in dict.fromkeys(str(o) for o in others) if o != key]
 
     @database.read_transaction
-    async def run(tx: Any) -> Comparison | None:
+    async def run(tx: Any) -> tuple[Any, ...] | None:
         found = await reading.read(
             tx, sorted({key, *wanted}), see_unpublished=see_unpublished
         )
@@ -376,28 +412,39 @@ async def compare_pairs(
         fitted, model = fits.for_route(await fits.in_use_in(tx), learning.signature(known), logged_in=see_unpublished)  # fmt: skip
         paired = [found[o] for o in wanted if o in found]
         if not paired:
-            named = await _named(tx, [statement])
-            return Comparison(named[statement.id], (), False, model)
-        verdicts = [
-            maths.verdict(statement, other, known, fitted=fitted) for other in paired
-        ]
+            return statement, paired, known, fitted, model, {}, await _named(tx, [statement]), {}  # fmt: skip
         judged = await judgements.judgements_of(
             tx, statement.id, [p.id for p in paired], see_unpublished=see_unpublished
         )
         named = await _named(tx, [statement, *paired])
-        entries = tuple(
-            Entry(
-                named[p.id],
-                v,
-                Pair(p.id, ()),
-                tuple(judged.get(p.id, ())),
-                found=ASKED,
-            )
-            for p, v in zip(paired, verdicts, strict=True)
-        )
-        return Comparison(named[statement.id], entries, False, model)
+        expected = await reading.judged_in(tx, [statement, *paired], see_unpublished=see_unpublished)  # fmt: skip
+        return statement, paired, known, fitted, model, judged, named, expected
 
-    return await run()
+    read = await run()
+    if read is None:
+        return None
+    statement, paired, known, fitted, model, judged, named, expected = read
+    if not paired:
+        return Comparison(named[statement.id], (), False, model)
+    # (the proposers of liveness read by themselves, outside the transaction; then the verdicts, which weigh it)
+    live = await reading.liveness([statement, *paired], expected)
+    named = _with_liveness(named, live)
+    statement = reading.lively(statement, live)
+    paired = [reading.lively(other, live) for other in paired]
+    verdicts = [
+        maths.verdict(statement, other, known, fitted=fitted) for other in paired
+    ]
+    entries = tuple(
+        Entry(
+            named[p.id],
+            v,
+            Pair(p.id, ()),
+            tuple(judged.get(p.id, ())),
+            found=ASKED,
+        )
+        for p, v in zip(paired, verdicts, strict=True)
+    )
+    return Comparison(named[statement.id], entries, False, model)
 
 
 # How a pair asked for by `?other=` was found: it was asked for
@@ -527,7 +574,7 @@ async def compare_near(
     said["state"] = found.state
 
     @database.read_transaction
-    async def second(tx: Any) -> Comparison:
+    async def second(tx: Any) -> tuple[Any, ...]:
         known = rules()
         fitted, model = fits.for_route(await fits.in_use_in(tx), learning.signature(known), logged_in=see_unpublished)  # fmt: skip
         paired: list[NearPair] = []
@@ -559,8 +606,15 @@ async def compare_near(
             else {}
         )
         entities = sorted({e for p in paired for t in p.by for e in (t.entity, t.near)})
-        named = await _named(tx, [statement, *(others[p.id] for p in paired)], entities)
-        entries = near_entries(statement, paired, others, known, fitted, judged, named)
-        return Comparison(named[statement.id], tuple(entries), more, model, said)
+        told = [statement, *(others[p.id] for p in paired)]
+        named = await _named(tx, told, entities)
+        expected = await reading.judged_in(tx, told, see_unpublished=see_unpublished)
+        return known, fitted, model, paired, more, others, judged, named, expected
 
-    return await second()
+    known, fitted, model, paired, more, others, judged, named, expected = await second()
+    # (the proposers of liveness read by themselves, outside the transaction; then the verdicts, which weigh it)
+    live = await reading.liveness([statement, *others.values()], expected)
+    named = _with_liveness(named, live)
+    others = {id: reading.lively(other, live) for id, other in others.items()}
+    entries = near_entries(reading.lively(statement, live), paired, others, known, fitted, judged, named)  # fmt: skip
+    return Comparison(named[statement.id], tuple(entries), more, model, said)

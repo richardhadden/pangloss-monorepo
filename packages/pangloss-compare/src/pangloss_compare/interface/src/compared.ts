@@ -1,5 +1,15 @@
 import type { AlignedRow, AssertionStatus, FieldDefinition, ModelDefinition, ModelDefinitions } from "@pangloss/interface-core";
-import type { Comparison, EntityChip, How, PairEntry, Relation, StatementChip, Verdict } from "./api";
+import type {
+  Comparison,
+  EntityChip,
+  How,
+  HowExpected,
+  Liveness,
+  PairEntry,
+  Relation,
+  StatementChip,
+  Verdict,
+} from "./api";
 
 // What the "Compared" section works out, apart from drawing it (tested without a DOM)
 
@@ -102,6 +112,7 @@ export const RELATION_WORDS: Record<Relation, [string, string]> = {
   tension: ["compare_tension", "In tension"],
   compatible: ["compare_compatible", "Compatible"],
   at_odds: ["compare_at_odds", "At odds"],
+  notable_absence: ["compare_notable_absence", "Expected, and not there"],
   carried_out: ["compare_carried_out", "Carried out"],
   carried_out_otherwise: ["compare_carried_out_otherwise", "Carried out otherwise"],
   done_not_carried_out: ["compare_done_not_carried_out", "Done, but not carried out"],
@@ -120,7 +131,36 @@ export const HOW_WORDS: Record<How, [string, string]> = {
   late: ["compare_how_late", "late"],
   early: ["compare_how_early", "early"],
   in_part: ["compare_how_in_part", "in part"],
+  absent: ["compare_how_absent", "absent"],
 };
+
+/** The relations weighed by the liveness of the side that denies (`maths.WEIGHED_BY_LIVENESS`) */
+export const WEIGHED_BY_LIVENESS: readonly Relation[] = ["contradiction", "tension", "notable_absence"];
+
+/** The slot and English words of a denial's liveness, as a pair's details say it */
+export const LIVENESS_WORDS: Record<HowExpected, [string, string]> = {
+  impossible: ["compare_liveness_impossible", "the denial was of something impossible"],
+  unlikely: ["compare_liveness_unlikely", "the denial was of something unlikely"],
+  possible: ["compare_liveness_possible", "the denial was of something possible"],
+  likely: ["compare_liveness_likely", "the denial was of something likely"],
+  expected: ["compare_liveness_expected", "the denial was of something expected"],
+};
+
+/**
+ * Of a pair whose relation is weighed by liveness (a contradiction, a tension, a notable absence; the maths' own, or a
+ * person's judgement saying one of them), the liveness of the side that denies or leans against: the other's, else the
+ * statement's. Null where the relation is another, or that side has none
+ */
+export function denialLiveness(
+  pair: Pick<PairEntry, "relation" | "other">,
+  statement: Pick<StatementChip, "says" | "liveness">,
+): Liveness | null {
+  if (!WEIGHED_BY_LIVENESS.includes(pair.relation)) return null;
+  const denies = (side: Pick<StatementChip, "says">) => side.says === "denies" || side.says === "against";
+  if (denies(pair.other)) return pair.other.liveness ?? null;
+  if (denies(statement)) return statement.liveness ?? null;
+  return null;
+}
 
 /** A judgement's verdict as a relation (`two_events` is `two`) */
 export const verdictRelation = (verdict: string): Relation => (verdict === "two_events" ? "two" : (verdict as Relation));
@@ -145,9 +185,11 @@ export function fieldOf(
 
 /**
  * What a row says of the fields: of a disagreement the fields, of what was carried out otherwise the targets missed
- * and how (a person's judgement says which, not how). Each as `{field, how}` for the words
+ * and how (a person's judgement says which, not how), of a notable absence the fields of what is absent. Each as
+ * `{field, how}` for the words
  */
 export function fieldsSaid(pair: Pick<PairEntry, "relation" | "fields" | "how">): { field: string; how: How | null }[] {
+  if (pair.relation === "notable_absence") return pair.fields.map((field) => ({ field, how: null }));
   if (pair.relation !== "disagree" && pair.relation !== "carried_out_otherwise") return [];
   return pair.fields.map((field) => ({ field, how: pair.relation === "disagree" ? null : (pair.how[field] ?? null) }));
 }

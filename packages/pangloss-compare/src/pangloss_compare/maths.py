@@ -26,6 +26,11 @@ What the brief of the step left open, as settled here:
 
 - A denial is held against the same thing only: a pair one of which says "not" and whose fields differ is `nothing`
   ("they met on Tuesday" and "they did not meet on Wednesday" say nothing of each other).
+- But a denial of what was expected, naming someone the asserted event does not, is a `notable_absence` (step 6.7):
+  "the army took Capua" and "Grimoald was not with the army at Capua", where his presence was likely or expected
+  (`Told.liveness`, `_notable_absence`).
+- A contradiction, a tension and a notable absence are weighed by the liveness of the side that denies (`LIVENESS`):
+  only their `strength`, never the relation.
 - Two denials of one thing `agree`.
 - What only reports the outcome of a prescription has the relation it would have were it asserted, with
   `reported=True` (the table's "reportedly carried out, or reportedly not").
@@ -50,6 +55,7 @@ RELATIONS = (
     # of two that describe
     "agree", "disagree", "two",
     "contradiction", "support", "tension", "compatible", "at_odds",
+    "notable_absence",
     # of what is prescribed and what came of it
     "carried_out", "carried_out_otherwise", "done_not_carried_out", "not_carried_out",
     "breach", "complied", "permission_used",
@@ -67,6 +73,26 @@ ANSWERS = (
 ASSERTS, DENIES, FOR, AGAINST, NEITHER = "asserts", "denies", "for", "against", "neither"  # fmt: skip
 SAME, PARTLY, DIFFERENT, SILENT = "same", "partly", "different", "silent"
 LATE, EARLY, IN_PART = "late", "early", "in_part"
+ABSENT = "absent"
+"""(`Verdict.how` of a notable absence) the denial names someone or something in the field that the assertion does
+not"""
+
+# How far a contradiction, a tension or a notable absence counts, by the liveness of the side that denies (or leans
+# against): how expected the positive was (`Told.liveness`: an `Expectation` of `pangloss-library`, or what its
+# proposers give). The denial of the impossible is hardly worth setting against anything; one no one has judged, or
+# that nothing proposes a step for, counts as before (step 6.7)
+LIVENESS: dict[str | None, float] = {
+    "impossible": 0.1,
+    "unlikely": 0.4,
+    "possible": 0.7,
+    "likely": 0.9,
+    "expected": 1.0,
+    None: 1.0,
+}
+
+NOTABLE = ("likely", "expected")
+"""The liveness of a denial that makes it a notable absence of what another statement asserts (as
+`pangloss_library.absences.NOTABLE`)"""
 
 # How far a statement that neither asserts nor denies commits, by its degree (as the actual network weighs it:
 # `pangloss_fastrp.settings.DEFAULT_DEGREE_WEIGHTS`)
@@ -151,6 +177,11 @@ class Told:
     prescribed: Prescribed | None = None
     sources: frozenset[str] = frozenset()
     """Every entity the head's ground names (`source` is one of them): for showing, not for the verdict"""
+    liveness: str | None = None
+    """Of a statement that is denied or leans against (not prescribed): how expected its positive was, one of the
+    steps of a degree (`DegreeStep`: `impossible` to `expected`), by the newest `Expectation` the reader may see, else
+    by what `pangloss-library`'s proposers give (`reading.with_liveness`). None: no one has judged it and nothing
+    proposes, or it is not denied"""
 
     @property
     def type(self) -> str:
@@ -531,6 +562,8 @@ def verdict(
         strength = 0.0
     else:
         strength = likelihood * commitment(a.signature) * commitment(b.signature)
+        if relation in WEIGHED_BY_LIVENESS:
+            strength *= LIVENESS.get(denial_of(a, b).liveness, 1.0)
     return dataclasses.replace(
         made,
         relation=relation,
@@ -555,6 +588,9 @@ def _told_twice(
     weights: Mapping[str, float] | None,
     fitted: Mapping[str, float] | None = None,
 ) -> Found:
+    absence = _notable_absence(a, b, said_a, said_b, rules, weights, fitted)
+    if absence is not None:
+        return absence
     likelihood = one_event(a, b, compared, rules, weights, fitted)
     if likelihood < 0.5:
         return "two", likelihood, {}, False
@@ -577,6 +613,79 @@ def _told_twice(
     else:
         relation = "compatible"
     return relation, likelihood, different, False
+
+
+# The relations whose strength is weighed by the liveness of the side that denies or leans against (`LIVENESS`)
+WEIGHED_BY_LIVENESS = ("contradiction", "tension", "notable_absence")
+
+
+def denial_of(a: Told, b: Told) -> Told:
+    """Of two statements one of which denies or leans against its contents (a contradiction, a tension, a notable
+    absence): that one (of two that both do, the first)"""
+    return b if stance(b.signature) in (DENIES, AGAINST) and stance(a.signature) not in (DENIES, AGAINST) else a  # fmt: skip
+
+
+def absent_from(assertion: Told, denial: Told) -> dict[str, frozenset[str]]:
+    """The entities the denial names, by field, that the assertion does not name in that field: what the denial says
+    was not part of the asserted event. Only where the denial names, in that field, all the assertion names there
+    too (or the assertion is silent there): a denial that names another in the assertion's place ("not at
+    Benevento" of what was at Capua) tells of another thing, not of someone absent. None at all where some field
+    is so (`{}`). Plain values are not entities: a value that differs is a disagreement on the field, as before"""
+    absent = {}
+    for field, ids in denial.fields.items():
+        named = frozenset(e for e in ids if not e.startswith(VALUE))
+        asserted = frozenset(
+            e for e in assertion.fields.get(field, ()) if not e.startswith(VALUE)
+        )
+        extra = named - asserted
+        if extra and not asserted <= named:
+            return {}
+        if extra:
+            absent[field] = extra
+    return absent
+
+
+def _notable_absence(
+    a: Told,
+    b: Told,
+    said_a: str,
+    said_b: str,
+    rules: Rules,
+    weights: Mapping[str, float] | None,
+    fitted: Mapping[str, float] | None,
+) -> Found | None:
+    """ "Expected, and did not" (step 6.7): one side asserts, the other denies or leans against; the denial names an
+    entity in a field the assertion does not name it in, and in each such field all the assertion names there
+    (`absent_from`); the denial's liveness is likely or expected
+    (`NOTABLE`); and, with what is absent left out of the denial, the two are likely one event (`one_event` ≥ 0.5 of
+    the fields as both name them) and differ in nothing else. Then the relation is `notable_absence`, with the fields
+    of what is absent (`ABSENT`) and that likelihood. None otherwise: the relation is as it was (a "not" whose fields
+    differ is `nothing`; one that names more than the assertion and nothing other is a contradiction)"""
+    if {said_a, said_b} not in ({ASSERTS, DENIES}, {ASSERTS, AGAINST}):
+        return None
+    assertion, denial = (a, b) if said_a == ASSERTS else (b, a)
+    if denial.liveness not in NOTABLE:
+        return None
+    absent = absent_from(assertion, denial)
+    if not absent:
+        return None
+    rest = {
+        field: kept
+        for field, ids in denial.fields.items()
+        if (kept := ids - absent.get(field, frozenset()))
+    }
+    shared = dataclasses.replace(denial, fields=rest)
+    # (in the order given, as `verdict` compares them)
+    first, second = (assertion, shared) if assertion is a else (shared, assertion)
+    compared = compare_fields(first, second, rules)
+    if compared.different:
+        return None
+    likelihood = one_event(first, second, compared, rules, weights, fitted)
+    if likelihood < 0.5:
+        return None
+    # (identifying fields first, as `Compared.different` has them, then the rest by name)
+    ordered = [f for f in rules.identifying if f in absent] + sorted(set(absent) - set(rules.identifying))  # fmt: skip
+    return "notable_absence", likelihood, dict.fromkeys(ordered, ABSENT), False
 
 
 def answers(compared: Compared, rules: Rules, a: Told) -> bool:

@@ -55,6 +55,7 @@ import {
 } from "../compared";
 import { comparisonOrNone, NearHead } from "./ComparedSection";
 import {
+  DenialLiveness,
   frame,
   Sources,
   useAnswerFieldName,
@@ -270,6 +271,10 @@ function Said(props: { pair: Pair; type: string; first: Data; second: Data }) {
                 </span>
               )}
             </Show>
+            <DenialLiveness
+              pair={found()}
+              statement={props.pair.first.id === found().other.id ? props.pair.second : props.pair.first}
+            />
             <span class="text-xs text-slate-500 tabular-nums" data-testid="compare-likelihood">
               {t("compare_likelihood", "Likelihood {value}", { value: figure(found().likelihood, language()) })}
             </span>

@@ -27,6 +27,18 @@ export interface StatementChip {
   prescription: Prescription | null;
   /** What it says of its contents (`maths.stance`): `neither` says nothing either way */
   says: "asserts" | "denies" | "for" | "against" | "neither";
+  /** Of one that denies or leans against: how expected its positive was, judged by a person or proposed (step 6.7);
+   *  null where it has none */
+  liveness: Liveness | null;
+}
+
+/** The steps of how expected something was (a degree's steps), least first */
+export type HowExpected = "impossible" | "unlikely" | "possible" | "likely" | "expected";
+
+/** A denial's liveness: how expected its positive was, and whether a person judged so (an `Expectation`) */
+export interface Liveness {
+  howExpected: HowExpected;
+  judged: boolean;
 }
 
 /** The relations of the maths (`maths.RELATIONS`) */
@@ -39,6 +51,7 @@ export type Relation =
   | "tension"
   | "compatible"
   | "at_odds"
+  | "notable_absence"
   | "carried_out"
   | "carried_out_otherwise"
   | "done_not_carried_out"
@@ -50,8 +63,9 @@ export type Relation =
   | "orders_at_odds"
   | "nothing";
 
-/** Of a field in `fields`: how it differs (`different`), or of a target missed `late`, `early`, `in_part` */
-export type How = "different" | "late" | "early" | "in_part";
+/** Of a field in `fields`: how it differs (`different`), of a target missed `late`, `early`, `in_part`, or of a notable
+ *  absence what the denial names there that the assertion does not (`absent`) */
+export type How = "different" | "late" | "early" | "in_part" | "absent";
 
 /** What an entry says of the pair (the maths', or a person's) */
 export interface Said {

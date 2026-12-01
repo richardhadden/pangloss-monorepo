@@ -28,6 +28,7 @@ const statement = (id: string, changes: object = {}) => ({
   prescribes: false,
   prescription: null,
   says: "asserts" as const,
+  liveness: null,
   ...changes,
 });
 
@@ -159,6 +160,32 @@ describe("ComparedSection", () => {
     expect(agrees.textContent).not.toContain("0.88");
     // (the field by its label, as the interface names a field)
     expect(disagrees.querySelector('[data-testid="compare-fields"]')?.textContent).toBe("on parish town");
+  });
+
+  it("says a notable absence, the fields of what is absent, and how expected the denial was, judged or suggested", async () => {
+    const denial = (id: string, howExpected: "expected" | "impossible", judged: boolean) =>
+      statement(id, { says: "denies", liveness: { howExpected, judged } });
+    const { root } = show(async () =>
+      answer({
+        pairs: [
+          pair("b2", { relation: "notable_absence", fields: ["parishTown"], how: { parishTown: "absent" }, other: denial("b2", "expected", true) }),
+          pair("b3", { relation: "contradiction", other: denial("b3", "impossible", false) }),
+          pair("b4", { relation: "contradiction", other: statement("b4", { says: "denies" }) }),
+        ],
+      }),
+    );
+    await settle();
+    expect(relations(root)).toEqual(["notable_absence", "contradiction", "contradiction"]);
+    const [absence, impossible, unjudged] = rows(root);
+    expect(absence.querySelector('[data-testid="compare-relation"]')?.textContent).toBe("Expected, and not there");
+    expect(absence.querySelector('[data-testid="compare-fields"]')?.textContent).toBe("(parish town)");
+    const said = absence.querySelector<HTMLElement>('[data-testid="compare-liveness"]')!;
+    expect(said.textContent).toBe("the denial was of something expected (judged)");
+    expect(said.dataset.howExpected).toBe("expected");
+    expect(impossible.querySelector('[data-testid="compare-liveness"]')?.textContent).toBe(
+      "the denial was of something impossible (suggested)",
+    );
+    expect(unjudged.querySelector('[data-testid="compare-liveness"]')).toBeNull();
   });
 
   it("says reported, whose claim the other is, one source or document, and the newest judgement with who and a change", async () => {

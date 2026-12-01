@@ -518,8 +518,12 @@ MODELS = textwrap.dedent(
 
     # (what is expected by a rule, `pangloss_library`'s rules of expectation: one who enlisted in a company is expected
     # in what the company does, so a muster of the company with them, denied, is suggested to be "expected", resting on
-    # the enlistment (`ExpectedWith`, in derived.py); an ailment at the time defeats it. `test_expectations.py`)
+    # the enlistment (`ExpectedWith`, in derived.py); an ailment at the time defeats it. `test_expectations.py`.
+    # Compared by the company (`pangloss_compare`): the muster told without him is, beside his denied one, a notable
+    # absence, "Expected, and not there", on its page (step 6.7, `test_compare.py`))
     class Muster(Happening):
+        _compare_meta = CompareMeta(identifying=["company"], recurs=True)
+
         company: Group
         soldiers: list[Person]
 
@@ -1525,7 +1529,8 @@ def obituary(data) -> SimpleNamespace:
 def muster(data) -> SimpleNamespace:
     """A chronicle in which Hugo enlisted in the company in 1488 (an `Enlistment`, asserted), was ill in June 1488 (an
     `Ailment`), and was not at the company's muster on 1 June 1488 (a `Muster` in a "not", denied): the project's rule
-    `expected_with` suggests that he was expected there, resting on the enlistment, and the ailment defeats it
+    `expected_with` suggests that he was expected there, resting on the enlistment, and the ailment defeats it; and the
+    muster itself, told with no soldiers named (`mustered`: on its page, his denied muster is a notable absence)
     (`test_expectations.py`). Waits for the worker to have derived the fact"""
     forget("Obituary", "Not", "Happening", "HappeningExpectation", "PGCitation")
     api = data.api
@@ -1558,6 +1563,15 @@ def muster(data) -> SimpleNamespace:
                         }
                     ],
                 },
+                # (the muster itself, told with no soldiers named: on its page, Hugo's denied muster is a notable
+                # absence, `test_compare.py`)
+                {
+                    "type": "Muster",
+                    "label": "The company mustered",
+                    "when": exact(1488, 6, 1),
+                    "company": {"type": "Group", "id": company},
+                    "soldiers": [],
+                },
             ],
         },
     )
@@ -1568,6 +1582,7 @@ def muster(data) -> SimpleNamespace:
         enlistment=made["told"][0]["id"],
         ailment=made["told"][1]["id"],
         muster=made["told"][2]["contents"][0]["id"],
+        mustered=made["told"][3]["id"],
     )
     deadline = time.monotonic() + 60
     while api.ok("GET", f"/api/expectations/Muster/{found.muster}")["proposal"] is None:

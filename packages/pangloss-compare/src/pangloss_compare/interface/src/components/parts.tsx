@@ -8,7 +8,16 @@ import {
   useTranslations,
 } from "@pangloss/interface-core";
 import type { EntityChip, PairEntry, Relation, StatementChip } from "../api";
-import { entityHref, fieldOf, fieldsSaid, HOW_WORDS, RELATION_WORDS, verdictRelation } from "../compared";
+import {
+  denialLiveness,
+  entityHref,
+  fieldOf,
+  fieldsSaid,
+  HOW_WORDS,
+  LIVENESS_WORDS,
+  RELATION_WORDS,
+  verdictRelation,
+} from "../compared";
 
 // What the section "Compared" and the page of two side by side both draw: the words of a relation, of its fields, a
 // user's name, and whose claim a statement is
@@ -61,6 +70,32 @@ export function useFieldsWords() {
       ? t("compare_fields_on", "on {fields}", { fields: named })
       : t("compare_targets", "({fields})", { fields: named });
   };
+}
+
+/**
+ * Of a contradiction, a tension or a notable absence, how expected the denied statement's positive was, in words ("the
+ * denial was of something expected"), and whether a person judged so or it is suggested; nothing where the denying side
+ * has no liveness (step 6.7)
+ */
+export function DenialLiveness(props: { pair: Pick<PairEntry, "relation" | "other">; statement: StatementChip }) {
+  const { t } = useTranslations();
+  const liveness = () => denialLiveness(props.pair, props.statement);
+  return (
+    <Show when={liveness()}>
+      {(found) => (
+        <span
+          class="text-xs text-slate-600"
+          data-testid="compare-liveness"
+          data-how-expected={found().howExpected}
+          data-judged={found().judged ? "true" : "false"}
+        >
+          {t(...LIVENESS_WORDS[found().howExpected])}
+          {" "}
+          {found().judged ? t("compare_liveness_judged", "(judged)") : t("compare_liveness_suggested", "(suggested)")}
+        </span>
+      )}
+    </Show>
+  );
 }
 
 /**

@@ -410,7 +410,8 @@ def test_notable_absences_and_a_denial_worth_recording(
     page: Page, muster, dev_url: str, errors: list[str], console_messages: list[str], server_reports
 ):
     """A person's page with "Expected, and not there" (the muster a rule suggests); the muster's page, logged in, with
-    no "Is it worth recording?" (nothing impossible); an obituary's page with it, each loaded straight (rendered on the
+    no "Is it worth recording?" (nothing impossible); the muster told without him, with his notable absence under
+    "Compared" (step 6.7); an obituary's page with it, each loaded straight (rendered on the
     server, then hydrated; `test_expectations.py`)"""
     from conftest import PASSWORD, USERNAME, exact
 
@@ -428,6 +429,12 @@ def test_notable_absences_and_a_denial_worth_recording(
     hydrated(page)
     expect(page.get_by_test_id("expectations-section")).to_be_visible()
     expect(page.get_by_test_id("impossible-denials")).to_have_count(0)
+    # (the muster told without him: his denied one, "Expected, and not there", how expected it was; step 6.7)
+    page.goto(f"{dev_url}/Muster/{muster.mustered}")
+    hydrated(page)
+    absent = page.get_by_test_id("compare-row").and_(page.locator(f"[data-other='{muster.muster}']"))
+    expect(absent).to_have_attribute("data-relation", "notable_absence")
+    expect(absent.get_by_test_id("compare-liveness")).to_have_attribute("data-how-expected", "expected")
     # (Marie dies in 1482 and does not sail in 1490: the obituary asks whether that is worth recording)
     marie = {"type": "Person", "id": muster.marie}
     told = muster.api.ok(

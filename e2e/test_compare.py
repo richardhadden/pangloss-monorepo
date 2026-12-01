@@ -952,3 +952,31 @@ def test_a_statement_s_page_loaded_straight_labels_its_similar_once(page: Page, 
     page.wait_for_timeout(1000)
     assert len(asked) == 3, asked
     assert said == [], said
+
+
+def test_an_event_s_page_lists_who_was_expected_at_it_and_was_not(page: Page, muster):
+    """Step 6.7: the company's muster, told with no soldiers named, and Hugo's muster with the company, denied, which
+    the project's rule suggests was expected: on the muster's page, under "Compared", "Expected, and not there", the
+    soldiers, the denial as a chip, and how expected it was ("suggested"). Read logged out"""
+    page.goto(f"/Muster/{muster.mustered}")
+    hydrated(page)
+    section = compared_section(page)
+    row = rows_of(section.get_by_test_id("compare-by-rule")).and_(page.locator(f"[data-other='{muster.muster}']"))
+    expect(row).to_have_attribute("data-relation", "notable_absence")
+    expect(row.get_by_test_id("compare-relation")).to_have_text("Expected, and not there")
+    expect(row.get_by_test_id("compare-fields")).to_have_text("(Soldiers)")
+    expect(row.locator(f'a[href="/Muster/{muster.muster}"]')).to_contain_text("Muster of the company, with Hugo")
+    liveness = row.get_by_test_id("compare-liveness")
+    expect(liveness).to_have_text("the denial was of something expected (suggested)")
+    expect(liveness).to_have_attribute("data-judged", "false")
+
+    # (from the denial's page, the muster told is the same; and on the two side by side, said again)
+    page.goto(f"/Muster/{muster.muster}")
+    hydrated(page)
+    back = rows_of(compared_section(page)).and_(page.locator(f"[data-other='{muster.mustered}']"))
+    expect(back).to_have_attribute("data-relation", "notable_absence")
+    back.get_by_test_id("compare-relation").click()
+    said = page.get_by_test_id("compare-said")
+    expect(said.get_by_test_id("compare-relation")).to_have_text("Expected, and not there")
+    expect(said.get_by_test_id("compare-liveness")).to_have_text("the denial was of something expected (suggested)")
+

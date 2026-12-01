@@ -12,12 +12,15 @@ through near entities (`near.py`, `?near=true`, step 6.4), what the user answere
 judgement never edited, camelCase field names, the check before a fit is used, and the rest, each below), the
 section "Compared" of the interface (step 7.4, [below](#the-interface-)), the page of two statements side by side,
 where a judgement is recorded (step 7.5, [below](#the-page-of-two-side-by-side-)), and "Similar" labelled by
-relation, with `?others=` (step 7.6, [below](#similar-labelled-by-relation-)).
+relation, with `?others=` (step 7.6, [below](#similar-labelled-by-relation-)), and a denial's liveness in the verdict,
+with "expected, and not there" as a relation of its own (step 6.7, [below](#liveness-in-the-verdict-)).
 
 An app: `INSTALLED_APPS += ["pangloss_compare"]`, `requires = {"cypher"}` (it reads stored statements with Cypher of
 its own). It depends on `pangloss-core`, `pangloss-cypher`, `pangloss-models`, `pangloss-dates` and `pangloss-learn`;
 the pairs through near entities need `pangloss-vectors` (and a part that knows names), which is optional: it and
-`pangloss-reconcile` are imported only when installed, and without them there are no such pairs.
+`pangloss-reconcile` are imported only when installed, and without them there are no such pairs. So is
+`pangloss-library`, whose expectations give a denial's liveness: imported only when installed, and without it (or
+with no class of `Expectation`) no statement has one.
 
 ## `CompareMeta` ✅
 
@@ -127,13 +130,14 @@ a target and not evidence); and then the relation, by [the table](semantic-space
 
 | Of | Relations |
 |---|---|
-| Two that describe | `agree`, `disagree` (with the fields), `two`, `contradiction`, `support`, `tension`, `compatible`, `at_odds` |
+| Two that describe | `agree`, `disagree` (with the fields), `two`, `contradiction`, `support`, `tension`, `compatible`, `at_odds`, `notable_absence` (with the fields of what is absent, `how` `absent`: [below](#liveness-in-the-verdict-)) |
 | A prescription and what came of it | `carried_out`, `carried_out_otherwise` (the targets missed: `late`, `early`, `different`, `in_part`), `done_not_carried_out`, `not_carried_out`, `breach`, `complied`, `permission_used`; each `reported` where the outcome is only reported |
 | Two prescriptions | `compatible`, `conflict` (one flavour and authority), `orders_at_odds` |
 | Either says nothing of it, or the classes are not related | `nothing` |
 
 A verdict also says whether the two are within one factoid or one source, and a `strength` to order a list by (the
-likelihood times how far each side commits, by its degree). What was settled in building it, and how it measures
+likelihood times how far each side commits, by its degree; of a contradiction, a tension and a notable absence, times
+the denial's liveness). What was settled in building it, and how it measures
 on the planted world (99.9% of the planted pairs as the truth has them), is in
 [the plan](spaces-and-comparison-plan.md#62-as-built-2026-11-27).
 
@@ -162,6 +166,50 @@ and X′") leaves the members of values out.
 A class that names none is as before, and so is its fit's signature (`learning.signature` gives a class's `values`
 only where it names some): naming values changes the features of the examples, so a fit made before is then of
 another signature and not used until `pangloss compare learn` is run again.
+
+### Liveness in the verdict ✅
+
+Step 6.7 of [the plan](spaces-and-comparison-plan.md#67-as-built-2026-12-01). A statement that is denied, or leans
+against its contents ("perhaps not"), and is not prescribed has a **liveness** (`Told.liveness`): how expected its
+positive was, one of a degree's five steps, by the newest [`Expectation`](expectations.md) of it the reader may see,
+else by what `pangloss-library`'s proposers give (`expectations.pick`), else none. Read in two parts, since the
+proposers read in transactions of their own (`reading.py`): `judged_in` in the comparison's read transaction (one
+statement for every such statement read, `pangloss_library.absences.judgements`; none where there is nothing to
+ask), then `liveness` after it (`absences.steps`, the same the library's routes use: the proposers asked of those no
+one judged, one statement at a time, at most `absences.MOST`); `lively` puts it on the `Told`. Only of a class some
+class of expectation may cite, and only with `pangloss_library` installed (`settings.library_installed`): otherwise
+none, and every verdict is as before. `read` itself leaves it None, so learning (`fits.py`) never sees it.
+
+**A contradiction weighed.** Of a `contradiction`, a `tension` and a `notable_absence` (`maths.WEIGHED_BY_LIVENESS`),
+the `strength` is multiplied by the liveness of the side that denies or leans against (`maths.denial_of`), by
+`maths.LIVENESS`: impossible 0.1, unlikely 0.4, possible 0.7, likely 0.9, expected 1.0, none 1.0. The relation is not
+changed, only the order of a list: the denial of what could not have happened anyway comes last. Not a setting (as
+`DEGREES` and `WEIGHTS` are not).
+
+**Expected, and did not** (`maths._notable_absence`, before the rest of `_told_twice`): one side asserts, the other
+denies or leans against; the denial names an entity in a field that the assertion does not name it in, and in each
+such field it also names all that the assertion names there (or the assertion is silent there: `maths.absent_from`);
+its liveness is `likely` or `expected` (`maths.NOTABLE`); and the denial with what is absent left out is likely one
+event with the assertion (`one_event` ≥ 0.5, which `by_rule` gives 0 unless an identifying entity is named by both)
+and differs from it in nothing else (dates, values, other entities). Then the relation is `notable_absence`, `fields`
+the fields of what is absent (identifying first) with `how` `absent`, `likelihood` that likelihood, `strength` the
+likelihood times each side's commitment times the liveness (for a plain denial: likelihood × liveness). Otherwise the
+pair is as it was: a "not" whose fields differ is `nothing`; one that names more than the assertion and nothing other
+is a `contradiction` (weighed). A denial naming another in the assertion's place ("not at Benevento" of what was at
+Capua, or Grimoald where the assertion names Arichis) is no absence: it tells of another thing.
+
+**In the route** each statement's chip has `liveness`: `{"howExpected": "expected", "judged": true}`, or null. In
+the interface, a row of "Compared" and the page of two side by side say it of the denying side of a contradiction, a
+tension or a notable absence ("the denial was of something expected", then "(judged)" or "(suggested)";
+`DenialLiveness`, `denialLiveness`); `notable_absence` is "Expected, and not there", its fields "(Soldiers)". So the
+page of an asserted event lists who was expected at it and was not, the denial as a chip. It is not among "what stands
+against this" (`STANDS_AGAINST`). **A person cannot judge a pair `notable_absence`** (not among `EventJudgement`'s
+verdicts; no migration): a judgement of such a pair says `agree`, `disagree` or `two_events`, and learning learns
+from those as before (the maths' relation is never an example).
+
+Tests: `tests/test_compare_liveness.py` (pure), `tests/live/test_compare_liveness_live.py` (both backends: from a
+judgement, from a proposal, a judgement below likely before a proposal, no class of expectation), Vitest
+`compared.test.ts` and `ComparedSection.test.tsx`, `e2e/test_compare.py::test_an_event_s_page_lists_who_was_expected_at_it_and_was_not`.
 
 ## Stored statements as plain data ✅
 
@@ -435,7 +483,9 @@ for both.
 
 **What it costs**: one read transaction; the statements of `pairs_of` (six or seven) and three more, the fit in use,
 the judgements and the labels (no judgements are asked for a statement without pairs): 9 or 10, 6 alone, the same on both backends
-(the budget in `tests/live/test_compare_route_live.py`). Not measured at size: the judgements' query starts from the
+(the budget in `tests/live/test_compare_route_live.py`, a project with no class of expectation). With one, and a
+denied statement among those read, one statement more for their expectations, and the proposers after the
+transaction ([liveness](#liveness-in-the-verdict-)). Not measured at size: the judgements' query starts from the
 indexed `target_id` of the asked statement's citations, so it costs what that statement is cited.
 
 **Tests**: `tests/test_compare_judgement_model.py` (the model and each refusal of its check, `fields` in camelCase

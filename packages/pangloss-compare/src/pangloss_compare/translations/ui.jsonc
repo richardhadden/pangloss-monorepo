@@ -28,6 +28,7 @@
   "compare_how_late": { "en": "late", "de": "zu spät", "fr": "en retard" },
   "compare_how_early": { "en": "early", "de": "zu früh", "fr": "en avance" },
   "compare_how_in_part": { "en": "in part", "de": "teilweise", "fr": "en partie" },
+  "compare_how_absent": { "en": "absent", "de": "abwesend", "fr": "absent" },
   // (the relations, as a row says them of the pair)
   "compare_agree": { "en": "Agrees", "de": "Stimmt überein", "fr": "Concorde" },
   "compare_disagree": { "en": "Disagrees", "de": "Weicht ab", "fr": "Diverge" },
@@ -37,6 +38,8 @@
   "compare_tension": { "en": "In tension", "de": "In Spannung", "fr": "En tension" },
   "compare_compatible": { "en": "Compatible", "de": "Vereinbar", "fr": "Compatible" },
   "compare_at_odds": { "en": "At odds", "de": "Im Widerstreit", "fr": "En désaccord" },
+  // (a denial of what was expected, naming someone the asserted event does not: step 6.7)
+  "compare_notable_absence": { "en": "Expected, and not there", "de": "Erwartet, aber nicht dabei", "fr": "Attendu, mais absent" },
   "compare_carried_out": { "en": "Carried out", "de": "Ausgeführt", "fr": "Exécuté" },
   "compare_carried_out_otherwise": { "en": "Carried out otherwise", "de": "Anders ausgeführt", "fr": "Exécuté autrement" },
   "compare_done_not_carried_out": { "en": "Done, but not carried out", "de": "Getan, aber nicht ausgeführt", "fr": "Fait, mais pas exécuté" },
@@ -47,6 +50,14 @@
   "compare_conflict": { "en": "Conflicts", "de": "Steht im Konflikt", "fr": "En conflit" },
   "compare_orders_at_odds": { "en": "Orders at odds", "de": "Widerstreitende Anordnungen", "fr": "Ordres en désaccord" },
   "compare_nothing": { "en": "Nothing in common", "de": "Nichts gemeinsam", "fr": "Rien en commun" },
+  // (how expected the denied statement's positive was, of a contradiction, a tension or a notable absence: step 6.7)
+  "compare_liveness_impossible": { "en": "the denial was of something impossible", "de": "verneint wurde etwas Unmögliches", "fr": "le démenti portait sur une chose impossible" },
+  "compare_liveness_unlikely": { "en": "the denial was of something unlikely", "de": "verneint wurde etwas Unwahrscheinliches", "fr": "le démenti portait sur une chose improbable" },
+  "compare_liveness_possible": { "en": "the denial was of something possible", "de": "verneint wurde etwas Mögliches", "fr": "le démenti portait sur une chose possible" },
+  "compare_liveness_likely": { "en": "the denial was of something likely", "de": "verneint wurde etwas Wahrscheinliches", "fr": "le démenti portait sur une chose probable" },
+  "compare_liveness_expected": { "en": "the denial was of something expected", "de": "verneint wurde etwas Erwartetes", "fr": "le démenti portait sur une chose attendue" },
+  "compare_liveness_judged": { "en": "(judged)", "de": "(beurteilt)", "fr": "(jugé)" },
+  "compare_liveness_suggested": { "en": "(suggested)", "de": "(vorgeschlagen)", "fr": "(suggéré)" },
   // (the pairs through near entities: a heading for each class of the two, then each two with their score)
   "compare_near_heading": { "en": "If these are the same {label}", "de": "Wenn beide ein und dasselbe sind: {label}", "fr": "Si les deux ne font qu’un : {label}" },
   "compare_and": { "en": "and", "de": "und", "fr": "et" },
