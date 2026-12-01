@@ -19,6 +19,10 @@ folders) is never packed; it warns when the working tree has changes that will b
 (nothing that should not be there, the pins in their metadata), installs every wheel into a fresh environment and
 imports every package, and runs `pangloss --help`.
 
+Releases are made from `main` only: `build` from HEAD and the uploads of `publish` (`--test`, `--pypi`) refuse on any
+other branch, and an upload refuses a build that was not made from the current HEAD. `build --working-tree` and the
+dry run of `publish` work anywhere: neither can reach an index.
+
 `publish` uploads in the order of the dependencies (pangloss-core first), and asks PyPI first whether the version is
 already there, so a release that stopped half way can be run again: what is uploaded is skipped.
 """
@@ -157,6 +161,25 @@ def metadata_of(wheel: Path):
     with zipfile.ZipFile(wheel) as z:
         name = next(n for n in z.namelist() if n.endswith(".dist-info/METADATA"))
         return Parser().parsestr(z.read(name).decode())
+
+
+RELEASE_BRANCH = "main"
+
+
+def require_release_branch(what: str) -> None:
+    """Stop unless the checkout is the release branch (a detached HEAD is not)."""
+    branch = run("git", "branch", "--show-current", capture=True).strip()
+    if branch != RELEASE_BRANCH:
+        on = f"on {branch!r}" if branch else "on a detached HEAD"
+        sys.exit(
+            f"{what} is only done from {RELEASE_BRANCH!r}, and this is {on}. "
+            f"Merge into {RELEASE_BRANCH}, `git switch {RELEASE_BRANCH}`, then run it again."
+            + (
+                " (`build --working-tree` tries a build anywhere.)"
+                if what == "A release build"
+                else ""
+            )
+        )
 
 
 def release_dir(version: str) -> Path:
@@ -327,6 +350,7 @@ def cmd_build(args) -> None:
             "Building the working tree (as a commit of everything would be): only for trying, not for a release"
         )
     else:
+        require_release_branch("A release build")
         source = head
         if dirty:
             say(
@@ -404,14 +428,17 @@ def cmd_publish(args) -> None:
     problems = check_built(packages, out, version)
     if problems:
         sys.exit("The build is not fit to publish:\n  " + "\n  ".join(problems))
+    if args.test or args.pypi:
+        require_release_branch("An upload")
     head = run("git", "rev-parse", "--short", "HEAD", capture=True).strip()
     built_from = (out / "BUILT_FROM").read_text().strip()
     if built_from != head:
-        say(f"Warning: {out.name} was built from {built_from}, HEAD is now {head}")
-        if "+changes" in built_from and (args.test or args.pypi):
+        if args.test or args.pypi:
             sys.exit(
-                "A build of uncommitted changes is not uploaded: commit, then `build` again."
+                f"{out.name} was built from {built_from}, not from HEAD ({head}) on {RELEASE_BRANCH}: "
+                "`build` again, then upload."
             )
+        say(f"Warning: {out.name} was built from {built_from}, HEAD is now {head}")
 
     target = "pypi" if args.pypi else "test" if args.test else None
     publish_url, base_url = INDEXES[target or "pypi"]
