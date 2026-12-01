@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { ModelDefinition } from "@pangloss/interface-core";
+import type { ModelDefinition, ModelDefinitions } from "@pangloss/interface-core";
 import {
+  absencesPath,
   citingStatement,
+  denialsPath,
   expectationsPath,
   expectedBy,
   factClassName,
   HOW_DEFEATED,
   HOW_DEFEATED_WORDS,
   HOW_EXPECTED,
+  hasExpectations,
+  isExpectation,
   isGuards,
   reasonWords,
   ruleWords,
@@ -175,5 +179,21 @@ describe("a proposal", () => {
     );
     expect(factClassName((name) => name, "ExpectedWith")).toBe("Expected with");
     expect(factClassName((name) => (name === "ExpectedWith" ? "Erwartet bei" : name), "ExpectedWith")).toBe("Erwartet bei");
+  });
+});
+
+describe("whether a project has expectations, and the routes seen from an entity and a document", () => {
+  it("is whether some class is one of expectation", () => {
+    const definitions = (models: Record<string, ModelDefinition>) => ({ models, enums: {} }) as unknown as ModelDefinitions;
+    expect(hasExpectations(definitions({ MemberOf: model({ expectedBy: ["NegativeExpectation"] }) }))).toBe(false);
+    expect(hasExpectations(definitions({ MemberOf: model(), NegativeExpectation: model({ expectation: true }) }))).toBe(true);
+    expect(isExpectation(model({ expectation: true }))).toBe(true);
+    expect(isExpectation(model())).toBe(false);
+    expect(isExpectation(undefined)).toBe(false);
+  });
+
+  it("are paths of their own, not below a statement's expectations", () => {
+    expect(absencesPath("p 1")).toBe("/absences/p%201");
+    expect(denialsPath("f1")).toBe("/impossible-denials/f1");
   });
 });

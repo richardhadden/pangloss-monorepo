@@ -1,5 +1,5 @@
 import { DEGREE_STEPS } from "@pangloss/interface-core";
-import type { ApiClient, DegreeStep, ModelDefinition, WalkEntry } from "@pangloss/interface-core";
+import type { ApiClient, DegreeStep, ModelDefinition, ModelDefinitions, WalkEntry } from "@pangloss/interface-core";
 
 // What `GET /api/expectations/{type}/{ref}` sends (pangloss_library/expectations.py, `Expectations.as_json`;
 // implementation_docs/expectations.md, "The route"), and what the section "How expected was it?" works out of it
@@ -239,4 +239,73 @@ export const ruleWords = (reason: Reason): { what: [string, string] | null; how:
       ? null
       : ["expectation_reason_uncertain", "uncertain: the dates may not overlap"];
   return { what, how };
+};
+
+// What `GET /api/absences/{id}` and `GET /api/impossible-denials/{id}` send (pangloss_library/absences.py;
+// implementation_docs/expectations.md, "Notable absences, and denials worth recording")
+
+/** An item named by reference: an entity, or an expectation */
+export interface Named {
+  id: string;
+  type: string;
+  label: string | null;
+}
+
+/** A denied statement naming the entity whose positive was likely or expected: judged so by a person (the newest
+ *  expectation the reader sees), or, with no judgement, suggested; and the other entities it names */
+export interface Absence {
+  /** As the reader sees it: `hidden` with no label and no path */
+  statement: Cited;
+  howExpected: HowExpected;
+  judged: boolean;
+  expectation: Named | null;
+  /** None of a statement the reader may not see */
+  others: Named[];
+}
+
+export interface Absences {
+  entity: Named;
+  /** Expected first, then likely */
+  absences: Absence[];
+  /** How many denied statements were looked at, and how many were left (past the cap) */
+  considered: number;
+  notConsidered: number;
+}
+
+/** A denied statement of the document whose positive was impossible: judged so (`expectation`), or suggested (with
+ *  the reasons, and the grounds as the reader sees them) */
+export interface Denial {
+  statement: Cited;
+  judged: boolean;
+  expectation: Named | null;
+  reasons: Reason[];
+  grounds: Cited[];
+}
+
+export interface Denials {
+  document: Named;
+  denials: Denial[];
+  considered: number;
+  notConsidered: number;
+}
+
+/** Whether the project has a class of expectation (`extras.expectation`, from `expectations.definition_extras`):
+ *  without one there are no absences or denials to read, and nothing is asked */
+export const hasExpectations = (definitions: ModelDefinitions): boolean =>
+  Object.values(definitions.models).some((model) => model.extras?.expectation === true);
+
+/** Whether a class is one of expectation (an expectation denies nothing) */
+export const isExpectation = (model: ModelDefinition | undefined): boolean => model?.extras?.expectation === true;
+
+export const absencesPath = (id: string) => `/absences/${encodeURIComponent(id)}`;
+export const denialsPath = (id: string) => `/impossible-denials/${encodeURIComponent(id)}`;
+
+// (the client's base is `/api`)
+export const getAbsences = (api: ApiClient, id: string): Promise<Absences> => api.get(absencesPath(id));
+export const getDenials = (api: ApiClient, id: string): Promise<Denials> => api.get(denialsPath(id));
+
+/** The words that say whose the step is: a person's judgement, or what the data suggests */
+export const JUDGED_WORDS: Record<"judged" | "suggested", [string, string]> = {
+  judged: ["absence_judged", "judged"],
+  suggested: ["absence_suggested", "suggested"],
 };

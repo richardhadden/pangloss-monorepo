@@ -2309,7 +2309,7 @@ also evidence that it happened. **Decide first** (D9): its options.
 | **8.2 The guard of feasibility** | "Impossible" with nobody judging, only where the data says so: a lifespan that does not reach the statement's date (`pangloss-dates`' bounds); a stand-in, or a class the project marks as fictional. **Missing data is "not judged", never "impossible"**: an unknown lifespan says nothing. **Uncertain data stays uncertain**: "impossible" only when even the widest reading of the dates excludes it, "possible" otherwise, with the uncertainty shown. Worked out when shown, so a lifespan recorded later counts at once | Pure: each case, an unknown lifespan and an uncertain one among them; live on the planted world's absences | `builder` | **Done** 2026-12-01 ([as built](#82-as-built-2026-12-01)) |
 | **8.3 Expectations by rules** | Rules of the project (`pangloss-derived`) deriving an "expected at" relation, its grounds read from the justifications; and **rules of authority** for prescriptions: an order from the addressee's superior (in the manmax model, `personreportstoperson` and the offices of `roleoccupation`) raises its degree, a request to a superior or an order from someone with no standing lowers it, and with no such data the degree is the class's default; the e2e project and the demo with one each (a member of a group expected at what the group took part in). **New data counts without anyone asking**: a rule's expectation is derived again when a write touches what it reads (a membership or a whereabouts recorded later makes or strengthens it). **What defeats an expectation cannot be in the rule** (a rule cannot say "unless"), so it is weighed when the expectation is shown: the reason the source gives with the negative (a `Causes`), and statements of classes the project names as defeating a rule of expectation (illness, captivity: an option of the rule, **decide**), found then and not derived. Nothing asks a rule for arithmetic on dates; where the data has nothing that bears on it, the expectation is as the rule gives it, and the person judges the rest. With 4.1 (d): virtual edge classes from denied or prescribed contents ("expected but absent", "was to give to"), and a notable absence from an expectation with its denial, if 0.4 finds a rule can read another's edges. Worked out when shown, stored when confirmed | Live, both backends: the planted world's expected absences found; a vacuous negative given none; a membership written later making an expectation; a defeating statement written later shown against it | `builder` | **Done** 2026-12-01 ([as built](#83-as-built-2026-12-01)) |
 | **8.4 Weighted joins** | The graph part weighs a negated statement's joins by its liveness, and a prescription's contents by their degree (an `Expectation`, a rule's proposal, else the class's default); the empty end joins nothing; the reader looks the value up as it reads citations. The part's signature takes it in | The part's suite; measured on 5.1's world | Main measures, `builder` builds | Decide |
-| **8.5 In the interface** | "How expected was it?" on a negative, in five steps, with the computed reasons as chips; on an event's and a person's page, notable absences; in review, a negative judged impossible ("worth recording?") | The module's tests; e2e; `COVERAGE.md` | `builder`; `solidjs-v2-reviewer` (main) | Decide |
+| **8.5 In the interface** | "How expected was it?" on a negative, in five steps, with the computed reasons as chips; on an event's and a person's page, notable absences; in review, a negative judged impossible ("worth recording?") | The module's tests; e2e; `COVERAGE.md` | `builder`; `solidjs-v2-reviewer` (main) | **Done** 2026-12-01 but for an event's page, left to 6.7 ([as built](#85-as-built-2026-12-01)) |
 | **8.6 Suggested grounds** | A negative's missing grounds suggested for a person to confirm, never where the source undermines them; a suggestion of a statement is new (today only of an entity, `hooks.unconfirmed`) | — | — | Later |
 
 ### 8.1 as built (2026-11-29)
@@ -2434,6 +2434,51 @@ rules"](expectations.md#expectations-by-rules); the module `pangloss_library/rul
   `test_derived.py`).
 - **Not done**: measuring at size; the source's own reason (`Causes`), 4.1 (d), 8.6 (left out by the brief); the
   planted world's expected absences (the live tests write their own).
+
+### 8.5 as built (2026-12-01)
+
+`builder` from main's brief, on `spaces-8-negatives`, not committed. The page is [Expectations, "Notable absences, and
+denials worth recording"](expectations.md#notable-absences-and-denials-worth-recording); the module
+`pangloss_library/absences.py`.
+
+- **"How expected was it?"** on a denied statement (five steps, the computed reasons as chips, "Judge as suggested")
+  was built by 8.1 to 8.3 and is left as it was.
+- **Notable absences on an entity's page** (main's decision 1): `GET /api/absences/{id}` (`notable_absences`) and the
+  section "Expected, and not there" (`itemSections.NotableAbsences`): the denied statements (denied or "perhaps not",
+  not prescribed) of the classes an expectation may cite that name the entity (or one merged into it), likely or
+  expected by the newest judgement the reader sees, else by the proposers; each row the statement's chip, the step,
+  "judged" or "suggested", the other entities as chips. One query for the statements, one for their judgements (one
+  read transaction), the proposers only for those not judged, at most 50 considered.
+- **"Worth recording?" in review** (main's decision 2): `GET /api/impossible-denials/{id}` (`impossible_denials`)
+  and the notice (`itemNotices.ImpossibleDenial`): the denied statements a document holds (itself, or what its path
+  passes through) that are impossible, judged or, with no judgement, proposed; for someone logged in, of a class
+  people write. No action; the library does not import `pangloss-review`.
+- **An event's page** (main's decision 3): **not built**. In the demo an event is a statement, so "who was expected
+  at it and was not" needs comparison's pairing of statements that tell of one event: left to step 6.7.
+- **Decided here, not in the brief**: a route of its own for the notice (`/api/impossible-denials/{id}`), not a mode
+  of the absences route (a document, not an entity, and other fields); both routes open for reading, as the
+  statement's route is (the notice is shown only to someone logged in, by the interface); both a 404 with no class
+  of expectation in the project; an entity merged into another is a 404 (its page shows the one kept); the
+  statements of a document read in two statements in one transaction (the contents, then their judgements), not one
+  query: the brief's "one query plus the proposals" read as one read of the database before the proposals, the
+  judgements' query shared with the entity's route; the cap counts judged statements too (judged first, then by id),
+  and applies to the document's route as well; a hidden statement's row keeps its step and "judged"/"suggested" but
+  has no label, path or other entities; a judgement below likely leaves a statement out even where the proposers say
+  more (the person's word first); the section and the notice are asked only where some class has `extras.expectation`
+  (worked out in the interface from the models, no new export); the notice not on a page of a class of expectation;
+  the section's heading "Expected, and not there", with a line under it saying what it lists; the notice yellow (what
+  waits for a person to decide), as `pangloss_interface`'s merge notices; `Scale`, `Ground` and `ReasonLine` exported
+  from `ExpectationsSection.tsx` and reused (no new shared file).
+- **Measured roughly** on the live tests' world (a person named by five denied statements, two asked of the
+  proposers; a document with one denial; three runs, warm): Memgraph `GET /api/absences/{id}` 17 ms, `GET
+  /api/impossible-denials/{id}` 9 ms; Neo4j 65 to 80 ms and 17 to 19 ms (the first run 555 ms and 68 ms, while plans
+  are made). Not measured at size: a person named by thousands of statements is read whole by the first query before
+  the cap applies (the cap bounds the proposals, not that query).
+- **The e2e project**: no change (the `muster` fixture gives Hugo a suggested absence; the `obituary` fixture the
+  impossible voyage). The demo: no change to `populate.py` (Grimoald's page, the Frankish army's and Capua's should
+  list his absences; the factoid "Hadrian not at the coronation" asks "worth recording?"; not checked in the demo's
+  interface).
+- **Not done**: an event's page (6.7); measuring at size.
 
 ## Phase 9: the demo, the guide, the measurements, the end
 

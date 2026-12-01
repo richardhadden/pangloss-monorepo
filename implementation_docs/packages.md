@@ -325,8 +325,10 @@ statement's page. Migration 0006. The guard of feasibility (step 8.2), the first
 `Excludes`, the marker by which a class of statements makes others impossible (before, after or during it) and a
 class of entities is fictional; "impossible" only under every reading of the dates. The rules of expectation (step
 8.3, `rules.py`): the same marker on a `DerivedEdge` class (`expects=`, `defeated_by=`; `authority=True`), the facts
-of which propose how expected a statement naming their two ends was, or move an order's degree a step. See
-[Expectations](expectations.md).
+of which propose how expected a statement naming their two ends was, or move an order's degree a step. Seen from
+elsewhere (step 8.5, `absences.py`): an entity's notable absences (`GET /api/absences/{id}`, the section "Expected,
+and not there") and a document's denials of what could not have happened (`GET /api/impossible-denials/{id}`, the
+notice "Is it worth recording?" for someone logged in). See [Expectations](expectations.md).
 
 ## pangloss-learn 🚧
 

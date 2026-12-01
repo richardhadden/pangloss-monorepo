@@ -37,7 +37,7 @@ const quiet = "text-sm text-slate-500";
 
 /** A step of the five as a scale: five cells, those up to it filled, and its word (as a space's degree is said).
  *  Slate only: a colour would say something the step does not */
-function Scale(props: { how: Expectation["howExpected"] }) {
+export function Scale(props: { how: Expectation["howExpected"] }) {
   const { t } = useTranslations();
   const degreeName = useDegreeName();
   const step = () => stepOf(props.how);
@@ -66,7 +66,7 @@ function Scale(props: { how: Expectation["howExpected"] }) {
 
 /** A statement an expectation rests on: its chip (with the mark of what its path says of it), or, where the reader
  *  may not see it or it is gone, that it is so */
-function Ground(props: { cited: Cited }) {
+export function Ground(props: { cited: Cited }) {
   const ReferenceChip = useComponent("ReferenceChip");
   const { t, modelName } = useTranslations();
   return (
@@ -225,7 +225,7 @@ function RuleReasonLine(props: { reason: Reason; cited: Cited[] }) {
 }
 
 /** Why it is proposed: a reason of the guard's, or of the project's rules */
-function ReasonLine(props: { reason: Reason; cited: Cited[] }) {
+export function ReasonLine(props: { reason: Reason; cited: Cited[] }) {
   return (
     <Show when={isGuards(props.reason)} fallback={<RuleReasonLine reason={props.reason} cited={props.cited} />}>
       <GuardReasonLine reason={props.reason} cited={props.cited} />

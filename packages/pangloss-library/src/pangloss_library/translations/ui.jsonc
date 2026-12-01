@@ -63,5 +63,16 @@
   "expectation_reason_undated": { "en": "uncertain: the date of this is not known", "de": "unsicher: das Datum hiervon ist nicht bekannt", "fr": "incertain : la date de ceci n’est pas connue" },
   "expectation_reason_authority_over": { "en": "ordered by someone with authority over the addressee", "de": "angeordnet von jemandem mit Autorität über den Empfänger", "fr": "ordonné par quelqu’un qui a autorité sur le destinataire" },
   "expectation_reason_authority_under": { "en": "ordered to someone with authority over the one who ordered", "de": "angeordnet an jemanden mit Autorität über den Anordnenden", "fr": "ordonné à quelqu’un qui a autorité sur celui qui ordonne" },
-  "expectation_reason_authority_contested": { "en": "authority runs both ways between the two: contested", "de": "die Autorität verläuft zwischen beiden in beide Richtungen: umstritten", "fr": "l’autorité va dans les deux sens entre les deux : contesté" }
+  "expectation_reason_authority_contested": { "en": "authority runs both ways between the two: contested", "de": "die Autorität verläuft zwischen beiden in beide Richtungen: umstritten", "fr": "l’autorité va dans les deux sens entre les deux : contesté" },
+  // (on an entity's page: the denied statements naming it whose positive was likely or expected)
+  "absence_heading": { "en": "Expected, and not there", "de": "Erwartet, und nicht da", "fr": "Attendu, et absent" },
+  "absence_note": { "en": "Statements that say this did not happen, where it was likely or expected: as someone judged it, or as the data suggests", "de": "Aussagen, nach denen dies nicht geschah, wo es wahrscheinlich oder zu erwarten war: wie jemand es beurteilt hat oder wie die Daten es nahelegen", "fr": "Des énoncés qui disent que cela n’a pas eu lieu, là où c’était probable ou attendu : selon le jugement de quelqu’un, ou selon ce que suggèrent les données" },
+  "absence_judged": { "en": "judged", "de": "beurteilt", "fr": "jugé" },
+  "absence_suggested": { "en": "suggested", "de": "vorgeschlagen", "fr": "suggéré" },
+  "absence_with": { "en": "with", "de": "mit", "fr": "avec" },
+  "absence_more": { "en": "{count} more statements that deny something of this were not looked at", "de": "{count} weitere Aussagen, die hiervon etwas verneinen, wurden nicht betrachtet", "fr": "{count} autres énoncés qui nient quelque chose de ceci n’ont pas été examinés" },
+  // (on a document's page, for someone who may edit it: a denial of what could not have happened anyway)
+  "impossible_denial_denies": { "en": "This denies something that could not have happened anyway:", "de": "Dies verneint etwas, das ohnehin nicht geschehen sein kann:", "fr": "Ceci nie quelque chose qui n’aurait de toute façon pas pu se produire :" },
+  "impossible_denial_judged": { "en": "judged impossible in", "de": "als unmöglich beurteilt in", "fr": "jugé impossible dans" },
+  "impossible_denial_ask": { "en": "Is it worth recording?", "de": "Ist es wert, festgehalten zu werden?", "fr": "Vaut-il la peine de le consigner ?" }
 }

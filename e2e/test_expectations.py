@@ -7,7 +7,9 @@ impossible" on a denied voyage after a demise, its reason in words with the pers
 suggested" opening the form filled in; and "New evidence since this was judged" when a demise is recorded after an
 expectation was written. And what a rule of the project suggests (`ExpectedWith`, derived from an `Enlistment`):
 "Suggested: expected", its fact (the class, the recruit and the company) and the enlistment as chips, the ailment that
-defeats it, and "Judge as suggested" filling in how it failed."""
+defeats it, and "Judge as suggested" filling in how it failed. And expectations seen from elsewhere (step 8.5): on
+Hugo's page, "Expected, and not there", the muster as the rule suggests it; on the obituary's page, for someone logged
+in, "Is it worth recording?" of the voyage that could not have happened."""
 
 import re
 
@@ -243,3 +245,69 @@ def test_a_rule_s_suggestion_shows_its_fact_and_what_defeats_it_as_chips_and_is_
     )
     row = section(page).locator(f"[data-testid='expectation'][data-id='{made['id']}']")
     expect(row.get_by_test_id("expectation-defeated")).to_have_text("It held, and this was the exception")
+
+
+def test_an_entity_s_page_lists_what_it_was_expected_at_and_was_not(page: Page, muster):
+    """(read by someone logged out: what is published is open)"""
+    page.goto(f"/Person/{muster.hugo}")
+    hydrated(page)
+    absences = page.get_by_test_id("absences-section")
+    expect(absences.locator("h2")).to_have_text("Expected, and not there")
+    row = absences.locator(f"[data-testid='absence'][data-id='{muster.muster}']")
+    expect(absences.get_by_test_id("absence")).to_have_count(1)
+    expect(
+        row.get_by_test_id("absence-statement").get_by_role("link", name=re.compile("Muster of the company, with Hugo"))
+    ).to_have_attribute("href", f"/Muster/{muster.muster}")
+    expect(row.get_by_test_id("expectation-how")).to_have_attribute("data-how", "expected")
+    expect(row.get_by_test_id("absence-whose")).to_have_text("suggested")
+    expect(row.get_by_test_id("absence-others").get_by_role("link", name="Group The company", exact=True)).to_have_attribute(
+        "href", f"/Group/{muster.company}"
+    )
+
+    # (judged by a person, below likely: no longer an absence of note)
+    muster.api.ok(
+        "POST",
+        "/api/HappeningExpectation",
+        {
+            "label": "Hugo was ill: not expected",
+            "statement": {"type": "Muster", "id": muster.muster},
+            "grounds": [],
+            "howExpected": "unlikely",
+        },
+    )
+    page.reload()
+    hydrated(page)
+    expect(page.get_by_role("heading", name=re.compile("Hugo"))).to_be_visible()
+    expect(page.get_by_test_id("absences-section")).to_have_count(0)
+
+
+def test_a_document_that_denies_what_could_not_have_happened_asks_whether_it_is_worth_recording(
+    logged_in: Page, obituary
+):
+    page = logged_in
+    page.goto(f"/Obituary/{obituary.obituary}")
+    hydrated(page)
+    notice = page.get_by_test_id("impossible-denials")
+    expect(notice.get_by_test_id("impossible-denials-ask")).to_have_text("Is it worth recording?")
+    denial = notice.locator(f"[data-testid='impossible-denial'][data-id='{obituary.voyage}']")
+    expect(denial).to_contain_text("This denies something that could not have happened anyway:")
+    expect(
+        denial.get_by_test_id("impossible-denial-statement").get_by_role("link", name=re.compile("Marie sails to England"))
+    ).to_have_attribute("href", f"/Voyage/{obituary.voyage}")
+    reason = denial.get_by_test_id("expectation-reason")
+    expect(reason).to_have_attribute("data-when", "after")
+    expect(reason.get_by_role("link", name=re.compile("Marie of Burgundy"))).to_have_attribute(
+        "href", f"/Person/{obituary.marie}"
+    )
+    expect(reason.get_by_role("link", name=re.compile("Marie dies"))).to_have_attribute("href", f"/Demise/{obituary.demise}")
+    # (on the voyage's own page too: it is the document that denies it)
+    page.goto(f"/Voyage/{obituary.voyage}")
+    hydrated(page)
+    expect(page.get_by_test_id("impossible-denial")).to_have_count(1)
+
+    # (not for someone logged out: a prompt to whoever reviews it)
+    page.context.clear_cookies()
+    page.goto(f"/Obituary/{obituary.obituary}")
+    hydrated(page)
+    expect(page.get_by_role("heading", name=re.compile("Obituary of Marie"))).to_be_visible()
+    expect(page.get_by_test_id("impossible-denials")).to_have_count(0)

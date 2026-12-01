@@ -379,8 +379,17 @@ have made of it, with what each rests on as chips, and offers "+" to make one (t
 already filled in). It says **"changed since cited"** when the statement or one of its grounds has been changed since
 the expectation was saved, so that someone looks again.
 
-Over the API: `POST /api/NegativeExpectation` makes one, and `GET /api/expectations/{type}/{id}` lists those of a
-statement. The full reference is [Expectations](../../implementation_docs/expectations.md).
+Two other pages show expectations. On the page of a person (or any entity), **"Expected, and not there"** lists the
+denied statements that name them which were likely or expected, as someone judged or, where no one has, as the data
+suggests, with the others each names: "Grimoald with the army at Capua", expected, suggested, with the Frankish army
+and Capua. On the page of a document, someone logged in sees **"Is it worth recording?"** where the document denies
+something that could not have happened anyway (a pope denied at a coronation five years after his death), with the
+reason: a prompt to whoever checks it, nothing more.
+
+Over the API: `POST /api/NegativeExpectation` makes one, `GET /api/expectations/{type}/{id}` lists those of a
+statement, `GET /api/absences/{id}` gives an entity's notable absences and `GET /api/impossible-denials/{id}` a
+document's denials of what could not have happened. The full reference is
+[Expectations](../../implementation_docs/expectations.md).
 
 ### What makes a statement impossible
 
@@ -514,7 +523,7 @@ derived, nor missing grounds suggested.
 
 ## Not yet
 
-- Expectations used by similarity and comparison (the guard and the rules are built); "expected but absent" as a
-  relation of its own; an order's degree learnt
+- Expectations used by similarity and comparison (the guard and the rules are built); who was expected at an event
+  and was not, on the event's page; "expected but absent" as a relation of its own; an order's degree learnt
   from how often orders were carried out: phase 8 of [the build plan](../../implementation_docs/spaces-and-comparison-plan.md).
 - Criteria reading the walk (`$derived` in stored criteria).

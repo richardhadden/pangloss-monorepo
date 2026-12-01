@@ -25,7 +25,9 @@ Ready-made models for Pangloss, built from its primitives.
   and what was proposed when it was judged (`computed_how_expected`, `computed_grounds`, set by the server). The
   project's class below it cites the statement and what it rests on (`statement: Cites[Statement]`, `grounds:
   list[Cites[Statement]]`); an app adds what proposes an expectation to `pangloss_library.expectations.proposers`;
-  `GET /api/expectations/{type}/{ref}`; the section "How expected was it?" on a statement's page
+  `GET /api/expectations/{type}/{ref}`; the section "How expected was it?" on a statement's page; an entity's
+  notable absences (`GET /api/absences/{id}`, the section "Expected, and not there") and a document's denials of
+  what could not have happened (`GET /api/impossible-denials/{id}`, the notice "Is it worth recording?")
   ([expectations](../../implementation_docs/expectations.md)). It needs a backend that runs Cypher.
 - The guard of feasibility, the first of those proposers: a class of statements marked
   `_expectation_meta = ExpectationMeta(excludes=[Excludes(entity="died", when="after")])` (`before`, `after`,

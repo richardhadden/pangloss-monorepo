@@ -11,8 +11,10 @@ statement's page, the demo's class and one expectation. **Built (2026-12-01)**: 
 a marker by which a project says which statements make others impossible, and the first proposer, which suggests
 "impossible" (or "possible") from them, shown in the section with its reasons. **Built (2026-12-01)**: expectations
 by rules (step 8.3): a project's derived facts marked as expectations, what defeats them, and rules of authority over
-an order. **Not built**: the use of an expectation by similarity (8.4), the other parts of the interface (8.5:
-notable absences on a person's and an event's page, review); the source's side (`Not(answers=..., corrects=...)`,
+an order. **Built (2026-12-01)**: expectations seen from elsewhere (step 8.5): an entity's notable absences, and a
+document's denials of what could not have happened ("worth recording?"). **Not built**: the use of an expectation by
+similarity (8.4); notable absences on an event's page (left to comparison's step 6.7: in a project such as the demo an
+event is a statement, and who was expected at it and was not needs comparison's pairing); the source's side (`Not(answers=..., corrects=...)`,
 left open by D9); reading the source's own reason (a `Causes`); "expected but absent" as a relation of its own (4.1
 (d)); suggesting missing grounds (8.6).
 
@@ -421,6 +423,105 @@ Every string is a slot of the library's `translations/ui.jsonc` (English, German
 its `translations/models.jsonc`. In the form, the five steps and the three ways of failing are pills with their
 stored values (`likely`, `ground_failed`): the form says a literal's values as they are, except a space's degree.
 
+## Notable absences, and denials worth recording ✅
+
+Built 2026-12-01 (the plan's step 8.5; `pangloss_library/absences.py`). Expectations seen from elsewhere than the
+statement's own page:
+
+```
+GET /api/absences/{id}                 the notable absences of the entity `id` (operation `notable_absences`)
+GET /api/impossible-denials/{id}       the denials of the document `id` that could not have happened (`impossible_denials`)
+```
+
+(Not below `/api/expectations`, whose `/{type}/{ref}` would take them.) Both read as the reader may see, write
+nothing, and give a **404** where there is no class of expectation in the project.
+
+**Notable absences of an entity** (`notable_absences`): the statements that **name the entity** (as the guard and
+the rules name a statement's entities: in a relation field of the class that reaches an entity, directly or through
+the fields a wrapper holds its contents in; no stand-in, nothing below a guess no one has confirmed; an entity merged
+into it counts as it), of a class some class of expectation may cite, **denied** as an expectation takes it (the
+walk says denied, or "perhaps not"; **not** what is prescribed, though an expectation may be of that), not deleted,
+whose positive was **likely or expected**: by a person's judgement, the newest `Expectation` of it the reader may see
+(as `read` orders them), else by what the proposers give (`expectations.propose`). A judgement below likely leaves a
+statement out, whatever is proposed.
+
+```json
+{
+  "entity": {"id": "…", "type": "Person", "label": "Grimoald"},
+  "absences": [
+    {
+      "statement": {"id": "…", "type": "Activity", "label": "Grimoald with the army at Capua", "path": [...],
+                    "state": "there", "changedSinceCited": false},
+      "howExpected": "expected",
+      "judged": false,
+      "expectation": null,
+      "others": [{"id": "…", "type": "Group", "label": "The Frankish army"}]
+    }
+  ],
+  "considered": 2,
+  "notConsidered": 0
+}
+```
+
+- `absences`: expected first, then likely; then by the statement's label. `expectation`: the judgement that decided
+  (`judged`), as a reference. `others`: the other entities the statement names (as the ones kept), by label.
+- A statement the reader may not see is kept by its id: `state` `hidden`, no label, no path, no `others` (as a ground
+  is in the route of a statement's expectations).
+- A 404 also where the id is not an entity, is deleted, or is merged into another (its page shows the one kept).
+
+**Denials worth recording** (`impossible_denials`): the denied statements (as above) of the document `id`, itself or
+in its contents (those whose path passes through it), whose positive was **impossible**: judged so by the newest
+judgement the reader sees, or, with none, so proposed (the guard of feasibility, by every reading of the dates).
+
+```json
+{
+  "document": {"id": "…", "type": "Factoid", "label": "Hadrian not at the coronation"},
+  "denials": [
+    {
+      "statement": {"id": "…", "type": "Activity", "label": "Hadrian at the coronation", "path": [...], "state": "there",
+                    "changedSinceCited": false},
+      "judged": false,
+      "expectation": null,
+      "reasons": [{"entity": {...}, "when": "after", "ground": "…", "certain": true, ...}],
+      "grounds": [{"id": "…", "type": "Death", "label": "Hadrian I dies", "path": [...], "state": "there", ...}]
+    }
+  ],
+  "considered": 1,
+  "notConsidered": 0
+}
+```
+
+`reasons` and `grounds` are the proposal's (as in `proposal` of the statement's route), empty for a judged one. A 404
+where the reader may not see the document.
+
+**The work is bounded**: the statements are found in one query (from the entity and those merged into it back along
+the fields of the classes an expectation may cite, as the guard's query goes, a `UNION` of direct and through
+wrappers; of a document, its head's nodes by the indexed `head_node_id`), the judgements of them read in a second, in
+one read transaction; the proposers are asked only of those no one has judged, one at a time (each reads by itself);
+and at most **50** statements are considered (`absences.MOST`; those judged first, then by id), `notConsidered` the
+rest. Measured roughly on the live tests' world (a dozen statements, local Memgraph): see the plan's 8.5 as built. Not
+measured at size.
+
+**In the interface**, both in the library's module:
+
+- **"Expected, and not there"** (`itemSections.NotableAbsences`, `components/NotableAbsences.tsx`), after the
+  contents of an entity's page, where the project has a class of expectation (some class with `extras.expectation`:
+  no other page asks): a line of words, then each absence: the statement as a `ReferenceChip` with the mark of what
+  its path says (one the reader may not see said to be so), its step (five cells and the word, as in "How expected
+  was it?"), "judged" or "suggested", and "with" and the other entities as `ReferenceChip`s; under them, "N more
+  statements that deny something of this were not looked at" past the cap. Nothing where there is none. Read again on
+  login and logout.
+- **"Is it worth recording?"** (`itemNotices.ImpossibleDenial`, `components/ImpossibleDenial.tsx`), above the
+  contents of a document's page, for someone logged in, of a class people write (core's `canEdit`), not itself a
+  class of expectation, in a project with one: a yellow notice (what waits for a person) with each denial: "This
+  denies something that could not have happened anyway:" and the statement as a chip; the guard's reasons in words
+  with their chips (as in the section's "Suggested"), or "judged impossible in" and the expectation's chip; then "Is
+  it worth recording?". No action of its own: it is a prompt to whoever reviews the document. The library does not
+  import `pangloss-review`.
+
+**Left out** (main's brief, 2026-12-01): **an event's page** ("who was expected and was not"): in the demo an event
+is a statement, so this needs comparison's pairing of statements that tell of one event, and is left to step 6.7.
+
 ## The demo
 
 `demo_app.models.NegativeExpectation` cites the demo's `Statement`s. `populate.py`'s `add_comparisons` writes one,
@@ -442,6 +543,13 @@ model). The same rule also proposes "expected" of the denied membership itself (
 `add_comparisons` brings the derived facts up to date (`run_pending_derivations`, which takes the worker's lease)
 before it writes that expectation: what is proposed is kept with it, and it shows no "new evidence" of what it
 already says.
+
+On the demo's data (not checked in the demo's interface: its database is not migrated): **Grimoald**'s page should
+list, under "Expected, and not there", the denied membership "Grimoald in the Frankish army" (judged `expected`, with
+the Frankish army) and "Grimoald with the army at Capua" (suggested `expected` by the rule once the worker has
+derived the fact, with the army and Capua); so should the Frankish army's page, and Capua's the second. Hadrian I's
+absence from the coronation is `impossible`, not a notable absence: the page of the Lorsch annals' factoid "Hadrian not
+at the coronation" (and of the statement), for someone logged in, asks "Is it worth recording?".
 
 ## Tests
 
@@ -476,7 +584,18 @@ already says.
   illness at the time shown as a defeater, not lowering it (others of another year or denied, not); a death before
   the battle still "impossible"; authority raising and lowering an order's degree, another year not counting, both
   ways contested.
-- The module (Vitest, `expectations.test.ts`, `ExpectationsSection.test.tsx`), and in a browser
+- Pure, from elsewhere (`packages/pangloss-library/tests/test_absences.py`): what counts as denied (not what is
+  prescribed, "perhaps not" too), the classes and edges read, the newest judgement, the cap (judged first), what a
+  document holds, the routes' answers (a hidden statement with no label or path), the paths that do not clash.
+- Live, from elsewhere, on both backends (`pangloss_testing/conformance/test_absences_live.py`, with derived's
+  worker): a person's absences (one judged likely, one a rule suggests, one judged below likely by the newer of two
+  judgements left out, an asserted, a prescribed and one with nothing proposed left out, one naming an entity merged
+  into the person, the other entities named, another person's page), the 404s, a statement the reader may not see and
+  a judgement the reader may not see; the cap; a document's impossible denial with its reason and ground, a judged
+  one, its statement's own page, none of an asserted or a likely one, the 404s.
+- The module (Vitest, `expectations.test.ts`, `ExpectationsSection.test.tsx`, `NotableAbsences.test.tsx`,
+  `ImpossibleDenial.test.tsx`), and in a browser
   (`e2e/test_expectations.py`, `e2e/test_dev_mode.py::test_how_expected_a_denied_claim_was`,
-  `::test_what_the_data_rules_out_of_a_denied_voyage` and `::test_what_a_rule_suggests_of_a_denied_muster`,
+  `::test_what_the_data_rules_out_of_a_denied_voyage`, `::test_what_a_rule_suggests_of_a_denied_muster` and
+  `::test_notable_absences_and_a_denial_worth_recording`,
   `e2e/test_code_splitting.py`; `e2e/COVERAGE.md`).
