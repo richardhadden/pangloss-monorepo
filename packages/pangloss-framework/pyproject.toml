@@ -1,0 +1,88 @@
+[project]
+name = "pangloss-framework"
+version = "0.1.0"
+description = "Pangloss in one install: research data models as Python classes, a graph database, a REST API, a command line and a web interface"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENCE.txt"]
+authors = [
+    { name = "Richard Hadden", email = "richard.hadden@oeaw.ac.at" }
+]
+requires-python = ">=3.15"
+# (what a project on Memgraph needs; the add-ons are installed on their own, or all at once with [all])
+dependencies = [
+    "pangloss-api",
+    "pangloss-cli",
+    "pangloss-core",
+    "pangloss-cypher",
+    "pangloss-interface",
+    "pangloss-memgraph",
+    "pangloss-models",
+    "pangloss-users",
+]
+
+[project.optional-dependencies]
+neo4j = ["pangloss-neo4j"]
+all = [
+    "pangloss-admin",
+    "pangloss-calendar",
+    "pangloss-compare",
+    "pangloss-criteria",
+    "pangloss-dates[edtf]",
+    "pangloss-dates-vectors",
+    "pangloss-derived",
+    "pangloss-fastrp",
+    "pangloss-history",
+    "pangloss-learn",
+    "pangloss-library",
+    "pangloss-lsp",
+    "pangloss-names",
+    "pangloss-neo4j",
+    "pangloss-rdf",
+    "pangloss-reconcile",
+    "pangloss-review",
+    "pangloss-sdk",
+    "pangloss-sdk-server",
+    "pangloss-typology",
+    "pangloss-vectors",
+    "pangloss-zotero",
+]
+
+[project.urls]
+Repository = "https://github.com/richardhadden/pangloss-monorepo"
+
+[build-system]
+requires = ["uv_build>=0.11.8,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+pangloss-admin = { workspace = true }
+pangloss-api = { workspace = true }
+pangloss-calendar = { workspace = true }
+pangloss-cli = { workspace = true }
+pangloss-compare = { workspace = true }
+pangloss-core = { workspace = true }
+pangloss-criteria = { workspace = true }
+pangloss-cypher = { workspace = true }
+pangloss-dates = { workspace = true }
+pangloss-dates-vectors = { workspace = true }
+pangloss-derived = { workspace = true }
+pangloss-fastrp = { workspace = true }
+pangloss-history = { workspace = true }
+pangloss-interface = { workspace = true }
+pangloss-learn = { workspace = true }
+pangloss-library = { workspace = true }
+pangloss-lsp = { workspace = true }
+pangloss-memgraph = { workspace = true }
+pangloss-models = { workspace = true }
+pangloss-names = { workspace = true }
+pangloss-neo4j = { workspace = true }
+pangloss-rdf = { workspace = true }
+pangloss-reconcile = { workspace = true }
+pangloss-review = { workspace = true }
+pangloss-sdk = { workspace = true }
+pangloss-sdk-server = { workspace = true }
+pangloss-typology = { workspace = true }
+pangloss-users = { workspace = true }
+pangloss-vectors = { workspace = true }
+pangloss-zotero = { workspace = true }

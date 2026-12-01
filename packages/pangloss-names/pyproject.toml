@@ -3,8 +3,10 @@ name = "pangloss-names"
 version = "0.1.0"
 description = "The name part of similarity for Pangloss: the trigrams of an item's names, hashed and weighted by rarity, a part of pangloss-vectors"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENCE.txt"]
 authors = [
-    { name = "Richard Hadden", email = "rwjhadden@gmail.com" }
+    { name = "Richard Hadden", email = "richard.hadden@oeaw.ac.at" }
 ]
 requires-python = ">=3.15"
 dependencies = [

@@ -3,8 +3,10 @@ name = "pangloss-sdk-server"
 version = "0.1.0"
 description = "Optional: builds a project's SDK (its models, as a package) and serves it"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENCE.txt"]
 authors = [
-    { name = "Richard Hadden", email = "rwjhadden@gmail.com" }
+    { name = "Richard Hadden", email = "richard.hadden@oeaw.ac.at" }
 ]
 requires-python = ">=3.15"
 dependencies = [

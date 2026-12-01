@@ -3,8 +3,10 @@ name = "pangloss-api"
 version = "0.1.0"
 description = "The Pangloss REST API"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENCE.txt"]
 authors = [
-    { name = "Richard Hadden", email = "rwjhadden@gmail.com" }
+    { name = "Richard Hadden", email = "richard.hadden@oeaw.ac.at" }
 ]
 requires-python = ">=3.15"
 dependencies = [

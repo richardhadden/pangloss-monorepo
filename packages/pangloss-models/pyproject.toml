@@ -3,6 +3,8 @@ name = "pangloss-models"
 version = "0.1.0"
 description = "Pangloss models: declare research data as Python classes, and generate their create, update and view models"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENCE.txt"]
 authors = [
     { name = "Richard Hadden", email = "richard.hadden@oeaw.ac.at" }
 ]
@@ -17,8 +19,12 @@ dependencies = [
 Repository = "https://github.com/richardhadden/pangloss-monorepo"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+# (a scratch folder of the mutation tests)
+exclude = ["/mm_live"]
 
 [tool.uv.sources]
 pangloss-core = { workspace = true }

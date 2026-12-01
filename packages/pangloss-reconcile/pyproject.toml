@@ -3,8 +3,10 @@ name = "pangloss-reconcile"
 version = "0.1.0"
 description = "Reconciliation for Pangloss: the entities a stand-in of a document may be, found and scored by the parts of similarity, without writing anything"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENCE.txt"]
 authors = [
-    { name = "Richard Hadden", email = "rwjhadden@gmail.com" }
+    { name = "Richard Hadden", email = "richard.hadden@oeaw.ac.at" }
 ]
 requires-python = ">=3.15"
 dependencies = [

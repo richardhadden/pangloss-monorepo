@@ -34,3 +34,9 @@ test-results/
 .env
 .env.*
 !.env.example
+
+# what npm installs, and the caches vitest keeps there
+node_modules/
+
+# the scratch folder of the mutation tests (implementation_docs/mutation-testing.md)
+packages/pangloss-models/mm_live/

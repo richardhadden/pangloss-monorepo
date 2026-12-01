@@ -17,6 +17,7 @@ members = [
     "pangloss-dates-vectors",
     "pangloss-derived",
     "pangloss-fastrp",
+    "pangloss-framework",
     "pangloss-history",
     "pangloss-interface",
     "pangloss-learn",
@@ -1258,6 +1259,86 @@ dev = [
     { name = "pangloss-testing", editable = "packages/pangloss-testing" },
     { name = "pytest-asyncio", specifier = ">=1.4.0" },
 ]
+
+[[package]]
+name = "pangloss-framework"
+version = "0.1.0"
+source = { editable = "packages/pangloss-framework" }
+dependencies = [
+    { name = "pangloss-api" },
+    { name = "pangloss-cli" },
+    { name = "pangloss-core" },
+    { name = "pangloss-cypher" },
+    { name = "pangloss-interface" },
+    { name = "pangloss-memgraph" },
+    { name = "pangloss-models" },
+    { name = "pangloss-users" },
+]
+
+[package.optional-dependencies]
+all = [
+    { name = "pangloss-admin" },
+    { name = "pangloss-calendar" },
+    { name = "pangloss-compare" },
+    { name = "pangloss-criteria" },
+    { name = "pangloss-dates", extra = ["edtf"] },
+    { name = "pangloss-dates-vectors" },
+    { name = "pangloss-derived" },
+    { name = "pangloss-fastrp" },
+    { name = "pangloss-history" },
+    { name = "pangloss-learn" },
+    { name = "pangloss-library" },
+    { name = "pangloss-lsp" },
+    { name = "pangloss-names" },
+    { name = "pangloss-neo4j" },
+    { name = "pangloss-rdf" },
+    { name = "pangloss-reconcile" },
+    { name = "pangloss-review" },
+    { name = "pangloss-sdk" },
+    { name = "pangloss-sdk-server" },
+    { name = "pangloss-typology" },
+    { name = "pangloss-vectors" },
+    { name = "pangloss-zotero" },
+]
+neo4j = [
+    { name = "pangloss-neo4j" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pangloss-admin", marker = "extra == 'all'", editable = "packages/pangloss-admin" },
+    { name = "pangloss-api", editable = "packages/pangloss-api" },
+    { name = "pangloss-calendar", marker = "extra == 'all'", editable = "packages/pangloss-calendar" },
+    { name = "pangloss-cli", editable = "packages/pangloss-cli" },
+    { name = "pangloss-compare", marker = "extra == 'all'", editable = "packages/pangloss-compare" },
+    { name = "pangloss-core", editable = "packages/pangloss-core" },
+    { name = "pangloss-criteria", marker = "extra == 'all'", editable = "packages/pangloss-criteria" },
+    { name = "pangloss-cypher", editable = "packages/pangloss-cypher" },
+    { name = "pangloss-dates", extras = ["edtf"], marker = "extra == 'all'", editable = "packages/pangloss-dates" },
+    { name = "pangloss-dates-vectors", marker = "extra == 'all'", editable = "packages/pangloss-dates-vectors" },
+    { name = "pangloss-derived", marker = "extra == 'all'", editable = "packages/pangloss-derived" },
+    { name = "pangloss-fastrp", marker = "extra == 'all'", editable = "packages/pangloss-fastrp" },
+    { name = "pangloss-history", marker = "extra == 'all'", editable = "packages/pangloss-history" },
+    { name = "pangloss-interface", editable = "packages/pangloss-interface" },
+    { name = "pangloss-learn", marker = "extra == 'all'", editable = "packages/pangloss-learn" },
+    { name = "pangloss-library", marker = "extra == 'all'", editable = "packages/pangloss-library" },
+    { name = "pangloss-lsp", marker = "extra == 'all'", editable = "packages/pangloss-lsp" },
+    { name = "pangloss-memgraph", editable = "packages/pangloss-memgraph" },
+    { name = "pangloss-models", editable = "packages/pangloss-models" },
+    { name = "pangloss-names", marker = "extra == 'all'", editable = "packages/pangloss-names" },
+    { name = "pangloss-neo4j", marker = "extra == 'all'", editable = "packages/pangloss-neo4j" },
+    { name = "pangloss-neo4j", marker = "extra == 'neo4j'", editable = "packages/pangloss-neo4j" },
+    { name = "pangloss-rdf", marker = "extra == 'all'", editable = "packages/pangloss-rdf" },
+    { name = "pangloss-reconcile", marker = "extra == 'all'", editable = "packages/pangloss-reconcile" },
+    { name = "pangloss-review", marker = "extra == 'all'", editable = "packages/pangloss-review" },
+    { name = "pangloss-sdk", marker = "extra == 'all'", editable = "packages/pangloss-sdk" },
+    { name = "pangloss-sdk-server", marker = "extra == 'all'", editable = "packages/pangloss-sdk-server" },
+    { name = "pangloss-typology", marker = "extra == 'all'", editable = "packages/pangloss-typology" },
+    { name = "pangloss-users", editable = "packages/pangloss-users" },
+    { name = "pangloss-vectors", marker = "extra == 'all'", editable = "packages/pangloss-vectors" },
+    { name = "pangloss-zotero", marker = "extra == 'all'", editable = "packages/pangloss-zotero" },
+]
+provides-extras = ["neo4j", "all"]
 
 [[package]]
 name = "pangloss-history"
