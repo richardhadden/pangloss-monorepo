@@ -24,6 +24,7 @@ maths runs (not by a client of the SDK that imports the models).
 - The settings
 - Rebuild, refresh and overlay
 - The actual network: the second part, `"actual"`
+- Weighted joins: a person's judgement
 - Past the cap: groups, then approximate vectors
 - Open: for the user to decide
 - Measured
@@ -39,6 +40,7 @@ maths runs (not by a client of the SDK that imports the models).
 | ✅ | The reader of a Cypher database (`cypher_reader.py`), on both backends; every query found by an index |
 | ✅ | The part `"graph"` (`part.py`): rebuild, refresh, overlay, what it says of an unknown (`unknown`, step 10.2b); at weight 1 in the default profile |
 | ✅ | The second part, `"actual"` (`ActualPart`, `walk.py`; step 5.4 of [the spaces plan](spaces-and-comparison-plan.md), 2026-11-27): a document joins by what the walk says of its path; at weight 0, and idle unless a profile weighs it ([below](#the-actual-network-the-second-part-actual)) |
+| ✅ | A person's judgement weighs the joins of what it judges, in both parts (`judged.py`; step 8.4 of [the spaces plan](spaces-and-comparison-plan.md), 2026-12-01): in `"graph"` a judged denial at its liveness, in `"actual"` a judged prescription at the judged step ([below](#weighted-joins-a-persons-judgement)) |
 | ✅ | Kept current after writes by `pangloss-vectors`' worker; a batch past `FASTRP_REFRESH_CAP` refreshed in groups, exactly; approximate vectors counted stale only for what is past it alone (`approximate.py`) |
 | ⏳ | The engine in a Memgraph query module (phase 4): deferred by the user, 2026-11-21 |
 | ⏳ | Measured on Neo4j at size; quality with shares, citation joins and vocabularies on and off; a real project's data |
@@ -169,13 +171,15 @@ one leaves them out of the graph only, and they keep their class vector.
 | `FASTRP_STEPS` | `[0, 1, 1]` | The weight of each step of FastRP in the vector, the first step first: 1 to 8 numbers of 0 or more, not all 0. With `k` steps a vector depends on what is within `k` joins, and a change is followed `2k − 1` joins out. **The default is open** (below) |
 | `FASTRP_DIMENSION` | 128 | The length of the graph part's vectors, a whole number from 8 to 2048 |
 | `FASTRP_REFRESH_CAP` | 50,000 | The most nodes a refresh reads around what changed; past it, the batch in groups, and approximate vectors for what is past it alone (below) |
-| `FASTRP_DEGREE_WEIGHTS` | `{"expected": 0.8, "likely": 0.6, "possible": 0.4, "unlikely": 0.2, "impossible": 0.0, "none": 0.5}` | Of the second part only: the weight at which a document joins that leans for, by its degree (`DEGREE_STEPS`; `"none"`: no degree entered and no default of its class). Every one named, each from 0 to 1; 0 is out of the graph. Checked at `initialise()` when the app is installed (the three above are checked where they are read) |
+| `FASTRP_DEGREE_WEIGHTS` | `{"expected": 0.8, "likely": 0.6, "possible": 0.4, "unlikely": 0.2, "impossible": 0.0, "none": 0.5}` | Of the second part only: the weight at which a document joins that leans for, by its degree (`DEGREE_STEPS`; `"none"`: no degree entered and no default of its class), and a prescription a person has judged, by the judged step. Every one named, each from 0 to 1; 0 is out of the graph. Checked at `initialise()` when the app is installed (the three above are checked where they are read) |
+| `FASTRP_LIVENESS_WEIGHTS` | `{"impossible": 0.0, "unlikely": 0.25, "possible": 0.5, "likely": 0.75, "expected": 1.0}` | Of the graph part only: the weight at which a denied statement (or one leaning against) joins that a person has judged, by how expected its positive was (`DEGREE_STEPS`). Every step named, each from 0 to 1; 0 is out of the graph. Read only where `pangloss_library` is installed and has a class of `Expectation`. Checked at `initialise()` when the app is installed |
 
 The part follows `VECTORS_GRAPH_SEES` too (`pangloss-vectors`' setting: `"everyone"` or `"logged_in"`).
 
 The part's `signature()` is a hash of its maps: the kinds and weights worked out of the models, `FASTRP_STEPS`,
-`FASTRP_DIMENSION` and `VECTORS_GRAPH_SEES`. A change to any of them makes a rebuild due (`pangloss vectors status`
-says why). `FASTRP_REFRESH_CAP` is not in it.
+`FASTRP_DIMENSION` and `VECTORS_GRAPH_SEES`; and where judgements are read (below), the classes of statement an
+`Expectation` may cite and `FASTRP_LIVENESS_WEIGHTS`. A change to any of them makes a rebuild due (`pangloss vectors
+status` says why). `FASTRP_REFRESH_CAP` is not in it.
 
 ## Rebuild, refresh and overlay
 
@@ -266,6 +270,51 @@ shared.
 
 Turned on by a profile (`guide/vectors/README.md`, "Profiles"), as `VECTORS_PROFILES = {"default": {"graph": 1,
 "class": 0.1}, "who_met": {"actual": 1, "class": 0.1}}`, then a migration (its vector indexes) and a rebuild.
+
+## Weighted joins: a person's judgement
+
+✅ Built 2026-12-01 (step 8.4 of [the spaces plan](spaces-and-comparison-plan.md), the user's decision of the same
+day: both networks; measured in its "8.4 as built"). An [`Expectation`](expectations.md) of `pangloss-library` is a
+person's judgement, in five steps, of how expected a denied statement's positive was, or how likely what is
+prescribed was carried out. The newest one of a statement, as the graph sees it (`VECTORS_GRAPH_SEES`: an unpublished
+expectation counts only with `"logged_in"`), weighs the statement's node (`maths.Node.weight`) in both parts:
+
+| | Judged | Not judged |
+|---|---|---|
+| **`"graph"`**, a statement denied or leaning against ("perhaps not"), not prescribed (what an expectation takes as denied) | at the weight of the step in `FASTRP_LIVENESS_WEIGHTS` (impossible 0, unlikely 0.25, possible 0.5, likely 0.75, expected 1): **the empty end joins nothing**, out of the graph as a deleted node is | 1, as before |
+| **`"graph"`**, anything else (asserted, prescribed, leaning for) | 1 | 1 |
+| **`"actual"`**, prescribed and leaning for (an order's, a permission's contents) | at the weight of the step in `FASTRP_DEGREE_WEIGHTS`, in place of the space's degree | at its degree, as before |
+| **`"actual"`**, denied or leaning against | out, whatever is judged (unchanged) | out |
+
+**Two tables, one for each meaning.** In the graph part the step is a *liveness* (how live the positive was), a
+measure of its own, so it has a setting of its own, `FASTRP_LIVENESS_WEIGHTS`. In the second part a prescription's
+judgement *is* its degree (`Expectation.how_expected`: "of a prescription, how likely it was carried out", the same
+five steps a space's degree has), so it is read by the table that already weighs a degree, `FASTRP_DEGREE_WEIGHTS`:
+a judged order and an order whose space says the same degree join alike.
+
+**Judgements only, not proposals.** What the library's proposers give (the guard of feasibility, the rules of
+expectation: [expectations](expectations.md#proposers-what-is-worked-out-of-the-data)) is worked out when a statement
+is shown and stored only when a person confirms it; asking them of every statement at a rebuild would be a query or
+more for each. So a statement the guard would call impossible, and no one has judged, joins as before.
+
+**What is read.** Nothing unless `pangloss_library` is installed (this package does not depend on it:
+`settings.library_installed()`, as `pangloss-compare` does) and a class of expectation exists: then
+`judged.judgeable()` (the classes of statement some class of expectation may cite) is given to the walk
+(`part.walk_of`), and with none the graph part has no walk at all, as before. A rebuild (`load_all`) reads every
+judgement first, from the expectations, in one transaction (`judged.steps_of(..., None)`, through
+`pangloss_library.absences.judgements`, which `pangloss-compare` reads a denial's liveness by too), and the graph part
+the stored paths of the judged alone (`judged.paths_of`): the graph part reads no path with each node. A refresh's
+reader looks up the judgements of the nodes of judgeable classes in each chunk it reads, in one query. An overlay (a
+document not saved) has no judgements; what it is laid over has its own.
+
+**Kept current.** A create, update, delete or undelete of a head of a class of expectation marks, in its
+transaction (`hooks.in_write`, `judged.mark_judged`), the heads of the statements it cites now *and* of those it cited
+when last written (kept on a node of its own, `(:PGJudgedStatements {expectation, heads})`, since an update replaces
+its citations), with the vectors' mark (kind `vectors`), so that both parts refresh them as if they had been written.
+A statement judged impossible keeps its id and goes out by its weight, so the refresh takes the nodes of what was
+written as if they were in, weight included (`part._AsIfIn`), to find what they were joined to. **Not marked**: a
+change of an expectation's review status (publishing it, where the graph sees only what is published); it waits for
+the statement's next write or a rebuild (`TODO.md`).
 
 ## Past the cap: groups, then approximate vectors
 
@@ -385,17 +434,21 @@ world B (`test_fastrp_planted.py`).
 | File | |
 |---|---|
 | `meta.py` | `FastRPMeta`, and its checks at `initialise()` |
-| `settings.py` | `FASTRP_STEPS`, `FASTRP_DIMENSION`, `FASTRP_REFRESH_CAP`, `FASTRP_DEGREE_WEIGHTS` (checked at `initialise()`) |
+| `settings.py` | `FASTRP_STEPS`, `FASTRP_DIMENSION`, `FASTRP_REFRESH_CAP`, `FASTRP_DEGREE_WEIGHTS` and `FASTRP_LIVENESS_WEIGHTS` (the two checked at `initialise()`); `library_installed` |
 | `maps.py` | `graph_maps()`: the rules as plain data (`GraphMaps`: kinds, class and field weights, held fields, shares, citations, steps, dimension, what the graph sees), and `signature()` |
 | `maths.py` | The joins, the seeds, FastRP, `refresh`, `overlay`: no database |
 | `memory.py` | `MemoryReader`, a graph held in dicts |
 | `cypher_reader.py` | `load_all` (a rebuild), `CypherReader` (a refresh or an overlay), `RememberingReader` (the groups of a refresh) |
 | `part.py` | The part `"graph"`: `rebuild`, `refresh`, `overlay`, `unknown`, `refresh_ids(..., before=)`, `in_groups` (a batch past the cap in halves), `unknown_plan`, `stop_class`; the second part `"actual"` (`ActualPart`, the same with `walked`, its vectors by `part=`; idle unless weighed) |
-| `walk.py` | `Walk`: a document's weight in the second part by what the walk says of its path, asked once for each shape |
+| `walk.py` | `Walk`: a document's weight in the second part by what the walk says of its path, asked once for each shape, and a judged step (`weight_of`); with `structural=True` the graph part's, a judged denial's liveness (`liveness_of`) |
+| `judged.py` | A person's judgement (step 8.4): `judgeable`, `steps_of`, `paths_of`; `mark_judged`, the `in_write` hook that marks what an expectation judges |
 | `approximate.py` | The vectors past the cap |
 | `testing.py` | `oracle(graph, maps)` and `World` (random graphs of every shape, random edits; `weighted=True`, documents weighed as the second part's walk would, and an edit that changes a weight): what the tests compare against |
 
 Tests: the pure ones in `tests/` (the exactness under 200 seeded rounds of random edits, each compared with a whole
 rebuild to 10⁻⁵, and batches of them refreshed in 2, 3 and 7 groups; 51 overlays; one test for each rule; the maps; the planted figures; the approximation), the live ones
 in `tests/live/` on both backends (the reader against a `MemoryReader` of the same payloads, the part against the
-oracle, the worker after every kind of write).
+oracle, the worker after every kind of write). Step 8.4's: `tests/test_fastrp_judged.py` (each case of either table,
+the joins, a node out by its weight taken as in, the setting, the signatures), `tests/live/test_fastrp_judged_live.py`
+(a rebuild reading the newest judgement of a denial and of a prescription; a judgement written, changed, moved to a
+statement of another head and deleted, each followed by one turn of the worker, both parts against the slow way).

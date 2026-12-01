@@ -101,7 +101,10 @@ others impossible says so with `_expectation_meta = ExpectationMeta(excludes=[Ex
 (`before`, `after`, `during`; `what=[...]` the classes ruled out), and a class of entities that are not real with
 `ExpectationMeta(fictional=True)`; the library's guard of feasibility then suggests "impossible" of a denied statement
 the data rules out under every reading of the dates ("possible" under some only; nothing with a date or an asserted
-statement missing, nor of a stand-in), checked at `initialise()` (a marked class needs a date of `pangloss_dates`).
+statement missing, nor of a stand-in), checked at `initialise()` (a marked class needs a date of `pangloss_dates`). A
+judgement weighs the statement's joins in similarity's graph parts (`pangloss-fastrp`: a judged denial at
+`FASTRP_LIVENESS_WEIGHTS` of its step in `"graph"`, "impossible" out; a judged prescription at the step in `"actual"`;
+what the proposers only suggest does not count until a person confirms it).
 The same marker on a `DerivedEdge` class of `pangloss-derived` makes a rule an expectation: `ExpectationMeta(expects=
 "expected", defeated_by=["Illness"])` (a denied or ordered statement naming the fact's two ends is suggested to be
 that expected, resting on the justifications' statements; an asserted `Illness` at the time is shown as what defeats

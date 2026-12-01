@@ -11,7 +11,16 @@
 - `FASTRP_DEGREE_WEIGHTS` (`DEFAULT_DEGREE_WEIGHTS`): of the second part, `"actual"` (`pangloss_fastrp.walk`), the
   weight at which a document joins that the walk says is neither asserted nor denied and leans for, by its degree
   (`pangloss_models.DEGREE_STEPS`), and `"none"` where no degree is entered and its class has no default. Every one
-  named, each a number from 0 to 1; 0 is out of the graph. Checked at `initialise()` (`check`).
+  named, each a number from 0 to 1; 0 is out of the graph. Checked at `initialise()` (`check`). Of the second part
+  too, the weight of what is prescribed where a person has judged how likely it was carried out (an `Expectation` of
+  `pangloss-library`, step 8.4 of implementation_docs/spaces-and-comparison-plan.md): the judged step in place of the
+  space's degree, by this same table (a prescription's judgement is its degree).
+- `FASTRP_LIVENESS_WEIGHTS` (`DEFAULT_LIVENESS_WEIGHTS`): of the graph part, `"graph"`, the weight at which a statement
+  joins that is denied or leans against ("perhaps not") and that a person has judged (the newest `Expectation` of it):
+  how live its positive was, by the judged step (`pangloss_models.DEGREE_STEPS`). Every step named, each a number from
+  0 to 1; 0 ("impossible", by default) is out of the graph, as a deleted node is. A statement no one has judged joins
+  at 1, as before. Read only where `pangloss_library` is installed (`library_installed`) and a class of expectation
+  exists. Checked at `initialise()` (`check`).
 
 What the graph holds (`VECTORS_GRAPH_SEES`) is `pangloss-vectors`' setting, read by `graph_sees`.
 """
@@ -42,7 +51,26 @@ DEFAULT_DEGREE_WEIGHTS = {
     NO_DEGREE: 0.5,
 }
 
-__all__ = ["degree_weights", "dimension", "graph_sees", "refresh_cap", "steps"]
+# (step 8.4: a judged denial's liveness, in the graph part; the user's, 2026-12-01)
+DEFAULT_LIVENESS_WEIGHTS = {
+    "impossible": 0.0,
+    "unlikely": 0.25,
+    "possible": 0.5,
+    "likely": 0.75,
+    "expected": 1.0,
+}
+
+LIBRARY = "pangloss_library"
+
+__all__ = [
+    "degree_weights",
+    "dimension",
+    "graph_sees",
+    "library_installed",
+    "liveness_weights",
+    "refresh_cap",
+    "steps",
+]
 
 
 def _settings(settings: Any) -> Any:
@@ -135,14 +163,65 @@ def degree_weights(settings: Any = None) -> dict[str, float]:
     return {name: float(value[name]) for name in names}
 
 
+def liveness_weights(settings: Any = None) -> dict[str, float]:
+    """`FASTRP_LIVENESS_WEIGHTS`: the weight in the graph part of a judged statement that is denied or leans against,
+    by the judged step (`DEFAULT_LIVENESS_WEIGHTS`)"""
+    from pangloss_models import DEGREE_STEPS
+
+    value = getattr(_settings(settings), "FASTRP_LIVENESS_WEIGHTS", None)
+    if value is None:
+        return dict(DEFAULT_LIVENESS_WEIGHTS)
+    names = tuple(DEGREE_STEPS)
+    if (
+        not isinstance(value, Mapping)
+        or set(value) != set(names)
+        or not all(_is_number(v) and 0 <= v <= 1 for v in value.values())
+    ):
+        missing = sorted(set(names) - set(value)) if isinstance(value, Mapping) else []
+        unknown = (
+            sorted(str(k) for k in set(value) - set(names))
+            if isinstance(value, Mapping)
+            else []
+        )
+        said = "".join(
+            [
+                f"; it leaves out {', '.join(repr(n) for n in missing)}" if missing else "",
+                f"; it names {', '.join(repr(n) for n in unknown)}, which is no step" if unknown else "",
+            ]
+        )  # fmt: skip
+        raise PanglossInitialisationError(
+            f"FASTRP_LIVENESS_WEIGHTS is a weight from 0 to 1 for each of {', '.join(repr(n) for n in names)} (the "
+            "weight at which a denied statement a person has judged joins the graph part, by how expected its "
+            f"positive was), as {DEFAULT_LIVENESS_WEIGHTS!r}, not {value!r}{said}"
+        )
+    return {name: float(value[name]) for name in names}
+
+
+def _importable(name: str) -> bool:
+    import importlib.util
+
+    try:
+        return importlib.util.find_spec(name) is not None
+    except ValueError, ImportError:
+        return False
+
+
+def library_installed(settings: Any = None) -> bool:
+    """Whether `pangloss_library` is among `INSTALLED_APPS` and can be imported: a person's judgements (`Expectation`)
+    are read only then (this package does not depend on it)"""
+    apps = list(getattr(_settings(settings), "INSTALLED_APPS", None) or [])
+    return LIBRARY in apps and _importable(LIBRARY)
+
+
 def check() -> None:
-    """(`ModelRegistry.after_finalise`) a project with this app installed has `FASTRP_DEGREE_WEIGHTS` checked at
-    `initialise()`. (The other settings are checked where they are read: by the maps, at a rebuild, a refresh or the
-    status)"""
+    """(`ModelRegistry.after_finalise`) a project with this app installed has `FASTRP_DEGREE_WEIGHTS` and
+    `FASTRP_LIVENESS_WEIGHTS` checked at `initialise()`. (The other settings are checked where they are read: by the
+    maps, at a rebuild, a refresh or the status)"""
     settings = _settings(None)
     if APP not in list(getattr(settings, "INSTALLED_APPS", None) or []):
         return
     degree_weights(settings)
+    liveness_weights(settings)
 
 
 def install() -> None:

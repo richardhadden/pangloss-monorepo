@@ -15,8 +15,9 @@ an order. **Built (2026-12-01)**: expectations seen from elsewhere (step 8.5): a
 document's denials of what could not have happened ("worth recording?"). **Built (2026-12-01)**: an expectation used
 by comparison (its step 6.7): a denial's liveness weighs a contradiction, and "expected, and not there" is a relation
 of its own, which gives an event's page who was expected at it and was not
-([below](#on-an-events-page-comparisons-step-67)). **Not built**: the use of an expectation by
-similarity (8.4); the source's side (`Not(answers=..., corrects=...)`,
+([below](#on-an-events-page-comparisons-step-67)). **Built (2026-12-01)**: an expectation used by similarity (step
+8.4): it weighs the joins of what it judges in both graph parts ([below](#in-similarity-the-graph-parts-step-84)).
+**Not built**: the source's side (`Not(answers=..., corrects=...)`,
 left open by D9); reading the source's own reason (a `Causes`); "expected but absent" as a relation of its own (4.1
 (d)); suggesting missing grounds (8.6).
 
@@ -535,6 +536,31 @@ event and a denial naming someone more at it, likely or expected, are `notable_a
 section lists who was expected at it and was not, the denial as a chip, with how expected it was. The whole of it is
 in [compare.md](compare.md#liveness-in-the-verdict-).
 
+## In similarity: the graph parts (step 8.4) ✅
+
+Built 2026-12-01 in `pangloss-fastrp` (the page is [FastRP](fastrp.md#weighted-joins-a-persons-judgement)), by the
+user's decision of the same day (both networks). The newest expectation of a statement, as the graph sees it, weighs
+the statement's joins:
+
+- in the graph part, `"graph"` (the structural network), a statement denied or leaning against that a person has
+  judged joins at the weight of the judged step (`FASTRP_LIVENESS_WEIGHTS`: impossible 0, unlikely 0.25, possible
+  0.5, likely 0.75, expected 1). **The empty end joins nothing**: judged impossible, it is out of the graph as a
+  deleted statement is. Not judged, it joins at 1, as before;
+- in the second part, `"actual"` (who met whom), what is prescribed joins at the judged step in place of its space's
+  degree (`FASTRP_DEGREE_WEIGHTS`, the table of degrees: a prescription's judgement is its degree). What is denied
+  stays out of it whatever is judged.
+
+**Judgements only, not proposals**: what the guard and the rules propose is worked out when a statement is shown and
+stored only when a person confirms it (as everywhere here), and asking every proposer of every statement at a
+rebuild would be a query or more for each. A statement no one has judged weighs as it did before 8.4, whatever the
+guard would say of it.
+
+It is read only where `pangloss-fastrp` and `pangloss-library` are installed and a class of expectation exists
+(`pangloss-fastrp` does not depend on the library). A rebuild reads every judgement at once, from the expectations
+(`absences.judgements(tx, None, ...)`, the same reading `pangloss-compare` weighs a denial's liveness by); a refresh
+the judgements of what it reads. A write, update, delete or undelete of an expectation marks the heads of the
+statements it judges, now and before, for the vectors' worker. Publishing one does not (`TODO.md`).
+
 ## The demo
 
 `demo_app.models.NegativeExpectation` cites the demo's `Statement`s. `populate.py`'s `add_comparisons` writes one,
@@ -565,6 +591,11 @@ absence from the coronation is `impossible`, not a notable absence: the page of 
 at the coronation" (and of the statement), for someone logged in, asks "Is it worth recording?".
 
 ## Tests
+
+- Similarity (step 8.4), in `pangloss-fastrp`: pure, `tests/test_fastrp_judged.py` (each case of both tables, the
+  joins, the settings, the signatures); live on both backends, `tests/live/test_fastrp_judged_live.py` (a rebuild
+  reads the newest judgement; a judgement written, changed, moved to another head's statement and deleted, each
+  followed by one turn of the worker).
 
 - Pure (`packages/pangloss-library/tests/test_expectation_model.py`): the model and its defaults; the five steps and
   the three ways; each citing field of the wrong shape refused by name; what a path says (asserted, denied,

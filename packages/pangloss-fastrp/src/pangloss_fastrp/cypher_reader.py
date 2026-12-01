@@ -15,10 +15,16 @@ backends run, through `pangloss_core.backend.current()`.
 - `RememberingReader` (`reading(work, remember=N)`): a `CypherReader` that asks for an id at most once for each of
   its reads, for the groups of a refresh past the cap (`part.refresh_ids`), which overlap and are tried again in
   halves. It forgets everything once it holds more than `N` ids and answers (`REMEMBERED_CAPS` times the cap, for a refresh).
-- `walk=` (of `load_all`, `reading`, `in_thread` and the readers): for the second part, `"actual"`. Each node's stored
+- `walk=` (of `load_all`, `reading`, `in_thread` and the readers): for the second part, `"actual"` (and for the graph
+  part where judgements can be read: `Walk.structural`, which reads no path with each node). Each node's stored
   path (`meta.path`, `Dialect.meta_property`: JSON text on Neo4j) is read in the same query as the node, one column
   more (`page_query`, `nodes_query`), and the node is given the weight the walk says (`pangloss_fastrp.walk`). Without
   it (the graph part) the queries are those they were, and no path is read.
+- **Judgements** (step 8.4; `pangloss_fastrp.judged`): where the walk names classes of statement an `Expectation` may
+  cite (`Walk.judgeable`), the newest judgement of each node of those classes is given to the walk: `load_all` reads
+  every judgement first, from the expectations, in one transaction; a reader looks up those of the nodes of each
+  chunk it reads, in one query (not one for each node). The graph part, which reads no path, then reads the paths of
+  the judged alone (`judged.paths_of`), in the same transaction.
 
 What a node is given (`maths.Node`), from what is stored (notes/similarity-evaluation/stored_shapes.txt):
 
@@ -35,7 +41,7 @@ What a node is given (`maths.Node`), from what is stored (notes/similarity-evalu
 
 import asyncio
 import threading
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Coroutine, Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from pangloss_cypher import fragments
@@ -165,10 +171,12 @@ def node_of(
     head: Mapping[str, Any] | None,
     maps: GraphMaps,
     walk: Walk | None = None,
+    judged: str | None = None,
 ) -> Node:
     """The node of a row of `PAGE_QUERY` or `NODES_QUERY`, given its head's row (`type`, `deleted`, `published`), or
-    None if it is a head or its head is missing. With `walk`, the row has the node's `path`, and the node the weight
-    the walk gives it (the second part)"""
+    None if it is a head or its head is missing. With `walk`, the node has the weight the walk gives it of the row's
+    `path` (the second part's every row has one; the graph part's only a judged one's) and `judged`, the step a person
+    judged it at"""
     deleted = bool(row["deleted"])
     published = _published(row["published"])
     if row["head"] is not None:
@@ -186,8 +194,38 @@ def node_of(
         cites=row["cites"],
         weight=1.0
         if walk is None
-        else walk.weight(row["type"], row["path"], head["type"] if head else None),
+        else walk.weight(
+            row["type"], row.get("path"), head["type"] if head else None, judged
+        ),
     )
+
+
+def judgeable_ids(walk: Walk | None, rows: Iterable[Any]) -> list[str]:
+    """The ids of the rows (each `(id, type)`) whose class a judgement is looked up for"""
+    if walk is None or not walk.judgeable:
+        return []
+    return [str(id) for id, type in rows if type in walk.judgeable]
+
+
+async def judgements_of(
+    tx: Any, walk: Walk | None, rows: Iterable[Any] | None, sees: str
+) -> tuple[dict[str, str], dict[str, Any]]:
+    """In an open transaction: the judged step of each of these rows (`(id, type)`) a person has judged (with `rows`
+    None, of every statement judged), and, for the graph part (`walk.structural`), the stored path of each of those
+    (`pangloss_fastrp.judged`)"""
+    if walk is None or not walk.judgeable:
+        return {}, {}
+    ids = None if rows is None else judgeable_ids(walk, rows)
+    if ids is not None and not ids:
+        return {}, {}
+    from pangloss_fastrp.judged import paths_of, steps_of
+
+    steps = await steps_of(tx, ids, sees)
+    paths: dict[str, Any] = {}
+    if steps and walk.structural:
+        for chunk in _chunks(sorted(steps), PAGE):
+            paths |= await paths_of(tx, chunk)
+    return steps, paths
 
 
 def edge_of(row: Mapping[str, Any]) -> Edge:
@@ -196,7 +234,7 @@ def edge_of(row: Mapping[str, Any]) -> Edge:
     )
 
 
-def _chunks(ids: Sequence[str], size: int) -> Iterable[Sequence[str]]:
+def _chunks[T](ids: Sequence[T], size: int) -> Iterable[Sequence[T]]:
     for start in range(0, len(ids), size):
         yield ids[start : start + size]
 
@@ -231,14 +269,22 @@ async def load_all(
     """Every node and forward edge of the graph, into memory (for a whole rebuild): the nodes as `maths.Node`s, with
     what they take from their heads worked out here. An edge carries only the properties the maths can use
     (`used_properties`), where a `CypherReader`'s carry all. With `walk` (the second part), each node's stored path
-    is read in its page and walked (`node_of`)"""
+    is read in its page and walked (`node_of`). Where the walk reads judgements (`Walk.judgeable`), every statement's
+    judgement is read first, in one transaction, from the expectations (`judged.steps_of` of every statement: two
+    queries for the whole graph, not one for each page)"""
     from pangloss_core import backend
 
     database = backend.current().database()
     names = used_properties(maps)
     edges_query = load_edges_query(maps)
-    nodes_page = PAGE_QUERY if walk is None else page_query(path_expression())
-    columns = PAGE_COLUMNS if walk is None else (*PAGE_COLUMNS, "path")
+    # (the graph part's walk weighs only the judged, whose paths it reads apart: no path read with each node)
+    paths_read = walk is not None and not walk.structural
+    nodes_page = page_query(path_expression()) if paths_read else PAGE_QUERY
+    columns = (*PAGE_COLUMNS, "path") if paths_read else PAGE_COLUMNS
+
+    @database.read_transaction
+    async def judgements(tx: Any) -> tuple[dict[str, str], dict[str, Any]]:
+        return await judgements_of(tx, walk, None, maps.sees)
 
     @database.read_transaction
     async def read(tx: Any, after: str) -> tuple[list[list[Any]], list[list[Any]]]:
@@ -247,6 +293,9 @@ async def load_all(
         edges = await _one_row(tx, edges_query, ids=ids) if ids else []
         return nodes, edges
 
+    judged, paths = (
+        await judgements() if walk is not None and walk.judgeable else ({}, {})
+    )
     rows: list[dict[str, Any]] = []
     edges: list[Edge] = []
     after = ""
@@ -258,11 +307,18 @@ async def load_all(
             break
         # (the largest id of the page: `collect` is not promised to keep the order it is given)
         after = max(str(row[0]) for row in nodes)
+    for row in rows:
+        if str(row["id"]) in paths:
+            row["path"] = paths[str(row["id"])]
     by_id = {str(row["id"]): row for row in rows}
     return MemoryReader(
         [
             node_of(
-                row, by_id.get(str(row["head"])) if row["head"] else None, maps, walk
+                row,
+                by_id.get(str(row["head"])) if row["head"] else None,
+                maps,
+                walk,
+                judged.get(str(row["id"])),
             )
             for row in rows
         ],
@@ -285,22 +341,26 @@ class CypherReader:
         self.tx, self.loop, self.maps = tx, loop, maps
         self.walk = walk
         self.nodes_query = (
-            NODES_QUERY if walk is None else nodes_query(path_expression())
+            nodes_query(path_expression())
+            if walk is not None and not walk.structural
+            else NODES_QUERY
         )
         self.loop_thread = threading.get_ident()
         self.seen: dict[str, Node] = {}
 
     def _run(self, query: str, **parameters: Any) -> list[dict[str, Any]]:
+        return self._await(_rows(self.tx, query, **parameters))
+
+    def _await[T](self, work: Coroutine[Any, Any, T]) -> T:
+        """`work` run on the loop the transaction is open on, waited for here"""
         if threading.get_ident() == self.loop_thread:
+            work.close()
             # (it would wait for the loop it is blocking: the maths that calls a reader runs in a thread)
             raise RuntimeError(
                 "A CypherReader is called from a thread of its own (pangloss_fastrp.cypher_reader.reading), not "
                 "from the event loop its transaction is open on"
             )
-        future = asyncio.run_coroutine_threadsafe(
-            _rows(self.tx, query, **parameters), self.loop
-        )
-        return future.result()
+        return asyncio.run_coroutine_threadsafe(work, self.loop).result()
 
     def _each(self, query: str, ids: Iterable[str]) -> list[dict[str, Any]]:
         wanted = sorted({str(i) for i in ids})
@@ -316,7 +376,23 @@ class CypherReader:
                 "A CypherReader reads the nodes it is asked for; every node is `load_all()`'s"
             )
         made = []
-        for row in self._each(self.nodes_query, ids):
+        rows = self._each(self.nodes_query, ids)
+        judged: dict[str, str] = {}
+        if judgeable_ids(self.walk, ((row["id"], row["type"]) for row in rows)):
+            for chunk in _chunks(rows, LOOKUP):
+                steps, paths = self._await(
+                    judgements_of(
+                        self.tx,
+                        self.walk,
+                        [(row["id"], row["type"]) for row in chunk],
+                        self.maps.sees,
+                    )
+                )
+                judged |= steps
+                for row in chunk:
+                    if str(row["id"]) in paths:
+                        row["path"] = paths[str(row["id"])]
+        for row in rows:
             head = (
                 {
                     "type": row["head_type"],
@@ -326,7 +402,7 @@ class CypherReader:
                 if row["head_type"] is not None
                 else None
             )
-            node = node_of(row, head, self.maps, self.walk)
+            node = node_of(row, head, self.maps, self.walk, judged.get(str(row["id"])))
             self.seen[node.id] = node
             made.append(node)
         return made

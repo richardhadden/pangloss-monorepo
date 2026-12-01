@@ -173,11 +173,19 @@ def contents_query(fragments: Any, dialect: Any) -> str:
     """
 
 
-def judgements_query(fragments: Any) -> str:
+def judgements_query(fragments: Any, every: bool = False) -> str:
     """The expectations the reader may see whose `statement` cites one of `$ids`: of which, the expectation's id,
-    class, label and step, and when it was made"""
+    class, label and step, and when it was made. `every`: of every statement any expectation cites, found from the
+    expectations (by their label), not from `$ids` (`pangloss-fastrp`'s rebuild, which wants them all)"""
     head = fragments.head_of("x", "x_head")
-    return f"""
+    found = (
+        f"""
+        MATCH (x:{BASE})-[e:{fragments.field_edge(STATEMENT)}]->(c:PGCitation)
+        WHERE {fragments.forward("e")}
+        WITH c.target_id AS sid, x
+        """
+        if every
+        else f"""
         UNWIND $ids AS sid
         MATCH (c:PGCitation {{target_id: sid}})
         WITH sid, c
@@ -185,6 +193,10 @@ def judgements_query(fragments: Any) -> str:
         WHERE {fragments.forward("e")}
         WITH sid, x
         WHERE x:{BASE}
+        """
+    )
+    return f"""
+        {found}
         {head.match}
         WITH sid, x, {head.name}
         WHERE (x.head_node_id IS NULL OR {head.name} IS NOT NULL) AND {fragments.visible("x", head)}
@@ -196,18 +208,19 @@ def judgements_query(fragments: Any) -> str:
 
 
 async def judgements(
-    tx: Any, ids: Sequence[str], see_unpublished: bool
+    tx: Any, ids: Sequence[str] | None, see_unpublished: bool
 ) -> dict[str, Judged]:
-    """The newest judgement the reader may see of each of these statements, by the statement's id"""
+    """The newest judgement the reader may see of each of these statements, by the statement's id; with `ids` None,
+    of every statement that has one"""
     from pangloss_core import backend
 
     from pangloss_library.expectations import _when
 
-    if not ids:
+    if ids is not None and not ids:
         return {}
     result = await tx.run(
-        judgements_query(backend.current().fragments),
-        ids=sorted(set(ids)),
+        judgements_query(backend.current().fragments, every=ids is None),
+        ids=sorted(set(ids or ())),
         see_unpublished=see_unpublished,
     )
     found: dict[str, list[Judged]] = {}

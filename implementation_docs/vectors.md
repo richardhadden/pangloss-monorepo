@@ -618,7 +618,10 @@ vectors too, since 7a.3: it can change the vectors of what it names, and the sto
 update, a delete, an undelete, a change of review status (publishing), a restore from history, a merge (the survivor,
 the entity absorbed and every document whose references moved) and its undo, and the criteria worker writing the
 candidates of a description. An update's mark keeps what the document named before: the entities it referred to, and
-the documents nested in it, which an update replaces by new ones.
+the documents nested in it, which an update replaces by new ones. A write of a person's judgement (an `Expectation` of
+`pangloss-library`, with `pangloss-fastrp` installed) marks as well the heads of the statements it judges now and
+judged when last written, since the judgement weighs their joins in the graph parts ([FastRP](fastrp.md#weighted-joins-a-persons-judgement),
+step 8.4 of the spaces plan); a change of its review status does not.
 
 **Not marked**: a bulk load and a migration. Run `pangloss vectors rebuild` after either.
 

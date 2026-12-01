@@ -46,7 +46,8 @@ on (implementation_docs/spaces-and-comparison-plan.md, step 5.1; the data is `pl
 | Which fields say which event a statement tells of | `CompareMeta` (`pangloss_compare`) on `Birth` (once per person), `Making` (once per thing made; inherited by `MakingOfPicture`), `Activity`, `Transfer` (recurs), `Attendance`, `Order`, `Rule`; none on the spaces |
 | What a person says of two statements | `StatementJudgement` (`pangloss_compare`'s `EventJudgement`, citing `statement` and `other`; reviewed with `reviewed=True`) |
 
-`Negative` is a "not" with or without `compared`."""
+`Negative` is a "not" with or without `compared`. `declare(expected=True)` adds `StatementExpectation`, a class of
+`pangloss_library.Expectation` of any statement (the graph parts' judgements, step 8.4 of the spaces plan)."""
 
 import importlib
 from typing import Annotated, Any, no_type_check
@@ -76,13 +77,16 @@ def declare(
     stand_in: bool = False,
     suggested: bool = False,
     compared: bool = False,
+    expected: bool = False,
 ) -> Any:
     """Declare the models and initialise them: gives the classes by name. `reviewed`: `Factoid` is reviewed.
     `dated`: every statement may say when (`when`, a date of `pangloss_dates`, which is then imported: for the time
     part of similarity, whose tests have it installed), a person when born (`born`), a participant when (`during`).
     `stand_in`: `Mention` is declared (a stand-in only while `mention_stand_in()` is among `hooks.stand_ins`).
     `suggested`: a participant may be an identification or a toolchain's suggestion, and an `InRole` may hold one.
-    `compared`: the classes and spaces the comparison of statements is measured on (the table above), with dates"""
+    `compared`: the classes and spaces the comparison of statements is measured on (the table above), with dates.
+    `expected`: a class of `Expectation` (`pangloss_library`) of any statement, `StatementExpectation`, whose
+    judgements the graph parts weigh (step 8.4)"""
     import pangloss_criteria.models
     import pangloss_library.models
     from pangloss_criteria import CriteriaMeta
@@ -362,6 +366,14 @@ def declare(
             other: Cites[Statement]
             if reviewed:
                 _review_meta = review_meta
+
+    if expected:
+
+        class StatementExpectation(library.Expectation):
+            """How expected a denied statement was, or how likely what is prescribed was carried out"""
+
+            statement: Cites[Statement]
+            grounds: list[Cites[Statement]]
 
     class Factoid(Document):
         if compared:

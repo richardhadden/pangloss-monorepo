@@ -213,6 +213,14 @@ update of the vectors after a write take about twice as long. The weights of the
 [FastRP](../../implementation_docs/fastrp.md#the-actual-network-the-second-part-actual)). Note that what was ordered
 still joins the giver and the receiver at its degree, whether or not it was carried out.
 
+**A person's judgement counts in both.** With `pangloss_library` installed and a class of `Expectation` in your models
+(how expected a denied statement was, or how likely an order was carried out), the newest judgement of a statement
+weighs it: in the graph part a denied statement judged "impossible" joins nothing, and one judged less than expected
+joins at less than full weight (`FASTRP_LIVENESS_WEIGHTS`: `impossible` 0, `unlikely` 0.25, `possible` 0.5,
+`likely` 0.75, `expected` 1); in `actual` an order joins at the judged step instead of its degree (by
+`FASTRP_DEGREE_WEIGHTS`). Only what a person has judged counts, not what the library merely suggests. Saving,
+changing or deleting a judgement updates the vectors of what it judges, as any other save does.
+
 ## 6. Keeping the vectors current
 
 After that first rebuild you do nothing for ordinary editing. Every save, delete, undelete, publish, restore or merge

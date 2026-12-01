@@ -1,0 +1,20 @@
+# measure, neo4j (bolt://localhost:7732); seconds, the median of 1 (each run: read, maths)
+  1,083 statements judged
+  graph  without  read    3.5 (3.5), maths   1.1; 164,511 nodes, 0 not at weight 1 (0 at 0); 81,973 vectors
+  graph  with     read    3.9 (3.9), maths   0.9; 164,511 nodes, 568 not at weight 1 (155 at 0); 81,663 vectors
+  actual without  read    4.1 (4.1), maths   0.9; 164,511 nodes, 3,178 not at weight 1 (1,847 at 0); 79,402 vectors
+  actual with     read    4.2 (4.2), maths   0.9; 164,511 nodes, 3,178 not at weight 1 (1,920 at 0); 79,256 vectors
+
+The ten nearest people of a person, without the judgements against with them
+  graph   9,572 people (0 with a vector in one only): ten unchanged 0.630, some changed 0.370 (3,545), shared 0.957; nearest one the same 0.980
+    named by a statement weighed otherwise    1,062: ten unchanged 0.312, shared 0.895
+    named by none                             8,510: ten unchanged 0.669, shared 0.964
+  actual  9,572 people (0 with a vector in one only): ten unchanged 0.831, some changed 0.169 (1,616), shared 0.981; nearest one the same 0.991
+    named by a statement weighed otherwise    1,753: ten unchanged 0.701, shared 0.962
+    named by none                             7,819: ten unchanged 0.860, shared 0.986
+
+A refresh of one head that holds a judged statement (read and maths, no writing; 20 heads, median, p90)
+  graph  without     5546 ms, p90 8493 ms
+  graph  with        5909 ms, p90 8673 ms
+  actual without     5328 ms, p90 8128 ms
+  actual with        5599 ms, p90 8436 ms

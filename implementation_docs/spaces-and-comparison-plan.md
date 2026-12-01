@@ -2352,7 +2352,7 @@ also evidence that it happened. **Decide first** (D9): its options.
 | **8.1 `Expectation[T]`** | The citing document, in `pangloss-library` (0.5), of a negative or of a prescription: `statement: Cites[T]`; `how_expected` in five steps (impossible, unlikely, possible, likely, expected), which for a prescription is its degree; `grounds: list[Cites[Statement]]`; `how_defeated` (the ground failed, an exception, not said: [the three kinds](semantic-space-fields.md#whose-expectation-a-negative-answers)); a note; and what was computed when it was judged (8.2, 8.3: the suggestion offered and its grounds), so that **new evidence since it was judged** shows: a changed ground is flagged by its citation ("changed since cited"), and a new statement that bears on it, not among its grounds, by the computed value now differing from the one kept ("new evidence since this was judged", on its card); its migration; a card on the statement's page. If D9 wants the source's side: `Not(answers=..., corrects=...)`, whose expectation the negative answers (the people of the time, the reader, a claim, cited) | Pure: the model and its checks; live: written, cited, "changed since cited"; a statement written after the judgement that changes what is computed shows "new evidence since this was judged" | `builder` | **Done** 2026-11-29 ([as built](#81-as-built-2026-11-29)) |
 | **8.2 The guard of feasibility** | "Impossible" with nobody judging, only where the data says so: a lifespan that does not reach the statement's date (`pangloss-dates`' bounds); a stand-in, or a class the project marks as fictional. **Missing data is "not judged", never "impossible"**: an unknown lifespan says nothing. **Uncertain data stays uncertain**: "impossible" only when even the widest reading of the dates excludes it, "possible" otherwise, with the uncertainty shown. Worked out when shown, so a lifespan recorded later counts at once | Pure: each case, an unknown lifespan and an uncertain one among them; live on the planted world's absences | `builder` | **Done** 2026-12-01 ([as built](#82-as-built-2026-12-01)) |
 | **8.3 Expectations by rules** | Rules of the project (`pangloss-derived`) deriving an "expected at" relation, its grounds read from the justifications; and **rules of authority** for prescriptions: an order from the addressee's superior (in the manmax model, `personreportstoperson` and the offices of `roleoccupation`) raises its degree, a request to a superior or an order from someone with no standing lowers it, and with no such data the degree is the class's default; the e2e project and the demo with one each (a member of a group expected at what the group took part in). **New data counts without anyone asking**: a rule's expectation is derived again when a write touches what it reads (a membership or a whereabouts recorded later makes or strengthens it). **What defeats an expectation cannot be in the rule** (a rule cannot say "unless"), so it is weighed when the expectation is shown: the reason the source gives with the negative (a `Causes`), and statements of classes the project names as defeating a rule of expectation (illness, captivity: an option of the rule, **decide**), found then and not derived. Nothing asks a rule for arithmetic on dates; where the data has nothing that bears on it, the expectation is as the rule gives it, and the person judges the rest. With 4.1 (d): virtual edge classes from denied or prescribed contents ("expected but absent", "was to give to"), and a notable absence from an expectation with its denial, if 0.4 finds a rule can read another's edges. Worked out when shown, stored when confirmed | Live, both backends: the planted world's expected absences found; a vacuous negative given none; a membership written later making an expectation; a defeating statement written later shown against it | `builder` | **Done** 2026-12-01 ([as built](#83-as-built-2026-12-01)) |
-| **8.4 Weighted joins** | The graph part weighs a negated statement's joins by its liveness, and a prescription's contents by their degree (an `Expectation`, a rule's proposal, else the class's default); the empty end joins nothing; the reader looks the value up as it reads citations. The part's signature takes it in | The part's suite; measured on 5.1's world | Main measures, `builder` builds | Decide |
+| **8.4 Weighted joins** | The graph part weighs a negated statement's joins by its liveness, and a prescription's contents by their degree (an `Expectation`, a rule's proposal, else the class's default); the empty end joins nothing; the reader looks the value up as it reads citations. The part's signature takes it in | The part's suite; measured on 5.1's world | Main measures, `builder` builds | **Done** 2026-12-01, judgements only ([as built and measured](#84-as-built-2026-12-01)) |
 | **8.5 In the interface** | "How expected was it?" on a negative, in five steps, with the computed reasons as chips; on an event's and a person's page, notable absences; in review, a negative judged impossible ("worth recording?") | The module's tests; e2e; `COVERAGE.md` | `builder`; `solidjs-v2-reviewer` (main) | **Done** 2026-12-01 ([as built](#85-as-built-2026-12-01)); an event's page by 6.7 ([as built](#67-as-built-2026-12-01)) |
 | **8.6 Suggested grounds** | A negative's missing grounds suggested for a person to confirm, never where the source undermines them; a suggestion of a statement is new (today only of an entity, `hooks.unconfirmed`) | — | — | Later |
 
@@ -2478,6 +2478,94 @@ rules"](expectations.md#expectations-by-rules); the module `pangloss_library/rul
   `test_derived.py`).
 - **Not done**: measuring at size; the source's own reason (`Causes`), 4.1 (d), 8.6 (left out by the brief); the
   planted world's expected absences (the live tests write their own).
+
+### 8.4 as built (2026-12-01)
+
+`builder` from main's brief, on `spaces-8-negatives`, not committed; the page is [FastRP, "Weighted
+joins"](fastrp.md#weighted-joins-a-persons-judgement). **The user decided (2026-12-01): both networks.** Main: judgements
+only, not proposals.
+
+- **The graph part** (`"graph"`): a statement that is denied or leans against, not prescribed (what an `Expectation`
+  takes as denied, `pangloss_library.absences.denied`), and that a person has judged (the newest `Expectation` citing
+  it, as the graph sees it) joins at the weight of the judged step, `FASTRP_LIVENESS_WEIGHTS` (new; impossible 0,
+  unlikely 0.25, possible 0.5, likely 0.75, expected 1; every step named, 0 to 1, checked at `initialise()`).
+  Impossible is out, as a deleted node is. Unjudged, and everything else: 1, unwalked.
+- **The second part** (`"actual"`): what is prescribed and leans for joins at the judged step in place of its
+  degree, by `FASTRP_DEGREE_WEIGHTS` (one table per meaning: a prescription's judgement is its degree, the same five
+  steps, so the table that weighs a degree weighs it; the liveness of a denial is another measure, with its own
+  table). Denied and leaning against: out whatever is judged.
+- **Judgements only**: the proposers (the guard, the rules) are not asked; their answer is stored only when a person
+  confirms it (said in `fastrp.md` and `expectations.md`).
+- **Reading** (`pangloss_fastrp.judged`, `walk.Walk(structural=, liveness=, judgeable=)`, `cypher_reader`): nothing
+  unless `pangloss_library` is installed (`settings.library_installed`, a soft import as compare's) and a class of
+  expectation exists (`judged.judgeable()`: the classes some class may cite); without, the graph part has no walk and
+  its signature is the maps', as before. A rebuild reads every judgement first, in one transaction, from the
+  expectations by their label (`absences.judgements(tx, None, ...)`: `judgements_query(every=True)`, added to the
+  library), and the graph part the paths of the judged alone; a refresh's reader looks up the judgements of each chunk
+  of nodes of judgeable classes, one query. An overlay's own nodes have none.
+- **Signatures**: the graph part's takes in the judgeable classes and `FASTRP_LIVENESS_WEIGHTS` where judgements are
+  read; the second part's the judgeable classes (its degree weights were in it already).
+- **Kept current**: `judged.mark_judged`, an `in_write` hook registered by `pangloss_fastrp`: a create, update,
+  delete or undelete of a head of a class of expectation marks with the vectors' kind the heads of the statements it
+  cites now and of those it cited when last written, kept on `(:PGJudgedStatements {expectation, heads})` (an update
+  replaces its citations, so nothing else would say what it judged before). `part._AsIfIn` now takes a node of
+  weight 0 as of weight 1 too, so that what a statement judged impossible was joined to is refreshed (its id is kept,
+  so no `before` finds it).
+
+Main's calls beyond the brief, and found (for main to overrule):
+
+- **A judgement of a statement that is no longer denied** (the statement moved out of its "not" after it was
+  judged; an expectation's write check is not run again) is ignored by the graph part, and in the second part
+  counts only where the statement is prescribed and leans for.
+- **Not marked: publishing an expectation** (a change of review status runs no `in_write`); where the graph sees only
+  what is published, it counts after the statement's next write or a rebuild (`TODO.md`). **`PGJudgedStatements` has
+  no index** (a label scan at each write of an expectation; `TODO.md`). An expectation nested in another document is
+  read (the library's query reads it) but its write is not followed: only heads of a class of expectation mark.
+- `similar_models.declare(expected=True)` adds `StatementExpectation` (any statement) for the tests and the
+  measurement.
+
+**Measured** (`notes/similarity-evaluation/weighted_joins.py`; what it printed: `weighted_joins_memgraph.txt`,
+`weighted_joins_neo4j.txt`): 5.1's planted world for comparison at 8,000 people asked for (not 5.4's 32,000):
+31,221 factoids, 277,647 nodes, 619,042 edges (164,511 of them nodes of the joined graph), in scratch databases
+(Memgraph on :7731, Neo4j on :7732, each loaded with the same file, stopped and removed after); half of the
+statements an expectation may be of judged (1,516 denied or leaning against and 685 prescribed; 1,083 judged), the
+step drawn evenly from the five. A rebuild measured without writing (the reading, `load_all`, and the maths; writing
+the vectors is the same with and without), without the lookup (`judged.judgeable` emptied: as before 8.4) and with
+it; Memgraph the median of three, Neo4j one run.
+
+| Seconds (read; maths) | Memgraph | Neo4j |
+|---|---|---|
+| Graph part, without | 3.3; 0.9 | 3.5; 1.1 |
+| Graph part, with | 3.5; 1.1 | 3.9; 0.9 |
+| Second part, without | 5.4; 0.9 | 4.1; 0.9 |
+| Second part, with | 6.1; 0.9 | 4.2; 0.9 |
+| A refresh of one head holding a judged statement, graph part, without / with (median of 20 heads; no writing) | 5.0 / 5.3 | 5.5 / 5.9 |
+| The same, second part | 5.3 / 5.6 | 5.3 / 5.6 |
+
+The lookup adds a fraction of a second to a rebuild's reading (two queries for the whole graph) and about 5% to a
+refresh (one query for each chunk the reader reads). A first version read the path of every node in the graph part
+(3.3 s to 5.6 s on Memgraph): it reads the paths of the judged alone now.
+
+**Who is nearest whom** (of each person's ten nearest people, by the vectors without the judgements against with
+them; Neo4j's figures within 0.02):
+
+| | Graph part | Second part |
+|---|---|---|
+| Nodes weighed otherwise (at 0) | 568 (155) | of 3,178 weighed by the walk, 73 more at 0 |
+| People whose ten are all the same | 0.636 | 0.837 |
+| Of the ten, the same | 0.957 | 0.982 |
+| The nearest one the same | 0.976 | 0.991 |
+| People named by a statement weighed otherwise: all ten the same; of the ten the same | 0.294; 0.893 (1,062 people) | 0.708; 0.963 (1,756) |
+| Everyone else | 0.679; 0.965 | 0.867; 0.986 |
+
+So judging half of what may be judged moves a third of the people's ten nearest in the structural network (a tenth
+of the ten on average for those the judged statements name), and a sixth in the actual one, where the denials were
+out already and only the prescriptions' weights move. The nearest one stays for 98% and 99%.
+
+Tests: pure 35 (`tests/test_fastrp_judged.py`), live 2 on both backends (`tests/live/test_fastrp_judged_live.py`,
+one small world: a rebuild reading the newest judgement of a denial and a prescription; a judgement written, changed,
+moved to a statement of another head and deleted, each followed by one turn of the worker; both checked to fail
+without the mark of what it judged before and without `_AsIfIn`'s weight).
 
 ### 8.5 as built (2026-12-01)
 

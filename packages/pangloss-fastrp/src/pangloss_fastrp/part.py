@@ -41,7 +41,12 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from pangloss_vectors.parts import Changed, Refreshed, Vector, VectorRow, Writer
 
 from pangloss_fastrp import maps
-from pangloss_fastrp.settings import degree_weights, dimension, refresh_cap
+from pangloss_fastrp.settings import (
+    degree_weights,
+    dimension,
+    liveness_weights,
+    refresh_cap,
+)
 
 logger = logging.getLogger("pangloss.fastrp")
 
@@ -56,13 +61,31 @@ ACTUAL = "actual"
 
 
 def walk_of(graph: GraphMaps, walked: bool) -> Walk | None:
-    """For the second part (`walked`), the walk of one rebuild, refresh or overlay (`pangloss_fastrp.walk`), with the
-    degree weights of the settings; None for the graph part"""
-    if not walked:
+    """The walk of one rebuild, refresh or overlay (`pangloss_fastrp.walk`): for the second part (`walked`), with the
+    degree weights of the settings; for the graph part, one that weighs only what a person has judged
+    (`structural`, with the liveness weights), and None where there can be no judgement (`judged.judgeable`: the
+    library not installed, or no class of expectation), as before step 8.4"""
+    from pangloss_fastrp.judged import judgeable
+
+    classes = judgeable()
+    if not walked and not classes:
         return None
     from pangloss_fastrp.walk import Walk
 
-    return Walk(graph, degree_weights())
+    return Walk(
+        graph,
+        degree_weights(),
+        structural=not walked,
+        liveness=liveness_weights(),
+        judgeable=classes,
+    )
+
+
+def judgement_signature() -> dict[str, Any]:
+    """What a part's signature takes in of the judgements (step 8.4): the classes judged (none: nothing is read)"""
+    from pangloss_fastrp.judged import judgeable
+
+    return {"judgeable": sorted(judgeable())}
 
 
 # (rows given to the writer at a time)
@@ -79,15 +102,22 @@ async def _write(write: Writer, rows: Sequence[VectorRow]) -> None:
 
 
 class _AsIfIn:
-    """A reader that gives these nodes as if they were in the graph (not deleted, merged nor unpublished): their joins
-    as they would be, by the edges they have now"""
+    """A reader that gives these nodes as if they were in the graph (not deleted, merged nor unpublished, and of weight
+    1 where the walk gave them 0): their joins as they would be, by the edges they have now. (A statement judged
+    impossible keeps its id and is out by its weight: the neighbours it had are found so)"""
 
     def __init__(self, base: Reader, ids: Iterable[str]):
         self.base, self.ids = base, set(ids)
 
     def nodes(self, ids: Iterable[str] | None = None) -> list[Node]:
         return [
-            replace(node, deleted=False, merged_into=None, published=True)
+            replace(
+                node,
+                deleted=False,
+                merged_into=None,
+                published=True,
+                weight=node.weight or 1.0,
+            )
             if node.id in self.ids
             else node
             for node in self.base.nodes(ids)
@@ -542,7 +572,14 @@ class GraphPart:
         return dimension()
 
     def signature(self) -> str:
-        return maps.signature()
+        """The maps' signature; and where a person's judgements can be read (step 8.4), the classes judged and
+        `FASTRP_LIVENESS_WEIGHTS`, so that a rebuild is due when either changes (without them, as it was)"""
+        from pangloss_vectors.parts import signature_of
+
+        judging = judgement_signature()
+        if not judging["judgeable"]:
+            return maps.signature()
+        return signature_of(maps.signature(), judging, liveness_weights())
 
     def idle(self) -> bool:
         """Whether it computes nothing now (the second part, while no profile weighs it); the graph part never is"""
@@ -619,7 +656,8 @@ class ActualPart(GraphPart):
 
     def signature(self) -> str:
         """The maps' signature, the degree weights, what the walk reads of the models (each space class, each ground
-        of a head class), and whether a profile weighs it: so that a rebuild is due when one first does"""
+        of a head class), whether a profile weighs it (so that a rebuild is due when one first does), and the classes
+        a person's judgement is read of (step 8.4)"""
         from pangloss_models import spaces
         from pangloss_vectors.parts import signature_of
 
@@ -629,6 +667,7 @@ class ActualPart(GraphPart):
             spaces.registered_spaces(),
             spaces.registered_grounds(),
             {"weighed": weighed()},
+            *([judging] if (judging := judgement_signature())["judgeable"] else []),
         )
 
 
