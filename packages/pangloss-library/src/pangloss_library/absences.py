@@ -352,12 +352,14 @@ class Absences:
         }
 
 
-ENTITY_QUERY = """
-    MATCH (v:PGIndexableNode {id: $id})
-    WHERE v:Entity
-    RETURN v.id AS id, v.type AS type, v.label AS label, coalesce(v.deleted, false) AS deleted,
-        v.merged_into AS merged_into
-"""
+def entity_query(fragments: Any) -> str:
+    """The entity asked for, whether it is deleted (by the rule in `fragments`) and what it was merged into"""
+    return f"""
+        MATCH (v:PGIndexableNode {{id: $id}})
+        WHERE v:Entity
+        RETURN v.id AS id, v.type AS type, v.label AS label, {fragments.deleted("v")} AS deleted,
+            v.merged_into AS merged_into
+    """
 
 
 def by_step(absence: Absence) -> tuple[int, str, str]:
@@ -395,7 +397,7 @@ async def notable_absences(
     async def read(
         tx: Any,
     ) -> tuple[Named, list[Stored], dict[str, Judged]] | None:
-        rows = await (await tx.run(ENTITY_QUERY, id=id)).data()
+        rows = await (await tx.run(entity_query(fragments), id=id)).data()
         if not rows or rows[0]["deleted"] or rows[0]["merged_into"] is not None:
             return None
         entity = Named(str(rows[0]["id"]), str(rows[0]["type"]), rows[0]["label"])
