@@ -1,4 +1,4 @@
-# Semantic spaces and comparison: the build plan ⏳
+# Semantic spaces and comparison: the build plan ✅
 
 Written 2026-11-24, at the user's word: **one plan** for the fields of a semantic space and for the comparison of
 statements, with every feature they change. It takes the place of two plans, both kept as they were written with a
@@ -2354,7 +2354,7 @@ also evidence that it happened. **Decide first** (D9): its options.
 | **8.3 Expectations by rules** | Rules of the project (`pangloss-derived`) deriving an "expected at" relation, its grounds read from the justifications; and **rules of authority** for prescriptions: an order from the addressee's superior (in the manmax model, `personreportstoperson` and the offices of `roleoccupation`) raises its degree, a request to a superior or an order from someone with no standing lowers it, and with no such data the degree is the class's default; the e2e project and the demo with one each (a member of a group expected at what the group took part in). **New data counts without anyone asking**: a rule's expectation is derived again when a write touches what it reads (a membership or a whereabouts recorded later makes or strengthens it). **What defeats an expectation cannot be in the rule** (a rule cannot say "unless"), so it is weighed when the expectation is shown: the reason the source gives with the negative (a `Causes`), and statements of classes the project names as defeating a rule of expectation (illness, captivity: an option of the rule, **decide**), found then and not derived. Nothing asks a rule for arithmetic on dates; where the data has nothing that bears on it, the expectation is as the rule gives it, and the person judges the rest. With 4.1 (d): virtual edge classes from denied or prescribed contents ("expected but absent", "was to give to"), and a notable absence from an expectation with its denial, if 0.4 finds a rule can read another's edges. Worked out when shown, stored when confirmed | Live, both backends: the planted world's expected absences found; a vacuous negative given none; a membership written later making an expectation; a defeating statement written later shown against it | `builder` | **Done** 2026-12-01 ([as built](#83-as-built-2026-12-01)) |
 | **8.4 Weighted joins** | The graph part weighs a negated statement's joins by its liveness, and a prescription's contents by their degree (an `Expectation`, a rule's proposal, else the class's default); the empty end joins nothing; the reader looks the value up as it reads citations. The part's signature takes it in | The part's suite; measured on 5.1's world | Main measures, `builder` builds | **Done** 2026-12-01, judgements only ([as built and measured](#84-as-built-2026-12-01)) |
 | **8.5 In the interface** | "How expected was it?" on a negative, in five steps, with the computed reasons as chips; on an event's and a person's page, notable absences; in review, a negative judged impossible ("worth recording?") | The module's tests; e2e; `COVERAGE.md` | `builder`; `solidjs-v2-reviewer` (main) | **Done** 2026-12-01 ([as built](#85-as-built-2026-12-01)); an event's page by 6.7 ([as built](#67-as-built-2026-12-01)) |
-| **8.6 Suggested grounds** | A negative's missing grounds suggested for a person to confirm, never where the source undermines them; a suggestion of a statement is new (today only of an entity, `hooks.unconfirmed`) | — | — | Later |
+| **8.6 Suggested grounds** | A negative's missing grounds suggested for a person to confirm, never where the source undermines them; a suggestion of a statement is new (today only of an entity, `hooks.unconfirmed`) | — | — | **Moved** 2026-12-01 to [suggested-grounds.md](suggested-grounds.md), for later (the user) |
 
 ### 8.1 as built (2026-11-29)
 
@@ -3156,3 +3156,12 @@ suite), then phase 8.
 (`Expectation` an abstract document in `pangloss-library`, the project's class citing its own statements, as
 `EventJudgement` is: a document class with a type parameter cannot be a top-level document); the source's side
 (`Not(answers=..., corrects=...)`) left out for now.
+
+2026-12-01: **phase 8 done** on `spaces-8-negatives`: 8.1, 8.2, 8.3, 8.5 ([as built](#85-as-built-2026-12-01)),
+6.7 ([as built](#67-as-built-2026-12-01)) and 8.4 ([as built](#84-as-built-2026-12-01); the user chose both
+networks). The user kept 6.7's rule that a notable absence's denial names everyone the event names in that field.
+**8.6 moved** to [suggested-grounds.md](suggested-grounds.md), left for later at the user's word. **The plan is
+closed as complete.** What is left lives elsewhere: 4.2 waits for step 13 of criteria
+([matches-criteria](matches-criteria.md)); the source's side of a negative (`Not(answers=...,
+corrects=...)`), reading a `Causes`, and 4.1 (d) are not taken up; measuring at size is noted in each as-built
+section. Then the whole of `./run_tests.sh`, and `spaces-8-negatives` into `dev`.

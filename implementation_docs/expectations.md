@@ -19,7 +19,7 @@ of its own, which gives an event's page who was expected at it and was not
 8.4): it weighs the joins of what it judges in both graph parts ([below](#in-similarity-the-graph-parts-step-84)).
 **Not built**: the source's side (`Not(answers=..., corrects=...)`,
 left open by D9); reading the source's own reason (a `Causes`); "expected but absent" as a relation of its own (4.1
-(d)); suggesting missing grounds (8.6).
+(d)); suggesting missing grounds (8.6, moved to [suggested-grounds.md](suggested-grounds.md), for later).
 
 ## Why
 
@@ -322,7 +322,7 @@ evidence").
 
 **Left out** (the user and main, 2026-12-01): reading the source's own reason for a denial generically (a `Causes`
 conjunction that joins a reason to the negative); the virtual edge classes of 4.1 (d) ("expected but absent", "was to
-give to"); suggesting missing grounds (8.6). Not measured at size.
+give to"); suggesting missing grounds (8.6, moved to [suggested-grounds.md](suggested-grounds.md), for later). Not measured at size.
 
 ## The route ✅
 
