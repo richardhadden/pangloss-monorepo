@@ -57,5 +57,11 @@
   "expectation_reason_some_after": { "en": "this may be later, by some readings of the dates", "de": "dies ist vielleicht später, je nachdem, wie man die Daten liest", "fr": "ceci est peut-être postérieur, selon la lecture des dates" },
   "expectation_reason_some_during": { "en": "this may fall within it, by some readings of the dates", "de": "dies fällt vielleicht hinein, je nachdem, wie man die Daten liest", "fr": "ceci y tombe peut-être, selon la lecture des dates" },
   "expectation_reason_fictional": { "en": "is of a kind the project marks as fictional", "de": "ist von einer Art, die das Projekt als erfunden kennzeichnet", "fr": "est d’un genre que le projet marque comme fictif" },
-  "expectation_reason_one_of": { "en": "if it is the one meant: it is one of several it may be", "de": "falls diese gemeint ist: es ist eine von mehreren Möglichkeiten", "fr": "si c’est bien celle-ci : elle est l’une de plusieurs possibles" }
+  "expectation_reason_one_of": { "en": "if it is the one meant: it is one of several it may be", "de": "falls diese gemeint ist: es ist eine von mehreren Möglichkeiten", "fr": "si c’est bien celle-ci : elle est l’une de plusieurs possibles" },
+  "expectation_reason_defeated_by": { "en": "defeated by", "de": "widerlegt durch", "fr": "mis en échec par" },
+  "expectation_reason_uncertain": { "en": "uncertain: the dates may not overlap", "de": "unsicher: die Daten überschneiden sich vielleicht nicht", "fr": "incertain : les dates ne se recoupent peut-être pas" },
+  "expectation_reason_undated": { "en": "uncertain: the date of this is not known", "de": "unsicher: das Datum hiervon ist nicht bekannt", "fr": "incertain : la date de ceci n’est pas connue" },
+  "expectation_reason_authority_over": { "en": "ordered by someone with authority over the addressee", "de": "angeordnet von jemandem mit Autorität über den Empfänger", "fr": "ordonné par quelqu’un qui a autorité sur le destinataire" },
+  "expectation_reason_authority_under": { "en": "ordered to someone with authority over the one who ordered", "de": "angeordnet an jemanden mit Autorität über den Anordnenden", "fr": "ordonné à quelqu’un qui a autorité sur celui qui ordonne" },
+  "expectation_reason_authority_contested": { "en": "authority runs both ways between the two: contested", "de": "die Autorität verläuft zwischen beiden in beide Richtungen: umstritten", "fr": "l’autorité va dans les deux sens entre les deux : contesté" }
 }

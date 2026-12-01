@@ -22,6 +22,7 @@ from pangloss_derived import (
     rule,
     unordered,
 )
+from pangloss_library import ExpectationMeta
 
 from demo_app.models import (
     ChildOf,
@@ -68,6 +69,27 @@ def said_not_member_of(a: Var[Person], group: Var[Group]):
     """Someone a source says was not a member of a group"""
     return SaidNotMemberOf.Derive(member=a, group=group).when(
         MemberOf.Where(member=a, group=group), status=["denied"]
+    )
+
+
+class ExpectedWith(DerivedEdge):
+    """A member of a group is expected in what the group does"""
+
+    # (`pangloss-library`'s rules of expectation: a denied (or ordered) statement that names a member and the group,
+    # an activity of the army with him in it said not to have happened, is suggested to have been "expected" ("How
+    # expected was it?"), resting on the membership; one of another time does not count. Nothing names what defeats
+    # it: the demo has no class of illness or captivity (`defeated_by=[...]`))
+    _expectation_meta = ExpectationMeta(expects="expected")
+
+    member: Annotated[Person, Subject()]
+    group: Annotated[Group, Object(reverse_name="expected_members")]
+
+
+@rule(types=[social])
+def expected_with(a: Var[Person], group: Var[Group]):
+    """Someone said to be a member of a group"""
+    return ExpectedWith.Derive(member=a, group=group).when(
+        MemberOf.Where(member=a, group=group)
     )
 
 

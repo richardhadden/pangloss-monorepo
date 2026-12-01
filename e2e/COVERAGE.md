@@ -522,7 +522,10 @@ The e2e project's `ClaimExpectation` cites a `Claim` and the claims it rests on;
 `Affidavit` in which Marie served the duke (asserted) and was not at the court (in `Not`, denied). For the guard of
 feasibility, `Demise` is marked (`ExpectationMeta(excludes=[Excludes(entity="deceased", when="after")])`) and
 `HappeningExpectation` cites a `Happening`; the `obituary` fixture is an `Obituary` in which Marie dies on 27 March
-1482 (asserted) and does not sail to England in 1490 (a `Voyage` in `Not`, denied).
+1482 (asserted) and does not sail to England in 1490 (a `Voyage` in `Not`, denied). For the rules of expectation,
+`derived.py` marks `ExpectedWith` (from an `Enlistment`, `ExpectationMeta(expects="expected",
+defeated_by=["Ailment"])`); the `muster` fixture is an `Obituary` in which Hugo enlists in the company in 1488, is ill
+in June 1488 (an `Ailment`), and is not at the company's muster on 1 June 1488 (a `Muster` in `Not`, denied).
 
 | Area | State | Where / notes |
 | --- | --- | --- |
@@ -534,3 +537,5 @@ feasibility, `Demise` is marked (`ExpectationMeta(excludes=[Excludes(entity="dec
 | "Judge as suggested" (logged in, where it may be judged): the form of a new expectation with the statement, the step and the grounds the reader sees filled in (citation chips, the step's pill chosen); saved, it is listed, with no new evidence | ✅ | the same test; no button logged out, nor where it may not be judged: Vitest; a logged-out page with a suggestion fetches no form: `test_code_splitting.py::test_a_suggestion_read_by_someone_logged_out_fetches_no_form` |
 | The development build: the section loaded straight with an expectation and its ground, "+" and a save, nothing in the console or the server's log | ✅ | `test_dev_mode.py::test_how_expected_a_denied_claim_was` |
 | The development build: a suggestion loaded straight, its reason, "Judge as suggested" and a save | ✅ | `test_dev_mode.py::test_what_the_data_rules_out_of_a_denied_voyage` |
+| What a rule of the project suggests (a `DerivedEdge` class marked as an expectation): "Suggested: expected", the reason with the recruit, the fact's class in words ("Expected with"), the company and the enlistment it rests on as `ReferenceChip`s; the ailment that defeats it ("defeated by" and its chip) and "It held, and this was the exception"; "Judge as suggested" fills the step, the enlistment and how it failed (`exception`), not the ailment | ✅ | `test_expectations.py::test_a_rule_s_suggestion_shows_its_fact_and_what_defeats_it_as_chips_and_is_taken_into_the_form`; "uncertain" (dates that may not overlap, none known), the words of authority (over, under, contested): Vitest `ExpectationsSection.test.tsx`, `expectations.test.ts`; what the rules propose on both backends: `conformance/test_expectation_rules_live.py` |
+| The development build: a rule's suggestion loaded straight, its fact and defeater, "Judge as suggested" and a save | ✅ | `test_dev_mode.py::test_what_a_rule_suggests_of_a_denied_muster` |

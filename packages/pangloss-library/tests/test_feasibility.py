@@ -184,6 +184,10 @@ def test_something_ruled_out_under_every_reading_is_impossible_with_what_rules_i
         "certain": True,
         "datesCertain": True,
         "oneOf": False,
+        "factClass": None,
+        "other": None,
+        "direction": None,
+        "undated": False,
     }
 
 
@@ -612,5 +616,7 @@ def test_the_route_gives_the_proposal_its_grounds_as_references_and_its_reasons(
         "howExpected": "impossible",
         "grounds": [death.as_json()],
         "reasons": [reason.as_json()],
+        "howDefeated": None,
+        "defeaters": [],
     }
     assert Expectations(statement, (), ()).as_json()["proposal"] is None

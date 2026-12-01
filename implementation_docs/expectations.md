@@ -9,9 +9,12 @@ decided 2026-11-25 as proposed).
 **Built (2026-11-29)**: the model and its checks, the hook that proposes an expectation, the route, the section on a
 statement's page, the demo's class and one expectation. **Built (2026-12-01)**: the guard of feasibility (step 8.2):
 a marker by which a project says which statements make others impossible, and the first proposer, which suggests
-"impossible" (or "possible") from them, shown in the section with its reasons. **Not built**: rules of expectation
-(step 8.3); the use of an expectation by similarity (8.4), the other parts of the interface (8.5: notable absences on
-a person's and an event's page, review); the source's side (`Not(answers=..., corrects=...)`, left open by D9).
+"impossible" (or "possible") from them, shown in the section with its reasons. **Built (2026-12-01)**: expectations
+by rules (step 8.3): a project's derived facts marked as expectations, what defeats them, and rules of authority over
+an order. **Not built**: the use of an expectation by similarity (8.4), the other parts of the interface (8.5:
+notable absences on a person's and an event's page, review); the source's side (`Not(answers=..., corrects=...)`,
+left open by D9); reading the source's own reason (a `Causes`); "expected but absent" as a relation of its own (4.1
+(d)); suggesting missing grounds (8.6).
 
 ## Why
 
@@ -103,11 +106,14 @@ proposers.append(from_memberships)
 
 - A proposer is async, is given the statement (`Asked`: its id and class, as stored) and gives a `Proposal` (one of
   the five steps, the ids of the statements it rests on, and, for showing, why: `reasons`, each an
-  `expectations.Reason`) or None.
-- **The first proposer that proposes something decides** (`propose`); the rest are not asked. The library puts its
-  guard of feasibility first (below), when it is imported; an app's proposers come after it. So where the guard has
-  something to say ("impossible", or "possible" where only some readings of the dates rule it out) no rule of
-  expectation (8.3) is asked.
+  `expectations.Reason`; how the expectation failed where the data says, `how_defeated`; the statements its reasons
+  say defeat it, `defeaters`; and `defers`, a proposal that gives way to any other) or None.
+- **Every proposer is asked, and one answer is taken** (`propose`, `expectations.pick`; the user, 2026-12-01): an
+  "impossible" that does not defer always wins (the guard's, by every reading of the dates); otherwise the first
+  answer that does not defer (a rule of the project's, below); otherwise the first that defers (the guard's
+  "possible"); otherwise none. The library registers its guard of feasibility and its rules (`rules.by_rules`) when
+  it is imported, in that order; an app appends its own. Only the step and the grounds are kept and compared: the
+  reasons, `how_defeated` and the defeaters are for showing.
 - It is asked **when an expectation is written** (what it says is kept in `computed_how_expected` and
   `computed_grounds`) and **when expectations are read** (once for the statement).
 - Where what it says now differs from what was kept, the expectation has **new evidence**: a different step, other
@@ -213,6 +219,106 @@ rule (`when`, or `"fictional"`), whether the dates rule it out under every readi
 entity is only one of several alternatives (`one_of`). With no marker and no fictional class in the models, the guard
 reads nothing. Not measured at size.
 
+## Expectations by rules ✅
+
+Built 2026-12-01 (the plan's step 8.3; `pangloss_library/rules.py`). "He was a member of the army that fought
+there, so he was expected": a project says so with a rule of `pangloss-derived` and marks its `DerivedEdge` class as
+an expectation, in the guard's marker:
+
+```python
+from pangloss_derived import DerivedEdge, Object, Subject, Var, rule
+from pangloss_library import ExpectationMeta
+
+
+class ExpectedWith(DerivedEdge):
+    """A member of a group is expected in what the group does"""
+
+    _expectation_meta = ExpectationMeta(expects="expected", defeated_by=["Illness"])
+
+    member: Annotated[Person, Subject()]
+    group: Annotated[Group, Object()]
+
+
+@rule
+def expected_with(a: Var[Person], g: Var[Group]):
+    return ExpectedWith.Derive(member=a, group=g).when(MemberOf.Where(member=a, group=g))
+
+
+class HasAuthorityOver(DerivedEdge):
+    _expectation_meta = ExpectationMeta(authority=True)      # its subject over its object
+
+    superior: Annotated[Person, Subject()]
+    inferior: Annotated[Person, Object()]
+```
+
+| Option (on a `DerivedEdge` class) | What |
+|---|---|
+| `expects` | The step a fact of the class proposes of a statement that names its two ends: `"expected"`, `"likely"`, `"possible"` or `"unlikely"` ("impossible" is only the guard's) |
+| `defeated_by` | The names of the classes of statements that defeat it (with the classes below them): an asserted one of them about an end, at the time, is shown against it |
+| `authority` | Its subject has authority over its object: it raises or lowers the degree of an order between the two |
+
+**Checked at `initialise()`** (`rules.check_rules`, after `pangloss_derived` has made its classes), each a
+`PanglossModelError` by the name of the class that sets it: `expects` one of the four; `defeated_by` a list of names
+of classes of statements (documents), with "Did you mean"; `defeated_by` only with `expects`; `authority` only on a
+class that is not symmetric (it has a subject and an object); `excludes` and `fictional` not on a `DerivedEdge`; and
+`expects`, `defeated_by` and `authority` not on a model class (`feasibility.check_meta`).
+
+**A rule of expectation**, asked of a statement S (what an expectation may be of: denied, leaning against, or
+prescribed), as the server sees it:
+
+- S's entities (`pangloss_cypher.named_entities`, as the guard reads them): real ones, a merged one as the one kept;
+  stand-ins and unconfirmed guesses left out; **an entity named only as one of several alternatives of an
+  identification is left out too** (it is not known to be the one: a rule says nothing of it).
+- The stored facts of the marked classes (`PGDerived` nodes, by their `type`) with an end at one of those entities
+  (or at one merged into it), **whose two ends are both among them**, in either order (a symmetric class too), each
+  end as the one kept, and two of them.
+- **Which facts stand**: a fact's justifications whose status (`pangloss_derived.status`, by the walk) is `asserted`
+  or `reported` (`rules.STANDING`), and none of whose evidence is deleted. Not the fact's summed `status`: a fact
+  that is `contested` (asserted by one, denied by another) still stands by its asserted justifications, and only
+  those are counted. A justification's **statements** are the documents among the nodes of its patterns (derived's
+  `nodes`; an entity matched by a pattern is not one): they are the grounds.
+- **Dates** (`rules.overlap`, `counted`): S's widest bounds against each statement's widest bounds (of its date
+  fields, as the guard reads them). A statement with a known date that cannot overlap S's (the widest spans apart)
+  leaves its justification out. They overlap **under every reading** where S's widest span lies within the
+  statement's (a battle on 3 May 1300 and a membership "1300"); otherwise they only may, and the reason is not
+  certain. A statement with no date counts, not certain. S with no date: everything counts, not certain, each reason
+  `undated`. A fact with no justification left counts for nothing.
+- **The proposal** (`judge_expects`): the class's step; of several classes, the highest, resting on the statements of
+  the counted justifications of its facts; a reason for each statement (`when` `"expects"`, `fact_class`, the
+  subject as `entity`, the object as `other`, `ground`, `dates_certain`, `undated`).
+- **What defeats it, weighed when shown and never derived**: the asserted statements (by the walk) of a class its
+  marker names in `defeated_by`, or one below it, not deleted, that name an end of a fact that counts (directly or
+  through wrappers, the guard's query from each end and those merged into it), other than S and not among the
+  grounds, whose date may overlap S's (one with no date, or S with none: uncertain). They **do not lower the step**:
+  the structure held, and he is the exception (undercutting). Each is a reason (`when` `"defeated_by"`, the end it
+  names, the fact's class, the statement as `ground`), the statements are the proposal's `defeaters` (not its
+  grounds), and the proposal says `how_defeated="exception"`, which "Judge as suggested" takes into the form.
+
+**A rule of authority**, asked of S when its path **prescribes** it (`Signature.fit`):
+
+- Who gave the order and to whom: the node holding the innermost space that prescribes (as `pangloss_compare`'s
+  reading finds it), and the entities of the fields its `Attribution(by=..., to=...)` names (an alternative left
+  out). None, or no `to` (only the head's ground prescribes): nothing.
+- The degree: S's `Signature.degree` (entered on the space, else its class's default); none, `possible`.
+- The standing facts of the classes with `authority` between a giver and an addressee, dates as above against the
+  date of the statement that gives the order (else S's).
+- A fact giver → addressee: **one step above** the degree ("ordered by someone with authority over the addressee");
+  addressee → giver: **one step below** ("ordered to someone with authority over the one who ordered"); both: no
+  proposal (the reasons say it is contested, and are shown only with a rule of expectation's proposal, if there is
+  one: a reason needs a proposal to be shown); neither: no proposal (the degree stands). The step stays between
+  `unlikely` and `expected` (`step_by`): authority never gives "impossible". Grounds: the justifications'
+  statements; each reason `when` `"authority"` with its `direction` (`over`, `under`, `contested`).
+
+`rules.by_rules` (one proposer) gives the one of the two that proposes, or of both the higher step (the rule of
+expectation's on a tie), in one read transaction; with no marked class it reads nothing. **New data counts without
+anyone asking**: derived's worker keeps the facts current, and the rules read them when asked; nothing is stored. A
+membership recorded later counts once the worker has derived it (an expectation saved before then shows "new
+evidence").
+
+**Left out** (the user and main, 2026-12-01): reading the source's own reason for a denial generically (a `Causes`
+conjunction that joins a reason to the negative); the virtual edge classes of 4.1 (d) ("expected but absent", "was to
+give to"); suggesting missing grounds (8.6). Not measured at size.
+
 ## The route ✅
 
 ```
@@ -232,8 +338,11 @@ see them (unpublished ones only for someone logged in, as everywhere). It writes
     "grounds": [{"id": "…", "type": "Death", "label": "Hadrian I dies", "path": [...], "state": "there", "changedSinceCited": false}],
     "reasons": [
       {"entity": {"id": "…", "type": "Person", "label": "Pope Hadrian I"}, "when": "after", "ground": "…",
-       "certain": true, "datesCertain": true, "oneOf": false}
-    ]
+       "certain": true, "datesCertain": true, "oneOf": false, "factClass": null, "other": null, "direction": null,
+       "undated": false}
+    ],
+    "howDefeated": null,
+    "defeaters": []
   },
   "expectations": [
     {
@@ -253,7 +362,9 @@ see them (unpublished ones only for someone logged in, as everywhere). It writes
 - `classes`: the classes of expectation whose `statement` may cite a statement of this class (what "+" makes).
 - `expectable`: whether an expectation may be written of it now (its path denies or prescribes it).
 - `proposal`: what the proposers give of it now (asked only where it is `expectable` or has expectations), or null:
-  the step, its grounds as references (as the reader sees them, as below), and its reasons.
+  the step, its grounds as references (as the reader sees them, as below), its reasons (of a rule's: `factClass`,
+  `other`, the fact's object, `direction` of authority, `undated`), `howDefeated` (null, or `"exception"` where
+  something defeats a rule's expectation) and `defeaters`, the statements that do, as references.
 - `expectations`: newest first (by when each was made, then by id).
 - Each cited statement is a reference with its `path` (for the mark of what it says) and its `state`: `there`;
   `hidden` (in a document the reader may not see: no label and no path given); `removed`.
@@ -296,9 +407,15 @@ each such class, `extras.expectation` on each class of expectation), so no other
   cells and the word), and each reason in words, the entity and the statement that rules it out as `ReferenceChip`s:
   "[Pope Hadrian I] nothing after [Hadrian I dies]: this is later, by every reading of the dates" (or "this may be
   later, by some readings of the dates"; "if it is the one meant: it is one of several it may be"; "[Zarglqwargl] is
-  of a kind the project marks as fictional"). For someone logged in, where it may be judged, "Judge as suggested"
-  opens the same form, lazily loaded as "+"'s is, with the statement, the step and the grounds the reader sees filled
-  in (`takingProposal`).
+  of a kind the project marks as fictional"). A rule's reason: the fact's subject, its class in words (its
+  translation, else its name, "Expected with") and its object as `ReferenceChip`s, then the statement it rests on:
+  "[Grimoald] Expected with [The Frankish army] [Grimoald in the Frankish army]"; "uncertain: the dates may not
+  overlap", or "uncertain: the date of this is not known"; one of authority ends with "ordered by someone with
+  authority over the addressee" (or "ordered to someone with authority over the one who ordered", "authority runs
+  both ways between the two: contested"); a defeater: "[Grimoald] defeated by [Grimoald ill]". Where something
+  defeats it, the suggestion says "It held, and this was the exception". For someone logged in, where it may be
+  judged, "Judge as suggested" opens the same form, lazily loaded as "+"'s is, with the statement, the step, the
+  grounds the reader sees and how it failed filled in (`takingProposal`).
 
 Every string is a slot of the library's `translations/ui.jsonc` (English, German, French); the model's words are in
 its `translations/models.jsonc`. In the form, the five steps and the three ways of failing are pills with their
@@ -316,12 +433,22 @@ Hadrian I's death on Christmas Day 795 (the Frankish annals) and the Lorsch anna
 coronation of 800, whose page suggests "impossible", resting on the death. Migration 0030 (written and read, not
 applied; it also replaces the vector indexes of the class part, whose dimension follows the number of classes).
 
+`demo_app/derived.py` marks the rule `expected_with`: `ExpectedWith(member, group)` from a `MemberOf`,
+`ExpectationMeta(expects="expected")`, with no `defeated_by` (the demo has no class of illness or captivity). Its
+`add_comparisons` writes, before the expectation, the Frankish army taking Capua in 787 (the Frankish annals) and the
+Liber pontificalis' denial that Grimoald was with the army there; once the worker has derived the fact, that page
+suggests "expected", resting on the Lorsch annals' membership (787). No migration (a `DerivedEdge` class is no
+model). The same rule also proposes "expected" of the denied membership itself (it names Grimoald and the army), so
+`add_comparisons` brings the derived facts up to date (`run_pending_derivations`, which takes the worker's lease)
+before it writes that expectation: what is proposed is kept with it, and it shows no "new evidence" of what it
+already says.
+
 ## Tests
 
 - Pure (`packages/pangloss-library/tests/test_expectation_model.py`): the model and its defaults; the five steps and
   the three ways; each citing field of the wrong shape refused by name; what a path says (asserted, denied,
   prescribed, neither); a refusal's words; a ground that is the statement; what the proposers give kept whatever was
-  sent, the first proposal deciding; `new_evidence`; what the interface is told.
+  sent, every proposer asked; `new_evidence`; what the interface is told.
 - Pure, the guard (`packages/pangloss-library/tests/test_feasibility.py`): each case of the comparison of dates
   (before, after, during; under every reading, some, none; a part not known), several dates together, what is
   proposed (a missing date on either side, an alternative on either side, a fictional entity, an entity not named,
@@ -337,6 +464,19 @@ applied; it also replaces the vector indexes of the class part, whose dimension 
   moved to an asserted statement; the computed fields kept on create and update; the route (newest first, the
   references, a class above, an empty list, `expectable`, the 404s, what is unpublished); "changed since cited" of
   a ground and of the statement; "new evidence" with a made-up proposer whose answer changes after the judgement.
+- Pure, the rules (`packages/pangloss-library/tests/test_expectation_rules.py`): which proposal is taken (`pick`),
+  every proposer asked; facts matched by both ends in either order, symmetric, merged; a justification by its status
+  and dates (overlap under every reading, some, none; no date on either side); the highest step, a fact with nothing
+  left; defeaters shown, at either end, uncertain, not lowering the step; authority raising, lowering, contested,
+  none, kept within the steps; the rules' two answers together; the marker's refusals on a `DerivedEdge` class and on
+  a model class; the route's `proposal` with `howDefeated` and `defeaters`.
+- Live, the rules, on both backends (`pangloss_testing/conformance/test_expectation_rules_live.py`, with derived's
+  worker): a membership makes a denied battle of its group "expected" with the membership as ground (by the rules and
+  in the route); one of another time, or denied, nothing; one written after an expectation is new evidence; an
+  illness at the time shown as a defeater, not lowering it (others of another year or denied, not); a death before
+  the battle still "impossible"; authority raising and lowering an order's degree, another year not counting, both
+  ways contested.
 - The module (Vitest, `expectations.test.ts`, `ExpectationsSection.test.tsx`), and in a browser
-  (`e2e/test_expectations.py`, `e2e/test_dev_mode.py::test_how_expected_a_denied_claim_was` and
-  `::test_what_the_data_rules_out_of_a_denied_voyage`, `e2e/test_code_splitting.py`; `e2e/COVERAGE.md`).
+  (`e2e/test_expectations.py`, `e2e/test_dev_mode.py::test_how_expected_a_denied_claim_was`,
+  `::test_what_the_data_rules_out_of_a_denied_voyage` and `::test_what_a_rule_suggests_of_a_denied_muster`,
+  `e2e/test_code_splitting.py`; `e2e/COVERAGE.md`).

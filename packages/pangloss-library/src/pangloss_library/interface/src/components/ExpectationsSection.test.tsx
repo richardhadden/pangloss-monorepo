@@ -264,6 +264,94 @@ describe("ExpectationsSection", () => {
     expect(judged.root.querySelector('[data-testid="expectation-take"]')).toBeNull();
   });
 
+  it("shows a rule's suggestion: the class, its two ends, its ground and what defeats it as chips, and how it failed", async () => {
+    const proposal: Proposal = {
+      howExpected: "expected",
+      grounds: [cited("m1", { label: "Ann in the army" })],
+      howDefeated: "exception",
+      defeaters: [cited("ill", { type: "Illness", label: "Ann ill" })],
+      reasons: [
+        {
+          entity: { id: "ann", type: "Person", label: "Ann" },
+          when: "expects",
+          ground: "m1",
+          certain: true,
+          datesCertain: true,
+          oneOf: false,
+          factClass: "ExpectedWith",
+          other: { id: "army", type: "Group", label: "The army" },
+          direction: null,
+          undated: false,
+        },
+        {
+          entity: { id: "ann", type: "Person", label: "Ann" },
+          when: "defeated_by",
+          ground: "ill",
+          certain: false,
+          datesCertain: false,
+          oneOf: false,
+          factClass: "ExpectedWith",
+          other: null,
+          direction: null,
+          undated: false,
+        },
+      ],
+    };
+    const { root } = show(async () => answer([], { proposal }));
+    await settle();
+    const suggested = root.querySelector<HTMLElement>('[data-testid="expectation-proposal"]')!;
+    expect(suggested.querySelector('[data-testid="expectation-proposal-defeated"]')?.textContent).toBe(
+      "It held, and this was the exception",
+    );
+    const [expects, defeated] = [...suggested.querySelectorAll<HTMLElement>('[data-testid="expectation-reason"]')];
+    expect(expects!.dataset.when).toBe("expects");
+    expect(expects!.querySelector('a[href="/Person/ann"]')?.textContent).toContain("Ann");
+    expect(expects!.querySelector('[data-testid="expectation-reason-class"]')?.textContent).toBe("Expected with");
+    expect(expects!.querySelector('a[href="/Group/army"]')?.textContent).toContain("The army");
+    expect(expects!.querySelector('[data-testid="expectation-ground"] a[href="/MemberOf/m1"]')?.textContent).toContain(
+      "Ann in the army",
+    );
+    expect(expects!.querySelector('[data-testid="expectation-reason-uncertain"]')).toBeNull();
+    expect(defeated!.dataset.when).toBe("defeated_by");
+    expect(defeated!.querySelector('[data-testid="expectation-reason-defeated"]')?.textContent).toBe("defeated by");
+    expect(defeated!.querySelector('[data-testid="expectation-ground"] a[href="/Illness/ill"]')?.textContent).toContain("Ann ill");
+    expect(defeated!.querySelector('[data-testid="expectation-reason-uncertain"]')?.textContent).toBe(
+      "uncertain: the dates may not overlap",
+    );
+  });
+
+  it("says which way authority runs over an order", async () => {
+    const proposal: Proposal = {
+      howExpected: "likely",
+      grounds: [cited("r1", { type: "ReportsTo", label: "The reeve reports to the king" })],
+      reasons: [
+        {
+          entity: { id: "king", type: "Person", label: "The king" },
+          when: "authority",
+          ground: "r1",
+          certain: false,
+          datesCertain: false,
+          oneOf: false,
+          factClass: "HasAuthorityOver",
+          other: { id: "reeve", type: "Person", label: "The reeve" },
+          direction: "over",
+          undated: true,
+        },
+      ],
+    };
+    const { root } = show(async () => answer([], { proposal }));
+    await settle();
+    const [reason] = [...root.querySelectorAll<HTMLElement>('[data-testid="expectation-reason"]')];
+    expect(reason!.dataset.direction).toBe("over");
+    expect(reason!.querySelector('a[href="/Person/king"]')).not.toBeNull();
+    expect(reason!.querySelector('a[href="/Person/reeve"]')).not.toBeNull();
+    expect(reason!.textContent).toContain("ordered by someone with authority over the addressee");
+    expect(reason!.querySelector('[data-testid="expectation-reason-uncertain"]')?.textContent).toBe(
+      "uncertain: the date of this is not known",
+    );
+    expect(root.querySelector('[data-testid="expectation-proposal-defeated"]')).toBeNull();
+  });
+
   it("is no section where the route has none of the statement", async () => {
     const { root } = show(async () => {
       throw new ApiError(404, "There are no expectations of a MemberOf with id s1");

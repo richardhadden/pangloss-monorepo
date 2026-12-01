@@ -3567,6 +3567,93 @@
           }
         }
       }
+    },
+    "ExpectedWith": {
+      "en": {
+        "name": "Expected with",
+        "plural": "",
+        "description": "A member of a group is expected in what the group does",
+        "help": "",
+        "fields": {
+          "member": {
+            "name": "Member",
+            "plural": "",
+            "help": ""
+          },
+          "group": {
+            "name": "Group",
+            "plural": "",
+            "help": ""
+          }
+        },
+        "incoming": {
+          "expected_members": {
+            "name": "Expected members",
+            "plural": "",
+            "help": ""
+          }
+        }
+      },
+      "de": {
+        // en: Expected with
+        "name": "Erwartet bei",
+        "plural": "",
+        // en: A member of a group is expected in what the group does
+        "description": "Ein Mitglied einer Gruppe wird bei dem erwartet, was die Gruppe tut",
+        "help": "",
+        "fields": {
+          "member": {
+            // en: Member
+            "name": "Mitglied",
+            "plural": "",
+            "help": ""
+          },
+          "group": {
+            // en: Group
+            "name": "Gruppe",
+            "plural": "",
+            "help": ""
+          }
+        },
+        "incoming": {
+          "expected_members": {
+            // en: Expected members
+            "name": "Erwartete Mitglieder",
+            "plural": "",
+            "help": ""
+          }
+        }
+      },
+      "fr": {
+        // en: Expected with
+        "name": "Attendu avec",
+        "plural": "",
+        // en: A member of a group is expected in what the group does
+        "description": "Un membre d’un groupe est attendu dans ce que fait le groupe",
+        "help": "",
+        "fields": {
+          "member": {
+            // en: Member
+            "name": "Membre",
+            "plural": "",
+            "help": ""
+          },
+          "group": {
+            // en: Group
+            "name": "Groupe",
+            "plural": "",
+            "help": ""
+          }
+        },
+        "incoming": {
+          "expected_members": {
+            // en: Expected members
+            "name": "Membres attendus",
+            "plural": "",
+            "help": ""
+          }
+        }
+      }
     }
   },
   "enums": {

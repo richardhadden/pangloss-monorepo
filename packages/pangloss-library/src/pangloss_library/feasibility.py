@@ -63,7 +63,7 @@ that rules something out counts. Worked out each time it is asked, so a death re
 
 The result: `Proposal("impossible", grounds=[the X that rule it out under every reading])`, with a reason for each
 (and one for each fictional entity, with no ground); else `Proposal("possible", grounds=[those that rule it out under
-some readings])`; else None. Each reason (`expectations.Reason`) says the entity, the X, the rule, and whether it is
+some readings], defers=True)`, which a rule of the project's outweighs (`expectations.pick`); else None. Each reason (`expectations.Reason`) says the entity, the X, the rule, and whether it is
 certain (the dates, and that the entity is no alternative)."""
 
 import dataclasses
@@ -109,10 +109,19 @@ class Excludes:
 @dataclasses.dataclass(frozen=True)
 class ExpectationMeta:
     """How a class bears on what is expected (`_expectation_meta`): on a class of statements, what a statement of it
-    makes impossible (`excludes`); on a class of entities, that they are not real (`fictional`)"""
+    makes impossible (`excludes`); on a class of entities, that they are not real (`fictional`).
+
+    On a `DerivedEdge` class of `pangloss_derived` (the rules of expectation, `rules.py`): that a fact of it between
+    two entities a denied or prescribed statement names makes that statement expected to this step (`expects`: one of
+    `"expected"`, `"likely"`, `"possible"`, `"unlikely"`), and the names of the classes of statements that defeat it
+    (`defeated_by`, with the classes below them); or that its subject has authority over its object (`authority`),
+    which raises or lowers the degree of an order between the two"""
 
     excludes: Sequence[Excludes] = ()
     fictional: bool = False
+    expects: str | None = None
+    defeated_by: Sequence[str] = ()
+    authority: bool = False
 
 
 register_meta_slot(SLOT, ExpectationMeta)
@@ -267,7 +276,13 @@ def judge(
     kept = certain or list(reasons)
     kept.sort(key=lambda r: (r.entity_label or "", r.entity, r.when, r.ground or ""))
     grounds = sorted({r.ground for r in kept if r.ground is not None})
-    return Proposal(IMPOSSIBLE if certain else POSSIBLE, tuple(grounds), tuple(kept))
+    # ("possible" gives way to a rule of the project's: `expectations.pick`)
+    return Proposal(
+        IMPOSSIBLE if certain else POSSIBLE,
+        tuple(grounds),
+        tuple(kept),
+        defers=not certain,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -436,6 +451,22 @@ def _check_declared(name: str, model: type, meta: Any) -> None:
             f"_expectation_meta is an ExpectationMeta(...), not {type(meta).__name__}",
         )
     kind = _kind(model)
+    ruled = [
+        option
+        for option, given in (
+            ("expects", meta.expects is not None),
+            ("defeated_by", bool(meta.defeated_by)),
+            ("authority", bool(meta.authority)),
+        )
+        if given
+    ]
+    if ruled:
+        raise _refuse(
+            name,
+            f"ExpectationMeta({ruled[0]}=...) is for a DerivedEdge class of pangloss_derived (a rule whose facts "
+            f"make a statement expected, or say who has authority over whom), and {name} is "
+            f"{WHAT.get(kind or '', 'not one')}",
+        )
     if meta.fictional and kind != "Entity":
         raise _refuse(
             name,

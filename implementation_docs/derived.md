@@ -94,6 +94,11 @@ def same_group(a: Var[Person], b: Var[Person], group: Var[Group]):
   matched once; if not, both orders are matched and the fact is written with its ends in order of id.
 - **Types of rule** (`RuleType`): a tag any number of rules can have, whatever their class. The facts of the rules of a
   type are one graph: `pangloss derive graph family`.
+- **Marked as an expectation** (`pangloss-library`): `_expectation_meta = ExpectationMeta(expects="expected",
+  defeated_by=["Illness"])` on a `DerivedEdge` class makes its facts propose how expected a denied or ordered
+  statement naming its two ends was; `ExpectationMeta(authority=True)`, that its subject has authority over its
+  object, which raises or lowers an order's degree. Derived knows nothing of it: the library reads the stored facts
+  and their justifications when asked. [Expectations, "Expectations by rules"](expectations.md#expectations-by-rules).
 - `initialise()` imports `derived.py`, calls each rule once with its variables, and checks it: a variable of the wrong
   class, one in no pattern, one inside `any_of_`/`not_`, a constraint on an unbound variable, are errors that name the
   rule, the pattern and the field. A variable used only once is warned of.

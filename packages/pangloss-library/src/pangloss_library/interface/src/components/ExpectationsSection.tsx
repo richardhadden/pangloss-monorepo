@@ -15,11 +15,14 @@ import type { ItemSectionProps } from "@pangloss/interface-core";
 import {
   citingStatement,
   expectedBy,
+  factClassName,
   getExpectations,
   HOW_DEFEATED_WORDS,
   HOW_EXPECTED,
+  isGuards,
   itemHref,
   reasonWords,
+  ruleWords,
   stepOf,
   takingProposal,
 } from "../expectations";
@@ -151,13 +154,14 @@ function Row(props: { expectation: Expectation }) {
   );
 }
 
-/** Why it is proposed, in words: the entity as a chip, what the ground rules out of it and the ground as a chip, and
- *  how sure that is ("[Hadrian I] nothing after [Hadrian dies]: this is later, by every reading of the dates") */
-function ReasonLine(props: { reason: Reason; grounds: Cited[] }) {
+/** Why the guard proposes it, in words: the entity as a chip, what the ground rules out of it and the ground as a
+ *  chip, and how sure that is ("[Hadrian I] nothing after [Hadrian dies]: this is later, by every reading of the
+ *  dates") */
+function GuardReasonLine(props: { reason: Reason; cited: Cited[] }) {
   const ReferenceChip = useComponent("ReferenceChip");
   const { t, modelName } = useTranslations();
   const words = () => reasonWords(props.reason);
-  const ground = () => props.grounds.find((each) => each.id === props.reason.ground);
+  const ground = () => props.cited.find((each) => each.id === props.reason.ground);
   const entity = () => props.reason.entity;
   return (
     <li
@@ -174,16 +178,81 @@ function ReasonLine(props: { reason: Reason; grounds: Cited[] }) {
   );
 }
 
-/** What the data says of the statement, with nobody judging (the guard of feasibility): "Suggested", the step, why
- *  (each reason, with what it rests on as chips), and, for someone who may judge it, a button that opens the form of
- *  a new expectation with the proposal filled in */
+/** Why a rule of the project proposes it, in words, with chips: a fact of a class marked as an expectation, its two
+ *  ends and the statement it rests on ("[Ann] Expected with [The army] [Ann in the army]"); of authority, which way
+ *  it runs ("…: ordered by someone with authority over the addressee"); a statement that defeats it ("[Ann] defeated
+ *  by [Ann ill]"); and "uncertain" where the dates only may overlap, or the statement asked about has no date */
+function RuleReasonLine(props: { reason: Reason; cited: Cited[] }) {
+  const ReferenceChip = useComponent("ReferenceChip");
+  const { t, modelName } = useTranslations();
+  const words = () => ruleWords(props.reason);
+  const ground = () => props.cited.find((each) => each.id === props.reason.ground);
+  const entity = () => props.reason.entity;
+  const defeating = () => props.reason.when === "defeated_by";
+  return (
+    <li
+      class="flex flex-wrap items-center gap-2 text-sm text-slate-700"
+      data-testid="expectation-reason"
+      data-when={props.reason.when}
+      data-certain={String(props.reason.certain)}
+      data-direction={props.reason.direction ?? undefined}
+    >
+      <ReferenceChip type={entity().type} label={entity().label ?? modelName(entity().type)} href={itemHref(entity())} />
+      <Show
+        when={!defeating()}
+        fallback={<span data-testid="expectation-reason-defeated">{t("expectation_reason_defeated_by", "defeated by")}</span>}
+      >
+        <Show when={props.reason.factClass}>
+          {(name) => <span data-testid="expectation-reason-class">{factClassName(modelName, name())}</span>}
+        </Show>
+        <Show when={props.reason.other}>
+          {(other) => (
+            <ReferenceChip type={other().type} label={other().label ?? modelName(other().type)} href={itemHref(other())} />
+          )}
+        </Show>
+      </Show>
+      <Show when={ground()}>{(cited) => <Ground cited={cited()} />}</Show>
+      <Show when={!defeating() && words().what}>{(what) => <span>{t(...what())}</span>}</Show>
+      <Show when={words().how}>
+        {(how) => (
+          <span class="text-slate-500" data-testid="expectation-reason-uncertain">
+            {t(...how())}
+          </span>
+        )}
+      </Show>
+    </li>
+  );
+}
+
+/** Why it is proposed: a reason of the guard's, or of the project's rules */
+function ReasonLine(props: { reason: Reason; cited: Cited[] }) {
+  return (
+    <Show when={isGuards(props.reason)} fallback={<RuleReasonLine reason={props.reason} cited={props.cited} />}>
+      <GuardReasonLine reason={props.reason} cited={props.cited} />
+    </Show>
+  );
+}
+
+/** What the data says of the statement, with nobody judging (the guard of feasibility, the project's rules):
+ *  "Suggested", the step, how it failed where the data says, why (each reason, with what it rests on and what
+ *  defeats it as chips), and, for someone who may judge it, a button that opens the form of a new expectation with
+ *  the proposal filled in */
 function Suggested(props: { proposal: Proposal; offer: boolean; onTake: () => void }) {
   const { t } = useTranslations();
+  // (what the reasons name: what it rests on, and what defeats it)
+  const cited = createMemo(() => [...props.proposal.grounds, ...(props.proposal.defeaters ?? [])]);
   return (
     <div class="mb-4 flex flex-col gap-2" data-testid="expectation-proposal" data-how={props.proposal.howExpected}>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span class={frame}>{t("expectation_suggested", "Suggested")}</span>
         <Scale how={props.proposal.howExpected} />
+        <Show when={props.proposal.howDefeated}>
+          {(how) => (
+            <span class="text-sm text-slate-700" data-testid="expectation-proposal-defeated" data-how={how()}>
+              {t(...HOW_DEFEATED_WORDS[how()])}
+            </span>
+          )}
+        </Show>
         <Show when={props.offer}>
           <button
             type="button"
@@ -197,7 +266,7 @@ function Suggested(props: { proposal: Proposal; offer: boolean; onTake: () => vo
         </Show>
       </div>
       <ul class="flex flex-col gap-1">
-        <For each={props.proposal.reasons}>{(reason) => <ReasonLine reason={reason} grounds={props.proposal.grounds} />}</For>
+        <For each={props.proposal.reasons}>{(reason) => <ReasonLine reason={reason} cited={cited()} />}</For>
       </ul>
     </div>
   );
@@ -298,9 +367,10 @@ function Judged(props: { type: string; id: string }) {
  * made of it, newest first, with its step of the five, how it failed, who made it and when, its note, what it rests
  * on as chips, and the notices that what it cites has changed since ("changed since cited", the citations' mark) or
  * that what is proposed of the statement now is not what was proposed when it was judged ("new evidence"). Above
- * them, what the data proposes of it with nobody judging (the route's `proposal`, the guard of feasibility):
- * "Suggested", its step, each reason in words with the entity and what rules it out as chips, and "Judge as
- * suggested", which opens the form with the statement, the step and the grounds filled in. For
+ * them, what the data proposes of it with nobody judging (the route's `proposal`: the guard of feasibility, the
+ * project's rules of expectation and of authority): "Suggested", its step, how it failed where a statement defeats a
+ * rule, each reason in words with the entities, what it rests on and what defeats it as chips, and "Judge as
+ * suggested", which opens the form with the statement, the step, the grounds and how it failed filled in. For
  * someone logged in, where the statement may be judged (the route's `expectable`: its path denies or prescribes it),
  * "+" opens the form of a new expectation in a dialog (the type first, if several may cite it), its `statement` filled
  * with this one. A statement that is plainly asserted, which no one has judged, has no section. An expectation is edited on its own page, to which its chip links.

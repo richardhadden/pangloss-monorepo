@@ -516,6 +516,23 @@ MODELS = textwrap.dedent(
         voyager: Person
 
 
+    # (what is expected by a rule, `pangloss_library`'s rules of expectation: one who enlisted in a company is expected
+    # in what the company does, so a muster of the company with them, denied, is suggested to be "expected", resting on
+    # the enlistment (`ExpectedWith`, in derived.py); an ailment at the time defeats it. `test_expectations.py`)
+    class Muster(Happening):
+        company: Group
+        soldiers: list[Person]
+
+
+    class Enlistment(Happening):
+        recruit: Person
+        company: Group
+
+
+    class Ailment(Happening):
+        sufferer: Person
+
+
     class Obituary(Document):
         told: list[Happening | Not[Happening]]
 
@@ -625,9 +642,10 @@ DERIVED = textwrap.dedent(
     """
     from typing import Annotated
 
-    from pangloss_derived import DerivedEdge, RuleType, SymmetricLabel, Var, rule, unordered
+    from pangloss_derived import DerivedEdge, Object, RuleType, Subject, SymmetricLabel, Var, rule, unordered
+    from pangloss_library import ExpectationMeta
 
-    from roles.models import Apprenticeship, DerivedFellowship, Group, Membership, Person
+    from roles.models import Apprenticeship, DerivedFellowship, Enlistment, Group, Membership, Person
 
     family = RuleType("family", "Ties of family and of membership")
 
@@ -659,6 +677,25 @@ DERIVED = textwrap.dedent(
             Membership.Where(member=a, group=group),
             Membership.Where(member=b, group=group),
             status=["denied"],
+        )
+
+
+    # (a rule of expectation, `pangloss_library`: one who enlisted in a company is expected in what it does; an ailment
+    # defeats it. `test_expectations.py`)
+    class ExpectedWith(DerivedEdge):
+        \"\"\"A recruit is expected in what their company does\"\"\"
+
+        _expectation_meta = ExpectationMeta(expects="expected", defeated_by=["Ailment"])
+
+        recruit: Annotated[Person, Subject()]
+        company: Annotated[Group, Object()]
+
+
+    @rule
+    def expected_with(a: Var[Person], company: Var[Group]):
+        \"\"\"One who enlisted in a company\"\"\"
+        return ExpectedWith.Derive(recruit=a, company=company).when(
+            Enlistment.Where(recruit=a, company=company)
         )
 
 
@@ -1482,6 +1519,61 @@ def obituary(data) -> SimpleNamespace:
         demise=made["told"][0]["id"],
         voyage=made["told"][1]["contents"][0]["id"],
     )
+
+
+@pytest.fixture
+def muster(data) -> SimpleNamespace:
+    """A chronicle in which Hugo enlisted in the company in 1488 (an `Enlistment`, asserted), was ill in June 1488 (an
+    `Ailment`), and was not at the company's muster on 1 June 1488 (a `Muster` in a "not", denied): the project's rule
+    `expected_with` suggests that he was expected there, resting on the enlistment, and the ailment defeats it
+    (`test_expectations.py`). Waits for the worker to have derived the fact"""
+    forget("Obituary", "Not", "Happening", "HappeningExpectation", "PGCitation")
+    api = data.api
+    hugo = api.ok("POST", "/api/Person", {"label": "Hugo", "has_role": []})["id"]
+    company = api.ok("POST", "/api/Group", {"label": "The company"})["id"]
+    recruit = {"type": "Person", "id": hugo}
+    made = api.ok(
+        "POST",
+        "/api/Obituary?detail=true",
+        {
+            "label": "Chronicle of the company",
+            "told": [
+                {
+                    "type": "Enlistment",
+                    "label": "Hugo enlists",
+                    "when": exact(1488),
+                    "recruit": recruit,
+                    "company": {"type": "Group", "id": company},
+                },
+                {"type": "Ailment", "label": "Hugo ill", "when": exact(1488, 6), "sufferer": recruit},
+                {
+                    "type": "Not",
+                    "contents": [
+                        {
+                            "type": "Muster",
+                            "label": "Muster of the company, with Hugo",
+                            "when": exact(1488, 6, 1),
+                            "company": {"type": "Group", "id": company},
+                            "soldiers": [recruit],
+                        }
+                    ],
+                },
+            ],
+        },
+    )
+    found = SimpleNamespace(
+        **vars(data),
+        hugo=hugo,
+        company=company,
+        enlistment=made["told"][0]["id"],
+        ailment=made["told"][1]["id"],
+        muster=made["told"][2]["contents"][0]["id"],
+    )
+    deadline = time.monotonic() + 60
+    while api.ok("GET", f"/api/expectations/Muster/{found.muster}")["proposal"] is None:
+        assert time.monotonic() < deadline, "the worker did not derive the expectation"
+        time.sleep(0.3)
+    return found
 
 
 @pytest.fixture

@@ -15,10 +15,11 @@ module holds what goes with it:
   ground is the statement itself; then what the proposers give is kept (`computed_how_expected`,
   `computed_grounds`), whatever the write sent;
 - **the proposers** (`proposers`): functions an app appends to, each asked of a statement and giving a `Proposal`
-  (a step, the ids of what it rests on, and why, `Reason`) or None; the first proposal wins (`propose`). The first
-  is the library's guard of feasibility (`feasibility.guard`, step 8.2); the rules of expectation (step 8.3) will come
-  after it. They are asked when an expectation is written (kept with it) and when it is read (`new_evidence`: what
-  they give now is not what was kept; and the route gives the proposal itself, `proposal`);
+  (a step, the ids of what it rests on, and why, `Reason`) or None; every one is asked and one answer taken (`pick`:
+  the guard's "impossible", else a rule's, else the guard's "possible"). The library's are the guard of feasibility
+  (`feasibility.guard`, step 8.2) and the rules of expectation (`rules.by_rules`, step 8.3). They are asked when an
+  expectation is written (kept with it) and when it is read (`new_evidence`: what they give now is not what was
+  kept; and the route gives the proposal itself, `proposal`);
 - **what is told to the interface** (`definition_extras`): `expectedBy` on each class of statement some expectation
   class may cite, `expectation` on each expectation class;
 - **the read of a statement's expectations** (`read`, for `GET /api/expectations/{type}/{ref}`, `api.py`).
@@ -60,13 +61,31 @@ class Asked:
     type: str
 
 
+# What a reason says (`Reason.when`): the guard's rules (`before`, `after`, `during`, `fictional`), and the rules of
+# expectation's (`rules.py`): a fact of a class marked as an expectation (`expects`), a statement that defeats one
+# (`defeated_by`), and a fact of authority between who gave an order and whom it was given to (`authority`)
+EXPECTS, DEFEATED_BY, AUTHORITY = "expects", "defeated_by", "authority"
+
+# Which way authority runs (`Reason.direction`): the one who gave the order over the one it was given to (`over`),
+# the other way (`under`), or both (`contested`)
+OVER, UNDER, CONTESTED = "over", "under", "contested"
+
+
 @dataclasses.dataclass(frozen=True)
 class Reason:
-    """Why a proposal says what it says, for showing (the guard of feasibility's, `feasibility.py`): an entity the
-    statement names, and either the statement that rules it out (`ground`) by its rule (`when`: `before`, `after`,
-    `during`), or that the entity is of a fictional class (`when` `"fictional"`, no ground). `dates_certain`: under
-    every reading of the dates; `one_of`: the entity is only one of several alternatives of an identification (on
-    either side), so it may be another"""
+    """Why a proposal says what it says, for showing.
+
+    Of the guard of feasibility (`feasibility.py`): an entity the statement names, and either the statement that
+    rules it out (`ground`) by its rule (`when`: `before`, `after`, `during`), or that the entity is of a fictional
+    class (`when` `"fictional"`, no ground). `dates_certain`: under every reading of the dates; `one_of`: the entity
+    is only one of several alternatives of an identification (on either side), so it may be another.
+
+    Of the rules of expectation (`rules.py`): a derived fact of the class `fact_class` between `entity` (its subject)
+    and `other` (its object), and `ground`, the statement of one of its justifications (`when` `"expects"`; of a fact
+    of authority, `"authority"`, with its `direction`); or a statement that defeats the expectation, naming `entity`,
+    an end of the fact (`when` `"defeated_by"`, `ground` the statement). `dates_certain`: the dates overlap under
+    every reading (False where they only may, or where one side has none); `undated`: the statement asked about has
+    no date, so none was compared"""
 
     entity: str
     entity_type: str
@@ -76,10 +95,17 @@ class Reason:
     ground_type: str | None = None
     dates_certain: bool = True
     one_of: bool = False
+    fact_class: str | None = None
+    other: str | None = None
+    other_type: str | None = None
+    other_label: str | None = None
+    direction: str | None = None
+    undated: bool = False
 
     @property
     def certain(self) -> bool:
-        """It rules the statement out under every reading"""
+        """It rules the statement out under every reading (of a rule's reason: the dates overlap under every
+        reading)"""
         return self.dates_certain and not self.one_of
 
     def as_json(self) -> dict[str, Any]:
@@ -94,17 +120,36 @@ class Reason:
             "certain": self.certain,
             "datesCertain": self.dates_certain,
             "oneOf": self.one_of,
+            "factClass": self.fact_class,
+            "other": None
+            if self.other is None
+            else {
+                "id": self.other,
+                "type": self.other_type or "",
+                "label": self.other_label,
+            },
+            "direction": self.direction,
+            "undated": self.undated,
         }
 
 
 @dataclasses.dataclass(frozen=True)
 class Proposal:
     """What a proposer gives: how expected the statement's positive was, the ids of the statements that says so
-    rests on, and why, in plain data for showing (`reasons`: not kept, and not compared by `new_evidence`)"""
+    rests on, and, for showing, why (`reasons`), how the expectation failed where the data says (`how_defeated`: a
+    rule of expectation whose statement held and a statement that defeats it, `"exception"`), and the statements its
+    reasons name that it does not rest on (`defeaters`). Only the step and the grounds are kept with an expectation
+    and compared by `new_evidence`.
+
+    `defers`: the proposal gives way to any other that does not (the guard's "possible", which a rule of the project
+    outweighs: `pick`)"""
 
     how_expected: str
     grounds: tuple[str, ...] = ()
     reasons: tuple[Reason, ...] = dataclasses.field(default=(), compare=False)
+    how_defeated: str | None = dataclasses.field(default=None, compare=False)
+    defeaters: tuple[str, ...] = dataclasses.field(default=(), compare=False)
+    defers: bool = dataclasses.field(default=False, compare=False)
 
     def __post_init__(self) -> None:
         if self.how_expected not in HOW_EXPECTED:
@@ -112,26 +157,48 @@ class Proposal:
                 f"A proposal says how expected something was by one of {', '.join(HOW_EXPECTED)}, not "
                 f"{self.how_expected!r}"
             )
+        if self.how_defeated is not None and self.how_defeated not in HOW_DEFEATED:
+            raise ValueError(
+                f"A proposal says how the expectation failed by one of {', '.join(HOW_DEFEATED)}, not "
+                f"{self.how_defeated!r}"
+            )
         object.__setattr__(self, "grounds", tuple(str(id) for id in self.grounds))
         object.__setattr__(self, "reasons", tuple(self.reasons))
+        object.__setattr__(self, "defeaters", tuple(str(id) for id in self.defeaters))
 
 
 type Proposer = Callable[[Asked], Awaitable[Proposal | None]]
 
 proposers: list[Proposer] = []
-"""The functions asked what is to be expected of a statement (async; given an `Asked`, giving a `Proposal` or None),
-in order: the first that proposes something decides. The library puts its guard of feasibility first
-(`feasibility.guard`, when the package is imported: "impossible" or "possible" where the data rules the statement
-out); an app appends its own after it (the rules of expectation, step 8.3)"""
+"""The functions asked what is to be expected of a statement (async; given an `Asked`, giving a `Proposal` or None).
+Every one is asked, and one answer is taken (`pick`). The library puts its guard of feasibility first
+(`feasibility.guard`: "impossible", or "possible" where the data rules the statement out under some readings) and its
+rules of expectation after it (`rules.by_rules`, the project's derived facts marked as expectations, and authority);
+an app appends its own"""
+
+
+def pick(answers: Sequence[Proposal]) -> Proposal | None:
+    """The answer taken, of the proposers' answers in their order (the user, 2026-12-01): an "impossible" that does
+    not defer (the guard's, by every reading of the dates) always wins; otherwise the first that does not defer (a
+    rule of the project's); otherwise the first that defers (the guard's "possible"); otherwise none"""
+    for answer in answers:
+        if answer.how_expected == HOW_EXPECTED[0] and not answer.defers:
+            return answer
+    for answer in answers:
+        if not answer.defers:
+            return answer
+    return answers[0] if answers else None
 
 
 async def propose(asked: Asked) -> Proposal | None:
-    """What the first proposer that has something to propose gives of the statement; None where none has"""
+    """What the proposers give of the statement, every one asked, one answer taken (`pick`); None where none has
+    anything to propose"""
+    answers = []
     for proposer in list(proposers):
         found = await proposer(asked)
         if found is not None:
-            return found
-    return None
+            answers.append(found)
+    return pick(answers)
 
 
 def new_evidence(
@@ -507,6 +574,8 @@ class Expectations:
     """What the proposers give of it now (asked where it may be judged or has been)"""
     proposal_grounds: tuple[Reference, ...] = ()
     """The proposal's grounds, as the reader sees them"""
+    proposal_defeaters: tuple[Reference, ...] = ()
+    """The statements the proposal's reasons say defeat it, as the reader sees them"""
 
     def as_json(self) -> dict[str, Any]:
         return {
@@ -525,6 +594,8 @@ class Expectations:
                 "howExpected": self.proposal.how_expected,
                 "grounds": [ground.as_json() for ground in self.proposal_grounds],
                 "reasons": [reason.as_json() for reason in self.proposal.reasons],
+                "howDefeated": self.proposal.how_defeated,
+                "defeaters": [each.as_json() for each in self.proposal_defeaters],
             },
         }
 
@@ -696,20 +767,26 @@ async def read(id: str, see_unpublished: bool) -> Expectations | None:
     expectable = what_it_says(statement) is None
     now: Proposal | None = None
     grounds: tuple[Reference, ...] = ()
+    defeaters: tuple[Reference, ...] = ()
     if classes and (expectable or expectations):
         # (once for the statement, outside the transaction: a proposer reads the database by itself)
         now = await propose(Asked(statement.id, statement.type))
-    if now is not None and now.grounds:
+    if now is not None and (now.grounds or now.defeaters):
         kinds = {r.ground: r.ground_type for r in now.reasons if r.ground}
+        cited = [*now.grounds, *now.defeaters]
 
         @database.read_transaction
         async def read_grounds(tx: Any) -> dict[str, Stored]:
-            return await stored_nodes(tx, now.grounds, see_unpublished)
+            return await stored_nodes(tx, cited, see_unpublished)
 
         nodes = await read_grounds()
         grounds = tuple(
             _reference(id, kinds.get(id) or "", None, False, nodes)
             for id in now.grounds
+        )
+        defeaters = tuple(
+            _reference(id, kinds.get(id) or "", None, False, nodes)
+            for id in now.defeaters
         )
     if expectations:
         expectations = [
@@ -728,4 +805,5 @@ async def read(id: str, see_unpublished: bool) -> Expectations | None:
         expectable=expectable,
         proposal=now,
         proposal_grounds=grounds,
+        proposal_defeaters=defeaters,
     )

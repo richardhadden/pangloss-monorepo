@@ -50,26 +50,47 @@ export interface Expectation {
   createdWhen: string | null;
 }
 
-/** Why a proposal says what it says (`expectations.Reason`): an entity the statement names, and the statement that
- *  rules it out (`ground`) by its rule, or that the entity is of a class the project marks as fictional */
+/** What a reason says (`expectations.Reason.when`): the guard's rules (what rules the statement out, or a fictional
+ *  entity), a fact of a rule of expectation (`expects`), a statement that defeats one (`defeated_by`), or a fact of
+ *  authority between who gave an order and whom it was given to (`authority`) */
+export type ReasonKind = "before" | "after" | "during" | "fictional" | "expects" | "defeated_by" | "authority";
+
+/** Why a proposal says what it says (`expectations.Reason`). Of the guard: an entity the statement names, and the
+ *  statement that rules it out (`ground`) by its rule, or that the entity is of a class the project marks as
+ *  fictional. Of the rules (`rules.py`): a derived fact of the class `factClass` between `entity` and `other`, and
+ *  `ground`, a statement of one of its justifications; or a statement (`ground`) that defeats it, naming `entity` */
 export interface Reason {
   entity: { id: string; type: string; label: string | null };
-  when: "before" | "after" | "during" | "fictional";
+  when: ReasonKind;
   ground: string | null;
-  /** Under every reading, and the entity no alternative */
+  /** Under every reading, and the entity no alternative (of a rule's: the dates overlap under every reading) */
   certain: boolean;
   /** Under every reading of the dates */
   datesCertain: boolean;
   /** The entity is only one of several alternatives of an identification, on either side */
   oneOf: boolean;
+  /** Of a rule's reason: the class of the derived fact */
+  factClass?: string | null;
+  /** Of a rule's fact: its other end (the object) */
+  other?: { id: string; type: string; label: string | null } | null;
+  /** Of authority: the one who gave the order over the one it was given to (`over`), the other way (`under`), or
+   *  both (`contested`) */
+  direction?: "over" | "under" | "contested" | null;
+  /** The statement asked about has no date: none was compared */
+  undated?: boolean;
 }
 
-/** What the proposers give of the statement now (the guard of feasibility, `feasibility.py`) */
+/** What the proposers give of the statement now (the guard of feasibility, `feasibility.py`; the project's rules,
+ *  `rules.py`) */
 export interface Proposal {
   howExpected: HowExpected;
   /** What it rests on, as the reader sees it */
   grounds: Cited[];
   reasons: Reason[];
+  /** How the expectation failed, where the data says (a rule's, and a statement that defeats it: `exception`) */
+  howDefeated?: HowDefeated | null;
+  /** The statements its reasons say defeat it, as the reader sees them (not what it rests on) */
+  defeaters?: Cited[];
 }
 
 export interface Expectations {
@@ -130,6 +151,8 @@ export const takingProposal = (statement: Expectations["statement"], proposal: P
   ...citingStatement(statement),
   howExpected: proposal.howExpected,
   grounds: proposal.grounds.filter((ground) => ground.state === "there").map(citationOf),
+  // (how it failed, where the data says: a rule held, and a statement defeats it)
+  ...(proposal.howDefeated ? { howDefeated: proposal.howDefeated } : {}),
 });
 
 const FICTIONAL_WORDS: [string, string] = [
@@ -167,12 +190,53 @@ export const HOW_DEFEATED_WORDS: Record<HowDefeated, [string, string]> = {
   not_said: ["expectation_not_said", "No reason given"],
 };
 
-/** The words of a reason, as slots with their English: what the ground rules out of the entity, and how sure that
- *  is (null: nothing more to say). Shown as "[entity] nothing after [ground]: this is later, by every reading of the
- *  dates"; "[entity] is of a kind the project marks as fictional" */
+/** Whether a reason is one of the guard's (what rules the statement out), not of the project's rules */
+export const isGuards = (reason: Reason): boolean =>
+  reason.when === "before" || reason.when === "after" || reason.when === "during" || reason.when === "fictional";
+
+/** The words of a guard's reason, as slots with their English: what the ground rules out of the entity, and how sure
+ *  that is (null: nothing more to say). Shown as "[entity] nothing after [ground]: this is later, by every reading
+ *  of the dates"; "[entity] is of a kind the project marks as fictional" */
 export const reasonWords = (reason: Reason): { rule: [string, string]; how: [string, string] | null } => {
-  const rule = reason.when === "fictional" ? FICTIONAL_WORDS : RULE_WORDS[reason.when];
+  // (a guard's reason: `isGuards`)
+  const when = reason.when as "before" | "after" | "during" | "fictional";
+  const rule = when === "fictional" ? FICTIONAL_WORDS : RULE_WORDS[when];
   if (reason.oneOf) return { rule, how: ONE_OF_WORDS };
-  if (reason.when === "fictional") return { rule, how: null };
-  return { rule, how: reason.datesCertain ? CERTAIN_WORDS[reason.when] : SOME_WORDS[reason.when] };
+  if (when === "fictional") return { rule, how: null };
+  return { rule, how: reason.datesCertain ? CERTAIN_WORDS[when] : SOME_WORDS[when] };
+};
+
+/** A derived class's name: its translation, or its own name in words (`ExpectedWith`, "Expected with"), as
+ *  derived's own section says it */
+export const factClassName = (modelName: (model: string) => string, name: string) => {
+  const shown = modelName(name);
+  return shown !== name
+    ? shown
+    : name.replace(/(?<=[a-z0-9])(?=[A-Z])/g, " ").replace(/ [A-Z](?=[a-z])/g, (c) => c.toLowerCase());
+};
+
+const AUTHORITY_WORDS: Record<"over" | "under" | "contested", [string, string]> = {
+  over: ["expectation_reason_authority_over", "ordered by someone with authority over the addressee"],
+  under: ["expectation_reason_authority_under", "ordered to someone with authority over the one who ordered"],
+  contested: ["expectation_reason_authority_contested", "authority runs both ways between the two: contested"],
+};
+
+/** The words of a reason of the project's rules, as slots with their English: what it says (`what`: "defeated by"
+ *  before the statement that defeats it; of authority, which way it runs) and how sure its dates are (`how`: null
+ *  where they overlap under every reading). Shown as "[Ann] Expected with [The army] [Ann in the army]",
+ *  "[Ann] defeated by [Ann ill]: uncertain: the dates may not overlap", "[The king] Has authority over [The reeve]
+ *  [Reports]: ordered by someone with authority over the addressee" */
+export const ruleWords = (reason: Reason): { what: [string, string] | null; how: [string, string] | null } => {
+  const what: [string, string] | null =
+    reason.when === "defeated_by"
+      ? ["expectation_reason_defeated_by", "defeated by"]
+      : reason.when === "authority"
+        ? AUTHORITY_WORDS[reason.direction ?? "over"]
+        : null;
+  const how: [string, string] | null = reason.undated
+    ? ["expectation_reason_undated", "uncertain: the date of this is not known"]
+    : reason.datesCertain
+      ? null
+      : ["expectation_reason_uncertain", "uncertain: the dates may not overlap"];
+  return { what, how };
 };

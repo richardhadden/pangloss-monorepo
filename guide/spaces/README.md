@@ -438,12 +438,83 @@ button takes the suggestion into the form, filled in, for a person to confirm an
 
 The full rules are in [Expectations](../../implementation_docs/expectations.md#the-guard-of-feasibility).
 
-**Not yet**: expectations from rules of the project ("he was a member of that army, so he was expected"), step 8.3 of
-[the build plan](../../implementation_docs/spaces-and-comparison-plan.md).
+### What makes a statement expected
+
+"He was a member of that army, so he was expected at its battle." Say so with a rule of `pangloss-derived` (see
+[Derived relations](../derived/README.md)) whose fact joins the two, and mark its class as an expectation:
+
+```python
+from typing import Annotated
+
+from pangloss_derived import DerivedEdge, Object, Subject, Var, rule
+from pangloss_library import ExpectationMeta
+
+
+class ExpectedWith(DerivedEdge):
+    """A member of a group is expected in what the group does"""
+
+    # how expected; and the kinds of statement that explain an absence (the kinds below them too)
+    _expectation_meta = ExpectationMeta(expects="expected", defeated_by=["Illness", "Captivity"])
+
+    member: Annotated[Person, Subject()]
+    group: Annotated[Group, Object()]
+
+
+@rule
+def expected_with(a: Var[Person], group: Var[Group]):
+    return ExpectedWith.Derive(member=a, group=group).when(MemberOf.Where(member=a, group=group))
+```
+
+On the page of a denied (or ordered) statement that names **both** a member and the group (a battle of the army with
+him in it, said not to have happened), "How expected was it?" then says **"Suggested: expected"**, with the fact
+("[Grimoald] Expected with [The Frankish army]") and the membership it rests on as chips. "Judge as suggested" takes
+it into the form.
+
+- `expects` is how expected: `"expected"`, `"likely"`, `"possible"` or `"unlikely"` (never "impossible": that is only
+  for what the data rules out, above). Of several rules that apply, the highest step is suggested.
+- **Dates count.** A membership dated at another time than the statement does not count; one whose dates only may
+  overlap counts, marked "uncertain"; one with no date counts. A membership that a source denies counts for nothing.
+- **What defeats it** (`defeated_by`): an asserted statement of one of those kinds, about the member or the group, at
+  the time, is shown as "defeated by [Grimoald ill]". It does not lower the step: he was expected, and this is why he
+  was not there. The suggestion then says "It held, and this was the exception", and the form takes that too.
+- **"Impossible" still wins**: if the data rules the statement out (a death before it), that is suggested instead.
+- Nothing is stored: a membership recorded later counts as soon as the rule has derived it, and an expectation saved
+  before then says "new evidence since this was judged".
+
+**Who has authority over whom.** An order from someone's superior is more likely to have been carried out; an order
+to one's superior less. Mark a rule whose subject has authority over its object:
+
+```python
+class HasAuthorityOver(DerivedEdge):
+    _expectation_meta = ExpectationMeta(authority=True)
+
+    superior: Annotated[Person, Subject()]
+    inferior: Annotated[Person, Object()]
+
+
+@rule
+def reports_to(a: Var[Person], b: Var[Person]):
+    return HasAuthorityOver.Derive(superior=a, inferior=b).when(ReportsTo.Where(reporter=b, superior=a))
+```
+
+For a statement inside an order (a space that prescribes, whose field has `Attribution(by=..., to=...)`: who ordered,
+and whom), a fact from who ordered to whom it was ordered suggests **one step above** the order's degree ("ordered by
+someone with authority over the addressee"); the other way round, **one step below** ("ordered to someone with
+authority over the one who ordered"). Both ways: nothing is suggested. No such fact: nothing either, and the degree
+stands. It never goes below "unlikely" or above "expected". A rule of authority has to have a subject and an object
+(not `symmetric`).
+
+What is refused when the models are loaded: an `expects` that is none of the four, a name in `defeated_by` that is
+not a kind of statement ("Did you mean…?"), `defeated_by` without `expects`, `authority` on a symmetric class, and
+these options on a model class instead of a `DerivedEdge`. The full rules are in
+[Expectations](../../implementation_docs/expectations.md#expectations-by-rules).
+
+**Not yet**: the reason a source gives with a denial (a `Causes`) is not read; nor are "expected but absent" relations
+derived, nor missing grounds suggested.
 
 ## Not yet
 
-- Expectations worked out by rules of the project (above; the guard of feasibility is built), and used by similarity
-  and comparison; an order's degree learnt
+- Expectations used by similarity and comparison (the guard and the rules are built); "expected but absent" as a
+  relation of its own; an order's degree learnt
   from how often orders were carried out: phase 8 of [the build plan](../../implementation_docs/spaces-and-comparison-plan.md).
 - Criteria reading the walk (`$derived` in stored criteria).

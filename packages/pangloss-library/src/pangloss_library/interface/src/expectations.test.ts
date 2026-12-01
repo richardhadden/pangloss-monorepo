@@ -4,10 +4,13 @@ import {
   citingStatement,
   expectationsPath,
   expectedBy,
+  factClassName,
   HOW_DEFEATED,
   HOW_DEFEATED_WORDS,
   HOW_EXPECTED,
+  isGuards,
   reasonWords,
+  ruleWords,
   stepOf,
   takingProposal,
 } from "./expectations";
@@ -123,5 +126,54 @@ describe("a proposal", () => {
       rule: ["expectation_reason_fictional", "is of a kind the project marks as fictional"],
       how: null,
     });
+  });
+
+  it("of a rule, is taken into the form with how it failed where something defeats it", () => {
+    const taken = takingProposal(statement, {
+      howExpected: "expected",
+      grounds: [ground("m1")],
+      reasons: [],
+      howDefeated: "exception",
+      defeaters: [ground("ill")],
+    });
+    expect(taken.howExpected).toBe("expected");
+    expect(taken).toMatchObject({ howDefeated: "exception" });
+    expect(taken.grounds.map((g) => g.targetId)).toEqual(["m1"]);
+    expect("howDefeated" in takingProposal(statement, { howExpected: "likely", grounds: [], reasons: [] })).toBe(false);
+  });
+
+  it("of a rule, says what defeats it, which way authority runs, and how sure the dates are", () => {
+    const reason = (changes: Partial<Reason>): Reason => ({
+      entity: { id: "e1", type: "Person", label: "Ann" },
+      when: "expects",
+      ground: "m1",
+      certain: true,
+      datesCertain: true,
+      oneOf: false,
+      factClass: "ExpectedWith",
+      other: { id: "g1", type: "Group", label: "The army" },
+      direction: null,
+      undated: false,
+      ...changes,
+    });
+    expect(isGuards(reason({}))).toBe(false);
+    expect(isGuards(reason({ when: "after" }))).toBe(true);
+    expect(ruleWords(reason({}))).toEqual({ what: null, how: null });
+    expect(ruleWords(reason({ certain: false, datesCertain: false })).how?.[1]).toBe("uncertain: the dates may not overlap");
+    expect(ruleWords(reason({ certain: false, datesCertain: false, undated: true })).how?.[1]).toBe(
+      "uncertain: the date of this is not known",
+    );
+    expect(ruleWords(reason({ when: "defeated_by" })).what?.[1]).toBe("defeated by");
+    expect(ruleWords(reason({ when: "authority", direction: "over" })).what?.[1]).toBe(
+      "ordered by someone with authority over the addressee",
+    );
+    expect(ruleWords(reason({ when: "authority", direction: "under" })).what?.[1]).toBe(
+      "ordered to someone with authority over the one who ordered",
+    );
+    expect(ruleWords(reason({ when: "authority", direction: "contested" })).what?.[0]).toBe(
+      "expectation_reason_authority_contested",
+    );
+    expect(factClassName((name) => name, "ExpectedWith")).toBe("Expected with");
+    expect(factClassName((name) => (name === "ExpectedWith" ? "Erwartet bei" : name), "ExpectedWith")).toBe("Erwartet bei");
   });
 });

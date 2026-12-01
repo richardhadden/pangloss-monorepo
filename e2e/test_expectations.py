@@ -5,7 +5,9 @@ shown with its chips, and "changed since cited" once what it rests on has change
 nobody judging (the guard of feasibility; the project's `Demise`, marked, and `HappeningExpectation`): "Suggested:
 impossible" on a denied voyage after a demise, its reason in words with the person and the demise as chips, "Judge as
 suggested" opening the form filled in; and "New evidence since this was judged" when a demise is recorded after an
-expectation was written."""
+expectation was written. And what a rule of the project suggests (`ExpectedWith`, derived from an `Enlistment`):
+"Suggested: expected", its fact (the class, the recruit and the company) and the enlistment as chips, the ailment that
+defeats it, and "Judge as suggested" filling in how it failed."""
 
 import re
 
@@ -183,3 +185,61 @@ def test_a_demise_recorded_after_an_expectation_was_written_is_new_evidence(logg
     hydrated(page)
     expect(row.get_by_test_id("expectation-new-evidence")).to_have_text("New evidence since this was judged")
     expect(section(page).get_by_test_id("expectation-proposal")).to_have_attribute("data-how", "impossible")
+
+
+def test_a_rule_s_suggestion_shows_its_fact_and_what_defeats_it_as_chips_and_is_taken_into_the_form(
+    logged_in: Page, muster
+):
+    page = logged_in
+    page.goto(f"/Muster/{muster.muster}")
+    hydrated(page)
+
+    # "Suggested: expected", by the project's rule: Hugo enlisted in the company; his ailment defeats it
+    suggested = section(page).get_by_test_id("expectation-proposal")
+    expect(suggested).to_have_attribute("data-how", "expected")
+    expect(suggested.get_by_test_id("expectation-how")).to_have_text("expected")
+    expect(suggested.get_by_test_id("expectation-proposal-defeated")).to_have_text("It held, and this was the exception")
+    reasons = suggested.get_by_test_id("expectation-reason")
+    expect(reasons).to_have_count(2)
+    by_rule = suggested.locator("[data-testid='expectation-reason'][data-when='expects']")
+    expect(by_rule.get_by_role("link", name="Person Hugo", exact=True)).to_have_attribute("href", f"/Person/{muster.hugo}")
+    expect(by_rule.get_by_test_id("expectation-reason-class")).to_have_text("Expected with")
+    expect(by_rule.get_by_role("link", name="Group The company", exact=True)).to_have_attribute(
+        "href", f"/Group/{muster.company}"
+    )
+    expect(
+        by_rule.get_by_test_id("expectation-ground").get_by_role("link", name=re.compile("Hugo enlists"))
+    ).to_have_attribute("href", f"/Enlistment/{muster.enlistment}")
+    # (the muster, on 1 June 1488, lies within the year of the enlistment: no doubt of the dates)
+    expect(by_rule.get_by_test_id("expectation-reason-uncertain")).to_have_count(0)
+    defeated = suggested.locator("[data-testid='expectation-reason'][data-when='defeated_by']")
+    expect(defeated.get_by_test_id("expectation-reason-defeated")).to_have_text("defeated by")
+    expect(
+        defeated.get_by_test_id("expectation-ground").get_by_role("link", name=re.compile("Hugo ill"))
+    ).to_have_attribute("href", f"/Ailment/{muster.ailment}")
+
+    # "Judge as suggested": the step, the enlistment and how it failed filled in
+    suggested.get_by_test_id("expectation-take").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.get_by_role("heading", name="New Happening expectation")).to_be_visible()
+    expect(dialog.locator(f"[data-citation='{muster.enlistment}']")).to_contain_text("Hugo enlists")
+    expect(dialog.locator(f"[data-citation='{muster.ailment}']")).to_have_count(0)
+    expect(
+        dialog.get_by_role("radiogroup", name="How expected").get_by_role("radio", name="expected", exact=True)
+    ).to_be_checked()
+    expect(
+        dialog.get_by_role("radiogroup", name="How the expectation failed").get_by_role("radio", name="exception", exact=True)
+    ).to_be_checked()
+    dialog.get_by_label("Label", exact=True).fill("Hugo was expected at the muster")
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_have_count(0)
+
+    [made] = muster.api.ok("GET", f"/api/expectations/Muster/{muster.muster}")["expectations"]
+    assert (made["howExpected"], made["howDefeated"], [g["id"] for g in made["grounds"]], made["newEvidence"]) == (
+        "expected",
+        "exception",
+        [muster.enlistment],
+        False,
+    )
+    row = section(page).locator(f"[data-testid='expectation'][data-id='{made['id']}']")
+    expect(row.get_by_test_id("expectation-defeated")).to_have_text("It held, and this was the exception")

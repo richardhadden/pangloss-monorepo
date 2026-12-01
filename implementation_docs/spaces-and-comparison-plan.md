@@ -2307,7 +2307,7 @@ also evidence that it happened. **Decide first** (D9): its options.
 |---|---|---|---|---|
 | **8.1 `Expectation[T]`** | The citing document, in `pangloss-library` (0.5), of a negative or of a prescription: `statement: Cites[T]`; `how_expected` in five steps (impossible, unlikely, possible, likely, expected), which for a prescription is its degree; `grounds: list[Cites[Statement]]`; `how_defeated` (the ground failed, an exception, not said: [the three kinds](semantic-space-fields.md#whose-expectation-a-negative-answers)); a note; and what was computed when it was judged (8.2, 8.3: the suggestion offered and its grounds), so that **new evidence since it was judged** shows: a changed ground is flagged by its citation ("changed since cited"), and a new statement that bears on it, not among its grounds, by the computed value now differing from the one kept ("new evidence since this was judged", on its card); its migration; a card on the statement's page. If D9 wants the source's side: `Not(answers=..., corrects=...)`, whose expectation the negative answers (the people of the time, the reader, a claim, cited) | Pure: the model and its checks; live: written, cited, "changed since cited"; a statement written after the judgement that changes what is computed shows "new evidence since this was judged" | `builder` | **Done** 2026-11-29 ([as built](#81-as-built-2026-11-29)) |
 | **8.2 The guard of feasibility** | "Impossible" with nobody judging, only where the data says so: a lifespan that does not reach the statement's date (`pangloss-dates`' bounds); a stand-in, or a class the project marks as fictional. **Missing data is "not judged", never "impossible"**: an unknown lifespan says nothing. **Uncertain data stays uncertain**: "impossible" only when even the widest reading of the dates excludes it, "possible" otherwise, with the uncertainty shown. Worked out when shown, so a lifespan recorded later counts at once | Pure: each case, an unknown lifespan and an uncertain one among them; live on the planted world's absences | `builder` | **Done** 2026-12-01 ([as built](#82-as-built-2026-12-01)) |
-| **8.3 Expectations by rules** | Rules of the project (`pangloss-derived`) deriving an "expected at" relation, its grounds read from the justifications; and **rules of authority** for prescriptions: an order from the addressee's superior (in the manmax model, `personreportstoperson` and the offices of `roleoccupation`) raises its degree, a request to a superior or an order from someone with no standing lowers it, and with no such data the degree is the class's default; the e2e project and the demo with one each (a member of a group expected at what the group took part in). **New data counts without anyone asking**: a rule's expectation is derived again when a write touches what it reads (a membership or a whereabouts recorded later makes or strengthens it). **What defeats an expectation cannot be in the rule** (a rule cannot say "unless"), so it is weighed when the expectation is shown: the reason the source gives with the negative (a `Causes`), and statements of classes the project names as defeating a rule of expectation (illness, captivity: an option of the rule, **decide**), found then and not derived. Nothing asks a rule for arithmetic on dates; where the data has nothing that bears on it, the expectation is as the rule gives it, and the person judges the rest. With 4.1 (d): virtual edge classes from denied or prescribed contents ("expected but absent", "was to give to"), and a notable absence from an expectation with its denial, if 0.4 finds a rule can read another's edges. Worked out when shown, stored when confirmed | Live, both backends: the planted world's expected absences found; a vacuous negative given none; a membership written later making an expectation; a defeating statement written later shown against it | `builder` | Decide |
+| **8.3 Expectations by rules** | Rules of the project (`pangloss-derived`) deriving an "expected at" relation, its grounds read from the justifications; and **rules of authority** for prescriptions: an order from the addressee's superior (in the manmax model, `personreportstoperson` and the offices of `roleoccupation`) raises its degree, a request to a superior or an order from someone with no standing lowers it, and with no such data the degree is the class's default; the e2e project and the demo with one each (a member of a group expected at what the group took part in). **New data counts without anyone asking**: a rule's expectation is derived again when a write touches what it reads (a membership or a whereabouts recorded later makes or strengthens it). **What defeats an expectation cannot be in the rule** (a rule cannot say "unless"), so it is weighed when the expectation is shown: the reason the source gives with the negative (a `Causes`), and statements of classes the project names as defeating a rule of expectation (illness, captivity: an option of the rule, **decide**), found then and not derived. Nothing asks a rule for arithmetic on dates; where the data has nothing that bears on it, the expectation is as the rule gives it, and the person judges the rest. With 4.1 (d): virtual edge classes from denied or prescribed contents ("expected but absent", "was to give to"), and a notable absence from an expectation with its denial, if 0.4 finds a rule can read another's edges. Worked out when shown, stored when confirmed | Live, both backends: the planted world's expected absences found; a vacuous negative given none; a membership written later making an expectation; a defeating statement written later shown against it | `builder` | **Done** 2026-12-01 ([as built](#83-as-built-2026-12-01)) |
 | **8.4 Weighted joins** | The graph part weighs a negated statement's joins by its liveness, and a prescription's contents by their degree (an `Expectation`, a rule's proposal, else the class's default); the empty end joins nothing; the reader looks the value up as it reads citations. The part's signature takes it in | The part's suite; measured on 5.1's world | Main measures, `builder` builds | Decide |
 | **8.5 In the interface** | "How expected was it?" on a negative, in five steps, with the computed reasons as chips; on an event's and a person's page, notable absences; in review, a negative judged impossible ("worth recording?") | The module's tests; e2e; `COVERAGE.md` | `builder`; `solidjs-v2-reviewer` (main) | Decide |
 | **8.6 Suggested grounds** | A negative's missing grounds suggested for a person to confirm, never where the source undermines them; a suggestion of a statement is new (today only of an entity, `hooks.unconfirmed`) | — | — | Later |
@@ -2392,6 +2392,48 @@ marks as fictional" is, as built, only a class the project marks as fictional.
   denial that he was at the coronation of 800, before the expectation, which stays the last thing written.
 - **Not done**: measuring at size; the planted world's absences (5.1's world has no births or deaths: the live tests
   write their own).
+
+### 8.3 as built (2026-12-01)
+
+`builder` from main's brief, on `spaces-8-negatives`, not committed. The page is [Expectations, "Expectations by
+rules"](expectations.md#expectations-by-rules); the module `pangloss_library/rules.py`.
+
+- **Which suggestion wins** (the user, 2026-12-01): every proposer is asked (`expectations.propose`), and
+  `expectations.pick` takes the guard's "impossible", else the first proposal that does not defer (a rule's), else
+  the guard's "possible" (`Proposal(defers=True)`), else none. `proposers` stays a list; the library registers the
+  guard, then `rules.by_rules`.
+- **Rules of expectation**: `ExpectationMeta(expects=, defeated_by=)` on a `DerivedEdge` class, checked at
+  `initialise()` (`rules.check_rules`, appended to `after_finalise` after derived's own `initialise`). The facts of the
+  marked classes whose two ends are among the statement's entities (named as the guard names them), either order;
+  justifications whose status is `asserted` or `reported` and whose evidence is not deleted; their statements (the
+  documents among derived's `nodes`) as grounds; dates by widest bounds (apart: left out; S within the statement's:
+  certain; else uncertain; none: uncertain). The highest step of the classes found. Defeaters (asserted, of
+  `defeated_by` or below, naming an end, overlapping or undated) are reasons and `Proposal.defeaters`, with
+  `how_defeated="exception"`; they do not lower the step.
+- **Rules of authority**: `ExpectationMeta(authority=True)`; the giver and addressee read from the prescribing
+  space's `Attribution`; one step from the degree up or down, kept between `unlikely` and `expected`.
+- **`Reason`** gained `fact_class`, `other` (the fact's object), `direction` and `undated`; `Proposal` gained
+  `how_defeated`, `defeaters` and `defers`, none compared by `new_evidence`. The route's `proposal` has `howDefeated`
+  and `defeaters`; the section shows a rule's reasons with their chips, "defeated by", "uncertain", the words of
+  authority, and "Judge as suggested" fills `how_defeated`.
+- **Decided here, not in the brief**: an entity named only as one of several alternatives is left out of a rule's
+  matching; a fact stands by its justifications (asserted or reported), not by its summed status, so a `contested`
+  fact counts by its asserted ones; with several justification statements, one apart leaves the justification out;
+  "certain" overlap is S's widest span within the statement's; a defeater with no date is shown, uncertain; a
+  defeater that is also a ground is not shown; authority's dates are compared with the order's own date (the
+  statement holding the space), else S's; a missing degree counts as `possible`; a contest of authority proposes
+  nothing, and its reasons are shown only with a rule of expectation's proposal; of a rule of expectation's and
+  authority's proposals, the higher step (the expectation's on a tie); `authority=True` on a symmetric class is
+  refused, and so is `defeated_by` without `expects`.
+- **The demo**: `ExpectedWith` in `derived.py` (no `defeated_by`: no class to name), and the Frankish army at Capua in
+  787 with Grimoald's absence denied (`add_comparisons`, before the expectation, which stays last). No migration. The
+  rule also matches the denied membership, whose expectation would show "new evidence" if written before the facts
+  were derived: main made `add_comparisons` run the pending derivations first (it takes the worker's lease).
+- **The e2e project**: `Muster`, `Enlistment`, `Ailment` (happenings, in an `Obituary`), `ExpectedWith` from an
+  `Enlistment` with `defeated_by=["Ailment"]` (not from `Membership`, which would add a section to the people of
+  `test_derived.py`).
+- **Not done**: measuring at size; the source's own reason (`Causes`), 4.1 (d), 8.6 (left out by the brief); the
+  planted world's expected absences (the live tests write their own).
 
 ## Phase 9: the demo, the guide, the measurements, the end
 

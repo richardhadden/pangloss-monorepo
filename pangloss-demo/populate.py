@@ -681,7 +681,10 @@ async def add_comparisons() -> None:
       the asserted one: the section "How expected was it?" on the denied statement's page);
     - Hadrian I's death in 795, and the denial that he was at the coronation of 800: "How expected was it?" on the
       denied statement's page suggests "impossible", resting on the death (the guard of feasibility, `Death`'s
-      `ExpectationMeta`).
+      `ExpectationMeta`);
+    - the Frankish army at Capua in 787, and the denial that Grimoald was with it: "How expected was it?" suggests
+      "expected", resting on his membership of the army (the rule `expected_with`, `derived.py`, once the worker has
+      run).
 
     Safe to run on a database that has the rest of the demo: it adds only this, and makes what it names if missing."""
     charlemagne = by_id("person", "charlemagne", "Person")
@@ -1042,6 +1045,24 @@ async def add_comparisons() -> None:
     )
     await write(factoid("Hadrian not at the coronation", lorsch, "s.a. 801, the coronation", [negative(absent)]))
 
+    # --- What a rule makes expected (`pangloss-library`'s rules of expectation, `ExpectedWith` in `derived.py`) -----
+    # The Frankish army took Capua in 787; the Liber pontificalis denies that Grimoald, a member of the army that year
+    # by the Lorsch annals, was among them. The denied statement's page suggests "expected", resting on the
+    # membership, once the worker has derived it. (The denied membership above names the two as well, and is
+    # suggested "expected" by the same rule)
+    capua = await entity_named(models.Place, "Capua")
+    await write(factoid("The Franks at Capua", annales, "s.a. 787", [activity("The Frankish army takes Capua", "The army came to Capua", date(787), army, [], [capua], kind="battle")]))  # fmt: skip
+    without = activity(
+        "Grimoald with the army at Capua",
+        "Grimoald was not with the Franks at Capua",
+        date(787),
+        army,
+        [participant(grimoald)],
+        [capua],
+        kind="battle",
+    )
+    await write(factoid("Grimoald not at Capua", pontificalis, "Life of Hadrian I, ch. 89", [negative(without)]))
+
     # --- A person's judgement of one of the pairs: the place of the coronation ---------------------------------
     crowned = await statement_named("Charlemagne is crowned emperor", "Leo crowns Charlemagne")
     lateran_statement = told_otherwise.statements[0]
@@ -1056,7 +1077,13 @@ async def add_comparisons() -> None:
 
     # --- How expected the denied membership was (`pangloss-library`'s `Expectation`): the Lorsch annals have him in
     # the army, so a reader of the Liber pontificalis would expect him there; the source gives no reason. Written last:
-    # `comparisons_missing` asks for it
+    # `comparisons_missing` asks for it. The derived facts are brought up to date first (the worker's lease is taken,
+    # so a running server's worker waits): the rule `expected_with` (`derived.py`) proposes "expected" of it from the
+    # Lorsch membership, and what is proposed is kept with the expectation; written before the facts, the expectation
+    # would show "new evidence since this was judged" once they were derived, of what it already says
+    from pangloss_derived.worker import run_pending_derivations
+
+    await run_pending_derivations()
     expectation = await models.NegativeExpectation.Create(
         label=EXPECTATION_LABEL,
         statement=await statement_named("Grimoald never among the Franks", "Grimoald in the Frankish army"),

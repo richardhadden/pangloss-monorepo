@@ -469,8 +469,10 @@ async def test_what_the_proposers_give_is_kept_whatever_the_write_sent(
         return expectations.Proposal("expected", (ground,))
 
     async def later(on):
-        raise AssertionError("not asked: the first proposal decides")
+        asked.append(("later", on))
+        return expectations.Proposal("likely", ())
 
+    # (every proposer is asked; of two that propose and do not defer, the first is taken: `expectations.pick`)
     no_proposers.extend([nothing, member, later])
     await expectations.checked(given)
     assert (given.computed_how_expected, given.computed_grounds) == (
@@ -480,6 +482,7 @@ async def test_what_the_proposers_give_is_kept_whatever_the_write_sent(
     assert asked == [
         ("nothing", expectations.Asked(statement, "Attendance")),
         ("member", expectations.Asked(statement, "Attendance")),
+        ("later", expectations.Asked(statement, "Attendance")),
     ]
 
 

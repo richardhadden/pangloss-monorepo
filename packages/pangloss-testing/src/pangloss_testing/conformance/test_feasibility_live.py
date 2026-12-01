@@ -204,6 +204,10 @@ async def test_a_death_recorded_makes_a_statement_of_the_dead_after_it_impossibl
             "certain": True,
             "datesCertain": True,
             "oneOf": False,
+            "factClass": None,
+            "other": None,
+            "direction": None,
+            "undated": False,
         }
     ]
 

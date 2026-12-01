@@ -323,7 +323,9 @@ its path), editable; what the proposers of `pangloss_library.expectations` give 
 is said when they give otherwise; `GET /api/expectations/{type}/{ref}`; the section "How expected was it?" on a
 statement's page. Migration 0006. The guard of feasibility (step 8.2), the first proposer: `ExpectationMeta` and
 `Excludes`, the marker by which a class of statements makes others impossible (before, after or during it) and a
-class of entities is fictional; "impossible" only under every reading of the dates. See
+class of entities is fictional; "impossible" only under every reading of the dates. The rules of expectation (step
+8.3, `rules.py`): the same marker on a `DerivedEdge` class (`expects=`, `defeated_by=`; `authority=True`), the facts
+of which propose how expected a statement naming their two ends was, or move an order's degree a step. See
 [Expectations](expectations.md).
 
 ## pangloss-learn 🚧

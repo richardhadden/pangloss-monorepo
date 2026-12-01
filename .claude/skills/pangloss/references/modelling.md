@@ -102,6 +102,13 @@ others impossible says so with `_expectation_meta = ExpectationMeta(excludes=[Ex
 `ExpectationMeta(fictional=True)`; the library's guard of feasibility then suggests "impossible" of a denied statement
 the data rules out under every reading of the dates ("possible" under some only; nothing with a date or an asserted
 statement missing, nor of a stand-in), checked at `initialise()` (a marked class needs a date of `pangloss_dates`).
+The same marker on a `DerivedEdge` class of `pangloss-derived` makes a rule an expectation: `ExpectationMeta(expects=
+"expected", defeated_by=["Illness"])` (a denied or ordered statement naming the fact's two ends is suggested to be
+that expected, resting on the justifications' statements; an asserted `Illness` at the time is shown as what defeats
+it), or `ExpectationMeta(authority=True)` (its subject over its object: an order between the two a step above or below
+its degree). The guard's "impossible" wins over a rule, a rule over the guard's "possible"
+(`expectations.pick`); the expectation-specific options are refused on a model class, and `excludes`/`fictional` on a
+`DerivedEdge`.
 
 **A citation** is the one relation to a document that does not contain it: `evidence: list[Cites[Statement]]`
 (`Cites[Note] | None`, `Cites[Note | Factoid]`). The payload is a reference, `{"type": "Birth", "id": "…"}`; what is
