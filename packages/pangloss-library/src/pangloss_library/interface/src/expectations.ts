@@ -50,6 +50,28 @@ export interface Expectation {
   createdWhen: string | null;
 }
 
+/** Why a proposal says what it says (`expectations.Reason`): an entity the statement names, and the statement that
+ *  rules it out (`ground`) by its rule, or that the entity is of a class the project marks as fictional */
+export interface Reason {
+  entity: { id: string; type: string; label: string | null };
+  when: "before" | "after" | "during" | "fictional";
+  ground: string | null;
+  /** Under every reading, and the entity no alternative */
+  certain: boolean;
+  /** Under every reading of the dates */
+  datesCertain: boolean;
+  /** The entity is only one of several alternatives of an identification, on either side */
+  oneOf: boolean;
+}
+
+/** What the proposers give of the statement now (the guard of feasibility, `feasibility.py`) */
+export interface Proposal {
+  howExpected: HowExpected;
+  /** What it rests on, as the reader sees it */
+  grounds: Cited[];
+  reasons: Reason[];
+}
+
 export interface Expectations {
   statement: { id: string; type: string; label: string | null; path: WalkEntry[] };
   /** The classes of expectation that may cite the statement: what "+" makes */
@@ -58,6 +80,8 @@ export interface Expectations {
   expectable: boolean;
   /** Newest first */
   expectations: Expectation[];
+  /** What is proposed of it now, or null (asked only where it may be judged, or has been) */
+  proposal?: Proposal | null;
 }
 
 /** The classes of expectation that may cite a statement of this class (`extras.expectedBy`, from
@@ -82,22 +106,58 @@ export const stepOf = (how: string): number => HOW_EXPECTED.indexOf(how as Degre
 export const itemHref = (item: { type: string; id: string }) =>
   `/${encodeURIComponent(item.type)}/${encodeURIComponent(item.id)}`;
 
-/** What the form of a new expectation starts with: its `statement` citing the statement of the page (the citation
- *  as the form's own picker makes it, so that it is shown as a chip and sent as it is) */
-export const citingStatement = (statement: Expectations["statement"]) => {
+/** A citation of a statement, as the form's own picker makes it, so that it is shown as a chip and sent as it is */
+export const citationOf = (statement: { id: string; type: string; label: string | null; path: WalkEntry[] }) => {
   // (the head it is in: the first entry of its path, or itself where it is a head)
   const head = statement.path[0];
   return {
-    statement: {
-      type: "PGCitation",
-      targetId: statement.id,
-      targetType: statement.type,
-      targetLabel: statement.label ?? "",
-      targetHeadId: head?.id ?? statement.id,
-      targetHeadType: head?.type ?? statement.type,
-      targetState: "there",
-    },
+    type: "PGCitation",
+    targetId: statement.id,
+    targetType: statement.type,
+    targetLabel: statement.label ?? "",
+    targetHeadId: head?.id ?? statement.id,
+    targetHeadType: head?.type ?? statement.type,
+    targetState: "there",
   };
+};
+
+/** What the form of a new expectation starts with: its `statement` citing the statement of the page */
+export const citingStatement = (statement: Expectations["statement"]) => ({ statement: citationOf(statement) });
+
+/** What the form of a new expectation starts with, taking what is proposed: the statement, the step proposed, and
+ *  its grounds that the reader sees (one hidden or gone cannot be cited from here) */
+export const takingProposal = (statement: Expectations["statement"], proposal: Proposal) => ({
+  ...citingStatement(statement),
+  howExpected: proposal.howExpected,
+  grounds: proposal.grounds.filter((ground) => ground.state === "there").map(citationOf),
+});
+
+const FICTIONAL_WORDS: [string, string] = [
+  "expectation_reason_fictional",
+  "is of a kind the project marks as fictional",
+];
+
+const ONE_OF_WORDS: [string, string] = [
+  "expectation_reason_one_of",
+  "if it is the one meant: it is one of several it may be",
+];
+
+const RULE_WORDS: Record<"before" | "after" | "during", [string, string]> = {
+  before: ["expectation_reason_before", "nothing before"],
+  after: ["expectation_reason_after", "nothing after"],
+  during: ["expectation_reason_during", "nothing during"],
+};
+
+const CERTAIN_WORDS: Record<"before" | "after" | "during", [string, string]> = {
+  before: ["expectation_reason_certain_before", "this is earlier, by every reading of the dates"],
+  after: ["expectation_reason_certain_after", "this is later, by every reading of the dates"],
+  during: ["expectation_reason_certain_during", "this falls within it, by every reading of the dates"],
+};
+
+const SOME_WORDS: Record<"before" | "after" | "during", [string, string]> = {
+  before: ["expectation_reason_some_before", "this may be earlier, by some readings of the dates"],
+  after: ["expectation_reason_some_after", "this may be later, by some readings of the dates"],
+  during: ["expectation_reason_some_during", "this may fall within it, by some readings of the dates"],
 };
 
 /** The words of each way of failing, as slots with their English (a step's are core's, `useDegreeName`) */
@@ -105,4 +165,14 @@ export const HOW_DEFEATED_WORDS: Record<HowDefeated, [string, string]> = {
   ground_failed: ["expectation_ground_failed", "What it rested on did not hold"],
   exception: ["expectation_exception", "It held, and this was the exception"],
   not_said: ["expectation_not_said", "No reason given"],
+};
+
+/** The words of a reason, as slots with their English: what the ground rules out of the entity, and how sure that
+ *  is (null: nothing more to say). Shown as "[entity] nothing after [ground]: this is later, by every reading of the
+ *  dates"; "[entity] is of a kind the project marks as fictional" */
+export const reasonWords = (reason: Reason): { rule: [string, string]; how: [string, string] | null } => {
+  const rule = reason.when === "fictional" ? FICTIONAL_WORDS : RULE_WORDS[reason.when];
+  if (reason.oneOf) return { rule, how: ONE_OF_WORDS };
+  if (reason.when === "fictional") return { rule, how: null };
+  return { rule, how: reason.datesCertain ? CERTAIN_WORDS[reason.when] : SOME_WORDS[reason.when] };
 };

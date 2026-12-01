@@ -321,7 +321,10 @@ likely a prescribed one was carried out), an abstract document whose project cla
 and what it rests on (`grounds`), checked at `initialise()` and when written (the statement denied or prescribed by
 its path), editable; what the proposers of `pangloss_library.expectations` give is kept with it, and "new evidence"
 is said when they give otherwise; `GET /api/expectations/{type}/{ref}`; the section "How expected was it?" on a
-statement's page. Migration 0006. See [Expectations](expectations.md).
+statement's page. Migration 0006. The guard of feasibility (step 8.2), the first proposer: `ExpectationMeta` and
+`Excludes`, the marker by which a class of statements makes others impossible (before, after or during it) and a
+class of entities is fictional; "impossible" only under every reading of the dates. See
+[Expectations](expectations.md).
 
 ## pangloss-learn 🚧
 

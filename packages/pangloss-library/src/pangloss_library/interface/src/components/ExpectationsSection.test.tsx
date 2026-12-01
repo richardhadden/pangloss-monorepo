@@ -5,7 +5,7 @@ import { flush, Loading } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { ApiError, ApiProvider, ComponentsProvider, ModelsProvider, ReferenceChip, SessionProvider } from "@pangloss/interface-core";
 import type { ApiClient, ComponentMap, ModelDefinition, ModelDefinitions } from "@pangloss/interface-core";
-import type { Cited, Expectation, Expectations } from "../expectations";
+import type { Cited, Expectation, Expectations, Proposal } from "../expectations";
 import ExpectationsSection from "./ExpectationsSection";
 
 const memberOf = {
@@ -204,6 +204,64 @@ describe("ExpectationsSection", () => {
     await settle();
     expect(rows(judged.root).map((row) => row.dataset.id)).toEqual(["x1"]);
     expect(judged.root.querySelector('[data-testid="expectation-add"]')).toBeNull();
+  });
+
+  it("shows what is suggested: the step, each reason with its entity and its ground as chips, and no button logged out", async () => {
+    const proposal: Proposal = {
+      howExpected: "impossible",
+      grounds: [cited("d1", { type: "Death", label: "Hadrian dies" })],
+      reasons: [
+        {
+          entity: { id: "e1", type: "Person", label: "Hadrian I" },
+          when: "after",
+          ground: "d1",
+          certain: true,
+          datesCertain: true,
+          oneOf: false,
+        },
+        {
+          entity: { id: "e2", type: "Martian", label: "Zarglqwargl" },
+          when: "fictional",
+          ground: null,
+          certain: true,
+          datesCertain: true,
+          oneOf: false,
+        },
+      ],
+    };
+    const { root } = show(async () => answer([], { proposal }));
+    await settle();
+    const suggested = root.querySelector<HTMLElement>('[data-testid="expectation-proposal"]')!;
+    expect(suggested.dataset.how).toBe("impossible");
+    expect(suggested.textContent).toContain("Suggested");
+    expect(suggested.querySelector('[data-testid="expectation-how"]')?.textContent).toBe("impossible");
+    const [after, fictional] = [...suggested.querySelectorAll<HTMLElement>('[data-testid="expectation-reason"]')];
+    expect(after!.dataset.when).toBe("after");
+    expect(after!.querySelector('a[href="/Person/e1"]')?.textContent).toContain("Hadrian I");
+    expect(after!.querySelector('[data-testid="expectation-ground"] a[href="/Death/d1"]')?.textContent).toContain("Hadrian dies");
+    expect(after!.textContent).toContain("nothing after");
+    expect(after!.textContent).toContain("this is later, by every reading of the dates");
+    expect(fictional!.querySelector('a[href="/Martian/e2"]')).not.toBeNull();
+    expect(fictional!.textContent).toContain("is of a kind the project marks as fictional");
+    expect(fictional!.querySelector('[data-testid="expectation-ground"]')).toBeNull();
+    expect(root.querySelector('[data-testid="expectation-take"]')).toBeNull();
+    // (and nothing suggested: nothing of it)
+    const none = show(async () => answer([], { proposal: null }));
+    await settle();
+    expect(none.root.querySelector('[data-testid="expectation-proposal"]')).toBeNull();
+  });
+
+  it("offers to judge as suggested to someone logged in, where it may be judged", async () => {
+    const proposal: Proposal = { howExpected: "possible", grounds: [], reasons: [] };
+    const { root } = show(async () => answer([], { proposal }), { loggedIn: true });
+    await settle();
+    const take = root.querySelector<HTMLButtonElement>('[data-testid="expectation-take"]');
+    expect(take?.textContent).toBe("Judge as suggested");
+    expect(take?.getAttribute("aria-haspopup")).toBe("dialog");
+    const judged = show(async () => answer([expectation("x1")], { proposal, expectable: false }), { loggedIn: true });
+    await settle();
+    expect(judged.root.querySelector('[data-testid="expectation-proposal"]')).not.toBeNull();
+    expect(judged.root.querySelector('[data-testid="expectation-take"]')).toBeNull();
   });
 
   it("is no section where the route has none of the statement", async () => {

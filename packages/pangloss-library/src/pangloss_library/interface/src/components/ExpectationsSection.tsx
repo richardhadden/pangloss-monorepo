@@ -19,9 +19,11 @@ import {
   HOW_DEFEATED_WORDS,
   HOW_EXPECTED,
   itemHref,
+  reasonWords,
   stepOf,
+  takingProposal,
 } from "../expectations";
-import type { Cited, Expectation, Expectations } from "../expectations";
+import type { Cited, Expectation, Expectations, Proposal, Reason } from "../expectations";
 
 // (core's form, loaded only when "+" is pressed: never by a page someone logged out reads)
 const NewEntityDialog = lazy(() => import("./NewExpectationDialog"));
@@ -149,6 +151,58 @@ function Row(props: { expectation: Expectation }) {
   );
 }
 
+/** Why it is proposed, in words: the entity as a chip, what the ground rules out of it and the ground as a chip, and
+ *  how sure that is ("[Hadrian I] nothing after [Hadrian dies]: this is later, by every reading of the dates") */
+function ReasonLine(props: { reason: Reason; grounds: Cited[] }) {
+  const ReferenceChip = useComponent("ReferenceChip");
+  const { t, modelName } = useTranslations();
+  const words = () => reasonWords(props.reason);
+  const ground = () => props.grounds.find((each) => each.id === props.reason.ground);
+  const entity = () => props.reason.entity;
+  return (
+    <li
+      class="flex flex-wrap items-center gap-2 text-sm text-slate-700"
+      data-testid="expectation-reason"
+      data-when={props.reason.when}
+      data-certain={String(props.reason.certain)}
+    >
+      <ReferenceChip type={entity().type} label={entity().label ?? modelName(entity().type)} href={itemHref(entity())} />
+      <span>{t(...words().rule)}</span>
+      <Show when={ground()}>{(cited) => <Ground cited={cited()} />}</Show>
+      <Show when={words().how}>{(how) => <span class="text-slate-500">{t(...how())}</span>}</Show>
+    </li>
+  );
+}
+
+/** What the data says of the statement, with nobody judging (the guard of feasibility): "Suggested", the step, why
+ *  (each reason, with what it rests on as chips), and, for someone who may judge it, a button that opens the form of
+ *  a new expectation with the proposal filled in */
+function Suggested(props: { proposal: Proposal; offer: boolean; onTake: () => void }) {
+  const { t } = useTranslations();
+  return (
+    <div class="mb-4 flex flex-col gap-2" data-testid="expectation-proposal" data-how={props.proposal.howExpected}>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span class={frame}>{t("expectation_suggested", "Suggested")}</span>
+        <Scale how={props.proposal.howExpected} />
+        <Show when={props.offer}>
+          <button
+            type="button"
+            class={buttonClass()}
+            aria-haspopup="dialog"
+            data-testid="expectation-take"
+            onClick={() => props.onTake()}
+          >
+            {t("expectation_take", "Judge as suggested")}
+          </button>
+        </Show>
+      </div>
+      <ul class="flex flex-col gap-1">
+        <For each={props.proposal.reasons}>{(reason) => <ReasonLine reason={reason} grounds={props.proposal.grounds} />}</For>
+      </ul>
+    </div>
+  );
+}
+
 /** Null where the route has none of this statement (a 404: a statement the reader may not see, or no longer there) */
 const orNone = (found: Promise<Expectations>): Promise<Expectations | null> =>
   found.catch((error: unknown) => {
@@ -160,13 +214,17 @@ const orNone = (found: Promise<Expectations>): Promise<Expectations | null> =>
 const shown = (found: Expectations | null) =>
   found !== null && (found.expectable || found.expectations.length > 0) ? found : undefined;
 
+/** Whether the reader may judge it here: logged in, the statement one that may be judged, and a class to judge it by */
+const offered = (found: Expectations) => userIsLoggedIn() && found.expectable && found.classes.length > 0;
+
 function Judged(props: { type: string; id: string }) {
   const api = useApi();
   const session = useSessionKey();
   const { t } = useTranslations();
   // (read again on login and logout, and after one is made here)
   const [version, setVersion] = createSignal(0);
-  const [making, setMaking] = createSignal(false);
+  // (the form open: a new expectation, or one that takes what is proposed)
+  const [making, setMaking] = createSignal<"new" | "proposed" | null>(null);
   const answer = createMemo(() => {
     session();
     version();
@@ -178,6 +236,11 @@ function Judged(props: { type: string; id: string }) {
       {(found) => (
         <section data-testid="expectations-section">
           <SectionBar>{t("expectation_heading", "How expected was it?")}</SectionBar>
+          <Show when={found().proposal}>
+            {(proposal) => (
+              <Suggested proposal={proposal()} offer={offered(found())} onTake={() => setMaking("proposed")} />
+            )}
+          </Show>
           <Show
             when={found().expectations.length > 0}
             fallback={
@@ -192,29 +255,36 @@ function Judged(props: { type: string; id: string }) {
               </For>
             </ul>
           </Show>
-          <Show when={userIsLoggedIn() && found().expectable && found().classes.length > 0}>
+          <Show when={offered(found())}>
             <div class="mt-4">
               <button
                 type="button"
                 class={buttonClass("add")}
                 aria-haspopup="dialog"
                 data-testid="expectation-add"
-                onClick={() => setMaking(true)}
+                onClick={() => setMaking("new")}
               >
                 {t("expectation_add", "+ Judge how expected it was")}
               </button>
             </div>
           </Show>
           <Show when={making()}>
-            <NewEntityDialog
-              types={found().classes}
-              initial={() => citingStatement(found().statement)}
-              onClose={() => setMaking(false)}
-              onCreated={() => {
-                setMaking(false);
-                setVersion((n) => n + 1);
-              }}
-            />
+            {(kind) => (
+              <NewEntityDialog
+                types={found().classes}
+                initial={() => {
+                  const proposal = found().proposal;
+                  return kind() === "proposed" && proposal
+                    ? takingProposal(found().statement, proposal)
+                    : citingStatement(found().statement);
+                }}
+                onClose={() => setMaking(null)}
+                onCreated={() => {
+                  setMaking(null);
+                  setVersion((n) => n + 1);
+                }}
+              />
+            )}
           </Show>
         </section>
       )}
@@ -227,7 +297,10 @@ function Judged(props: { type: string; id: string }) {
  * expectation of the project may cite its class (`extras.expectedBy`: no other is asked): each expectation people
  * made of it, newest first, with its step of the five, how it failed, who made it and when, its note, what it rests
  * on as chips, and the notices that what it cites has changed since ("changed since cited", the citations' mark) or
- * that what is proposed of the statement now is not what was proposed when it was judged ("new evidence"). For
+ * that what is proposed of the statement now is not what was proposed when it was judged ("new evidence"). Above
+ * them, what the data proposes of it with nobody judging (the route's `proposal`, the guard of feasibility):
+ * "Suggested", its step, each reason in words with the entity and what rules it out as chips, and "Judge as
+ * suggested", which opens the form with the statement, the step and the grounds filled in. For
  * someone logged in, where the statement may be judged (the route's `expectable`: its path denies or prescribes it),
  * "+" opens the form of a new expectation in a dialog (the type first, if several may cite it), its `statement` filled
  * with this one. A statement that is plainly asserted, which no one has judged, has no section. An expectation is edited on its own page, to which its chip links.

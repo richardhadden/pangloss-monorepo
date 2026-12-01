@@ -678,7 +678,10 @@ async def add_comparisons() -> None:
       genders: disagree, on the gender);
     - a membership asserted and denied (a contradiction; the denial also gives a derived "said not to be a member of",
       `derived.py`), and how expected the denied one was, as a person judged it (a `NegativeExpectation`, resting on
-      the asserted one: the section "How expected was it?" on the denied statement's page).
+      the asserted one: the section "How expected was it?" on the denied statement's page);
+    - Hadrian I's death in 795, and the denial that he was at the coronation of 800: "How expected was it?" on the
+      denied statement's page suggests "impossible", resting on the death (the guard of feasibility, `Death`'s
+      `ExpectationMeta`).
 
     Safe to run on a database that has the rest of the demo: it adds only this, and makes what it names if missing."""
     charlemagne = by_id("person", "charlemagne", "Person")
@@ -1014,6 +1017,30 @@ async def add_comparisons() -> None:
 
     await write(factoid("Grimoald among the Franks", lorsch, "s.a. 787", [member("Grimoald in the Frankish army")]))
     await write(factoid("Grimoald never among the Franks", pontificalis, "Life of Hadrian I, ch. 88", [negative(member("Grimoald in the Frankish army"))]))
+
+    # --- What a death makes impossible (`pangloss-library`'s guard of feasibility) ------------------------------
+    # Hadrian I died on Christmas Day 795, by the Frankish annals; the Lorsch annals deny that he was at the
+    # coronation of 800, where he could not have been. The denied statement's page suggests "impossible" ("How
+    # expected was it?"), resting on the death, with nobody judging
+    hadrian = await person_made("hadrian-i", "Pope Hadrian I")
+    died = {
+        "type": "Death",
+        "label": "Hadrian I dies",
+        "text": "Pope Hadrian died on Christmas Day",
+        "date": date(795, 12, 25),
+        "died": hadrian,
+        "places": [rome],
+    }
+    await write(factoid("Hadrian I dies", annales, "s.a. 795", [died]))
+    absent = activity(
+        "Hadrian at the coronation",
+        "Pope Hadrian was not among those at the coronation",
+        date(800, 12, 25),
+        leo,
+        [participant(hadrian)],
+        [peters],
+    )
+    await write(factoid("Hadrian not at the coronation", lorsch, "s.a. 801, the coronation", [negative(absent)]))
 
     # --- A person's judgement of one of the pairs: the place of the coronation ---------------------------------
     crowned = await statement_named("Charlemagne is crowned emperor", "Leo crowns Charlemagne")

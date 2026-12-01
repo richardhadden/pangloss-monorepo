@@ -2306,7 +2306,7 @@ also evidence that it happened. **Decide first** (D9): its options.
 | Step | What | Tests | Who | State |
 |---|---|---|---|---|
 | **8.1 `Expectation[T]`** | The citing document, in `pangloss-library` (0.5), of a negative or of a prescription: `statement: Cites[T]`; `how_expected` in five steps (impossible, unlikely, possible, likely, expected), which for a prescription is its degree; `grounds: list[Cites[Statement]]`; `how_defeated` (the ground failed, an exception, not said: [the three kinds](semantic-space-fields.md#whose-expectation-a-negative-answers)); a note; and what was computed when it was judged (8.2, 8.3: the suggestion offered and its grounds), so that **new evidence since it was judged** shows: a changed ground is flagged by its citation ("changed since cited"), and a new statement that bears on it, not among its grounds, by the computed value now differing from the one kept ("new evidence since this was judged", on its card); its migration; a card on the statement's page. If D9 wants the source's side: `Not(answers=..., corrects=...)`, whose expectation the negative answers (the people of the time, the reader, a claim, cited) | Pure: the model and its checks; live: written, cited, "changed since cited"; a statement written after the judgement that changes what is computed shows "new evidence since this was judged" | `builder` | **Done** 2026-11-29 ([as built](#81-as-built-2026-11-29)) |
-| **8.2 The guard of feasibility** | "Impossible" with nobody judging, only where the data says so: a lifespan that does not reach the statement's date (`pangloss-dates`' bounds); a stand-in, or a class the project marks as fictional. **Missing data is "not judged", never "impossible"**: an unknown lifespan says nothing. **Uncertain data stays uncertain**: "impossible" only when even the widest reading of the dates excludes it, "possible" otherwise, with the uncertainty shown. Worked out when shown, so a lifespan recorded later counts at once | Pure: each case, an unknown lifespan and an uncertain one among them; live on the planted world's absences | `builder` | Decide |
+| **8.2 The guard of feasibility** | "Impossible" with nobody judging, only where the data says so: a lifespan that does not reach the statement's date (`pangloss-dates`' bounds); a stand-in, or a class the project marks as fictional. **Missing data is "not judged", never "impossible"**: an unknown lifespan says nothing. **Uncertain data stays uncertain**: "impossible" only when even the widest reading of the dates excludes it, "possible" otherwise, with the uncertainty shown. Worked out when shown, so a lifespan recorded later counts at once | Pure: each case, an unknown lifespan and an uncertain one among them; live on the planted world's absences | `builder` | **Done** 2026-12-01 ([as built](#82-as-built-2026-12-01)) |
 | **8.3 Expectations by rules** | Rules of the project (`pangloss-derived`) deriving an "expected at" relation, its grounds read from the justifications; and **rules of authority** for prescriptions: an order from the addressee's superior (in the manmax model, `personreportstoperson` and the offices of `roleoccupation`) raises its degree, a request to a superior or an order from someone with no standing lowers it, and with no such data the degree is the class's default; the e2e project and the demo with one each (a member of a group expected at what the group took part in). **New data counts without anyone asking**: a rule's expectation is derived again when a write touches what it reads (a membership or a whereabouts recorded later makes or strengthens it). **What defeats an expectation cannot be in the rule** (a rule cannot say "unless"), so it is weighed when the expectation is shown: the reason the source gives with the negative (a `Causes`), and statements of classes the project names as defeating a rule of expectation (illness, captivity: an option of the rule, **decide**), found then and not derived. Nothing asks a rule for arithmetic on dates; where the data has nothing that bears on it, the expectation is as the rule gives it, and the person judges the rest. With 4.1 (d): virtual edge classes from denied or prescribed contents ("expected but absent", "was to give to"), and a notable absence from an expectation with its denial, if 0.4 finds a rule can read another's edges. Worked out when shown, stored when confirmed | Live, both backends: the planted world's expected absences found; a vacuous negative given none; a membership written later making an expectation; a defeating statement written later shown against it | `builder` | Decide |
 | **8.4 Weighted joins** | The graph part weighs a negated statement's joins by its liveness, and a prescription's contents by their degree (an `Expectation`, a rule's proposal, else the class's default); the empty end joins nothing; the reader looks the value up as it reads citations. The part's signature takes it in | The part's suite; measured on 5.1's world | Main measures, `builder` builds | Decide |
 | **8.5 In the interface** | "How expected was it?" on a negative, in five steps, with the computed reasons as chips; on an event's and a person's page, notable absences; in review, a negative judged impossible ("worth recording?") | The module's tests; e2e; `COVERAGE.md` | `builder`; `solidjs-v2-reviewer` (main) | Decide |
@@ -2347,6 +2347,51 @@ also evidence that it happened. **Decide first** (D9): its options.
   part's dimension follows the number of classes, 167 to 169), written and read, not applied.
 - **Not done**: anything that proposes (8.2, 8.3); "new evidence" in a browser (nothing proposes in a project);
   the five steps and the three ways in the form are the stored values (`likely`, `ground_failed`), not words.
+
+### 8.2 as built (2026-12-01)
+
+`builder` from main's brief, on `spaces-8-negatives`, not committed. The page is [Expectations, "The guard of
+feasibility"](expectations.md#the-guard-of-feasibility). The user decided (2026-12-01) that it is not a feature of
+lifespans but **a generic marker** by which a project says that some statements make others impossible (being born,
+dying; being a child rules out holding a job), and that **a stand-in is not judged** (an `Unreconciled` or a
+`MatchesCriteria` usually stands for a real person not yet identified): the row's "a stand-in, or a class the project
+marks as fictional" is, as built, only a class the project marks as fictional.
+
+- **The marker**, exported by `pangloss_library`: `_expectation_meta = ExpectationMeta(excludes=[Excludes(entity=,
+  when="before" | "after" | "during", what=None | [...])], fictional=False)` (`feasibility.py`, a meta slot, inherited
+  and replaced whole as `CompareMeta`). Checked at `initialise()` (`check_meta`): `excludes` only on documents,
+  `fictional` only on entities, `entity` a relation field reaching an entity (a field narrowing it counts), `when` one
+  of the three, `what` names of document classes, a date of `pangloss_dates` on the class.
+- **The guard** (`feasibility.guard`), put first in `expectations.proposers` by the library's `_install` (an app's
+  proposers come after it, so a "possible" from the guard keeps a rule of 8.3 from being asked: 8.3 to decide).
+  Reads as the server sees it: S's widest bounds; S's entities (real, merged as kept); the asserted, undeleted, dated
+  X that name one in their marked field, of a class whose `what` covers S's, found in one query from each entity and
+  those merged into it, directly or through wrappers. The comparison: S a moment within `[s₁, s₂]`, X starting within
+  `[a, b]` and ending within `[c, d]` (a `Period`'s or `Recurrence`'s by its `start` and `end`, read as nested date
+  nodes; any other date by its own bounds); `before` impossible when `s₂ < a`, possible when `s₁ ≤ b`; `after`
+  impossible when `s₁ > d`, possible when `s₂ ≥ c`; `during` impossible when `b < s₁` and `s₂ < c` (S's widest span
+  within X's narrowest), possible when the widest spans overlap. `Proposal` has `reasons` (`expectations.Reason`, not
+  compared by `new_evidence`).
+- **Decided here, not in the brief**: an entity named only as one of several alternatives of an identification (an
+  `Identification` with two `WeightedAlternative`s or more, on either side) makes it at most "possible" (uncertain
+  data stays uncertain); several dates of one class are taken together as widely as they go, a part only unknown
+  making that part unknown; a `during` rule on a date of one moment never gives "impossible"; a statement that lasts
+  is judged by its widest bounds as a moment within them (so a period wholly on the wrong side is impossible, one that
+  crosses the line only possible); same-day is "possible", never "impossible"; the guard reads unpublished statements
+  too (as at write), and the route gives a ground the reader may not see as `hidden`; the route asks the proposers
+  only where the statement is `expectable` or has expectations.
+- **Moved down**: the reading of a statement's entities and of what is merged into an entity, from
+  `pangloss_compare.reading` and `pairs` to `pangloss_cypher.named_entities` (comparison imports them from there;
+  `entities_query(via=True)` also gives the wrapper on the way), so that the library does not depend on comparison.
+- **The route** gives `proposal` (`howExpected`, `grounds` as references, `reasons`); **the section** shows
+  "Suggested", the step, each reason in words with the entity and the ground as `ReferenceChip`s, and, for someone
+  who may judge it, "Judge as suggested", which opens the lazily loaded form with the statement, the step and the
+  grounds filled in (`takingProposal`).
+- **The demo**: `Birth` and `Death` (marked), migration 0030 (written and checked, not applied; it also replaces the
+  class part's vector indexes, 169 to 171); `add_comparisons` writes Hadrian I's death (795) and the Lorsch annals'
+  denial that he was at the coronation of 800, before the expectation, which stays the last thing written.
+- **Not done**: measuring at size; the planted world's absences (5.1's world has no births or deaths: the live tests
+  write their own).
 
 ## Phase 9: the demo, the guide, the measurements, the end
 

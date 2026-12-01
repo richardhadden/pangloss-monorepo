@@ -42,6 +42,7 @@ small, and between them use most of what Pangloss has:
 | Which statements tell of one event, and how they stand to each other (`pangloss-compare`: `CompareMeta`, once per, recurring): agree, disagree, contradict, support; an order carried out, otherwise, not; a prohibition breached or kept | `Activity`, `Transfer`, `Order`, `Gendering`, `MemberOf`, `ChildOf`, `Sibling`, `CreationOfPhysicalObject` and below |
 | A person's judgement of two statements, citing both, never changed (`EventJudgement`) | `StatementJudgement` |
 | How expected a denied statement was, or how likely an ordered one was carried out, citing it and what it rests on (`Expectation`, `pangloss-library`) | `NegativeExpectation` |
+| Statements that make others impossible, "impossible" suggested with nobody judging (`ExpectationMeta(excludes=[Excludes(...)])`, the guard of feasibility) | `Birth` (nothing before), `Death` (nothing after) |
 | A derived relation of what sources deny (`.when(..., status=["denied"])`) | `SaidNotMemberOf` in `derived.py` |
 """
 
@@ -65,7 +66,9 @@ from pangloss_derived import (
 from pangloss_criteria import CriteriaMeta, NoCriteria
 from pangloss_interface import InterfaceMeta
 from pangloss_library import (
+    Excludes,
     Expectation,
+    ExpectationMeta,
     Identification,
     IdentificationByToolchain,
     IdentityClaim,
@@ -531,6 +534,48 @@ class Sibling(Statement):
         MaxLen(2),
         RelationConfig(
             reverse_name="sibling_in",
+            subclasses_parent_fields=[
+                FieldSubclassing("involves", field_on_model=Statement)
+            ],
+        ),
+    ]
+
+
+class Birth(Statement):
+    """Someone was born. Nothing of them can be before it: a denied statement of them that is earlier is suggested to
+    be impossible ("How expected was it?")"""
+
+    # "Pippin of Italy born, 777"
+    _meta = Document.Meta(label_template="{born} born[, {date}]")
+    # (`pangloss-library`'s guard of feasibility: a statement of the person born that is before this, under every
+    # reading of the dates, is impossible; only an asserted birth counts, and nothing counts years from it)
+    _expectation_meta = ExpectationMeta(excludes=[Excludes(entity="born", when="before")])
+
+    born: Annotated[
+        Person,
+        RelationConfig(
+            reverse_name="birth_in",
+            subclasses_parent_fields=[
+                FieldSubclassing("involves", field_on_model=Statement)
+            ],
+        ),
+    ]
+
+
+class Death(Statement):
+    """Someone died. Nothing of them can be after it: a denied statement of them that is later is suggested to be
+    impossible ("How expected was it?")"""
+
+    # "Hadrian I died, 25 December 795"
+    _meta = Document.Meta(label_template="{died} died[, {date}]")
+    # (the guard of feasibility: a statement of the person who died that is after this, under every reading of the
+    # dates, is impossible; one that may be after it, by some readings, is "possible")
+    _expectation_meta = ExpectationMeta(excludes=[Excludes(entity="died", when="after")])
+
+    died: Annotated[
+        Person,
+        RelationConfig(
+            reverse_name="death_in",
             subclasses_parent_fields=[
                 FieldSubclassing("involves", field_on_model=Statement)
             ],

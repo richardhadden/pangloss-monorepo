@@ -42,5 +42,20 @@
   "expectation_new_evidence": { "en": "New evidence since this was judged", "de": "Neue Belege seit dieser Beurteilung", "fr": "De nouveaux éléments depuis ce jugement" },
   "expectation_rests_on": { "en": "Rests on", "de": "Beruht auf", "fr": "Repose sur" },
   "expectation_ground_changed": { "en": "changed since cited", "de": "seit dem Zitieren geändert", "fr": "modifié depuis la citation" },
-  "expectation_hidden": { "en": "Something in a document that is not yet published", "de": "Etwas in einem noch nicht veröffentlichten Dokument", "fr": "Quelque chose dans un document qui n’est pas encore publié" }
+  "expectation_hidden": { "en": "Something in a document that is not yet published", "de": "Etwas in einem noch nicht veröffentlichten Dokument", "fr": "Quelque chose dans un document qui n’est pas encore publié" },
+  // (what the data proposes with nobody judging: the guard of feasibility. A reason reads "[entity] nothing after
+  // [ground]: this is later, by every reading of the dates", the two in brackets chips)
+  "expectation_suggested": { "en": "Suggested", "de": "Vorgeschlagen", "fr": "Suggéré" },
+  "expectation_take": { "en": "Judge as suggested", "de": "Wie vorgeschlagen beurteilen", "fr": "Juger comme suggéré" },
+  "expectation_reason_before": { "en": "nothing before", "de": "nichts vor", "fr": "rien avant" },
+  "expectation_reason_after": { "en": "nothing after", "de": "nichts nach", "fr": "rien après" },
+  "expectation_reason_during": { "en": "nothing during", "de": "nichts während", "fr": "rien pendant" },
+  "expectation_reason_certain_before": { "en": "this is earlier, by every reading of the dates", "de": "dies ist früher, wie auch immer man die Daten liest", "fr": "ceci est antérieur, quelle que soit la lecture des dates" },
+  "expectation_reason_certain_after": { "en": "this is later, by every reading of the dates", "de": "dies ist später, wie auch immer man die Daten liest", "fr": "ceci est postérieur, quelle que soit la lecture des dates" },
+  "expectation_reason_certain_during": { "en": "this falls within it, by every reading of the dates", "de": "dies fällt hinein, wie auch immer man die Daten liest", "fr": "ceci y tombe, quelle que soit la lecture des dates" },
+  "expectation_reason_some_before": { "en": "this may be earlier, by some readings of the dates", "de": "dies ist vielleicht früher, je nachdem, wie man die Daten liest", "fr": "ceci est peut-être antérieur, selon la lecture des dates" },
+  "expectation_reason_some_after": { "en": "this may be later, by some readings of the dates", "de": "dies ist vielleicht später, je nachdem, wie man die Daten liest", "fr": "ceci est peut-être postérieur, selon la lecture des dates" },
+  "expectation_reason_some_during": { "en": "this may fall within it, by some readings of the dates", "de": "dies fällt vielleicht hinein, je nachdem, wie man die Daten liest", "fr": "ceci y tombe peut-être, selon la lecture des dates" },
+  "expectation_reason_fictional": { "en": "is of a kind the project marks as fictional", "de": "ist von einer Art, die das Projekt als erfunden kennzeichnet", "fr": "est d’un genre que le projet marque comme fictif" },
+  "expectation_reason_one_of": { "en": "if it is the one meant: it is one of several it may be", "de": "falls diese gemeint ist: es ist eine von mehreren Möglichkeiten", "fr": "si c’est bien celle-ci : elle est l’une de plusieurs possibles" }
 }

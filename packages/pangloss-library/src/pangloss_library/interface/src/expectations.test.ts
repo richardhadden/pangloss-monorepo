@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { ModelDefinition } from "@pangloss/interface-core";
-import { citingStatement, expectationsPath, expectedBy, HOW_DEFEATED, HOW_DEFEATED_WORDS, HOW_EXPECTED, stepOf } from "./expectations";
+import {
+  citingStatement,
+  expectationsPath,
+  expectedBy,
+  HOW_DEFEATED,
+  HOW_DEFEATED_WORDS,
+  HOW_EXPECTED,
+  reasonWords,
+  stepOf,
+  takingProposal,
+} from "./expectations";
+import type { Reason } from "./expectations";
 
 const model = (extras?: Record<string, unknown>) => ({ name: "MemberOf", kind: "Document", fields: [], extras }) as unknown as ModelDefinition;
 
@@ -49,6 +60,68 @@ describe("the route and the form", () => {
       targetHeadId: "s2",
       targetHeadType: "Order",
       targetLabel: "",
+    });
+  });
+});
+
+describe("a proposal", () => {
+  const path = [
+    { kind: "document", type: "Factoid", id: "f1", field: "statements" },
+    { kind: "space", type: "Negative", id: "n1", field: "contents" },
+  ];
+  const statement = { id: "s1", type: "Activity", label: "Hadrian at the coronation", path };
+  const ground = (id: string, state: "there" | "hidden" | "removed" = "there") => ({
+    id,
+    type: "Death",
+    label: state === "there" ? `Death ${id}` : null,
+    path: state === "there" ? [{ kind: "document", type: "Factoid", id: `${id}-f`, field: "statements" }] : [],
+    state,
+    changedSinceCited: false,
+  });
+
+  it("is taken into the form: the statement, the step and the grounds the reader sees", () => {
+    const taken = takingProposal(statement, {
+      howExpected: "impossible",
+      grounds: [ground("d1"), ground("d2", "hidden")],
+      reasons: [],
+    });
+    expect(taken.statement.targetId).toBe("s1");
+    expect(taken.howExpected).toBe("impossible");
+    expect(taken.grounds).toEqual([
+      {
+        type: "PGCitation",
+        targetId: "d1",
+        targetType: "Death",
+        targetLabel: "Death d1",
+        targetHeadId: "d1-f",
+        targetHeadType: "Factoid",
+        targetState: "there",
+      },
+    ]);
+  });
+
+  it("says each reason in words: the rule, and how sure it is", () => {
+    const reason = (changes: Partial<Reason>): Reason => ({
+      entity: { id: "e1", type: "Person", label: "Hadrian I" },
+      when: "after",
+      ground: "d1",
+      certain: true,
+      datesCertain: true,
+      oneOf: false,
+      ...changes,
+    });
+    expect(reasonWords(reason({}))).toEqual({
+      rule: ["expectation_reason_after", "nothing after"],
+      how: ["expectation_reason_certain_after", "this is later, by every reading of the dates"],
+    });
+    expect(reasonWords(reason({ when: "before", certain: false, datesCertain: false })).how?.[1]).toBe(
+      "this may be earlier, by some readings of the dates",
+    );
+    expect(reasonWords(reason({ when: "during" })).rule[1]).toBe("nothing during");
+    expect(reasonWords(reason({ certain: false, oneOf: true })).how?.[0]).toBe("expectation_reason_one_of");
+    expect(reasonWords(reason({ when: "fictional", ground: null }))).toEqual({
+      rule: ["expectation_reason_fictional", "is of a kind the project marks as fictional"],
+      how: null,
     });
   });
 });

@@ -90,7 +90,7 @@ MODELS = textwrap.dedent(
     from pangloss_criteria import MatchesCriteria
     from pangloss_dates import Date, Dateable
     from pangloss_derived import DerivedDocument, DerivedFrom
-    from pangloss_library import Expectation, Identification, IdentificationByToolchain, IdentityClaim, SameEntity, WeightedAlternative
+    from pangloss_library import Excludes, Expectation, ExpectationMeta, Identification, IdentificationByToolchain, IdentityClaim, SameEntity, WeightedAlternative
     from pangloss_review import ReviewMeta
     from pangloss_typology import Typed, Typology, TypologyMeta
     from pangloss_vectors import VectorsMeta
@@ -495,6 +495,34 @@ MODELS = textwrap.dedent(
     class ClaimExpectation(Expectation):
         statement: Cites[Claim]
         grounds: list[Cites[Claim]]
+
+
+    # (what makes another impossible, `pangloss_library`'s guard of feasibility: nothing of a person after their
+    # demise, so a voyage of theirs after it, denied, is suggested to be impossible, the demise its ground; an
+    # expectation of a happening may take the suggestion. `test_expectations.py`)
+    class Happening(Document):
+        _meta = Document.Meta(abstract=True, create_directly=False)
+
+        when: Date
+
+
+    class Demise(Happening):
+        _expectation_meta = ExpectationMeta(excludes=[Excludes(entity="deceased", when="after")])
+
+        deceased: Person
+
+
+    class Voyage(Happening):
+        voyager: Person
+
+
+    class Obituary(Document):
+        told: list[Happening | Not[Happening]]
+
+
+    class HappeningExpectation(Expectation):
+        statement: Cites[Happening]
+        grounds: list[Cites[Happening]]
 
 
     # (what is compared, `pangloss_compare`: accounts, each its chronicle's claim (`Ground(by="source")`: "According to"
@@ -1413,6 +1441,46 @@ def provenance(types) -> SimpleNamespace:
         artwork_step=artwork_step,
         of_painting=of_painting,
         painting_step=painting_step,
+    )
+
+
+def exact(year: int, month: int | None = None, day: int | None = None) -> dict:
+    """An `ExactDate` of a payload"""
+    found: dict = {"type": "ExactDate", "year": year}
+    if month is not None:
+        found["month"] = month
+    if day is not None:
+        found["day"] = day
+    return found
+
+
+@pytest.fixture
+def obituary(data) -> SimpleNamespace:
+    """An obituary in which Marie died on 27 March 1482 (a `Demise`, asserted) and did not sail to England in 1490 (a
+    `Voyage` in a "not", denied): the guard of feasibility suggests the voyage was impossible, resting on the demise
+    (`test_expectations.py`)"""
+    forget("Obituary", "Not", "Happening", "HappeningExpectation", "PGCitation")
+    api = data.api
+    marie = {"type": "Person", "id": data.marie}
+    made = api.ok(
+        "POST",
+        "/api/Obituary?detail=true",
+        {
+            "label": "Obituary of Marie",
+            "told": [
+                {"type": "Demise", "label": "Marie dies", "when": exact(1482, 3, 27), "deceased": marie},
+                {
+                    "type": "Not",
+                    "contents": [{"type": "Voyage", "label": "Marie sails to England", "when": exact(1490), "voyager": marie}],
+                },
+            ],
+        },
+    )
+    return SimpleNamespace(
+        **vars(data),
+        obituary=made["id"],
+        demise=made["told"][0]["id"],
+        voyage=made["told"][1]["contents"][0]["id"],
     )
 
 

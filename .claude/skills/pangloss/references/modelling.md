@@ -96,7 +96,12 @@ path the walk asserts (in no space, or `Known[...]`; one it denies, `Not[...]`, 
 `Person.Where(same_as_=a)` (`$same_as`). The library's `Expectation` is a person's judgement of how expected a denied
 (or prescribed) statement was: abstract, and a project declares `class NegativeExpectation(Expectation)` with
 `statement: Cites[Statement]` and `grounds: list[Cites[Statement]]` (checked at `initialise()`); writing one of a
-statement the walk asserts is refused (`implementation_docs/expectations.md`).
+statement the walk asserts is refused (`implementation_docs/expectations.md`). A class of statements that makes
+others impossible says so with `_expectation_meta = ExpectationMeta(excludes=[Excludes(entity="died", when="after")])`
+(`before`, `after`, `during`; `what=[...]` the classes ruled out), and a class of entities that are not real with
+`ExpectationMeta(fictional=True)`; the library's guard of feasibility then suggests "impossible" of a denied statement
+the data rules out under every reading of the dates ("possible" under some only; nothing with a date or an asserted
+statement missing, nor of a stand-in), checked at `initialise()` (a marked class needs a date of `pangloss_dates`).
 
 **A citation** is the one relation to a document that does not contain it: `evidence: list[Cites[Statement]]`
 (`Cites[Note] | None`, `Cites[Note | Factoid]`). The payload is a reference, `{"type": "Birth", "id": "…"}`; what is

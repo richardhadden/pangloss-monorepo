@@ -382,13 +382,68 @@ the expectation was saved, so that someone looks again.
 Over the API: `POST /api/NegativeExpectation` makes one, and `GET /api/expectations/{type}/{id}` lists those of a
 statement. The full reference is [Expectations](../../implementation_docs/expectations.md).
 
-**Not yet**: Pangloss does not yet work out an expectation by itself ("he was a member of that army, so he was
-expected"), and so never says "new evidence since this was judged" in a real project. The hook for it is there
-(`pangloss_library.expectations.proposers`); the rules that use it are steps 8.2 and 8.3 of [the build
-plan](../../implementation_docs/spaces-and-comparison-plan.md).
+### What makes a statement impossible
+
+Some statements rule others out. Nobody can do anything before they are born or after they die; a child does not
+hold an office. Say so on the class of the statement that rules out, and Pangloss suggests **"impossible"** of a
+denied (or ordered) statement that the data rules out, with nobody judging:
+
+```python
+from pangloss_dates import Period
+from pangloss_library import Excludes, ExpectationMeta
+
+
+class Birth(Statement):
+    born: Person
+    # nothing of the person born before this
+    _expectation_meta = ExpectationMeta(excludes=[Excludes(entity="born", when="before")])
+
+
+class Death(Statement):
+    died: Person
+    # nothing of the person who died after this
+    _expectation_meta = ExpectationMeta(excludes=[Excludes(entity="died", when="after")])
+
+
+class Childhood(Statement):
+    child: Person
+    date: Period                        # from when to when
+    # no office held while it lasts (other statements are not ruled out)
+    _expectation_meta = ExpectationMeta(
+        excludes=[Excludes(entity="child", when="during", what=["HoldingOffice"])]
+    )
+```
+
+- `entity` is the field that names who the statement is of; `when` is `"before"`, `"after"` or `"during"`; `what`
+  lists the kinds of statement ruled out (and the kinds below them), or leave it out for every kind.
+- The class needs a date (`date: Date`, or your statements' `Dateable`); a marker on a class without one is refused
+  when the models are loaded, as is a field or a kind that is not there.
+- A class of entities that are not real (characters of a romance, say) can say so:
+  `_expectation_meta = ExpectationMeta(fictional=True)`. A statement that names one is "impossible".
+
+On the page of a denied statement, "How expected was it?" then says **"Suggested: impossible"**, with why ("[Pope
+Hadrian I] nothing after [Hadrian I dies]: this is later, by every reading of the dates") and the death as a chip; a
+button takes the suggestion into the form, filled in, for a person to confirm and save. What it will and will not say:
+
+- **Only what the data says.** No date on the statement, no recorded birth or death: nothing is suggested. It never
+  counts years ("he was 18" proves nothing): only a statement you have marked rules anything out.
+- **Uncertain dates stay uncertain.** "Impossible" only when even the widest reading of both dates rules it out
+  (a death "about 795" against something "800"). Where only some readings do (a death some time in 800, a coronation
+  on Christmas Day 800), it suggests **"possible"**, and says that it may be later "by some readings of the dates".
+- **Only what is asserted counts.** A birth that a source denies, or says only "perhaps", rules nothing out.
+- **Someone not yet identified is not judged** (a mention not reconciled, a description), and where a source names
+  one of several people, a death of one of them makes it at most "possible".
+- **It is worked out when the page is shown**, so a death recorded later counts at once: an expectation saved
+  before it then says **"new evidence since this was judged"**.
+
+The full rules are in [Expectations](../../implementation_docs/expectations.md#the-guard-of-feasibility).
+
+**Not yet**: expectations from rules of the project ("he was a member of that army, so he was expected"), step 8.3 of
+[the build plan](../../implementation_docs/spaces-and-comparison-plan.md).
 
 ## Not yet
 
-- Expectations worked out from the data (above), and used by similarity and comparison; an order's degree learnt
+- Expectations worked out by rules of the project (above; the guard of feasibility is built), and used by similarity
+  and comparison; an order's degree learnt
   from how often orders were carried out: phase 8 of [the build plan](../../implementation_docs/spaces-and-comparison-plan.md).
 - Criteria reading the walk (`$derived` in stored criteria).

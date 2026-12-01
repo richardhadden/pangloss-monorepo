@@ -1,10 +1,15 @@
 """How expected a denied statement was (`pangloss_library`'s `Expectation`; the e2e project's `ClaimExpectation`,
 citing a `Claim` and the claims it rests on): the section "How expected was it?" on a claim's page
 (`itemSections.Expectations`), its "+" that opens the form of a new expectation with the claim filled in, one saved
-shown with its chips, and "changed since cited" once what it rests on has changed."""
+shown with its chips, and "changed since cited" once what it rests on has changed. And what the data rules out with
+nobody judging (the guard of feasibility; the project's `Demise`, marked, and `HappeningExpectation`): "Suggested:
+impossible" on a denied voyage after a demise, its reason in words with the person and the demise as chips, "Judge as
+suggested" opening the form filled in; and "New evidence since this was judged" when a demise is recorded after an
+expectation was written."""
 
 import re
 
+from conftest import exact
 from helpers import hydrated
 from playwright.sync_api import Page, expect
 
@@ -87,3 +92,94 @@ def test_what_an_expectation_rests_on_is_chips_and_a_change_to_it_is_said(logged
     hydrated(page)
     expect(row.get_by_test_id("expectation-changed")).to_have_text("What it cites has changed since it was judged")
     expect(row.get_by_test_id("expectation-ground-changed")).to_have_text("changed since cited")
+
+
+def test_what_the_data_rules_out_is_suggested_with_its_reason_and_taken_into_the_form(logged_in: Page, obituary):
+    page = logged_in
+    page.goto(f"/Voyage/{obituary.voyage}")
+    hydrated(page)
+    expect(section(page).get_by_test_id("expectations-none")).to_be_visible()
+
+    # "Suggested: impossible": Marie sailed after her demise, by every reading of the dates
+    suggested = section(page).get_by_test_id("expectation-proposal")
+    expect(suggested).to_have_attribute("data-how", "impossible")
+    expect(suggested).to_contain_text("Suggested")
+    expect(suggested.get_by_test_id("expectation-how")).to_have_text("impossible")
+    reason = suggested.get_by_test_id("expectation-reason")
+    expect(reason).to_have_attribute("data-when", "after")
+    expect(reason.get_by_role("link", name=re.compile("Marie of Burgundy"))).to_have_attribute(
+        "href", f"/Person/{obituary.marie}"
+    )
+    expect(reason.get_by_test_id("expectation-ground").get_by_role("link", name=re.compile("Marie dies"))).to_have_attribute(
+        "href", f"/Demise/{obituary.demise}"
+    )
+    expect(reason).to_contain_text("nothing after")
+    expect(reason).to_contain_text("this is later, by every reading of the dates")
+
+    # "Judge as suggested" opens the form with the voyage, the step and the demise filled in
+    suggested.get_by_test_id("expectation-take").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.get_by_role("heading", name="New Happening expectation")).to_be_visible()
+    expect(dialog.locator(f"[data-citation='{obituary.voyage}']")).to_contain_text("Marie sails to England")
+    expect(dialog.locator(f"[data-citation='{obituary.demise}']")).to_contain_text("Marie dies")
+    expect(
+        dialog.get_by_role("radiogroup", name="How expected").get_by_role("radio", name="impossible", exact=True)
+    ).to_be_checked()
+    dialog.get_by_label("Label", exact=True).fill("Marie could not have sailed")
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_have_count(0)
+
+    [made] = obituary.api.ok("GET", f"/api/expectations/Voyage/{obituary.voyage}")["expectations"]
+    assert (made["howExpected"], [g["id"] for g in made["grounds"]], made["newEvidence"]) == (
+        "impossible",
+        [obituary.demise],
+        False,
+    )
+    row = section(page).locator(f"[data-testid='expectation'][data-id='{made['id']}']")
+    expect(row.get_by_test_id("expectation-how")).to_have_attribute("data-how", "impossible")
+    expect(row.get_by_test_id("expectation-new-evidence")).to_have_count(0)
+
+
+def test_a_demise_recorded_after_an_expectation_was_written_is_new_evidence(logged_in: Page, data):
+    page = logged_in
+    api = data.api
+    marie = {"type": "Person", "id": data.marie}
+    told = api.ok(
+        "POST",
+        "/api/Obituary?detail=true",
+        {
+            "label": "Not to England",
+            "told": [
+                {
+                    "type": "Not",
+                    "contents": [{"type": "Voyage", "label": "Marie sails to England", "when": exact(1490), "voyager": marie}],
+                }
+            ],
+        },
+    )
+    voyage = told["told"][0]["contents"][0]["id"]
+    made = api.ok(
+        "POST",
+        "/api/HappeningExpectation",
+        {"label": "Expected to sail", "statement": {"type": "Voyage", "id": voyage}, "grounds": [], "howExpected": "likely"},
+    )["id"]
+    page.goto(f"/Voyage/{voyage}")
+    hydrated(page)
+    row = section(page).locator(f"[data-testid='expectation'][data-id='{made}']")
+    expect(row).to_be_visible()
+    expect(row.get_by_test_id("expectation-new-evidence")).to_have_count(0)
+    expect(section(page).get_by_test_id("expectation-proposal")).to_have_count(0)
+
+    # (her demise, recorded later: it counts at once)
+    api.ok(
+        "POST",
+        "/api/Obituary",
+        {
+            "label": "Obituary of Marie",
+            "told": [{"type": "Demise", "label": "Marie dies", "when": exact(1482, 3, 27), "deceased": marie}],
+        },
+    )
+    page.reload()
+    hydrated(page)
+    expect(row.get_by_test_id("expectation-new-evidence")).to_have_text("New evidence since this was judged")
+    expect(section(page).get_by_test_id("expectation-proposal")).to_have_attribute("data-how", "impossible")

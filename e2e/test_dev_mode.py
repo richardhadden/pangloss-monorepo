@@ -337,6 +337,40 @@ def test_how_expected_a_denied_claim_was(
     assert server_reports() == []
 
 
+def test_what_the_data_rules_out_of_a_denied_voyage(
+    page: Page, obituary, dev_url: str, errors: list[str], console_messages: list[str], server_reports
+):
+    """The section's suggestion (the guard of feasibility) on a denied voyage after a demise, loaded straight
+    (rendered on the server, then hydrated): its reason with its chips, then "Judge as suggested" and its dialog,
+    saved (`test_expectations.py`)"""
+    from conftest import PASSWORD, USERNAME
+
+    response = page.request.post(
+        f"{dev_url}/api/users/session",
+        form={"username": USERNAME, "password": PASSWORD},
+    )
+    assert response.ok, response.text()
+    page.goto(f"{dev_url}/Voyage/{obituary.voyage}")
+    hydrated(page)
+    section = page.get_by_test_id("expectations-section")
+    suggested = section.get_by_test_id("expectation-proposal")
+    expect(suggested).to_have_attribute("data-how", "impossible")
+    expect(suggested.get_by_test_id("expectation-reason")).to_contain_text("Marie dies")
+    suggested.get_by_test_id("expectation-take").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Label", exact=True).fill("Marie could not have sailed")
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_have_count(0)
+    expect(section.get_by_test_id("expectation")).to_have_count(1)
+    expect(page.locator("main")).not_to_contain_text(SOLID_ERROR)
+    assert errors == []
+    reported = [text for text in console_messages if SOLID_ERROR.search(text) or "module failed" in text or "hydrat" in text.lower()]  # fmt: skip
+    assert reported == [], reported
+    # (the browser's warnings reach the log through Vite a moment after)
+    page.wait_for_timeout(1000)
+    assert server_reports() == []
+
+
 def test_a_mark_of_what_is_not_asserted_and_the_degree_in_a_head(page: Page, data, dev_url: str, errors: list[str]):
     """A list with a claim marked "Denied" (in `Not`), and a hearsay's form with the degree of its space in the
     head's bar (`test_assertion_marks.py`)"""

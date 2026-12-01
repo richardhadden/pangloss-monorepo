@@ -27,6 +27,11 @@ Ready-made models for Pangloss, built from its primitives.
   list[Cites[Statement]]`); an app adds what proposes an expectation to `pangloss_library.expectations.proposers`;
   `GET /api/expectations/{type}/{ref}`; the section "How expected was it?" on a statement's page
   ([expectations](../../implementation_docs/expectations.md)). It needs a backend that runs Cypher.
+- The guard of feasibility, the first of those proposers: a class of statements marked
+  `_expectation_meta = ExpectationMeta(excludes=[Excludes(entity="died", when="after")])` (`before`, `after`,
+  `during`, `what=[...]`) makes others impossible, and a class of entities marked `ExpectationMeta(fictional=True)`
+  is not real; a denied statement the data rules out under every reading of the dates is suggested "impossible"
+  ("possible" under some readings only; missing data and stand-ins not judged).
 
 On an item's page a `WeightedAlternative` has its own card (its interface module, `pangloss_library:WeightedAlternativeCard`):
 no head, each alternative with its likelihood at the end of its chip ("19%"), and the name of the field only when

@@ -245,6 +245,53 @@
         }
       }
     },
+    "Birth": {
+      "en": {
+        "name": "Birth",
+        "plural": "Births",
+        "description": "Someone was born. Nothing of them can be before it: a denied statement of them that is earlier is suggested to be impossible (\"How expected was it?\")",
+        "help": "",
+        "fields": {
+          "born": {
+            "name": "Born",
+            "plural": "",
+            "help": ""
+          }
+        }
+      },
+      "de": {
+        // en: Birth
+        "name": "Geburt",
+        "plural": "Geburten",
+        // en: Someone was born. Nothing of them can be before it: a denied statement of them that is earlier is suggested to be impossible (\"How expected was it?\")
+        "description": "Jemand wurde geboren. Nichts von dieser Person kann davor liegen: eine verneinte Aussage über sie, die früher ist, wird als unmöglich vorgeschlagen („Wie sehr war es zu erwarten?“)",
+        "help": "",
+        "fields": {
+          "born": {
+            // en: Born
+            "name": "Geborene Person",
+            "plural": "",
+            "help": ""
+          }
+        }
+      },
+      "fr": {
+        // en: Birth
+        "name": "Naissance",
+        "plural": "Naissances",
+        // en: Someone was born. Nothing of them can be before it: a denied statement of them that is earlier is suggested to be impossible (\"How expected was it?\")
+        "description": "Quelqu’un est né. Rien de cette personne ne peut précéder : un énoncé nié la concernant qui est antérieur est suggéré comme impossible (« À quel point était-ce attendu ? »)",
+        "help": "",
+        "fields": {
+          "born": {
+            // en: Born
+            "name": "Personne née",
+            "plural": "",
+            "help": ""
+          }
+        }
+      }
+    },
     "Book": {
       "en": {
         "name": "Book",
@@ -669,6 +716,53 @@
           "object_created": {
             // en: Object created
             "name": "Objet créé",
+            "plural": "",
+            "help": ""
+          }
+        }
+      }
+    },
+    "Death": {
+      "en": {
+        "name": "Death",
+        "plural": "Deaths",
+        "description": "Someone died. Nothing of them can be after it: a denied statement of them that is later is suggested to be impossible (\"How expected was it?\")",
+        "help": "",
+        "fields": {
+          "died": {
+            "name": "Died",
+            "plural": "",
+            "help": ""
+          }
+        }
+      },
+      "de": {
+        // en: Death
+        "name": "Tod",
+        "plural": "Tode",
+        // en: Someone died. Nothing of them can be after it: a denied statement of them that is later is suggested to be impossible (\"How expected was it?\")
+        "description": "Jemand starb. Nichts von dieser Person kann danach liegen: eine verneinte Aussage über sie, die später ist, wird als unmöglich vorgeschlagen („Wie sehr war es zu erwarten?“)",
+        "help": "",
+        "fields": {
+          "died": {
+            // en: Died
+            "name": "Verstorbene Person",
+            "plural": "",
+            "help": ""
+          }
+        }
+      },
+      "fr": {
+        // en: Death
+        "name": "Mort",
+        "plural": "Morts",
+        // en: Someone died. Nothing of them can be after it: a denied statement of them that is later is suggested to be impossible (\"How expected was it?\")
+        "description": "Quelqu’un est mort. Rien de cette personne ne peut suivre : un énoncé nié la concernant qui est postérieur est suggéré comme impossible (« À quel point était-ce attendu ? »)",
+        "help": "",
+        "fields": {
+          "died": {
+            // en: Died
+            "name": "Personne décédée",
             "plural": "",
             "help": ""
           }
@@ -2103,6 +2197,16 @@
             "plural": "",
             "help": ""
           },
+          "birth_in": {
+            "name": "Birth",
+            "plural": "",
+            "help": ""
+          },
+          "death_in": {
+            "name": "Death",
+            "plural": "",
+            "help": ""
+          },
           "sibling_in": {
             "name": "Sibling in",
             "plural": "",
@@ -2216,6 +2320,18 @@
             "plural": "",
             "help": ""
           },
+          "birth_in": {
+            // en: Birth
+            "name": "Geburt",
+            "plural": "",
+            "help": ""
+          },
+          "death_in": {
+            // en: Death
+            "name": "Tod",
+            "plural": "",
+            "help": ""
+          },
           "sibling_in": {
             // en: Sibling in
             "name": "",
@@ -2326,6 +2442,18 @@
           "received_order": {
             // en: Received order
             "name": "",
+            "plural": "",
+            "help": ""
+          },
+          "birth_in": {
+            // en: Birth
+            "name": "Naissance",
+            "plural": "",
+            "help": ""
+          },
+          "death_in": {
+            // en: Death
+            "name": "Mort",
             "plural": "",
             "help": ""
           },

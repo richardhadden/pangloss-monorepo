@@ -42,6 +42,13 @@ from uuid import UUID
 
 from pangloss_compare import maths, meta, reading
 
+# (moved to `pangloss_cypher.named_entities`; named here as they were)
+from pangloss_cypher.named_entities import (  # noqa: F401
+    ABSORBED_QUERY,
+    CHAIN_LIMIT,
+    absorbed_into,
+)
+
 RULE, ADDRESSEE = "rule", "addressee"
 # (of `naming`: an entity given, named in the same identifying field, as the rule's own are)
 NEAR = "near"
@@ -61,41 +68,6 @@ class Pairs:
     found: list[Pair] = dataclasses.field(default_factory=list)
     more: bool = False
     """Some were cut (past `most`)"""
-
-
-# The ids merged into these ids, a level of the chains at a time (`merged_into` set on the one absorbed; the record of
-# the merge has the indexed `survivor`)
-ABSORBED_QUERY = """
-    UNWIND $ids AS kid
-    MATCH (m:PGMerge {survivor: kid})
-    WITH kid, m.absorbed AS aid
-    MATCH (b:PGIndexableNode {id: aid})
-    WHERE b.merged_into = kid
-    RETURN DISTINCT kid, aid
-"""
-
-# (as `pangloss_cypher.validate_write.MERGE_CHAIN_LIMIT`)
-CHAIN_LIMIT = 10
-
-
-async def absorbed_into(tx: Any, ids: Iterable[str]) -> dict[str, set[str]]:
-    """For each id, the ids of the entities merged into it, at any depth of the chains of merges (none: an empty
-    set)"""
-    found: dict[str, set[str]] = {id: set() for id in ids}
-    asked = {id: id for id in found}
-    for _ in range(CHAIN_LIMIT):
-        if not asked:
-            break
-        result = await tx.run(ABSORBED_QUERY, ids=sorted(asked))
-        step = [(str(r["kid"]), str(r["aid"])) async for r in result]
-        nxt: dict[str, str] = {}
-        for into, absorbed in step:
-            root = asked[into]
-            if absorbed not in found[root] and absorbed != root:
-                found[root].add(absorbed)
-                nxt[absorbed] = root
-        asked = nxt
-    return found
 
 
 def others_query(fragments: Any, dialect: Any, names: list[str]) -> str:

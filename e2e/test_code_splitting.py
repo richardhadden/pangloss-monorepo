@@ -36,6 +36,18 @@ def test_a_page_read_by_someone_logged_out_fetches_neither_forms_nor_review_or_h
     assert [url for url in fetched if FORM.search(url)] == []
 
 
+def test_a_suggestion_read_by_someone_logged_out_fetches_no_form(page: Page, obituary):
+    """(the section "How expected was it?" with a suggestion: its form is loaded only when a button is pressed, and
+    someone logged out has none)"""
+    fetched = fetching(page)
+    page.goto(f"/Voyage/{obituary.voyage}")
+    hydrated(page)
+    expect(page.get_by_test_id("expectation-proposal")).to_have_attribute("data-how", "impossible")
+    expect(page.get_by_test_id("expectation-take")).to_have_count(0)
+    page.wait_for_load_state("networkidle")
+    assert [url for url in fetched if FORM.search(url)] == []
+
+
 def test_the_search_form_is_fetched_when_it_is_opened(page: Page, data):
     fetched = fetching(page)
     page.goto("/Person")

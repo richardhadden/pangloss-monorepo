@@ -15,9 +15,10 @@ module holds what goes with it:
   ground is the statement itself; then what the proposers give is kept (`computed_how_expected`,
   `computed_grounds`), whatever the write sent;
 - **the proposers** (`proposers`): functions an app appends to, each asked of a statement and giving a `Proposal`
-  (a step and the ids of what it rests on) or None; the first proposal wins (`propose`). Nothing registers one yet:
-  the guard of feasibility and the rules of expectation (steps 8.2 and 8.3) will. They are asked when an expectation
-  is written (kept with it) and when it is read (`new_evidence`: what they give now is not what was kept);
+  (a step, the ids of what it rests on, and why, `Reason`) or None; the first proposal wins (`propose`). The first
+  is the library's guard of feasibility (`feasibility.guard`, step 8.2); the rules of expectation (step 8.3) will come
+  after it. They are asked when an expectation is written (kept with it) and when it is read (`new_evidence`: what
+  they give now is not what was kept; and the route gives the proposal itself, `proposal`);
 - **what is told to the interface** (`definition_extras`): `expectedBy` on each class of statement some expectation
   class may cite, `expectation` on each expectation class;
 - **the read of a statement's expectations** (`read`, for `GET /api/expectations/{type}/{ref}`, `api.py`).
@@ -60,12 +61,50 @@ class Asked:
 
 
 @dataclasses.dataclass(frozen=True)
+class Reason:
+    """Why a proposal says what it says, for showing (the guard of feasibility's, `feasibility.py`): an entity the
+    statement names, and either the statement that rules it out (`ground`) by its rule (`when`: `before`, `after`,
+    `during`), or that the entity is of a fictional class (`when` `"fictional"`, no ground). `dates_certain`: under
+    every reading of the dates; `one_of`: the entity is only one of several alternatives of an identification (on
+    either side), so it may be another"""
+
+    entity: str
+    entity_type: str
+    entity_label: str | None
+    when: str
+    ground: str | None = None
+    ground_type: str | None = None
+    dates_certain: bool = True
+    one_of: bool = False
+
+    @property
+    def certain(self) -> bool:
+        """It rules the statement out under every reading"""
+        return self.dates_certain and not self.one_of
+
+    def as_json(self) -> dict[str, Any]:
+        return {
+            "entity": {
+                "id": self.entity,
+                "type": self.entity_type,
+                "label": self.entity_label,
+            },
+            "when": self.when,
+            "ground": self.ground,
+            "certain": self.certain,
+            "datesCertain": self.dates_certain,
+            "oneOf": self.one_of,
+        }
+
+
+@dataclasses.dataclass(frozen=True)
 class Proposal:
-    """What a proposer gives: how expected the statement's positive was, and the ids of the statements that says so
-    rests on"""
+    """What a proposer gives: how expected the statement's positive was, the ids of the statements that says so
+    rests on, and why, in plain data for showing (`reasons`: not kept, and not compared by `new_evidence`)"""
 
     how_expected: str
     grounds: tuple[str, ...] = ()
+    reasons: tuple[Reason, ...] = dataclasses.field(default=(), compare=False)
 
     def __post_init__(self) -> None:
         if self.how_expected not in HOW_EXPECTED:
@@ -74,13 +113,16 @@ class Proposal:
                 f"{self.how_expected!r}"
             )
         object.__setattr__(self, "grounds", tuple(str(id) for id in self.grounds))
+        object.__setattr__(self, "reasons", tuple(self.reasons))
 
 
 type Proposer = Callable[[Asked], Awaitable[Proposal | None]]
 
 proposers: list[Proposer] = []
 """The functions asked what is to be expected of a statement (async; given an `Asked`, giving a `Proposal` or None),
-in order: the first that proposes something decides. An app appends to it (steps 8.2 and 8.3 of the plan will)"""
+in order: the first that proposes something decides. The library puts its guard of feasibility first
+(`feasibility.guard`, when the package is imported: "impossible" or "possible" where the data rules the statement
+out); an app appends its own after it (the rules of expectation, step 8.3)"""
 
 
 async def propose(asked: Asked) -> Proposal | None:
@@ -461,6 +503,10 @@ class Expectations:
     expectations: tuple[Read, ...]
     expectable: bool = True
     """Whether an expectation may be written of it now: its path denies or prescribes it (`what_it_says`)"""
+    proposal: Proposal | None = None
+    """What the proposers give of it now (asked where it may be judged or has been)"""
+    proposal_grounds: tuple[Reference, ...] = ()
+    """The proposal's grounds, as the reader sees them"""
 
     def as_json(self) -> dict[str, Any]:
         return {
@@ -473,6 +519,13 @@ class Expectations:
             "classes": list(self.classes),
             "expectable": self.expectable,
             "expectations": [each.as_json() for each in self.expectations],
+            "proposal": None
+            if self.proposal is None
+            else {
+                "howExpected": self.proposal.how_expected,
+                "grounds": [ground.as_json() for ground in self.proposal_grounds],
+                "reasons": [reason.as_json() for reason in self.proposal.reasons],
+            },
         }
 
 
@@ -640,9 +693,25 @@ async def read(id: str, see_unpublished: bool) -> Expectations | None:
     statement, expectations = found
     model = ModelRegistry._model_dict.get(statement.type)
     classes = tuple(classes_citing(model)) if isinstance(model, type) else ()
-    if expectations:
+    expectable = what_it_says(statement) is None
+    now: Proposal | None = None
+    grounds: tuple[Reference, ...] = ()
+    if classes and (expectable or expectations):
         # (once for the statement, outside the transaction: a proposer reads the database by itself)
         now = await propose(Asked(statement.id, statement.type))
+    if now is not None and now.grounds:
+        kinds = {r.ground: r.ground_type for r in now.reasons if r.ground}
+
+        @database.read_transaction
+        async def read_grounds(tx: Any) -> dict[str, Stored]:
+            return await stored_nodes(tx, now.grounds, see_unpublished)
+
+        nodes = await read_grounds()
+        grounds = tuple(
+            _reference(id, kinds.get(id) or "", None, False, nodes)
+            for id in now.grounds
+        )
+    if expectations:
         expectations = [
             dataclasses.replace(
                 each,
@@ -656,5 +725,7 @@ async def read(id: str, see_unpublished: bool) -> Expectations | None:
         statement,
         classes,
         tuple(expectations),
-        expectable=what_it_says(statement) is None,
+        expectable=expectable,
+        proposal=now,
+        proposal_grounds=grounds,
     )

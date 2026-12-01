@@ -264,6 +264,10 @@ own graph, like the calendar's days, or a query the models cannot express):
   its own name from one entity to the other (`derived: true`), which no read may show as a relation and no write
   may move or delete. Queries that follow only reverse edges, walk down a document's tree, or name their fields need
   nothing. Add the read of a new such query to the conformance test `test_shortcut_edges.py`.
+- **The entities a statement names, through wrappers, real ones only** (no stand-in, no unconfirmed guess, a merged
+  one as the one kept), and the ids merged into an entity: `pangloss_cypher.named_entities` (`entities_query`,
+  `entities_of`, `absorbed_into`), which comparison and the library's guard of feasibility read with. Do not write
+  that walk again.
 - **Do not write model data around `save()`.** A relation of a model changed by raw Cypher gets no `PGUpdate`, no
   version, no write event (so no history), and slips past `expected_version`. If a bulk change is needed, see how
   typology's `move` and `merge` were brought onto the write path (`pangloss_cypher.relink`). An edge written to an

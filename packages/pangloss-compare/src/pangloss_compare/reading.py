@@ -46,6 +46,20 @@ from typing import Any
 
 from pangloss_compare import maths, meta
 
+# (moved to `pangloss_cypher.named_entities`, which `pangloss-library`'s guard of feasibility reads with too; named
+# here as they were)
+from pangloss_cypher.named_entities import (  # noqa: F401
+    HELD_ALL_THE_WAY,
+    entities_of,
+    entities_query,
+    held_fields,
+    is_wrapper,
+    not_stand_in,
+    stand_in_classes,
+    survivors,
+    unconfirmed,
+)
+
 # (the label of every date of `pangloss_dates`, and the precision of one only unknown)
 DATE = "Date"
 UNKNOWN = "unknown"
@@ -65,30 +79,6 @@ def stored_path(value: Any) -> list[Any]:
 
 
 # --- what the models say ----------------------------------------------------------------------------------
-
-
-def held_fields() -> list[str]:
-    """The names of the fields in which a wrapper (a semantic space, a conjunction, a reified relation) holds what it
-    is made for, of every wrapper class of the models (`pangloss_models.search.held_field_names`)"""
-    from pangloss_models import ModelRegistry
-    from pangloss_models.search import WRAPPER_LABELS, held_field_names
-
-    names: set[str] = set()
-    for model in ModelRegistry.all_models().values():
-        if (
-            isinstance(model, type)
-            and getattr(model, "__metatype__", None) in WRAPPER_LABELS
-        ):
-            names |= held_field_names(model)
-    return sorted(names)
-
-
-def stand_in_classes() -> list[str]:
-    """The names of the classes given in the place of an entity (`hooks.stand_ins`): never an entity, nor on the way
-    to one"""
-    from pangloss_models import hooks
-
-    return sorted({stand_in.document for stand_in in hooks.stand_ins})
 
 
 @dataclasses.dataclass(frozen=True)
@@ -214,40 +204,6 @@ class Known:
 # --- the queries -------------------------------------------------------------------------------------------
 
 
-def is_wrapper(node: str) -> str:
-    """A condition: the node is a wrapper. (Not an `OR` of labels, which after an `UNWIND` loses rows on Memgraph:
-    `implementation_docs/memgraph.md`)"""
-    from pangloss_models.search import WRAPPER_LABELS
-
-    labels = ", ".join(f"'{label}'" for label in WRAPPER_LABELS)
-    return f"any(label IN labels({node}) WHERE label IN [{labels}])"
-
-
-def not_stand_in(node: str) -> str:
-    """A condition: the node is of no class of `$stand_ins` (`stand_in_classes`)"""
-    return f"NOT any(label IN labels({node}) WHERE label IN $stand_ins)"
-
-
-def unconfirmed(node: str, names: Sequence[str], dialect: Any) -> str:
-    """A condition (with its `AND`, or nothing with no `names`): the node `node`, which has the edge to an entity, is
-    not of a class of `names` (`hooks.unconfirmed_classes()`), nor below one through the wrappers that hold it. A head
-    is below nothing. The rule of `pangloss_reconcile.reasons.unconfirmed`, written again here: that package is not
-    one this depends on"""
-    from pangloss_cypher import fragments
-
-    if not names:
-        return ""
-    held = f"{node}_held"
-    for name in names:
-        fragments.label(name)  # (refused if it cannot be the name of a class)
-    labels = ", ".join(f"'{name}'" for name in names)
-    return (
-        f" AND ({node}.head_node_id IS NULL OR NOT EXISTS {{ MATCH ({node})"
-        f"{dialect.through_wrappers(f'{node}_up', backwards=True)}({held}) "
-        f"WHERE any(label IN labels({held}) WHERE label IN [{labels}]) }})"
-    )
-
-
 def nodes_query(fragments: Any, dialect: Any) -> str:
     """The documents of the ids `$ids` the reader may see: id, class, head, stored path, each date it holds itself
     (`[field, earliest, latest, precision]`), and the value of each property of `$values` (`[name, value]`: the plain
@@ -266,74 +222,6 @@ def nodes_query(fragments: Any, dialect: Any) -> str:
                 [type(e), d.earliest_fuzzy, d.latest_fuzzy, d.precision]] AS dates,
             [k IN $values | [k, n[k]]] AS values
     """
-
-
-# (of a walk through wrappers named `held`: every hop is by a field a wrapper holds its contents in, so a wrapper's
-# own relation is not on the way where it too leads to a wrapper)
-HELD_ALL_THE_WAY = "all(hop IN relationships(held) WHERE type(hop) IN $held)"
-
-
-def entities_query(fragments: Any, dialect: Any, names: Sequence[str]) -> str:
-    """The entities in fields of nodes: for each row of `$rows` (`{id, edges}`), the entity at the end of each of
-    its edges of those names, directly or through wrappers by the fields of `$held`, each `{id, edge, entity, into}`
-    (`into`: the entity it is merged into, or null). Real entities only (the module's docstring). `names`: the
-    classes of a guess not confirmed (`unconfirmed`)"""
-    return f"""
-        UNWIND $rows AS r
-        WITH r, r.id AS sid
-        MATCH (s:PGIndexableNode {{id: sid}})
-        MATCH (s)-[e]->(v)
-        WHERE type(e) IN r.edges AND {fragments.forward("e")}{fragments.reference("e")}
-        WITH sid, s, e, v
-        WHERE v:Entity AND {fragments.not_deleted("v")}{unconfirmed("s", names, dialect)}
-        RETURN sid AS id, type(e) AS edge, v.id AS entity, v.merged_into AS into
-        UNION
-        UNWIND $rows AS r
-        WITH r, r.id AS sid
-        MATCH (s:PGIndexableNode {{id: sid}})
-        MATCH (s)-[e]->(x)
-        WHERE type(e) IN r.edges AND {fragments.forward("e")}
-        WITH sid, s, e, x
-        WHERE {is_wrapper("x")} AND {not_stand_in("x")}
-        MATCH held = (x){dialect.through_wrappers("w")}(y)
-        WHERE {HELD_ALL_THE_WAY}
-        MATCH (y)-[e3]->(v)
-        WHERE type(e3) IN $held AND {fragments.forward("e3")}{fragments.reference("e3")}
-        WITH sid, e, y, v
-        WHERE v:Entity AND {fragments.not_deleted("v")} AND {not_stand_in("y")}{unconfirmed("y", names, dialect)}
-        RETURN sid AS id, type(e) AS edge, v.id AS entity, v.merged_into AS into
-    """
-
-
-async def survivors(tx: Any, found: Iterable[tuple[str, str | None]]) -> dict[str, str]:
-    """Of entities found (`(id, merged_into)`), the one each counts as: itself, or the survivor at the end of its
-    chain of merges"""
-    from pangloss_cypher.validate_write import survivors_of
-
-    found = list(found)
-    merged = sorted({id for id, into in found if into is not None})
-    kept = await survivors_of(tx, merged) if merged else {}
-    return {id: kept.get(id, id) for id, _ in found}
-
-
-async def entities_of(
-    tx: Any, rows: Mapping[str, Iterable[str]], query: str, **params: Any
-) -> dict[str, dict[str, set[str]]]:
-    """For each node id of `rows` (its edges to follow), the entities (as the ones kept) by edge"""
-    asked = [{"id": id, "edges": sorted(set(edges))} for id, edges in rows.items()]
-    asked = [row for row in asked if row["edges"]]
-    if not asked:
-        return {}
-    result = await tx.run(query, rows=asked, **params)
-    found = [
-        (str(r["id"]), str(r["edge"]), str(r["entity"]), r["into"])
-        async for r in result
-    ]
-    kept = await survivors(tx, [(entity, into) for _, _, entity, into in found])
-    by_node: dict[str, dict[str, set[str]]] = {}
-    for node, edge, entity, _ in found:
-        by_node.setdefault(node, {}).setdefault(edge, set()).add(kept[entity])
-    return by_node
 
 
 # --- the read ----------------------------------------------------------------------------------------------
