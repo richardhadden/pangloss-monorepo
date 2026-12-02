@@ -1,7 +1,7 @@
 # Editing together: implementation plan ⏳
 
 *Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
-**steps 2.1 to 2.7 of stage 2 are built**, and
+**steps 2.1 to 2.8 of stage 2 are built** (2.9, the credit, is the step left of it), and
 **stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
@@ -569,6 +569,38 @@ This mends the worker problem by itself, for one editor.
     on the development server `test_changes_left_in_a_form_found_again_and_discarded`. There is no Vitest test of
     `ItemForm` over a room.
 - **2.8** The whole existing form suite passes against a room of one; e2e with two browser contexts.
+  *As built (2026-12-03): the Vitest tests of an edit form run both ways; new tests of the form over a room; a
+  browser test of two people in two browsers.*
+  - The browser suite has gone through the room since 2.5 (every edit page is one), so what was left was Vitest,
+    where `ItemForm` had only been tried with its own state. `components/form/roomOfOne.testing.tsx`: a real `Room`
+    with one person in it over the made-up client a test already has (an update goes through that client, so a test
+    sees the PUT as before; it is refused as stale when it should be), `InRoomOfOne` (the provider, as the edit
+    page), and `both(name, run)`, which is the test as it is and again with `EitherWay` (the form over its item's
+    room) in place of `ItemForm`. Every test that draws the form of an item that exists is run so: 14 of
+    `ItemForm.test.tsx`, all of `NotToggle`, `HeadDegree` and `Retype`, one of `Stash` (30 tests twice). Not run
+    both ways, as they are of the form's own state: a 412 with "Load the new version", the three of `latest` taken
+    in, and leaving an edit form with its own dialog.
+  - **What differs in a room, and is said in the tests** (`inRoom()`): a new part has an id from the start and is
+    sent with it. So a copy pasted in is sent with an id of its own; and a saved part put in a new space (pasted
+    into one, or by the "not" toggle) **stays the part it was**, where a form on its own sends it without its id
+    and the API makes it anew. Nothing else differed.
+  - **Found by it, and mended:** "is there something to save" was asked of a signal, which is not read back in the
+    tick it was written in. Save in the tick of the last key did nothing, and the leave guard let the page go. No
+    person is that fast, but `changed()` now also asks plainly whether something typed is unsent, and the guard and
+    the browser's warning ask `RoomFormState.ahead()` and `now()`, neither reactive.
+  - `ItemFormRoom.test.tsx` (11 tests) is what the form does only over a room: another person's change in the form
+    with the box being typed in and its focus left alone, Save on for both; a save here writes the other's changes
+    too and is not told here as "saved by"; someone else's save told here; a stale save's notice and the next save;
+    a conflict marked and theirs taken; leaving (nothing to save, Stay, leave them, discard, with someone else in
+    the form); the notice of a draft that was left. This is the test of `ItemForm` over a room that 2.5 to 2.7
+    said was missing.
+  - In the browser, `e2e/test_editing_together.py`: two users, each in a browser context of their own, in one
+    will. One adds a bequest and writes in it, the other writes in the one that was there and chooses who the new
+    one is for, the first removes the other's; each sees it as it is made, with the labels worked out in whichever
+    browser made the change (the will's from its bequests'); one saves for both, the other is told, and the API has
+    one version in the saver's name.
+  - Not done: the modules' form parts (dates, criteria, review's mention editor, shares) with two browsers: that is
+    3.5. The modules' own Vitest tests of form parts are not run over a room.
 
 ### Stage 3: who is here, and where
 

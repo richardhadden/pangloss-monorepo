@@ -31,6 +31,7 @@ import { Modal } from "../../primitives";
 import { ReferenceChip } from "../ReferenceChip";
 import { Toasts } from "../Toasts";
 import { ItemForm } from "./ItemForm";
+import { both, EitherWay, inRoom, roomWait } from "./roomOfOne.testing";
 
 const model = (name: string, extra: Partial<ModelDefinition> = {}) =>
   ({
@@ -233,7 +234,8 @@ function fakeClient(answer: (sent: Sent) => unknown, gone: string[] = []) {
   return { client, sent, fetched };
 }
 
-const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+// (a test of an edit form is run both ways, `both`: on its own, and over the item's room with one person in it)
+const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms + roomWait()));
 let dispose: (() => void) | undefined;
 afterEach(() => {
   dispose?.();
@@ -245,6 +247,15 @@ function show(client: ApiClient, props: Partial<Parameters<typeof ItemForm>[0]> 
   const saved: unknown[] = [];
   const container = document.createElement("div");
   document.body.append(container);
+  const form = () => (
+    <EitherWay
+      type="Factoid"
+      initial={{ type: "Factoid" }}
+      onSaved={(summary) => saved.push(summary)}
+      onCancel={() => {}}
+      {...props}
+    />
+  );
   dispose = render(
     () => (
       <ComponentsProvider components={{ Console, ReferenceChip, Modal } as unknown as ComponentMap}>
@@ -256,13 +267,7 @@ function show(client: ApiClient, props: Partial<Parameters<typeof ItemForm>[0]> 
                   <ClipboardProvider>
                     <ToastsProvider>
                       <ConsoleBar />
-                      <ItemForm
-                        type="Factoid"
-                        initial={{ type: "Factoid" }}
-                        onSaved={(summary) => saved.push(summary)}
-                        onCancel={() => {}}
-                        {...props}
-                      />
+                      {form()}
                       <ClipboardBar />
                       <Toasts />
                     </ToastsProvider>
@@ -622,7 +627,7 @@ test("the type of an embedded value can be changed: its menu is not clipped by t
   expect(button("Span")).toBeTruthy();
 });
 
-test("an edit sends the whole item back with the version it was loaded at; what the API reads only is left out", async () => {
+both("an edit sends the whole item back with the version it was loaded at; what the API reads only is left out", async () => {
   const { client, sent } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "Fall of Rome" }));
   show(client, {
     initial: { id: "f1", type: "Factoid", label: "Fall of Rome", year: 476, meta: { version: 3 }, statements: [] },
@@ -935,7 +940,7 @@ test("what a worker writes into a part we have not touched appears in the form, 
   });
 });
 
-test("Delete asks first, then deletes; a new item has no Delete, nor one without onDeleted", async () => {
+both("Delete asks first, then deletes; a new item has no Delete, nor one without onDeleted", async () => {
   const { client } = fakeClient(() => ({}));
   const deleted: string[] = [];
   const asking = {
@@ -975,7 +980,7 @@ test("Delete asks first, then deletes; a new item has no Delete, nor one without
   expect(button("Delete")).toBeUndefined();
 });
 
-test("what cannot be deleted says why, with what refers to it, and only Close", async () => {
+both("what cannot be deleted says why, with what refers to it, and only Close", async () => {
   const { client } = fakeClient(() => ({}));
   const deleted: string[] = [];
   const asking = {
@@ -1066,7 +1071,7 @@ test("a refused entity keeps the dialog open and says why, at its field; Cancel 
   expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 });
 
-test("with several types of entity, + opens the dialog on the types; the one chosen has its form, and Back goes to the types", async () => {
+both("with several types of entity, + opens the dialog on the types; the one chosen has its form, and Back goes to the types", async () => {
   const { client, sent } = fakeClient((call) =>
     call.path === "/Group" ? { id: "g9", type: "Group", label: "Monks" } : { id: "m1", type: "Meeting", label: "M" },
   );
@@ -1111,7 +1116,7 @@ const clipboardCards = () =>
 
 const meeting = { id: "a1", type: "Activity", label: "Meeting", text: "met", meta: { version: 1 } };
 
-test("a statement cut and pasted back into its document keeps its id; a copy pasted twice is new the second time", async () => {
+both("a statement cut and pasted back into its document keeps its id; a copy pasted twice is new the second time", async () => {
   const { client, sent } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "F" }));
   show(client, {
     initial: { id: "f1", type: "Factoid", label: "F", year: 476, statements: [meeting] },
@@ -1144,13 +1149,15 @@ test("a statement cut and pasted back into its document keeps its id; a copy pas
   expect(clipboardCards()).toHaveLength(1);
   click(button("Save"));
   await settle();
-  expect(sent[0]!.body.statements).toEqual([
-    { type: "Activity", id: "a1", label: "Meeting", text: "met" },
-    { type: "Activity", label: "Meeting", text: "met" },
-  ]);
+  // (the copy is new: sent with no id; in a room, where every new part has one from the start, with one of its own)
+  const [kept, pasted] = sent[0]!.body.statements as Record<string, unknown>[];
+  expect(kept).toEqual({ type: "Activity", id: "a1", label: "Meeting", text: "met" });
+  expect(pasted).toMatchObject({ type: "Activity", label: "Meeting", text: "met" });
+  if (inRoom()) expect(pasted!.id).toMatch(/^[0-9a-f-]{36}$/);
+  else expect(pasted).not.toHaveProperty("id");
 });
 
-test("pasted into another document, a statement is new; what is inside it fits or it is not offered", async () => {
+both("pasted into another document, a statement is new; what is inside it fits or it is not offered", async () => {
   localStorage.setItem(
     "pangloss.clipboard",
     JSON.stringify([
@@ -1177,10 +1184,13 @@ test("pasted into another document, a statement is new; what is inside it fits o
     author: { type: "Person", id: "p1" },
     statements: [{ type: "Negative", contents: [{ type: "Transfer", item: "a horse" }] }],
   });
-  expect(JSON.stringify(sent[0]!.body.statements)).not.toContain('"id"');
+  // (none of the ids it had in the other document; in a room, new ones of its own)
+  const pasted = JSON.stringify(sent[0]!.body.statements);
+  expect(pasted).not.toMatch(/"id":"(n1|t1)"/);
+  if (!inRoom()) expect(pasted).not.toContain('"id"');
 });
 
-test("under a semantic space's types in the box, what fits is pasted in a new space of that kind, sent without ids", async () => {
+both("under a semantic space's types in the box, what fits is pasted in a new space of that kind, sent without ids", async () => {
   const { client, sent } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "F" }));
   show(client, {
     initial: { id: "f1", type: "Factoid", label: "F", year: 476, statements: [meeting] },
@@ -1202,10 +1212,17 @@ test("under a semantic space's types in the box, what fits is pasted in a new sp
   click(button("Save"));
   await settle();
   // (it kept its id in the form, being of this document, but a new space is new, and so is all in it)
-  expect(sent[0]!.body.statements).toEqual([{ type: "Negative", contents: [{ type: "Activity", label: "Meeting", text: "met" }] }]);
+  if (!inRoom()) {
+    expect(sent[0]!.body.statements).toEqual([{ type: "Negative", contents: [{ type: "Activity", label: "Meeting", text: "met" }] }]);
+    return;
+  }
+  // (in a room the new space has an id from the start, so what is put in it stays the part it was)
+  expect(sent[0]!.body.statements).toEqual([
+    { type: "Negative", id: expect.stringMatching(/^[0-9a-f-]{36}$/), contents: [{ type: "Activity", id: "a1", label: "Meeting", text: "met" }] },
+  ]);
 });
 
-test("the head bar of a block folds it, and its buttons are cut, copy, remove; the clipboard folds to its head line, and stays folded", async () => {
+both("the head bar of a block folds it, and its buttons are cut, copy, remove; the clipboard folds to its head line, and stays folded", async () => {
   const { client } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "F" }));
   show(client, { initial: { id: "f1", type: "Factoid", label: "F", year: 476, statements: [meeting] }, version: 3 });
   await settle();
@@ -1406,7 +1423,7 @@ const chain = (depth: number): Record<string, unknown> => {
 const chainTexts = () =>
   [...document.body.querySelectorAll<HTMLInputElement>("input")].map((input) => input.value).filter((value) => value.startsWith("chain "));
 
-test("a block nested five deep starts folded, and its fields are not made until it is unfolded", async () => {
+both("a block nested five deep starts folded, and its fields are not made until it is unfolded", async () => {
   const { client } = fakeClient(() => ({ id: "c0", type: "Chain", label: "C" }));
   show(client, { type: "Chain", initial: chain(12), version: 1 });
   await settle();
@@ -1423,7 +1440,7 @@ test("a block nested five deep starts folded, and its fields are not made until 
   expect(heads()[10]!.getAttribute("aria-expanded")).toBe("false");
 });
 
-test("the console folds every block and unfolds them again; while all are folded, a block opened by hand has its own folded", async () => {
+both("the console folds every block and unfolds them again; while all are folded, a block opened by hand has its own folded", async () => {
   const { client } = fakeClient(() => ({ id: "c0", type: "Chain", label: "C" }));
   show(client, { type: "Chain", initial: chain(3), version: 1 });
   await settle();
@@ -1445,7 +1462,7 @@ test("the console folds every block and unfolds them again; while all are folded
   expect(button("Fold all")).toBeTruthy();
 });
 
-test("a block with no label of its own shows what it holds as chips while it is folded", async () => {
+both("a block with no label of its own shows what it holds as chips while it is folded", async () => {
   const { client } = fakeClient(() => ({ id: "m", type: "Meeting", label: "M" }));
   const held = (label: string) => ({ type: "Person", id: label, label });
   const attendee = {
@@ -1463,14 +1480,14 @@ test("a block with no label of its own shows what it holds as chips while it is 
   expect(shown()!.textContent).toContain("Jones");
 });
 
-test("a form with no blocks has no button to fold them", async () => {
+both("a form with no blocks has no button to fold them", async () => {
   const { client } = fakeClient(() => ({ id: "c0", type: "Chain", label: "C" }));
   show(client, { type: "Chain", initial: { id: "c0", type: "Chain", label: "C", text: "chain 0" }, version: 1 });
   await settle();
   expect(document.body.querySelector("button[aria-label='Fold all']")).toBeNull();
 });
 
-test("a block that holds the part the page is to show (`?show=`) starts open, however deep", async () => {
+both("a block that holds the part the page is to show (`?show=`) starts open, however deep", async () => {
   const { client } = fakeClient(() => ({ id: "c0", type: "Chain", label: "C" }));
   show(client, { type: "Chain", initial: chain(12), version: 1, show: "c8" });
   await settle();
@@ -1500,7 +1517,7 @@ test("an entity made with an id has no field for it, and one that can have URIs 
   expect(sent[0]!.body).not.toHaveProperty("id");
 });
 
-test("the URIs an entity has are in its form, and something that is not a URI is refused", async () => {
+both("the URIs an entity has are in its form, and something that is not a URI is refused", async () => {
   const { client, sent } = fakeClient(() => ({ id: "l1", type: "Landmark", label: "Tower" }));
   show(client, {
     type: "Landmark",

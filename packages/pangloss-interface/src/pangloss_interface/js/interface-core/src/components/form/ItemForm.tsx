@@ -190,7 +190,8 @@ export function ItemForm(props: ItemFormProps) {
         return false;
       }
       room.flush();
-      if (done || !state.edited()) return true;
+      // (asked plainly, not of the store: what was typed a moment ago counts at once)
+      if (done || (!room.ahead() && !room.now().changed)) return true;
       // (there are changes: whether this is the last one out is known once the room has all that was made here.
       // While someone else is in the form they stay with them, and nothing is asked)
       void room.settled().then(() => {
@@ -205,7 +206,7 @@ export function ItemForm(props: ItemFormProps) {
     const warn = (event: BeforeUnloadEvent) => {
       if (room) {
         room.flush();
-        if (done || !state.edited() || room.now().members > 1) return;
+        if (done || room.now().members > 1 || (!room.ahead() && !room.now().changed)) return;
       } else if (mayLeave()) return;
       event.preventDefault();
       event.returnValue = "";

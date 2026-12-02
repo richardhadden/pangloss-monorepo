@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// (every test here is of an edit form, and is run both ways: on its own, and over the item's room, `both`)
 import { render } from "@solidjs/web";
 import { afterEach, expect, test } from "vitest";
 import type { ApiClient } from "../../api";
@@ -17,7 +18,7 @@ import { Console } from "../Console";
 import { ConsoleBar } from "../ConsoleBar";
 import { Modal } from "../../primitives";
 import { ReferenceChip } from "../ReferenceChip";
-import { ItemForm } from "./ItemForm";
+import { both, EitherWay, roomWait } from "./roomOfOne.testing";
 
 // The degree of a space with its head is a menu in the head's bar (`HeadDegree`), not a row under it; a headless
 // space keeps it as a row, its pills in words
@@ -91,7 +92,7 @@ const definitions = {
 
 type Sent = { method: string; path: string; body: Record<string, unknown> };
 
-const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms + roomWait()));
 let dispose: (() => void) | undefined;
 afterEach(() => {
   dispose?.();
@@ -127,7 +128,7 @@ function show(type: string, account: Record<string, unknown>) {
                   <ClipboardProvider>
                     <ToastsProvider>
                       <ConsoleBar />
-                      <ItemForm
+                      <EitherWay
                         type={type}
                         version={1}
                         initial={{ type, id: "h1", label: "H", meta: { version: 1 }, account }}
@@ -157,7 +158,7 @@ const rowNames = () => [...document.body.querySelectorAll("dt")].map((dt) => dt.
 
 const said = { type: "Reported", id: "r1", contents: [{ type: "Claim", id: "c1", label: "The mill burnt" }] };
 
-test("a space with its head has its degree in the bar: empty, it says the class's default; chosen, it is saved", async () => {
+both("a space with its head has its degree in the bar: empty, it says the class's default; chosen, it is saved", async () => {
   const sent = show("Hearsay", said);
   await settle();
   expect(menu()).not.toBeNull();
@@ -176,7 +177,7 @@ test("a space with its head has its degree in the bar: empty, it says the class'
   expect((sent.at(-1)!.body.account as Record<string, unknown>).howLikely).toBe("likely");
 });
 
-test("one entered shows as it is, and the empty choice takes it off", async () => {
+both("one entered shows as it is, and the empty choice takes it off", async () => {
   const sent = show("Hearsay", { ...said, howLikely: "unlikely" });
   await settle();
   expect(menu()!.dataset.value).toBe("unlikely");
@@ -189,7 +190,7 @@ test("one entered shows as it is, and the empty choice takes it off", async () =
   expect((sent.at(-1)!.body.account as Record<string, unknown>).howLikely ?? null).toBeNull();
 });
 
-test("a headless space keeps its degree as a row, its pills in words", async () => {
+both("a headless space keeps its degree as a row, its pills in words", async () => {
   show("Deposition", { ...said, type: "Told" });
   await settle();
   expect(menu()).toBeNull();
@@ -198,7 +199,7 @@ test("a headless space keeps its degree as a row, its pills in words", async () 
   expect(pills).toEqual(["impossible", "unlikely", "possible", "likely", "expected"]);
 });
 
-test("a degree the forms hide, or that something else keeps, has no menu; one that must be given keeps its row", async () => {
+both("a degree the forms hide, or that something else keeps, has no menu; one that must be given keeps its row", async () => {
   show("Rumour", { ...said, type: "Hidden" });
   await settle();
   expect(menu()).toBeNull();

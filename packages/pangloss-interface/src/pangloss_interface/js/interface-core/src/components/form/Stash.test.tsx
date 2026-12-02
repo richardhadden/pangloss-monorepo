@@ -23,6 +23,7 @@ import { ConsoleBar } from "../ConsoleBar";
 import { ReferenceChip } from "../ReferenceChip";
 import { Toasts } from "../Toasts";
 import { ItemForm } from "./ItemForm";
+import { both, EitherWay, roomWait } from "./roomOfOne.testing";
 
 const model = (name: string, extra: Partial<ModelDefinition> = {}) =>
   ({
@@ -95,7 +96,7 @@ function ShowFor(props: { type: string }) {
   return null;
 }
 
-const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms + roomWait()));
 let dispose: (() => void) | undefined;
 afterEach(() => {
   dispose?.();
@@ -130,7 +131,7 @@ function show(props: Partial<Parameters<typeof ItemForm>[0]> = {}, options: { fo
                         <ConsoleBar />
                         {options.showFor ? <ShowFor type={options.showFor} /> : null}
                         {options.form === false ? null : (
-                          <ItemForm
+                          <EitherWay
                             type="Note"
                             initial={{ type: "Note", people: [] }}
                             onSaved={(summary) => shown.saved.push(summary)}
@@ -198,7 +199,7 @@ test("Save is off until there is a change to save, and off again when it is undo
   expect(button("Save")!.disabled).toBe(true);
 });
 
-test("an item being edited can be saved only once something is changed", async () => {
+both("an item being edited can be saved only once something is changed", async () => {
   show({ initial: { id: "n1", type: "Note", label: "A note", text: "x", people: [], meta: { version: 2 } }, version: 2 });
   await settle();
   expect(button("Save")!.disabled).toBe(true);

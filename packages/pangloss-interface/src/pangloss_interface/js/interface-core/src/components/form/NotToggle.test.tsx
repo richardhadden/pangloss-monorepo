@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// (every test here is of an edit form, and is run both ways: on its own, and over the item's room, `both`)
 import { render } from "@solidjs/web";
 import { afterEach, expect, test } from "vitest";
 import type { ApiClient } from "../../api";
@@ -17,7 +18,7 @@ import { Console } from "../Console";
 import { ConsoleBar } from "../ConsoleBar";
 import { Modal } from "../../primitives";
 import { ReferenceChip } from "../ReferenceChip";
-import { ItemForm } from "./ItemForm";
+import { both, EitherWay, inRoom, newIdsNamed, roomWait } from "./roomOfOne.testing";
 
 const model = (name: string, extra: Partial<ModelDefinition> = {}) =>
   ({
@@ -96,7 +97,7 @@ function fakeClient() {
   return { client, sent };
 }
 
-const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms + roomWait()));
 let dispose: (() => void) | undefined;
 afterEach(() => {
   dispose?.();
@@ -123,7 +124,7 @@ function show(fields: Record<string, unknown>) {
                   <ClipboardProvider>
                     <ToastsProvider>
                       <ConsoleBar />
-                      <ItemForm
+                      <EitherWay
                         type="Testimony"
                         version={1}
                         initial={{
@@ -167,7 +168,7 @@ const save = async (sent: Sent[]) => {
   return sent.at(-1)!.body;
 };
 
-test("an entity's toggle puts it in the space and takes it out, and on then off leaves nothing to save", async () => {
+both("an entity's toggle puts it in the space and takes it out, and on then off leaves nothing to save", async () => {
   const sent = show({});
   await settle();
   expect(pressed()).toEqual(["false"]);
@@ -188,10 +189,11 @@ test("an entity's toggle puts it in the space and takes it out, and on then off 
   expect(saveOff()).toBe(true);
   click(toggles()[0]);
   await settle();
-  expect((await save(sent)).witness).toEqual({ type: "Not", contents: [{ type: "Person", id: "e1" }] });
+  // (in a room the new space has an id from the start)
+  expect(newIdsNamed((await save(sent)).witness)).toEqual({ type: "Not", ...(inRoom() && { id: "new" }), contents: [{ type: "Person", id: "e1" }] });
 });
 
-test("a document in a list is negated in its place, keeping all it holds; a saved one taken out and put back is as it was", async () => {
+both("a document in a list is negated in its place, keeping all it holds; a saved one taken out and put back is as it was", async () => {
   const saved = { type: "Not", id: "n1", label: "not: Sold", contents: [sold] };
   const sent = show({ statements: [bought, saved] });
   await settle();
@@ -216,13 +218,21 @@ test("a document in a list is negated in its place, keeping all it holds; a save
   // (the form keeps the purchase's id inside the new space, but nothing inside a new node is sent with an id: the API
   // refuses one there, and makes it anew, as it would a purchase made in a "not" through the menu)
   const body = await save(sent);
+  if (inRoom()) {
+    // (in a room the new space has an id, so the purchase in it stays the one it was)
+    expect(newIdsNamed(body.statements)).toEqual([
+      { type: "Not", id: "new", contents: [{ type: "Purchase", id: "p1", label: "Bought", price: "3" }] },
+      { type: "Purchase", id: "p2", label: "Sold", price: "4" },
+    ]);
+    return;
+  }
   expect(body.statements).toEqual([
     { type: "Not", contents: [{ type: "Purchase", label: "Bought", price: "3" }] },
     { type: "Purchase", id: "p2", label: "Sold", price: "4" },
   ]);
 });
 
-test("the type menu offers no 'Not' for what the toggle makes", async () => {
+both("the type menu offers no 'Not' for what the toggle makes", async () => {
   show({});
   await settle();
   // (one type left to choose: the button adds it, with no menu)
@@ -233,7 +243,7 @@ test("the type menu offers no 'Not' for what the toggle makes", async () => {
   expect(document.body.textContent).not.toContain("Not › Purchase");
 });
 
-test("a reified relation and a conjunction have the toggle in their bars", async () => {
+both("a reified relation and a conjunction have the toggle in their bars", async () => {
   const sent = show({
     roles: [{ type: "InRole", role: "buyer", target: [someone] }],
     joint: [{ type: "Together", parts: [bought] }],
@@ -247,6 +257,16 @@ test("a reified relation and a conjunction have the toggle in their bars", async
   await settle();
   expect(pressed()).toEqual(["false", "true", "true"]);
   const body = await save(sent);
+  if (inRoom()) {
+    // (what is put in a new space is given an id with it; what had one keeps it)
+    expect(newIdsNamed(body.roles)).toEqual([
+      { type: "Not", id: "new", contents: [{ type: "InRole", id: "new", role: "buyer", target: [{ type: "Person", id: "e1" }] }] },
+    ]);
+    expect(newIdsNamed(body.joint)).toEqual([
+      { type: "Not", id: "new", contents: [{ type: "Together", id: "new", parts: [{ type: "Purchase", id: "p1", label: "Bought", price: "3" }] }] },
+    ]);
+    return;
+  }
   expect(body.roles).toEqual([{ type: "Not", contents: [{ type: "InRole", role: "buyer", target: [{ type: "Person", id: "e1" }] }] }]);
   // (the purchase inside, under a new node, is sent with no id)
   expect(body.joint).toEqual([

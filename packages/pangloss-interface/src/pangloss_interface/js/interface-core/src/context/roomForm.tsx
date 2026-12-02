@@ -91,6 +91,8 @@ export interface RoomFormState extends ItemFormState {
    * before the form is left
    */
   now: () => RoomState;
+  /** Whether a change made here has not come back down the feed yet (plain: not reactive, and true at once) */
+  ahead: () => boolean;
   /**
    * The draft this form found when it was opened, if the room had been left with changes not saved and no one in
    * it: whose they were and since when
@@ -419,6 +421,12 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
       });
     });
   };
+  // (what the room says, or what is typed and not sent yet. `typed` is asked too, plainly: a signal written in this
+  // tick is not read back in it, and Save may be pressed in the tick the last key was)
+  const changed = () => {
+    const said = view.room.changed || typedAhead();
+    return said || typed.length > 0;
+  };
   // (a call that is the room's to make, once it has all of ours; with the token of a feed that came back, if the
   // one it was made with was closed)
   async function ask<T extends object>(call: (token: string) => Promise<T | RoomGone>): Promise<T | { status: "unsent" } | { status: "ended" }> {
@@ -465,8 +473,8 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
       const key = keyOf(path);
       return [...chrome.placedAt(key), ...notices().filter((notice) => keyOf(notice.path) === key), ...conflictsAt(key)];
     },
-    changed: () => view.room.changed || typedAhead(),
-    edited: () => view.room.changed || typedAhead(),
+    changed,
+    edited: changed,
     folds: chrome.folds,
     registerRow: chrome.registerRow,
     room: () => view.room,
@@ -474,6 +482,7 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
     flush: () => sendTyped(),
     save: (acknowledgeCitations) => ask((with_) => link.save(with_, acknowledgeCitations)),
     now: () => lastRoom,
+    ahead: () => ahead > 0,
     kept: link.first.kept,
     discard: () => ask((with_) => link.discard(with_)),
     settled,
