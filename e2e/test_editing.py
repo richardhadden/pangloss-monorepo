@@ -2,6 +2,7 @@
 
 import re
 
+from conftest import OTHER_PASSWORD, OTHER_USERNAME
 from helpers import hydrated, sent
 from playwright.sync_api import Page, Request, expect
 
@@ -141,12 +142,121 @@ def test_cancel_goes_back_without_saving(logged_in: Page, data):
     hydrated(page)
     page.get_by_label("Label", exact=True).fill("Changed")
     page.get_by_role("button", name="Cancel").click()
-    # (with a change in the form, it asks first)
-    page.get_by_role("dialog", name="Leave without saving?").get_by_role(
-        "button", name="Leave without saving"
-    ).click()
+    # (with a change in the form and no one else in it, it asks first: here the changes are discarded)
+    dialog = page.get_by_role("dialog", name="Leave without saving?")
+    expect(dialog).to_contain_text("they are kept for 30 minutes")
+    dialog.get_by_role("button", name="Discard changes").click()
     page.wait_for_url(f"**/Statement/{data.statement}")
     expect(page.get_by_role("heading", name="Court at Ghent")).to_be_visible()
+    # the form opened again is of the item as it is saved, and says nothing of changes left
+    page.goto(f"/Statement/{data.statement}/edit")
+    hydrated(page)
+    expect(page.get_by_label("Label", exact=True)).to_have_value("Court at Ghent")
+    expect(page.get_by_role("button", name="Save", exact=True)).to_be_disabled()
+    expect(page.get_by_test_id("kept-draft")).to_have_count(0)
+
+
+def test_changes_left_in_a_form_are_found_by_whoever_opens_it_next_and_can_be_discarded(
+    logged_in: Page, data
+):
+    """The room of an item keeps a draft that was left with changes (implementation_docs/live-editing-plan.md, step 2.7)"""
+    page = logged_in
+    page.goto(f"/Statement/{data.statement}/edit")
+    hydrated(page)
+    label = page.get_by_label("Label", exact=True)
+    label.fill("Court at Lille")
+    page.get_by_role("button", name="Cancel").click()
+    dialog = page.get_by_role("dialog", name="Leave without saving?")
+    # (Stay: the form is as it was)
+    dialog.get_by_role("button", name="Stay").click()
+    expect(dialog).to_have_count(0)
+    expect(label).to_have_value("Court at Lille")
+    # left in the form: nothing is saved
+    page.get_by_role("button", name="Cancel").click()
+    dialog.get_by_role("button", name="Leave them here").click()
+    page.wait_for_url(f"**/Statement/{data.statement}")
+    expect(page.get_by_role("heading", name="Court at Ghent")).to_be_visible()
+    assert data.api.ok("GET", f"/api/Statement/{data.statement}")["label"] == "Court at Ghent"
+    # whoever opens the form next finds them, and is told whose they were
+    page.goto(f"/Statement/{data.statement}/edit")
+    hydrated(page)
+    notice = page.get_by_test_id("kept-draft")
+    expect(notice).to_contain_text("changes that were not saved, made by e2e and left here")
+    expect(label).to_have_value("Court at Lille")
+    save = page.get_by_role("button", name="Save", exact=True)
+    expect(save).to_be_enabled()
+    # the notice can be closed, and the changes gone on from: left again, they are found again
+    notice.get_by_role("button", name="Close this notice").click()
+    expect(notice).to_have_count(0)
+    page.get_by_label("Text", exact=True).fill("Marie held court at Lille")
+    page.get_by_role("button", name="Cancel").click()
+    dialog.get_by_role("button", name="Leave them here").click()
+    page.wait_for_url(f"**/Statement/{data.statement}")
+    page.goto(f"/Statement/{data.statement}/edit")
+    hydrated(page)
+    expect(notice).to_be_visible()
+    expect(page.get_by_label("Text", exact=True)).to_have_value("Marie held court at Lille")
+    # discarded: the form is of the item as it is saved, with nothing to save
+    notice.get_by_role("button", name="Discard changes").click()
+    expect(page.get_by_role("status").filter(has_text="Changes discarded")).to_be_visible()
+    expect(notice).to_have_count(0)
+    expect(label).to_have_value("Court at Ghent")
+    expect(page.get_by_label("Text", exact=True)).not_to_have_value("Marie held court at Lille")
+    expect(save).to_be_disabled()
+    # and the page is left without being asked
+    page.get_by_role("button", name="Cancel").click()
+    page.wait_for_url(f"**/Statement/{data.statement}")
+
+
+def test_leaving_a_form_someone_else_is_in_asks_nothing_and_discards_nothing(
+    logged_in: Page, data, browser, base_url
+):
+    page = logged_in
+    theirs = browser.new_context(base_url=base_url)
+    try:
+        other = theirs.new_page()
+        response = other.request.post(
+            "/api/users/session", form={"username": OTHER_USERNAME, "password": OTHER_PASSWORD}
+        )
+        assert response.ok, response.text()
+        page.goto(f"/Statement/{data.statement}/edit")
+        hydrated(page)
+        other.goto(f"/Statement/{data.statement}/edit")
+        hydrated(other)
+        page.get_by_label("Label", exact=True).fill("Court at Lille")
+        expect(other.get_by_label("Label", exact=True)).to_have_value("Court at Lille")
+        # the one who made the change leaves: not asked, as the changes stay with the other
+        page.get_by_role("button", name="Cancel").click()
+        page.wait_for_url(f"**/Statement/{data.statement}")
+        expect(page.get_by_role("heading", name="Court at Ghent")).to_be_visible()
+        expect(other.get_by_label("Label", exact=True)).to_have_value("Court at Lille")
+        expect(other.get_by_role("button", name="Save", exact=True)).to_be_enabled()
+        # the other is the last one out, and is asked, though the changes were not theirs
+        other.get_by_role("button", name="Cancel").click()
+        other.get_by_role("dialog", name="Leave without saving?").get_by_role(
+            "button", name="Leave them here"
+        ).click()
+        other.wait_for_url(f"**/Statement/{data.statement}")
+        # the first one back is told whose the changes were
+        page.goto(f"/Statement/{data.statement}/edit")
+        hydrated(page)
+        notice = page.get_by_test_id("kept-draft")
+        expect(notice).to_contain_text("made by e2e and left here")
+        discard = notice.get_by_role("button", name="Discard changes")
+        expect(discard).to_be_visible()
+        # the next one in is not; and while they are there, nothing can be discarded
+        other.goto(f"/Statement/{data.statement}/edit")
+        hydrated(other)
+        expect(other.get_by_label("Label", exact=True)).to_have_value("Court at Lille")
+        expect(other.get_by_test_id("kept-draft")).to_have_count(0)
+        expect(discard).to_have_count(0)
+        expect(notice).to_contain_text("Others are in the form now")
+        other.close()
+        discard.click()
+        expect(page.get_by_label("Label", exact=True)).to_have_value("Court at Ghent")
+        expect(page.get_by_role("button", name="Save", exact=True)).to_be_disabled()
+    finally:
+        theirs.close()
 
 
 def test_delete_asks_first_then_deletes_and_goes_to_the_list(logged_in: Page, data):

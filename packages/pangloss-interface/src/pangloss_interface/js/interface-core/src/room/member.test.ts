@@ -217,3 +217,23 @@ test("in the browser, a call refused for a cookie that ran out is made once more
   };
   expect(await callRenewed(crossed, renew)).toBe("saved");
 });
+
+test("the feed of the first one into a room left with changes says whose they were; a feed opened after it does not", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const leaving = new AbortController();
+  const ann = reading(followAsMember({ rooms: all, id: "f1", who: async () => "ann", api: api.as("ann"), signal: leaving.signal, wait: byHand().wait }));
+  await settle();
+  expect(ann.seen[0]!.kept).toBeUndefined();
+  await all.find("f1")!.apply(ann.seen[0]!.token, [set(["text"], "left")]);
+  leaving.abort();
+  await ann.run;
+  const bob = reading(followAsMember({ rooms: all, id: "f1", who: async () => "bob", api: api.as("bob"), wait: byHand().wait }));
+  await settle();
+  expect(bob.seen[0]).toMatchObject({ kept: { by: ["ann"] }, draft: { text: "left" }, changed: true, members: 1 });
+  const cat = reading(followAsMember({ rooms: all, id: "f1", who: async () => "cat", api: api.as("cat"), wait: byHand().wait }));
+  await settle();
+  expect(cat.seen[0]!.kept).toBeUndefined();
+  // (it is of the connection: every answer of bob's has it)
+  expect(bob.seen.at(-1)).toMatchObject({ kept: { by: ["ann"] }, members: 2 });
+});

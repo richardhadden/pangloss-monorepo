@@ -263,6 +263,47 @@ def test_a_form_whose_item_is_saved_and_then_deleted_underneath_it(page: Page, d
     assert errors == []
 
 
+def test_changes_left_in_a_form_found_again_and_discarded(page: Page, data, dev_url: str, errors: list[str]):
+    """Leaving the room of an item with changes, and the draft it keeps (implementation_docs/live-editing-plan.md, step 2.7; `test_editing.py`)"""
+    from conftest import PASSWORD, USERNAME
+
+    response = page.request.post(
+        f"{dev_url}/api/users/session",
+        form={"username": USERNAME, "password": PASSWORD},
+    )
+    assert response.ok, response.text()
+    made = data.api.ok(
+        "POST",
+        "/api/Statement",
+        {"label": "Court at Mons", "text": "She held court", "about": {"type": "Person", "id": data.marie}},
+    )["id"]
+    page.goto(f"{dev_url}/Statement/{made}/edit")
+    hydrated(page)
+    text = page.get_by_role("textbox", name="Text")
+    text.fill("She held court at Mons")
+    page.get_by_role("button", name="Cancel").click()
+    dialog = page.get_by_role("dialog", name="Leave without saving?")
+    dialog.get_by_role("button", name="Leave them here").click()
+    page.wait_for_url(re.compile(rf"/Statement/{made}$"))
+    expect(page.locator("main")).not_to_contain_text(SOLID_ERROR)
+    page.goto(f"{dev_url}/Statement/{made}/edit")
+    hydrated(page)
+    notice = page.get_by_test_id("kept-draft")
+    expect(notice).to_contain_text("made by e2e")
+    expect(text).to_have_value("She held court at Mons")
+    notice.get_by_role("button", name="Discard changes").click()
+    expect(notice).to_have_count(0)
+    expect(text).to_have_value("She held court")
+    expect(page.get_by_role("button", name="Save", exact=True)).to_be_disabled()
+    # (and with a change again: discarded on the way out)
+    text.fill("She held court, once")
+    page.get_by_role("button", name="Cancel").click()
+    dialog.get_by_role("button", name="Discard changes").click()
+    page.wait_for_url(re.compile(rf"/Statement/{made}$"))
+    expect(page.locator("main")).not_to_contain_text(SOLID_ERROR)
+    assert errors == []
+
+
 def test_a_headless_space_on_its_page_and_in_its_form(page: Page, data, dev_url: str, errors: list[str]):
     """`Deposition.account: Reported[Claim]`, a space with no head (`test_fields_and_wrappers.py`)"""
     from conftest import PASSWORD, USERNAME

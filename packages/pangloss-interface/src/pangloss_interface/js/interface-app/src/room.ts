@@ -12,7 +12,7 @@ import {
   Rooms,
   sharedRooms,
 } from "@pangloss/interface-core";
-import type { RoomApplied, RoomGone, RoomSaved, User } from "@pangloss/interface-core";
+import type { RoomApplied, RoomDiscarded, RoomGone, RoomSaved, User } from "@pangloss/interface-core";
 import { definitions } from "@generated/models";
 import { getRequestEvent, respond } from "@solidjs/web";
 import { live } from "@solidjs/web/server-functions";
@@ -90,4 +90,14 @@ export async function saveRoom(
     room.renew(token, roomApiOf(client, type, id));
     return room.save(token, acknowledgeCitations);
   });
+}
+
+/**
+ * Gives up what is not saved in the room's draft, for everyone in it: the draft is the saved version again. Nothing
+ * is done while another person is in the room; the answer then says who
+ */
+export async function discardRoom(id: string, token: string): Promise<RoomDiscarded | RoomGone> {
+  "use server";
+  if (!given(id) || !given(token)) throw refuse("an id and a token are needed");
+  return inRoom(rooms(), id, (room) => room.discard(token));
 }

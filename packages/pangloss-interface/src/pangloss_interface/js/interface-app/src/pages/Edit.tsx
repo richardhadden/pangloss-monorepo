@@ -28,7 +28,7 @@ import { useNavigate, useSearchParams } from "@solidjs/router";
 import type { RouteProps } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, Errored, Loading, onSettled, refresh, Show, untrack } from "solid-js";
 import { apiClient, renewSession } from "../api";
-import { changeRoom, roomFeed, saveRoom, settleRoom } from "../room";
+import { changeRoom, discardRoom, roomFeed, saveRoom, settleRoom } from "../room";
 import { revalidateAll } from "../queries";
 import { useLeaveGuard } from "../leaving";
 import { ScrollToNested } from "../ScrollToNested";
@@ -236,6 +236,7 @@ function EditTogether(props: { loaded: HeadView; show: string | undefined; onRel
           () => (acknowledge ? saveRoom(loaded.type, loaded.id, token, acknowledge) : saveRoom(loaded.type, loaded.id, token)),
           renewSession,
         ),
+      discard: (token) => discardRoom(loaded.id, token),
     };
   });
   return (

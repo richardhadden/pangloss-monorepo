@@ -1,7 +1,7 @@
 # Editing together: implementation plan ⏳
 
 *Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
-**steps 2.1 to 2.6 of stage 2 are built**, and
+**steps 2.1 to 2.7 of stage 2 are built**, and
 **stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
@@ -531,6 +531,43 @@ This mends the worker problem by itself, for one editor.
 - **2.7** Leaving: Cancel leaves the room and discards nothing while others are in it. The warning on leaving is
   shown only to the last person out with changes unsaved. A draft with no one in it is kept for a time (open point
   2), and whoever opens the form next is told whose it was and from when, with "Discard changes".
+  *As built (2026-12-03): the room says how many are in it, whose a draft left in it was, and can discard;
+  `ItemForm` over a room asks only the last one out, and tells of a draft it found.*
+  - **The room** (`room/room.ts`). A snapshot has `members` (connections: one person with the form open twice is
+    two, and one of `editors`) and `keepMs`. When the last member leaves a draft with changes the room notes
+    `{ by, since }` (those who had changed it since the base, and the time). The first one into the room after
+    that is told (`Room.keptFor(token)`, sent as `kept` with every answer of that connection's feed,
+    `RoomFeedAnswer`); whoever comes in while they are there is not. A draft that is no longer a change when it is
+    joined (a version saved meanwhile has the same) is told to no one.
+  - **Discard** (`Room.discard(token)`, the application's `discardRoom`, `RoomFormState.discard()`): the draft is
+    the saved version again, for everyone, with the room's conflicts and what was set aside ended. It is **not done
+    while another person is in the room** (their changes are in the draft too): the answer then names them. The
+    same person in another tab is no one else. The form's side sends what is typed first, so that it goes too.
+  - **Leaving** (`ItemForm`'s leave guard, over a room). What is typed is sent. With nothing to save the page
+    goes. Otherwise the navigation is held until the room has every change made here (`settled()`), and then: if
+    someone else is in the room (`RoomFormState.now()`, the room as the feed last said it, plain), the page goes
+    and nothing is asked: the changes stay with them. The last one out is asked (`LeaveRoomDialog`): *Stay*,
+    *Discard changes* (discarded, then the page goes) or *Leave them here* (the room keeps them for `keepMs`, which
+    the dialog says in minutes). This is one choice more than the plan said: before the room, leaving discarded,
+    and without the choice someone who wants their changes gone would have to come back to discard them. Whoever
+    is last out is asked, though the changes may be someone else's.
+  - Reload, closing the tab, an address typed: the browser's own warning, now only for the last one out with
+    changes; it can offer nothing, and the draft is kept.
+  - **A form opened on a kept draft** says so in a notice (`kept-draft`: "made by … and left here …", from the
+    first answer of the feed only, so a feed that comes back after its connection dropped says nothing), with
+    *Discard changes* (not offered while others are in the form) and *Close this notice*. It goes when there is
+    nothing left to save. One's own draft, found after a reload, is told the same way.
+  - Not done: the kept draft is in memory only (pitfall 1: a restart loses it; 4.1). No one is told when a kept
+    draft is given up after its thirty minutes. A person in two tabs who closes one is not asked, as the other tab
+    has the draft. "Since when" is when the last one left, not when the last change was made.
+  - Tested: Vitest `room.test.ts` (whose and since when, told once; two tabs; a draft that is no change any more;
+    discard, refused with another in the room; conflicts ended), `member.test.ts` (`kept` in the feed's answers),
+    `roomForm.test.ts` (`now()`, `discard()`, `kept`). In the browser, `test_editing.py`:
+    `test_cancel_goes_back_without_saving` (discard on the way out),
+    `test_changes_left_in_a_form_are_found_by_whoever_opens_it_next_and_can_be_discarded`,
+    `test_leaving_a_form_someone_else_is_in_asks_nothing_and_discards_nothing` (two users, two browser contexts);
+    on the development server `test_changes_left_in_a_form_found_again_and_discarded`. There is no Vitest test of
+    `ItemForm` over a room.
 - **2.8** The whole existing form suite passes against a room of one; e2e with two browser contexts.
 
 ### Stage 3: who is here, and where

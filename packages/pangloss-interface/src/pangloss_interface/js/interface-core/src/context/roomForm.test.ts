@@ -44,6 +44,7 @@ function server() {
           },
           settle: (token, steps) => inRoom(rooms, "f1", (room) => room.settle(token, steps)),
           save: (token, acknowledge) => inRoom(rooms, "f1", (room) => room.save(token, acknowledge)),
+          discard: (token) => inRoom(rooms, "f1", (room) => room.discard(token)),
         },
       });
       createEffect(
@@ -233,6 +234,7 @@ test("a feed that came back has a new token: a change refused with the old one i
           return inRoom(rooms, "f1", (room) => room.apply(token, changes));
         },
         settle: async () => undefined,
+        discard: async (token) => inRoom(rooms, "f1", (room) => room.discard(token)),
         save: async () => ({ status: "unchanged" }),
       },
     });
@@ -496,6 +498,7 @@ test("a save with the token of a feed that was closed is sent again with the tok
         },
         change: async (token, changes) => inRoom(rooms, "f1", (room) => room.apply(token, changes)),
         settle: async () => undefined,
+        discard: async (token) => inRoom(rooms, "f1", (room) => room.discard(token)),
         save: async (token) => {
           tokens.push(token);
           return inRoom(rooms, "f1", (room) => room.save(token));
@@ -538,6 +541,7 @@ test("a save is not asked for when the feed does not come back: it is not sent",
         },
         change: async (token, changes) => inRoom(rooms, "f1", (room) => room.apply(token, changes)),
         settle: async () => undefined,
+        discard: async (token) => inRoom(rooms, "f1", (room) => room.discard(token)),
         save: async (token) => inRoom(rooms, "f1", (room) => room.save(token)),
       },
     });
@@ -551,4 +555,58 @@ test("a save is not asked for when the feed does not come back: it is not sent",
   expect(api.asked.update).toBe(0);
   dispose();
   closing.abort();
+});
+
+test("the room as the feed last said it is there plain: how many are in it, and whether there is something to save", async () => {
+  const { open } = server();
+  const ann = await open("ann");
+  expect(ann.state.now()).toMatchObject({ members: 1, changed: false });
+  const bob = await open("bob");
+  ann.state.set(["text"], "typed");
+  expect(await ann.state.settled()).toBe(true);
+  expect(ann.state.now()).toMatchObject({ members: 2, changed: true, editors: ["ann", "bob"] });
+  bob.close();
+  await tick();
+  expect(ann.state.now()).toMatchObject({ members: 1, changed: true });
+  ann.close();
+});
+
+test("discarding sends what is typed first, and the draft is the saved version again; not while another person is in the form", async () => {
+  const { open, room, api } = server();
+  const ann = await open("ann");
+  const bob = await open("bob");
+  ann.state.set(["text"], "not wanted");
+  expect(await ann.state.discard()).toEqual({ discarded: false, others: ["bob"] });
+  expect(room().snapshot().draft.text).toBe("not wanted");
+  bob.close();
+  await tick();
+  ann.state.set(["text"], "not wanted at all");
+  expect(await ann.state.discard()).toEqual({ discarded: true });
+  await tick();
+  expect(room().snapshot()).toMatchObject({ changed: false, contributors: [], draft: { text: "one" } });
+  expect(ann.state.get(["text"])).toBe("one");
+  expect(ann.state.changed()).toBe(false);
+  expect(api.asked.update).toBe(0);
+  ann.close();
+});
+
+test("a form opened on changes that were left with no one in the form is told whose they were, and since when", async () => {
+  const { open, room } = server();
+  const ann = await open("ann");
+  expect(ann.state.kept).toBeUndefined();
+  ann.state.set(["text"], "left behind");
+  await ann.state.settled();
+  const before = Date.now();
+  ann.close();
+  await tick();
+  const bob = await open("bob");
+  expect(bob.state.kept).toMatchObject({ by: ["ann"] });
+  expect(bob.state.kept!.since).toBeGreaterThanOrEqual(before);
+  expect(bob.state.get(["text"])).toBe("left behind");
+  // (the next one in, while someone is there, is not told)
+  const cat = await open("cat");
+  expect(cat.state.kept).toBeUndefined();
+  expect(room().snapshot().members).toBe(2);
+  bob.close();
+  cat.close();
 });

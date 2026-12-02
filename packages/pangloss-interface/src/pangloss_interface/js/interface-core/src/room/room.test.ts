@@ -372,3 +372,84 @@ test("a room made by hand takes its type and id from the edit view", () => {
   const room = new Room(definitions, madeUpApi().view());
   expect([room.type, room.id, room.open]).toEqual(["Factoid", "f1", true]);
 });
+
+test("whoever comes first into a room left with changes is told whose they were and since when; no one after them", async () => {
+  const api = madeUpApi();
+  let time = 1_000;
+  const all = new Rooms(definitions, { pollMs: 0, now: () => time });
+  const ann = await all.join("f1", "ann", api.as("ann"));
+  const bob = await all.join("f1", "bob", api.as("bob"));
+  expect(ann.room.keptFor(ann.token)).toBeUndefined();
+  expect(ann.room.snapshot()).toMatchObject({ members: 2, keepMs: 30 * 60 * 1000 });
+  await ann.room.apply(ann.token, [set(["text"], "ann's")]);
+  await ann.room.apply(bob.token, [set(["note"], "bob's")]);
+  ann.room.leave(ann.token);
+  time = 2_000;
+  ann.room.leave(bob.token);
+  time = 9_000;
+  const cat = await all.join("f1", "cat", api.as("cat"));
+  expect(cat.room).toBe(ann.room);
+  expect(cat.room.keptFor(cat.token)).toEqual({ by: ["ann", "bob"], since: 2_000 });
+  const dan = await all.join("f1", "dan", api.as("dan"));
+  expect(dan.room.keptFor(dan.token)).toBeUndefined();
+  expect(cat.room.keptFor(cat.token)).toEqual({ by: ["ann", "bob"], since: 2_000 });
+  expect(cat.room.snapshot().members).toBe(2);
+});
+
+test("one person with the form open twice is two members, and one editor", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const one = await all.join("f1", "ann", api.as("ann"));
+  await all.join("f1", "ann", api.as("ann"));
+  expect(one.room.snapshot()).toMatchObject({ editors: ["ann"], members: 2 });
+});
+
+test("a draft left with changes that a version saved meanwhile also has is no longer one: the next one in is told nothing", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const ann = await all.join("f1", "ann", api.as("ann"));
+  await ann.room.apply(ann.token, [set(["text"], "same")]);
+  ann.room.leave(ann.token);
+  api.outside("worker", { text: "same" });
+  const bob = await all.join("f1", "bob", api.as("bob"));
+  expect(bob.room.snapshot()).toMatchObject({ changed: false, version: 2 });
+  expect(bob.room.keptFor(bob.token)).toBeUndefined();
+});
+
+test("discarding makes the draft the saved version again, for the one person in the room; with another in it nothing is done", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const ann = await all.join("f1", "ann", api.as("ann"));
+  const again = await all.join("f1", "ann", api.as("ann"));
+  const bob = await all.join("f1", "bob", api.as("bob"));
+  const room = ann.room;
+  await room.apply(ann.token, [set(["text"], "ours")]);
+  await room.apply(bob.token, [set(["note"], "bob's")]);
+  expect(await room.discard(ann.token)).toEqual({ discarded: false, others: ["bob"] });
+  expect(room.snapshot()).toMatchObject({ changed: true, draft: { text: "ours", note: "bob's" } });
+  room.leave(bob.token);
+  // (the same person in another tab is no one else)
+  const before = room.snapshot().serial;
+  expect(await room.discard(again.token)).toEqual({ discarded: true });
+  const now = room.snapshot();
+  expect(now).toMatchObject({ changed: false, contributors: [], conflicts: [], setAside: [], unsaved: [], version: 1 });
+  expect(now.draft.text).toBe("one");
+  expect(now.draft.note).toBe("");
+  expect(now.serial).toBe(before + 1);
+  // (nothing to discard: done, and nothing is sent)
+  expect(await room.discard(ann.token)).toEqual({ discarded: true });
+  expect(room.snapshot().serial).toBe(before + 1);
+  expect(api.asked.update).toBe(0);
+  await expect(room.discard(bob.token)).rejects.toMatchObject({ code: "no_member" });
+});
+
+test("discarding also ends what stood in conflict with a version taken in", async () => {
+  const api = madeUpApi();
+  const { room, token } = await rooms().join("f1", "ann", api.as("ann"));
+  await room.apply(token, [set(["text"], "ours")]);
+  api.outside("worker", { text: "theirs" });
+  await room.check();
+  expect(room.snapshot().conflicts).toHaveLength(1);
+  expect(await room.discard(token)).toEqual({ discarded: true });
+  expect(room.snapshot()).toMatchObject({ changed: false, conflicts: [], version: 2, draft: { text: "theirs" } });
+});

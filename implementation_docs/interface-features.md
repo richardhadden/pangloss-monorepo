@@ -205,7 +205,11 @@ untouched asks nothing (it is still stashed).
 `useBeforeLeave` (core knows no router): when the form says no, the navigation is held, and the form's dialog decides
 (`LeaveDialog`): *Stay*, *Leave without saving*, and, for a new head document that is not an entity, *Stash and
 leave*, with a label field if the item has none. Cancel is a way of leaving too, so it asks the same. A save, a delete or a stash that worked lets the page go
-without asking. Leaving the page altogether (reload, closing the tab, an address typed) gets the browser's own warning
+without asking. The edit form of an item is over the item's room, which several people may be in, and asks
+differently (`LeaveRoomDialog`): no one is asked while someone else is in the form, as the changes stay with them;
+the last one out with changes not saved may *Stay*, *Discard changes*, or *Leave them here*, where they are kept for
+thirty minutes and shown to whoever opens the form next, with whose they were and a button to discard them
+([live-editing-plan.md](live-editing-plan.md), step 2.7). Leaving the page altogether (reload, closing the tab, an address typed) gets the browser's own warning
 (`beforeunload`), which can offer nothing more.
 
 ### The stash

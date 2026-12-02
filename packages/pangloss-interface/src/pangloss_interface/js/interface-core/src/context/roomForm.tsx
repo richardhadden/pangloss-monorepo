@@ -11,7 +11,7 @@
 //   so what is typed is kept beside the store, shown from there, and sent when the typing stops for a moment.
 import { action, createContext, createOptimisticStore, createSignal, createStore, onCleanup, untrack, until, useContext } from "solid-js";
 import type { Accessor, ParentProps } from "solid-js";
-import type { RoomApplied, RoomFeedAnswer, RoomGone, RoomSaved, RoomSnapshot } from "../room";
+import type { KeptDraft, RoomApplied, RoomDiscarded, RoomFeedAnswer, RoomGone, RoomSaved, RoomSnapshot } from "../room";
 import { applyChange, changeFor, changesBetween, findAnchored, getAt, partIds, withKeys } from "../schema";
 import type { AnchoredStep, DraftChange, DraftEdit, DraftRefusal, FieldProblem, FormData, Path } from "../schema";
 import type { ModelDefinitions } from "../types";
@@ -29,6 +29,8 @@ export interface RoomLink {
   settle: (token: string, steps: AnchoredStep[]) => Promise<unknown>;
   /** Saves the room's draft as whoever calls. What the API refuses is thrown, as its `ApiError` */
   save: (token: string, acknowledgeCitations?: "changes" | "removals") => Promise<RoomSaved | RoomGone>;
+  /** Gives up what is not saved in the room's draft, unless another person is in the room */
+  discard: (token: string) => Promise<RoomDiscarded | RoomGone>;
 }
 
 /**
@@ -38,6 +40,12 @@ export interface RoomLink {
  * longer what the form is of)
  */
 export type RoomSaveResult = RoomSaved | { status: "unsent" } | { status: "ended" };
+
+/**
+ * What discarding the room's draft came to: what the room answers (`RoomDiscarded`: done, or not, as `others` are in
+ * the room), or that it was not asked (`unsent`, `ended`, as for a save)
+ */
+export type RoomDiscardResult = RoomDiscarded | { status: "unsent" } | { status: "ended" };
 
 /** Why a change that was shown is taken back: the room refused it, has ended, or could not be reached */
 export type ChangeRefused = DraftRefusal | "ended" | "unreachable";
@@ -77,6 +85,22 @@ export interface RoomFormState extends ItemFormState {
    * caller alone
    */
   save: (acknowledgeCitations?: "changes" | "removals") => Promise<RoomSaveResult>;
+  /**
+   * The room as the feed last said it, plain: not reactive, and not held back by a change of ours that is being
+   * shown. After `settled()` it says whether there is something to save and how many are in the room: what is asked
+   * before the form is left
+   */
+  now: () => RoomState;
+  /**
+   * The draft this form found when it was opened, if the room had been left with changes not saved and no one in
+   * it: whose they were and since when
+   */
+  kept: KeptDraft | undefined;
+  /**
+   * Gives up what is not saved, for everyone: the draft is the saved version again. Sends what is typed first, so
+   * that it goes too. Not done while another person is in the room
+   */
+  discard: () => Promise<RoomDiscardResult>;
 }
 
 interface Batch {
@@ -102,12 +126,13 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
   const { definitions, link, fill, binder } = options;
   const pauseMs = options.pauseMs ?? 300;
   const waitMs = options.waitMs ?? 15_000;
-  const shaped = ({ draft, token: _token, ...room }: RoomFeedAnswer) => ({ item: draft, room: room as RoomState });
+  const shaped = ({ draft, token: _token, kept: _kept, ...room }: RoomFeedAnswer) => ({ item: draft, room: room as RoomState });
 
   // What the feed last said, and that with our changes that it does not have yet (`mirror`): plain, and what every
   // change is worked out from, since the store shows a write only after the tick it was made in
   let last = copy(link.first.draft);
   let lastSerial = link.first.serial;
+  let lastRoom: RoomState = shaped(link.first).room;
   let mirror = copy(last);
   let token = link.first.token;
   let tokenChanged: (() => void)[] = [];
@@ -158,6 +183,7 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
         while (flight) await flight;
         last = copy(answer.draft);
         lastSerial = answer.serial;
+        lastRoom = shaped(answer).room;
         answered = answered.filter((batch) => batch.serial! > lastSerial);
         rebuild();
         count();
@@ -393,6 +419,18 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
       });
     });
   };
+  // (a call that is the room's to make, once it has all of ours; with the token of a feed that came back, if the
+  // one it was made with was closed)
+  async function ask<T extends object>(call: (token: string) => Promise<T | RoomGone>): Promise<T | { status: "unsent" } | { status: "ended" }> {
+    if (!(await settled())) return { status: "unsent" };
+    while (true) {
+      const with_ = token;
+      const answer = await call(with_);
+      if (!("gone" in answer)) return answer;
+      if (answer.gone === "ended") return { status: "ended" };
+      if (token === with_ && !(await untilTokenChanges())) return { status: "unsent" };
+    }
+  }
   return {
     get: (path) => {
       const kept = typedAt(path);
@@ -434,17 +472,10 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
     room: () => view.room,
     token: () => token,
     flush: () => sendTyped(),
-    save: async (acknowledgeCitations) => {
-      if (!(await settled())) return { status: "unsent" };
-      while (true) {
-        const with_ = token;
-        const answer = await link.save(with_, acknowledgeCitations);
-        if (!("gone" in answer)) return answer;
-        if (answer.gone === "ended") return { status: "ended" };
-        // (the feed this token came with was closed: with the token of the one that takes its place)
-        if (token === with_ && !(await untilTokenChanges())) return { status: "unsent" };
-      }
-    },
+    save: (acknowledgeCitations) => ask((with_) => link.save(with_, acknowledgeCitations)),
+    now: () => lastRoom,
+    kept: link.first.kept,
+    discard: () => ask((with_) => link.discard(with_)),
     settled,
   };
 }

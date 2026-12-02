@@ -5,11 +5,17 @@
 import { ApiError, apiStatusOf } from "../api/client";
 import { pause } from "../api/poll";
 import { RoomError } from "./room";
-import type { Room, RoomApi, RoomSnapshot, Rooms } from "./room";
+import type { KeptDraft, Room, RoomApi, RoomSnapshot, Rooms } from "./room";
 
 /** What the feed sends: the room, and the token that this connection's calls carry (a new one for each connection) */
 export interface RoomFeedAnswer extends RoomSnapshot {
   token: string;
+  /**
+   * The room had been left with changes not saved and no one in it, and this connection is the first into it since:
+   * whose they were and since when. (A feed that comes back after its connection dropped finds the draft so too: the
+   * page tells of it only from the first answer it ever had)
+   */
+  kept?: KeptDraft;
 }
 
 export interface FollowAsMember {
@@ -68,7 +74,8 @@ export async function* followAsMember(options: FollowAsMember): AsyncGenerator<R
     }
   })();
   try {
-    for await (const snapshot of room.follow(stop.signal)) yield { token, ...snapshot };
+    const kept = room.keptFor(token);
+    for await (const snapshot of room.follow(stop.signal)) yield { token, ...snapshot, ...(kept && { kept }) };
   } finally {
     stop.abort();
     options.signal?.removeEventListener("abort", closed);

@@ -58,7 +58,7 @@ def test_the_stash_button_stashes_a_labelled_item_and_goes_to_the_list(logged_in
     expect(page.get_by_role("region", name="Stashed")).to_contain_text("Stashed by the button")
 
 
-def test_an_edit_left_with_changes_asks_and_can_be_left_without_saving(logged_in: Page, data):
+def test_an_edit_left_with_changes_asks_and_can_be_left_with_them_discarded(logged_in: Page, data):
     page = logged_in
     page.goto(f"/Statement/{data.statement}/edit")
     hydrated(page)
@@ -67,12 +67,13 @@ def test_an_edit_left_with_changes_asks_and_can_be_left_without_saving(logged_in
     page.get_by_label("Label", exact=True).fill("Court somewhere else")
     page.get_by_role("button", name="Cancel").click()
     dialog = page.get_by_role("dialog", name="Leave without saving?")
-    expect(dialog).to_contain_text("they will be lost")
+    # (an item that exists is not stashed: its changes are kept by its room, or discarded; `test_editing.py`)
+    expect(dialog).to_contain_text("they are kept for 30 minutes")
     expect(dialog.get_by_role("button", name="Stash and leave")).to_have_count(0)
     dialog.get_by_role("button", name="Stay").click()
     expect(page.get_by_label("Label", exact=True)).to_have_value("Court somewhere else")
     page.get_by_role("button", name="Cancel").click()
-    page.get_by_role("dialog", name="Leave without saving?").get_by_role("button", name="Leave without saving").click()
+    page.get_by_role("dialog", name="Leave without saving?").get_by_role("button", name="Discard changes").click()
     page.wait_for_url(f"**/Statement/{data.statement}")
     expect(page.get_by_role("heading", name="Court at Ghent")).to_be_visible()
 

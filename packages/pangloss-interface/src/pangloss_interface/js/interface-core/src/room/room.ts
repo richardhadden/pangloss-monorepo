@@ -58,6 +58,10 @@ export interface RoomSnapshot {
   changed: boolean;
   /** The users in the room, each once */
   editors: string[];
+  /** How many are in the room, a person with the form open twice counted twice: the last one out is asked before leaving */
+  members: number;
+  /** How long a draft with changes is kept after the last one left, in ms */
+  keepMs: number;
   /** Those who have changed the draft since the base was saved */
   contributors: string[];
   /**
@@ -73,6 +77,15 @@ export interface RoomSnapshot {
   setAside: (SetAside & { serial: number })[];
   /** The item is no longer what the room was made for (deleted, merged away, another class): nothing more is taken */
   ended?: HeadEnding;
+}
+
+/**
+ * A draft that was left with changes in it and no one in the room: `by` those who had changed it, `since` when the
+ * last of them left (ms since 1970). Told to whoever comes into the room next (`Room.keptFor`)
+ */
+export interface KeptDraft {
+  by: string[];
+  since: number;
 }
 
 /** Why a room does not do what it is asked: the token is of no member (left, or the room was made again), or it has ended */
@@ -96,18 +109,25 @@ export type RoomSaved =
   | { status: "unchanged" }
   | { status: "stale" };
 
+/** What `Room.discard` answers: the draft is the saved version again, or nothing was done, as others are in the room */
+export type RoomDiscarded = { discarded: true } | { discarded: false; others: string[] };
+
 export interface RoomOptions {
   /** How often the API is asked where the item stands, while anyone is in the room; 0: never (a test asks itself, `check`) */
   pollMs?: number;
   /** How long a draft with changes is kept after the last member left */
   keepMs?: number;
+  /** The time now, in ms (a test says its own) */
+  now?: () => number;
 }
 
-const DEFAULTS: Required<RoomOptions> = { pollMs: 2000, keepMs: 30 * 60 * 1000 };
+const DEFAULTS: Required<RoomOptions> = { pollMs: 2000, keepMs: 30 * 60 * 1000, now: () => Date.now() };
 
 interface Member {
   user: string;
   api: RoomApi;
+  /** The draft they found when they came into a room with no one in it */
+  kept?: KeptDraft;
 }
 
 const copy = <T>(value: T): T => structuredClone(value);
@@ -127,6 +147,8 @@ export class Room {
   private setAside: RoomSnapshot["setAside"] = [];
   private ended: HeadEnding | undefined;
   private dropped = false;
+  // (whose the draft was, and since when, while no one is in the room)
+  private left: KeptDraft | undefined;
   // (a save under way: changes wait for it)
   private saving: Promise<void> | undefined;
   private polling: AbortController | undefined;
@@ -183,6 +205,8 @@ export class Room {
       version: this.base.meta.version,
       changed: this.changed,
       editors: [...new Set([...this.members.values()].map((member) => member.user))],
+      members: this.members.size,
+      keepMs: this.options.keepMs,
       contributors: [...this.contributors],
       ...(this.saved && { saved: { ...this.saved } }),
       unsaved: this.unsaved(),
@@ -224,12 +248,21 @@ export class Room {
   join(user: string, api: RoomApi): string {
     if (!this.open) throw new RoomError("ended");
     const token = newKey();
-    this.members.set(token, { user, api });
+    // (the first one into a room that was left with changes is told whose they were)
+    const kept = this.members.size === 0 && this.changed ? this.left : undefined;
+    this.left = undefined;
+    this.members.set(token, { user, api, ...(kept && { kept }) });
     if (this.keeping !== undefined) clearTimeout(this.keeping);
     this.keeping = undefined;
     this.startPolling();
     this.bump();
     return token;
+  }
+
+  /** The draft the member found when they came in, if the room had been left with changes and no one in it */
+  keptFor(token: string): KeptDraft | undefined {
+    const kept = this.members.get(token)?.kept;
+    return kept && { by: [...kept.by], since: kept.since };
   }
 
   /** A member's way to the API as it is now (their cookies were renewed) */
@@ -247,7 +280,10 @@ export class Room {
       this.polling?.abort();
       this.polling = undefined;
       if (!this.open || !this.changed) this.drop();
-      else this.keeping = setTimeout(() => this.drop(), this.options.keepMs);
+      else {
+        this.left = { by: [...this.contributors], since: this.options.now() };
+        this.keeping = setTimeout(() => this.drop(), this.options.keepMs);
+      }
     }
     if (!this.dropped) this.bump();
   }
@@ -289,6 +325,27 @@ export class Room {
     if (left.length === this.conflicts.length) return;
     this.conflicts = left;
     this.bump();
+  }
+
+  /**
+   * Gives up what is not saved: the draft is the saved version again, for everyone. Not while another person is in
+   * the room (their changes are in the draft too): it then answers who, and does nothing. While a save is under way
+   * it waits for it
+   */
+  async discard(token: string): Promise<RoomDiscarded> {
+    this.member(token);
+    while (this.saving) await this.saving;
+    const member = this.member(token);
+    if (!this.open) throw new RoomError("ended");
+    const others = [...new Set([...this.members.values()].map((each) => each.user))].filter((user) => user !== member.user);
+    if (others.length > 0) return { discarded: false, others };
+    if (!this.changed && this.conflicts.length === 0 && this.setAside.length === 0) return { discarded: true };
+    this.draft = copy(this.base);
+    this.contributors = new Set();
+    this.conflicts = [];
+    this.setAside = [];
+    this.bump();
+    return { discarded: true };
   }
 
   // (a conflict stands while its place is there and still holds what we had: changed, or its node taken out, it is

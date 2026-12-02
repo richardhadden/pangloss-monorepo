@@ -17,7 +17,7 @@ import {
   useTranslations,
 } from "../../context";
 import { buttonClass, CloseIcon, ConsoleButton } from "../../primitives";
-import { blankItem, cleanForSave, comparableItem, createFormHooks, getModel } from "../../schema";
+import { blankItem, cleanForSave, comparableItem, createFormHooks, getModel, readableTime } from "../../schema";
 import type { FormData, Path, SetAside } from "../../schema";
 import type { RoomSaveResult } from "../../context";
 import type { ItemFormProps, NewItemForm } from "../../types";
@@ -28,6 +28,7 @@ import { CompanionSections, ItemFields, useCompanions } from "./ModelFields";
 import { RevealProvider } from "../nesting";
 import { NewItemActions } from "./NewItemActions";
 import { SavedValue, useSaveChecks } from "./Problems";
+import { LeaveRoomDialog } from "./LeaveRoomDialog";
 import { StashDialog } from "./StashDialog";
 
 /**
@@ -45,7 +46,10 @@ import { StashDialog } from "./StashDialog";
  *
  * Under a `RoomFormProvider` for its item, the form is of the item's room (several people edit one draft): Save asks
  * the room to save its draft as this person (`RoomFormState.save`), and nothing is sent from here. A version saved
- * just before (the room's `stale`) has been taken in by then, and a notice asks to look and save again.
+ * just before (the room's `stale`) has been taken in by then, and a notice asks to look and save again. Leaving such
+ * a form discards nothing while someone else is in it, and asks nothing; the last one out with changes not saved is
+ * asked (`LeaveRoomDialog`: stay, leave them in the form, or discard them). A form opened on changes that were left
+ * so says whose they were and since when, with "Discard changes" (`RoomFormState.kept`).
  *
  * Save is on only when the item has changed (`ItemFormState.changed`). A form with changes asks before the page is left
  * (`guardLeaving`, and the browser's own warning when the page is closed or reloaded): stay, leave without saving, or,
@@ -58,7 +62,7 @@ export function ItemForm(props: ItemFormProps) {
   const api = useApi();
   const definitions = useModels();
   const modules = useModules();
-  const { t, modelName, fieldName } = useTranslations();
+  const { t, modelName, fieldName, language } = useTranslations();
   // (the draft of a room that several people edit, if the page gave one for this item (`RoomFormProvider`): the room
   // then keeps the versions, and the form makes no state of its own)
   const room = useRoomForm(untrack(() => (props.version === undefined ? undefined : String(props.initial.id))));
@@ -180,12 +184,29 @@ export function ItemForm(props: ItemFormProps) {
   const guardLeaving = untrack(() => props.guardLeaving);
   onSettled(() => {
     const unguard = guardLeaving?.((leave) => {
-      if (mayLeave()) return true;
-      setAsking({ leave });
+      if (!room) {
+        if (mayLeave()) return true;
+        setAsking({ leave });
+        return false;
+      }
+      room.flush();
+      if (done || !state.edited()) return true;
+      // (there are changes: whether this is the last one out is known once the room has all that was made here.
+      // While someone else is in the form they stay with them, and nothing is asked)
+      void room.settled().then(() => {
+        const now = room.now();
+        if (done || !now.changed || now.members > 1) {
+          done = true;
+          leave();
+        } else setAsking({ leave });
+      });
       return false;
     });
     const warn = (event: BeforeUnloadEvent) => {
-      if (mayLeave()) return;
+      if (room) {
+        room.flush();
+        if (done || !state.edited() || room.now().members > 1) return;
+      } else if (mayLeave()) return;
       event.preventDefault();
       event.returnValue = "";
     };
@@ -197,6 +218,40 @@ export function ItemForm(props: ItemFormProps) {
       unguard?.();
     };
   });
+  // In a room: what is not saved is given up, for everyone (the room does not do it while another person is in it)
+  async function discardDraft(): Promise<boolean> {
+    if (!room) return false;
+    let result: Awaited<ReturnType<typeof room.discard>> | undefined;
+    try {
+      result = await room.discard();
+    } catch {
+      result = undefined;
+    }
+    if (result && "discarded" in result) {
+      if (result.discarded) return true;
+      toasts?.show(
+        t("discard_others", "Nothing was discarded: {users} is in the form now", { users: result.others.join(", ") }),
+        "error",
+      );
+      return false;
+    }
+    if (result?.status === "ended") return false;
+    toasts?.show(t("discard_unsent", "Nothing was discarded: the form could not be reached. Try again in a moment."), "error");
+    return false;
+  }
+  // (the changes this form found when it was opened, left by whoever was in it last: told until the notice is
+  // closed, or there is nothing left to save)
+  const [keptClosed, setKeptClosed] = createSignal(false);
+  if (room?.kept) {
+    createEffect(
+      () => room.room().changed,
+      (changed) => {
+        if (!changed) setKeptClosed(true);
+      },
+    );
+  }
+  const keptShown = () => (room?.kept && !keptClosed() ? room.kept : undefined);
+
   function stashNow(given: string) {
     if (!stash) return;
     // (the label given goes into the form too; the stash has it at once, as the form's store may not yet)
@@ -491,6 +546,53 @@ export function ItemForm(props: ItemFormProps) {
               </Show>
             </div>
           </Show>
+          <Show when={keptShown()}>
+            {(kept) => (
+              <div
+                role="alert"
+                data-testid="kept-draft"
+                class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xs border-[0.5px] border-amber-700/60 bg-amber-100/70 p-3 text-sm"
+              >
+                <span>
+                  <Show
+                    when={kept().by.length > 0}
+                    fallback={t(
+                      "kept_draft_unnamed",
+                      "This form has changes that were not saved, left here {when}. They are in the form now: save them, go on from them, or discard them.",
+                      { when: readableTime(new Date(kept().since).toISOString(), language()) },
+                    )}
+                  >
+                    {t(
+                      "kept_draft",
+                      "This form has changes that were not saved, made by {users} and left here {when}. They are in the form now: save them, go on from them, or discard them.",
+                      { users: kept().by.join(", "), when: readableTime(new Date(kept().since).toISOString(), language()) },
+                    )}
+                  </Show>
+                </span>
+                <Show
+                  when={room!.room().editors.length <= 1}
+                  fallback={<span>{t("kept_draft_others", "Others are in the form now, so nothing can be discarded.")}</span>}
+                >
+                  <button
+                    type="button"
+                    class={buttonClass("danger")}
+                    onClick={() =>
+                      void discardDraft().then((discarded) => {
+                        if (!discarded) return;
+                        setKeptClosed(true);
+                        toasts?.show(t("toast_discarded", "Changes discarded"));
+                      })
+                    }
+                  >
+                    {t("discard_changes", "Discard changes")}
+                  </button>
+                </Show>
+                <button type="button" class={buttonClass("ordinary")} onClick={() => setKeptClosed(true)}>
+                  {t("set_aside_close", "Close this notice")}
+                </button>
+              </div>
+            )}
+          </Show>
           <Show when={asideShown().length > 0}>
             <div
               role="alert"
@@ -540,7 +642,31 @@ export function ItemForm(props: ItemFormProps) {
             <CompanionSections forms={companions!.forms} entity={props.type} />
           </Show>
         </form>
-        <Show when={asking()}>
+        <Show when={room && asking()}>
+          {(open) => (
+            <LeaveRoomDialog
+              keepMs={room!.room().keepMs}
+              onLeave={() => {
+                const leave = open().leave;
+                done = true;
+                setAsking(undefined);
+                leave?.();
+              }}
+              onDiscard={() => {
+                const leave = open().leave;
+                setAsking(undefined);
+                void discardDraft().then((discarded) => {
+                  if (!discarded) return;
+                  done = true;
+                  toasts?.show(t("toast_discarded", "Changes discarded"));
+                  leave?.();
+                });
+              }}
+              onClose={() => setAsking(undefined)}
+            />
+          )}
+        </Show>
+        <Show when={!room && asking()}>
           {(open) => (
             <StashDialog
               type={props.type}
