@@ -4,6 +4,9 @@
 decided beyond the first section. It is a later feature: it is written down now because Pangloss's own toolchain
 (the build plan's [step 10.5](similarity-build-plan.md)) makes the case for it sharper.*
 
+*2026-12-02: the questions below are answered, and the steps set out, in
+[live-editing-plan.md](live-editing-plan.md). Still nothing built.*
+
 ## What the user asked for
 
 Two people can edit the same document at once and each sees what the other does, as it is done. The same view

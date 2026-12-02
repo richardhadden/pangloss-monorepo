@@ -13,7 +13,7 @@ def _unused(*args, **kwargs):
 get_document = get_entity = get_entity_for_edit = _unused
 delete_document = delete_entity = undelete_document = undelete_entity = (
     check_deletable
-) = _unused
+) = head_state = _unused
 list_items = autocomplete = references = search = create_head_node = (
     update_head_node
 ) = _unused

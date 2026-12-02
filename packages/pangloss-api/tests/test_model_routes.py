@@ -622,6 +622,63 @@ def test_deletable_says_whether_and_why_not(settings, monkeypatch):
     assert asked == [("Person", person_id)]
 
 
+def test_version_says_where_an_item_stands(settings, monkeypatch):
+    import datetime
+
+    from fastapi.testclient import TestClient
+    from pangloss_cypher.read_functions import HeadState
+
+    from fake_api_db import exposed_functions
+
+    _, Person, _ = make_models()
+    client = TestClient(create_app())
+    headers = login(client)
+    survivor = uuid7()
+    when = datetime.datetime(2026, 12, 2, 10, 30, tzinfo=datetime.UTC)
+    asked = []
+
+    async def head_state(id):
+        asked.append(id)
+        if len(asked) > 1:
+            return None
+        return HeadState(
+            type="Person",
+            version=3,
+            updated_by="ann",
+            updated_when=when,
+            deleted=False,
+            merged_into=survivor,
+        )
+
+    monkeypatch.setattr(exposed_functions, "head_state", head_state)
+    person_id = uuid7()
+    assert client.get(f"/api/Person/{person_id}/version").status_code == 401
+    response = client.get(f"/api/Person/{person_id}/version", headers=headers)
+    assert response.status_code == 200
+    assert response.headers["ETag"] == '"3"'
+    assert response.json() == {
+        "type": "Person",
+        "version": 3,
+        "updatedBy": "ann",
+        "updatedWhen": "2026-12-02T10:30:00Z",
+        "deleted": False,
+        "mergedInto": str(survivor),
+    }
+    assert asked == [person_id]
+    # (no head of that id)
+    assert (
+        client.get(f"/api/Person/{person_id}/version", headers=headers).status_code
+        == 404
+    )
+    # (only at an id, as every route that is not the read)
+    assert (
+        client.get(
+            "/api/Person/https://example.com/people/john/version", headers=headers
+        ).status_code
+        == 400
+    )
+
+
 def test_delete_and_undelete_give_no_content(settings, monkeypatch):
     from fastapi.testclient import TestClient
 

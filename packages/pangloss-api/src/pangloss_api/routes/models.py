@@ -16,6 +16,7 @@ An entity class also has the routes of a merge (`pangloss_api.routes.merges`), a
 | `DELETE` | `/api/NAME/{id}`         | delete; login required |
 | `POST`   | `/api/NAME/{id}/undelete`| undelete; login required |
 | `GET`    | `/api/NAME/{id}/deletable`| whether it can be deleted, and if not why; login required |
+| `GET`    | `/api/NAME/{id}/version` | where it stands: its version, who updated it last, whether it is deleted or merged; login required |
 
 For an entity, `{id}` can also be one of its URLs, as it is, to get it:
 `/api/Person/https://example.com/people/john`. Everything else (`/edit`, and
@@ -93,6 +94,22 @@ class Deletable(BaseModel):
     # (an entity that is referred to) up to ten of what refers to it: `id`, `type` and `label`
     referenced_by: list[dict[str, str]] = []
     reference_count: int = 0
+
+
+class HeadVersion(BaseModel):
+    """Where something stands (`GET /api/NAME/{id}/version`): for an open form, which asks every few seconds"""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    # (the class it is now: not `NAME` once an update has changed its class in place)
+    type: str
+    version: int
+    # (of the latest update: null for one never updated)
+    updated_by: str | None = None
+    updated_when: datetime.datetime | None = None
+    deleted: bool = False
+    # (an entity merged into another: that one's id)
+    merged_into: UUID | None = None
 
 
 class IncomingPage(BaseModel):
@@ -561,7 +578,7 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
     own_types = {t.__name__ for t in get_concrete_types(model)}
 
     # The entity in a path is its id, or, to get it, one of its URLs (which has slashes
-    # in it, so the path continues to the end, or to `/edit`, `/undelete` or `/deletable`: those
+    # in it, so the path continues to the end, or to `/edit`, `/undelete`, `/deletable` or `/version`: those
     # routes come first). Anything else is only at an id. A document is only found
     # by its id.
     if is_entity:
@@ -731,6 +748,31 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
                     for reference in check.referenced_by
                 ],
                 reference_count=check.reference_count,
+            )
+
+        @router.get(
+            f"{item}/version",
+            response_model=HeadVersion,
+            dependencies=logged_in,
+            operation_id=f"version_{name}",
+        )
+        async def version_of_item(id: ChangeId, response: Response):  # type: ignore[valid-type]
+            """Where the item stands, read from its head alone: cheap enough for an open form to ask every few
+            seconds whether something else has written to what it edits. Unlike the other reads, one that is
+            deleted, or merged into another, is found and said to be so (`deleted`, `mergedInto`); and one whose
+            class an update changed is answered as the class it is now (`type`). The `ETag` is the version, as
+            the edit view's is"""
+            found = await called(storage_of().operations.head_state(id))
+            if found is None:
+                raise not_found(model, id)
+            response.headers["ETag"] = etag(found.version)
+            return HeadVersion(
+                type=found.type,
+                version=found.version,
+                updated_by=found.updated_by,
+                updated_when=found.updated_when,
+                deleted=found.deleted,
+                merged_into=found.merged_into,
             )
 
     if is_entity:

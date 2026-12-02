@@ -205,6 +205,7 @@ def reads(Person, Statement, ada, small, big) -> dict[str, Any]:
         "what refers to an entity, a few of each": lambda: (
             operations.get_incoming_fields(Person, ada.id, 5)
         ),
+        "where a head stands": lambda: operations.head_state(big.id),
         "a page of a list": lambda: Statement.list(page_size=10),
         "a page of a list, with words": lambda: Statement.list(
             "ada spoke", page_size=10
@@ -226,6 +227,7 @@ READ_BUDGETS = {
     "an entity, with what refers to it": (1, 2),
     "an entity alone": (1, 1),
     "what refers to an entity, a few of each": (1, 2),
+    "where a head stands": (1, 1),
     "a page of a list": (1, 1),
     "a page of a list, with words": (1, 2),
     "a structured search": (1, 1),

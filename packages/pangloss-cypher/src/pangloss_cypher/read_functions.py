@@ -41,6 +41,7 @@ from pydantic import AnyHttpUrl, TypeAdapter
 from pydantic.alias_generators import to_camel
 
 from pangloss_cypher import citations, fragments
+from pangloss_cypher.heads import VERSION_OF_HEAD
 from pangloss_cypher.autocomplete_query import (
     autocomplete_query,
     most_connected_query,
@@ -530,6 +531,65 @@ async def class_of_node[T: (Document, Entity)](
     if made_as is not None and issubclass(made_as, cls):
         return made_as
     return cls
+
+
+@dataclass
+class HeadState:
+    """Where a head node stands (`head_state`): what an open form asks, to learn that it was written to"""
+
+    type: str
+    """The class it is now (an update may have changed it in place)"""
+    version: int
+    updated_by: str | None
+    """Who made the latest update, and when: None for one never updated"""
+    updated_when: Any
+    deleted: bool
+    merged_into: UUID | None
+    """(an entity) the one it was merged into: the next one, not the end of a chain of merges"""
+
+
+HEAD_STATE_QUERY = f"""
+    MATCH (head:PGIndexableNode {{id: $id}})
+    WHERE head:HeadNode AND ($see_unpublished OR {fragments.published("head")})
+    CALL {{
+        WITH head
+        OPTIONAL MATCH (head)<-[:is_update_of]-(latest:PGUpdate)-[:updated_by]->(editor:PGUser)
+        RETURN latest.updated_when AS updated_when, editor.username AS updated_by
+        ORDER BY latest.updated_when DESC
+        LIMIT 1
+    }}
+    RETURN head.type AS type, {VERSION_OF_HEAD} AS version, updated_by, updated_when,
+           {fragments.deleted("head")} AS deleted, head.merged_into AS merged_into
+"""
+
+
+@read_transaction
+async def head_state(tx: Transaction, id: UUID) -> HeadState | None:
+    """Where the head node of this id stands: its class, its version, who updated it last and when, whether it is
+    deleted, and (an entity) what it was merged into. One read of the head, with nothing below it: for a form that
+    asks every few seconds whether what it edits was written to (`GET /api/NAME/{id}/version`).
+
+    Unlike every other read, one that is deleted or merged is found, and said to be so: the asker has it open. One
+    that is not published is found only by a reader who may see it. None if no head node has the id"""
+    result = await tx.run(
+        HEAD_STATE_QUERY,  # ty: ignore[invalid-argument-type]
+        id=convert_type_for_writing(id),
+        see_unpublished=unpublished_visible(),
+    )
+    records = await result.data()
+    if not records:
+        return None
+    found = records[0]
+    when = found["updated_when"]
+    into = found["merged_into"]
+    return HeadState(
+        type=found["type"],
+        version=found["version"],
+        updated_by=found["updated_by"],
+        updated_when=when.to_native() if hasattr(when, "to_native") else when,
+        deleted=bool(found["deleted"]),
+        merged_into=UUID(str(into)) if into is not None else None,
+    )
 
 
 @read_transaction
