@@ -24,6 +24,7 @@ import { useNavigate, useSearchParams } from "@solidjs/router";
 import type { RouteProps } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, createStore, Errored, Loading, onSettled, refresh, Show, untrack } from "solid-js";
 import { headStateFeed } from "../feed";
+import { roomApply, roomFeed } from "../spikeRoom";
 import { apiClient } from "../api";
 import { revalidateAll } from "../queries";
 import { useLeaveGuard } from "../leaving";
@@ -170,16 +171,32 @@ function EditLoaded(props: { loaded: HeadView; show: string | undefined; onReloa
     void revalidateAll();
     navigate(`/${type}/${encodeURIComponent(loaded.id)}/edit`, { replace: true });
   };
+  // SPIKE: `?together=plain|micro`: the form's item is a draft shared through the server
+  const [search] = useSearchParams();
+  const together = untrack(() => (typeof search.together === "string" ? search.together : undefined));
+  const readRoom = createFeedReader<{ serial: number; draft: Record<string, unknown> }>(
+    (leaving) => whileVisible((signal) => invoke(roomFeed, { signal }, loaded.type, loaded.id), leaving),
+    apiClient(),
+  );
+  const shared = together
+    ? {
+        source: () => readRoom(),
+        send: (changes: Parameters<typeof roomApply>[1]) => roomApply(loaded.id, changes, Number(untrack(() => search.delay)) || 0),
+        mode: together as "plain" | "micro" | "pause",
+      }
+    : undefined;
   return (
     <>
       <Show
-        when={!ended()}
+        when={!ended() && (!together || inBrowser())}
         fallback={
+          <Show when={ended()}>
           <Show
             when={ended()?.reclassed}
             fallback={<Ended type={loaded.type} label={loaded.label ?? ""} merged={!!ended()?.merged} into={into()} />}
           >
             {(type) => <Then go={() => editAs(type())} />}
+          </Show>
           </Show>
         }
       >
@@ -188,7 +205,8 @@ function EditLoaded(props: { loaded: HeadView; show: string | undefined; onReloa
         initial={loaded}
         version={loaded.meta.version}
         meta={(latest() ?? loaded).meta}
-        latest={latest()}
+        latest={together ? undefined : latest()}
+        shared={shared}
         guardLeaving={guardLeaving}
         show={props.show}
         onSaved={(saved) => {

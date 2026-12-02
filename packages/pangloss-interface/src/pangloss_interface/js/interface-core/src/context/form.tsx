@@ -1,4 +1,4 @@
-import { createContext, createMemo, createSignal, createStore, reconcile, snapshot, untrack, useContext } from "solid-js";
+import { action, createContext, createMemo, createOptimisticStore, createSignal, createStore, flush, reconcile, snapshot, untrack, until, useContext } from "solid-js";
 import type { Accessor, ParentProps } from "solid-js";
 import { anchorPath, findAnchored, getAt, isEmptyValue, mergeVersions, removeAt, sameValue, setAt } from "../schema";
 import type { AnchoredStep, FieldProblem, FormData, FormHook, Merged, Path } from "../schema";
@@ -97,6 +97,17 @@ interface HeldConflict {
 const sameOrBothEmpty = (a: unknown, b: unknown) => (isEmptyValue(a) && isEmptyValue(b)) || sameValue(a, b);
 const startsWith = (path: Path, prefix: Path) => prefix.length <= path.length && prefix.every((key, at) => path[at] === key);
 
+/** SPIKE: a change to a shared draft, by path */
+export type DraftChange = { op: "set"; path: Path; value: unknown } | { op: "remove"; path: Path };
+
+/** SPIKE: a draft shared through the interface's server (step 0.1 of the live editing plan) */
+export interface SharedDraft {
+  source: () => AsyncIterable<{ serial: number; draft: FormData }>;
+  send: (changes: DraftChange[]) => Promise<number>;
+  /** How the action is called: "plain" in the handler, "micro" in a microtask after it */
+  mode?: "plain" | "micro" | "pause";
+}
+
 /** What a form does beside keeping the item (see `createItemFormState`) */
 export interface ItemFormOptions {
   /** The id of the item, if it is one that exists */
@@ -122,12 +133,57 @@ export interface ItemFormOptions {
   fixed?: (path: Path) => boolean;
   /** The models, for `takeIn` (which fields are literals, one value whatever they hold) */
   definitions?: ModelDefinitions;
+  /** SPIKE */
+  shared?: SharedDraft;
 }
 
 /** Starts from a copy of `initial` */
 export function createItemFormState(initial: FormData, options: ItemFormOptions = {}): ItemFormState {
   const { headId, fill, binder } = options;
-  const [data, setData] = createStore<FormData>(structuredClone(initial));
+  const shared = options.shared;
+  const [local, setLocal] = createStore<FormData>(structuredClone(initial));
+  // SPIKE: the item is the room's draft, with our changes shown over it until the feed brings them back
+  const [view, setView] = shared
+    ? createOptimisticStore<{ serial: number; item: FormData }>(
+        async function* () {
+          for await (const next of shared.source()) {
+            const stats = ((globalThis as any).__spike ??= { started: 0, sent: 0, acked: 0, timedOut: 0, feed: -1, t0: performance.now(), events: [] as unknown[] });
+            stats.feed = next.serial;
+            yield { serial: next.serial, item: next.draft };
+          }
+        },
+        { serial: -1, item: structuredClone(initial) },
+        { key: "id", seedLoadingValue: true },
+      )
+    : [undefined, undefined];
+  const push = shared
+    ? action(function* (apply: (draft: FormData) => void, changes: DraftChange[]) {
+        const stats = ((globalThis as any).__spike ??= { started: 0, sent: 0, acked: 0, timedOut: 0, feed: -1, t0: performance.now(), events: [] as unknown[] });
+        stats.started += 1;
+        setView!((draft) => apply(draft.item));
+        const serial: number = yield shared.send(changes);
+        stats.sent += 1;
+        try {
+          yield until(() => view!.serial >= serial, { timeout: 15_000 });
+          stats.acked += 1;
+        } catch {
+          stats.timedOut += 1;
+          // (the next draft brings it)
+        }
+        if (stats.acked + stats.timedOut === stats.started) stats.events.push(["all done", Math.round(performance.now() - stats.t0), { ...stats, events: undefined }]);
+      })
+    : undefined;
+  // SPIKE, mode "pause": a text being typed is kept here, and sent when the typing stops for a moment
+  const [typing, setTyping] = createStore<Record<string, { value: unknown }>>({});
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  const item = (): FormData => (view ? view.item : local);
+  const setData = (apply: (draft: FormData) => void, changes?: DraftChange[]) => {
+    if (!push) return setLocal(apply);
+    if (!changes) return;
+    const go = () => void push(apply, changes).catch((error) => console.error("spike: change refused", error));
+    if (shared!.mode === "micro") queueMicrotask(go);
+    else go();
+  };
   const comparable = options.comparable ?? ((item: FormData) => snapshotDeep(item));
   // (what the item is compared with: plain copies, made once, and again when a saved version is taken in)
   const began = comparable(structuredClone(initial));
@@ -137,7 +193,7 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
   );
   // (the saved version the form's item is a change of)
   let base = structuredClone(initial);
-  const now = createMemo(() => comparable(data));
+  const now = createMemo(() => comparable(item()));
   const changed = createMemo(() => !sameValue(now(), baseline()));
   const edited = createMemo(() => !sameValue(now(), startedAs()));
   const [problems, setPlaced] = createSignal<PlacedProblem[]>([]);
@@ -151,7 +207,7 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
   const [allFolded, setAllFolded] = createSignal(false);
   const [foldOrder, setFoldOrder] = createSignal<{ fold: boolean }>();
   // (what the hooks say about the item as it is, by the path of the field: worked out again when the item changes)
-  const notices = createMemo(() => binder?.notices?.(data) ?? []);
+  const notices = createMemo(() => binder?.notices?.(item()) ?? []);
   // (the rows on the page, by path: a plain count, read only when problems are placed)
   const rows = new Map<string, number>();
   const rowOf = (path: Path): Path | undefined => {
@@ -171,8 +227,8 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
   // node was taken out, or whose value was changed by something else, such as a binding, is no longer one)
   const conflicts = createMemo(() =>
     held().flatMap((conflict) => {
-      const path = findAnchored(data, conflict.steps);
-      if (!path || !sameOrBothEmpty(snapshotDeep(getAt(data, path)), conflict.ours)) return [];
+      const path = findAnchored(item(), conflict.steps);
+      if (!path || !sameOrBothEmpty(snapshotDeep(getAt(item(), path)), conflict.ours)) return [];
       return [{ ...conflict, path }];
     }),
   );
@@ -187,20 +243,51 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
     setHeld((all) => all.filter((conflict) => !keys.has(keyOf(conflict.steps as Path))));
   };
   const write = (path: Path, next: unknown) => {
-    const pending = binder?.before(data, path, typeof next === "object" && next !== null) ?? [];
-    setData((draft) => {
-      setAt(draft, path, next);
-      binder?.after(draft, pending);
-    });
+    if (shared?.mode === "pause" && typeof next === "string") {
+      const key = keyOf(path);
+      setTyping((draft) => {
+        draft[key] = { value: next };
+      });
+      clearTimeout(timers.get(key));
+      timers.set(
+        key,
+        setTimeout(() => {
+          timers.delete(key);
+          const value = untrack(() => typing[key]?.value);
+          // (the text stays here until the feed has it: taken away before, the box is written with the old value
+          // for a moment and the cursor goes to its end; taken away in the tick that starts the action, later typing
+          // is held behind the action)
+          const settle = () => {
+            if (untrack(() => typing[key]?.value) !== value) return;
+            setTyping((draft) => {
+              delete draft[key];
+            });
+          };
+          void push!((draft) => setAt(draft, path, value), [{ op: "set", path, value }]).then(settle, settle);
+        }, 300),
+      );
+      return;
+    }
+    const pending = binder?.before(item(), path, typeof next === "object" && next !== null) ?? [];
+    setData(
+      (draft) => {
+        setAt(draft, path, next);
+        binder?.after(draft, pending);
+      },
+      [{ op: "set", path, value: next }],
+    );
     clearAt(path);
   };
   const remove = (path: Path) => {
     const settled = settledBy(path);
-    const pending = binder?.before(data, path, false) ?? [];
-    setData((draft) => {
-      removeAt(draft, path);
-      binder?.after(draft, pending);
-    });
+    const pending = binder?.before(item(), path, false) ?? [];
+    setData(
+      (draft) => {
+        removeAt(draft, path);
+        binder?.after(draft, pending);
+      },
+      [{ op: "remove", path }],
+    );
     // (the places after it in a list move up: what was found in the list is no longer where it was)
     clearAt(typeof path.at(-1) === "number" ? path.slice(0, -1) : path);
     forget(settled);
@@ -224,7 +311,10 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
       }));
   };
   return {
-    get: (path) => getAt(data, path),
+    get: (path) => {
+      const held = shared?.mode === "pause" ? typing[keyOf(path)] : undefined;
+      return held ? held.value : getAt(item(), path);
+    },
     set: (path, value) => {
       if (typeof value === "object" && value !== null) setAllFolded(false);
       const next = fill && typeof value === "object" && value !== null && !Array.isArray(value) ? fill(value as FormData) : value;
@@ -233,10 +323,10 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
       forget(settled);
     },
     remove,
-    plain: () => snapshot(data) as FormData,
+    plain: () => snapshot(item()) as FormData,
     headId,
     takeIn: (theirs, by) => {
-      const result = mergeVersions(options.definitions ?? { models: {}, enums: {} }, base, snapshot(data) as FormData, theirs);
+      const result = mergeVersions(options.definitions ?? { models: {}, enums: {} }, base, snapshot(item()) as FormData, theirs);
       // (what was in conflict before and is not said again: still one if we kept ours and they have not changed theirs
       // since. Changed again, it is either a conflict of this merge or the same as ours)
       const found: HeldConflict[] = result.conflicts.map((conflict) => ({

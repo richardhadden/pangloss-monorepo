@@ -62,6 +62,7 @@ export function ItemForm(props: ItemFormProps) {
     // (what would be sent: a field typed in and emptied again is no change)
     comparable: (item) => comparableItem(definitions, item),
     definitions,
+    shared: untrack(() => props.shared),
   });
   const model = () => getModel(definitions, props.type);
   // (while a save is being sent: it goes back to false when the save is over, whatever the answer)

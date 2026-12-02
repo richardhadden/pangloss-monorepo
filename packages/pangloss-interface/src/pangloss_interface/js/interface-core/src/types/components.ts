@@ -204,6 +204,8 @@ export interface ItemFormProps {
    * (`ItemFormState.takeIn`), and a save is then based on that version
    */
   latest?: Record<string, unknown>;
+  /** SPIKE: the draft is shared (step 0.1 of the live editing plan) */
+  shared?: import("../context/form").SharedDraft;
   /** The id of a document inside the item that the page is to show: a block nested deep enough to start folded opens if it is inside */
   show?: string;
   /**
