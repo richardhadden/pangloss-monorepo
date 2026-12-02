@@ -1,6 +1,6 @@
 # Editing together: implementation plan ⏳
 
-*Written 2026-12-02 at the user's request. **Stage 1 is being built** (steps 1.1 and 1.2 done; "As built" notes below); the
+*Written 2026-12-02 at the user's request. **Stage 1 is being built** (steps 1.1 to 1.3 done; "As built" notes below); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
 
@@ -132,6 +132,18 @@ This mends the worker problem by itself, for one editor.
   removed). A conflict's path is a place in the merged item, so taking theirs is `set(path, theirs)`.
 - **1.3** A feed of the head's version (in the application, as the other feeds: `pollChanges`, `createFeedReader`,
   `whileVisible`, drawn only in the browser). When it moves, the form reads the new edit view and merges.
+  *As built (2026-12-02):* the feed is `headStateFeed(type, id)` in `interface-app/src/feed.ts`, asking
+  `/version` every `PANGLOSS_EDIT_POLL_MS` (2000) ms; core has `getHeadState`. The edit page (`pages/Edit.tsx`)
+  follows it (`FollowHead`), reads the new edit view when the version moves and gives it to the form as the prop
+  `latest`; the form takes it in with `ItemFormState.takeIn` (the merge of 1.2, written into the store by
+  `reconcile` by id, so the box being typed in is not made again and keeps the focus) and bases its save on that
+  version: this part of 1.4 came with the merge, since a merged form on the old version would only be refused.
+  `changed` and `edited` are then against the version taken in. A feed that cannot be opened leaves the form as it
+  was before this step (the 412 notice). Not yet: nothing is said or marked (1.4), and a head deleted, merged away
+  or of another class is not read (1.5). Only the edit page follows: a form shown elsewhere gets no `latest`.
+  Tests: `formTakeIn.test.ts`, one in `ItemForm.test.tsx`, and the browser test of 1.6
+  (`test_a_version_saved_underneath_an_open_form_is_taken_in_and_the_save_is_based_on_it`), written now to see the
+  feed work.
 - **1.4** In the form: the toast "⟨item⟩ saved by ⟨user⟩" (`updatedBy`), the marks on fields both changed (through
   the notices the form already shows at a row, `problemsAt`), the notice of what was set aside. Save is then based
   on the new version, so the 412 notice becomes a rare race and not the usual path.

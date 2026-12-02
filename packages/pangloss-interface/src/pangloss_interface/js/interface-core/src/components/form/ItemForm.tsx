@@ -1,4 +1,4 @@
-import { action, createOptimistic, createSignal, For, onSettled, Show, untrack } from "solid-js";
+import { action, createEffect, createOptimistic, createSignal, For, onSettled, Show, untrack } from "solid-js";
 import { ApiError, citedRefusal, createItem, createWithCompanions, updateItem } from "../../api";
 import type { CitingDocument } from "../../api";
 import { CitedByNotice, CitedDialog } from "../Citation";
@@ -34,7 +34,8 @@ import { StashDialog } from "./StashDialog";
  * console, sends it all: a create, or an update that says which version it is based on. It is
  * checked first, by the schemas of the models (`useSaveChecks`): what is wrong is not sent, but
  * shown at its fields, red, with a red toast; so is what the API refuses. An item someone else saved
- * meanwhile (a 412) is not overwritten, and the form offers to load the new version. A save that
+ * meanwhile (a 412) is not overwritten, and the form offers to load the new version; a page that follows the item
+ * gives each version saved meanwhile as `latest`, and the form takes it in under its own changes. A save that
  * worked is told in a toast (`useToasts`). With `onDeleted`, an item being edited has Delete too, which asks first
  * (`DeleteDialog`), or says why it cannot be deleted.
  *
@@ -58,11 +59,25 @@ export function ItemForm(props: ItemFormProps) {
     baseline: untrack(() => props.baseline ?? (props.version === undefined ? blankItem(definitions, props.type) : undefined)),
     // (what would be sent: a field typed in and emptied again is no change)
     comparable: (item) => comparableItem(definitions, item),
+    definitions,
   });
   const model = () => getModel(definitions, props.type);
   // (while a save is being sent: it goes back to false when the save is over, whatever the answer)
   const [saving, setSaving] = createOptimistic(false);
   const [stale, setStale] = createSignal(false);
+  // (the version an update is based on: the one the form was opened at, then each saved since that it took in)
+  const [version, setVersion] = createSignal(untrack(() => props.version));
+  createEffect(
+    () => props.latest,
+    (latest) => {
+      const saved = (latest?.meta as { version?: unknown } | undefined)?.version;
+      if (!latest || typeof saved !== "number" || saved === untrack(version)) return;
+      state.takeIn(latest);
+      setVersion(saved);
+      // (what a save was refused for is no longer so: it is based on the new version now)
+      setStale(false);
+    },
+  );
   // (what a save was refused for, if it changes what other documents cite: `CitedDialog` asks)
   const [cited, setCited] = createSignal<{ changed: CitingDocument[]; removed: CitingDocument[] }>();
   let formElement: HTMLFormElement | undefined;
@@ -166,7 +181,7 @@ export function ItemForm(props: ItemFormProps) {
       props.type,
       String(props.initial.id),
       body,
-      props.version,
+      untrack(version) ?? props.version,
       acknowledge,
     )) as Summary;
     return { item, companions: [] as Summary[] };

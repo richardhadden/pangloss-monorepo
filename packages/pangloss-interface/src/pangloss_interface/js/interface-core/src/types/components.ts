@@ -198,6 +198,12 @@ export interface ItemFormProps {
   onDeleted?: () => void;
   /** Called to load the item again, after it was found to have been changed by someone else */
   onReload?: () => void;
+  /**
+   * The edit view of a version of the item saved since the form was opened, when there is one (the page follows the
+   * item and reads it: implementation_docs/live-editing-plan.md, stage 1). The form takes it in under its own changes
+   * (`ItemFormState.takeIn`), and a save is then based on that version
+   */
+  latest?: Record<string, unknown>;
   /** The id of a document inside the item that the page is to show: a block nested deep enough to start folded opens if it is inside */
   show?: string;
   /**

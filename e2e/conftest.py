@@ -55,6 +55,8 @@ TYPOLOGY_POLL_MS = "300"
 CRITERIA_POLL_MS = "300"
 # (and the feed of the vectors' status on /admin, until a rebuild has ended: `test_similar.py`)
 VECTORS_POLL_MS = "300"
+# (and the feed of where an item being edited stands: `test_editing.py`)
+EDIT_POLL_MS = "300"
 
 MODELS = textwrap.dedent(
     """
@@ -1039,6 +1041,7 @@ def stack(tmp_path_factory, memgraph) -> Iterator[Stack]:
                 "PANGLOSS_TYPOLOGY_POLL_MS": TYPOLOGY_POLL_MS,
                 "PANGLOSS_CRITERIA_POLL_MS": CRITERIA_POLL_MS,
                 "PANGLOSS_VECTORS_POLL_MS": VECTORS_POLL_MS,
+                "PANGLOSS_EDIT_POLL_MS": EDIT_POLL_MS,
             },
         ),
     }
@@ -1089,6 +1092,7 @@ def dev_url(stack: Stack) -> Iterator[str]:
             PANGLOSS_TYPOLOGY_POLL_MS=TYPOLOGY_POLL_MS,
             PANGLOSS_CRITERIA_POLL_MS=CRITERIA_POLL_MS,
             PANGLOSS_VECTORS_POLL_MS=VECTORS_POLL_MS,
+            PANGLOSS_EDIT_POLL_MS=EDIT_POLL_MS,
         ),
     )
     try:

@@ -239,10 +239,38 @@ def test_an_entity_cut_in_one_form_is_pasted_into_another(logged_in: Page, data)
     expect(page.get_by_role("link", name="Marie of Burgundy")).to_be_visible()
 
 
+def test_a_version_saved_underneath_an_open_form_is_taken_in_and_the_save_is_based_on_it(
+    logged_in: Page, data
+):
+    page = logged_in
+    page.goto(f"/Statement/{data.statement}/edit")
+    hydrated(page)
+    label = page.get_by_label("Label", exact=True)
+    expect(label).to_have_value("Court at Ghent")
+    # (a change of our own, not saved)
+    page.get_by_label("Text", exact=True).fill("Marie held court at Bruges")
+    # (something else writes to the item: a worker, another person)
+    at = f"/api/Statement/{data.statement}"
+    edit = data.api.ok("GET", f"{at}/edit")
+    status, result = data.api.send("PUT", at, {**edit, "label": "Court at Lille"}, headers={"If-Match": "*"})
+    assert status < 300, result
+    # the form has it without being loaded again, and keeps what was typed
+    expect(label).to_have_value("Court at Lille")
+    expect(page.get_by_label("Text", exact=True)).to_have_value("Marie held court at Bruges")
+    # and a save is based on the version taken in: not refused as stale
+    page.get_by_role("button", name="Save").click()
+    page.wait_for_url(f"**/Statement/{data.statement}")
+    expect(page.get_by_role("heading", name="Court at Lille")).to_be_visible()
+    expect(page.get_by_text("Marie held court at Bruges")).to_be_visible()
+
+
 def test_an_item_saved_meanwhile_is_not_overwritten_and_the_new_version_can_be_loaded(
     logged_in: Page, data
 ):
     page = logged_in
+    # (the form does not learn of the other save before its own: the feed it follows the item by cannot be opened.
+    # With the feed, it takes the other save in, and this is a race only: the test before this one)
+    page.route("**/_server/live/headStateFeed-*", lambda route: route.abort())
     page.goto(f"/Statement/{data.statement}/edit")
     hydrated(page)
     expect(page.get_by_label("Label", exact=True)).to_have_value("Court at Ghent")

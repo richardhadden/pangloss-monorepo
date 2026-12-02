@@ -95,6 +95,27 @@ export function getEditView(client: ApiClient, type: string, id: string): Promis
   return client.get(`/${segment(type)}/${segment(id)}/edit`);
 }
 
+/** Where an item stands (`GET /api/NAME/{id}/version`) */
+export interface HeadState {
+  /** The class it is now (an update can change it in place: the route of the class it was still answers) */
+  type: string;
+  version: number;
+  /** Who made the latest update, and when (null: never updated) */
+  updatedBy: string | null;
+  updatedWhen: string | null;
+  deleted: boolean;
+  /** An entity merged into another: that one's id */
+  mergedInto: string | null;
+}
+
+/**
+ * Where the item stands, read from its head alone: cheap enough to ask every few seconds. One that is deleted or
+ * merged is found and said to be so. Needs a login
+ */
+export function getHeadState(client: ApiClient, type: string, id: string): Promise<HeadState> {
+  return client.get(`/${segment(type)}/${segment(id)}/version`);
+}
+
 /** Make an item of the type (which is not abstract); the answer is a summary of it. Needs a login */
 export function createItem(client: ApiClient, type: string, body: ItemBody): Promise<Summary> {
   return client.post(`/${segment(type)}`, body);

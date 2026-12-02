@@ -1,7 +1,8 @@
-import { createContext, createMemo, createSignal, createStore, snapshot, useContext } from "solid-js";
+import { createContext, createMemo, createSignal, createStore, reconcile, snapshot, useContext } from "solid-js";
 import type { Accessor, ParentProps } from "solid-js";
-import { getAt, removeAt, sameValue, setAt } from "../schema";
-import type { FieldProblem, FormData, FormHook, Path } from "../schema";
+import { getAt, mergeVersions, removeAt, sameValue, setAt } from "../schema";
+import type { FieldProblem, FormData, FormHook, Merged, Path } from "../schema";
+import type { ModelDefinitions } from "../types";
 
 /** A problem, and the row of the form it is shown at (none: it is told elsewhere, in the toast) */
 export interface PlacedProblem {
@@ -23,6 +24,13 @@ export interface ItemFormState {
   plain: () => FormData;
   /** The id of the item, if it is one that exists (not one being made): what is cut from it and pasted back keeps its ids */
   headId?: string;
+  /**
+   * Takes in a version of the item saved since the form began (`theirs`, its edit view), under the changes the form
+   * has: a three-way merge (`mergeVersions`) from the version the form is based on, which is `theirs` from then on.
+   * What we did not change becomes theirs, where it is, without the rest of the form being made again; what is left
+   * of our changes is what `changed` and `edited` then say. Gives back what both changed and what was set aside
+   */
+  takeIn: (theirs: FormData) => Merged;
   /**
    * What is wrong (found when it was saved), each at the row of the form it is shown at: the row
    * with the longest path that the problem is under. Changing a value takes away the problems in it.
@@ -96,6 +104,8 @@ export interface ItemFormOptions {
   comparable?: (item: FormData) => unknown;
   /** The relations whose value is given and not to be changed (see `ItemFormState.fixed`) */
   fixed?: (path: Path) => boolean;
+  /** The models, for `takeIn` (which fields are literals, one value whatever they hold) */
+  definitions?: ModelDefinitions;
 }
 
 /** Starts from a copy of `initial` */
@@ -103,12 +113,17 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
   const { headId, fill, binder } = options;
   const [data, setData] = createStore<FormData>(structuredClone(initial));
   const comparable = options.comparable ?? ((item: FormData) => snapshotDeep(item));
-  // (what the item is compared with: plain copies, made once)
-  const startedAs = comparable(structuredClone(initial));
-  const baseline = options.baseline === undefined ? startedAs : comparable(structuredClone(options.baseline));
+  // (what the item is compared with: plain copies, made once, and again when a saved version is taken in)
+  const began = comparable(structuredClone(initial));
+  const [startedAs, setStartedAs] = createSignal(began);
+  const [baseline, setBaseline] = createSignal(
+    options.baseline === undefined ? began : comparable(structuredClone(options.baseline)),
+  );
+  // (the saved version the form's item is a change of)
+  let base = structuredClone(initial);
   const now = createMemo(() => comparable(data));
-  const changed = createMemo(() => !sameValue(now(), baseline));
-  const edited = createMemo(() => !sameValue(now(), startedAs));
+  const changed = createMemo(() => !sameValue(now(), baseline()));
+  const edited = createMemo(() => !sameValue(now(), startedAs()));
   const [problems, setPlaced] = createSignal<PlacedProblem[]>([]);
   const [blocks, setBlocks] = createSignal(0);
   const [allFolded, setAllFolded] = createSignal(false);
@@ -153,6 +168,18 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
     },
     plain: () => snapshot(data) as FormData,
     headId,
+    takeIn: (theirs) => {
+      const result = mergeVersions(options.definitions ?? { models: {}, enums: {} }, base, snapshot(data) as FormData, theirs);
+      // (not through the hooks: nothing here is typed by the person, and what a binding copies was saved as it is)
+      setData((draft) => {
+        reconcile(structuredClone(result.merged), "id")(draft);
+      });
+      base = structuredClone(theirs);
+      const saved = comparable(structuredClone(theirs));
+      setStartedAs(() => saved);
+      setBaseline(() => saved);
+      return result;
+    },
     fixed: options.fixed,
     problems,
     setProblems: (found) => {

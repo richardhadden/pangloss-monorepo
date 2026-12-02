@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { render } from "@solidjs/web";
+import { createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "../../api";
 import type { ApiClient } from "../../api";
@@ -780,6 +781,54 @@ test("an item saved by someone else meanwhile is not overwritten: the form says 
   expect(document.body.querySelector('[role="alert"]')?.textContent).toContain("Someone has saved");
   click(button("Load the new version"));
   expect(reloaded).toBe(1);
+});
+
+test("a version saved underneath the form is taken in: theirs where we changed nothing, ours kept, and Save is based on it", async () => {
+  const { client, sent } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "G" }));
+  const version = (n: number, extra: object = {}) => ({
+    id: "f1",
+    type: "Factoid",
+    label: "F",
+    year: 476,
+    statements: [{ type: "Activity", id: "a1", text: "one" }],
+    meta: { version: n },
+    ...extra,
+  });
+  const [latest, setLatest] = createSignal<Record<string, unknown>>();
+  show(client, {
+    initial: version(3),
+    version: 3,
+    get latest() {
+      return latest();
+    },
+  });
+  await settle();
+  // nothing of ours changed: the form becomes the new version, and there is still nothing to save
+  setLatest(version(4, { label: "G" }));
+  await settle();
+  expect(byLabel<HTMLInputElement>("Label").value).toBe("G");
+  expect(button("Save")).toHaveProperty("disabled", true);
+
+  // while a box is being typed in, another version: the box is the same one, with what was typed and the focus
+  const year = byLabel<HTMLInputElement>("year");
+  year.focus();
+  type("year", "477");
+  await settle();
+  setLatest(version(5, { label: "H", statements: [{ type: "Activity", id: "a1", text: "two" }] }));
+  await settle();
+  expect(byLabel<HTMLInputElement>("year")).toBe(year);
+  expect(year.value).toBe("477");
+  expect(document.activeElement).toBe(year);
+  expect(byLabel<HTMLInputElement>("Label").value).toBe("H");
+
+  click(button("Save"));
+  await settle();
+  expect(sent[0]).toMatchObject({
+    method: "PUT",
+    path: "/Factoid/f1",
+    headers: { "If-Match": '"5"' },
+    body: { id: "f1", label: "H", year: 477, statements: [{ type: "Activity", id: "a1", text: "two" }] },
+  });
 });
 
 test("Delete asks first, then deletes; a new item has no Delete, nor one without onDeleted", async () => {
