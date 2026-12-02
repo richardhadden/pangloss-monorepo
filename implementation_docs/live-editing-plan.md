@@ -1,7 +1,7 @@
 # Editing together: implementation plan ⏳
 
 *Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
-**steps 2.1 and 2.2 of stage 2 are built**, and
+**steps 2.1 to 2.3 of stage 2 are built**, and
 **stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
@@ -345,6 +345,36 @@ This mends the worker problem by itself, for one editor.
   joiner's cookies, so the API decides who may edit; the room gives back a random token that the later calls carry,
   and asks `/api/users/me` again every minute. A 401 from the API is passed back so that the browser renews its
   cookie and calls again, as `createFeedReader` does for a feed.
+  *As built (2026-12-02): `room/member.ts` in core, `interface-app/src/room.ts`. Nothing in the form uses them yet.*
+  - **The feed is the membership.** `roomFeed(type, id)` joins when it is opened and leaves when it is closed,
+    however it ends; each answer is the whole `RoomSnapshot` and `token`. There is no call to join and none to
+    leave, so no member can be left behind by a tab that was closed. A feed that comes back (a new cookie, a
+    connection dropped) is a new joining with a new token; a call still on its way with the old one is answered
+    `{ gone: "no_member" }`, not with an error, and the browser sends it again with the token it has now (2.4).
+    A hidden tab (`whileVisible`) therefore leaves; its draft is the room's and is there when it comes back
+    (pitfall 11's "their place is kept" is for 3.1 to decide).
+  - The body of the feed is core's `followAsMember`, which knows of no request (Vitest, with the made-up API of
+    2.2): who the person is (`/users/me` with their cookies) and the edit view are asked first, and what the API
+    refuses ends the feed with nothing joined. Every minute it asks who they are again: a 401 or 403 puts them out
+    and ends the feed with that error, so that `createFeedReader` gets a new cookie and opens it again, or is
+    refused for good (a user disabled). An API that cannot be reached puts no one out.
+  - The calls: `changeRoom(id, token, changes)`, `settleRoom(id, token, steps)` ("Keep mine"),
+    `saveRoom(type, id, token, acknowledgeCitations?)`. Each answers what the room answers, or `{ gone }`
+    (`inRoom`). A save is written with the cookies of the call itself, not those the feed was opened with. What
+    the API refuses of a save is thrown as its `ApiError`, which reaches the browser with its status, detail and
+    body (tried, on the development and the built server); for a 401 the browser has `callRenewed(call, renew)`:
+    a new cookie, and the call once more.
+  - **The origin (pitfall 13), tried:** Solid refuses a call that says another origin, or none (403: its `csrf`,
+    on by default). It does not check a feed, which is a GET. A page elsewhere could not read the feed, and with
+    the cookies' default `SameSite=lax` would not be logged in, but it would otherwise have put its visitor in
+    the room: `roomFeed` refuses a request the browser marks `Sec-Fetch-Site: cross-site`. Solid also limits a
+    call to 1 MB and 1,000 arguments; the limits of 4.2 are still to do.
+  - The room's poll reads `PANGLOSS_EDIT_POLL_MS`, as stage 1's feed does. The rooms are made with the models the
+    server started with (`sharedRooms` keeps them over a hot reload, so a change of the models in development wants
+    the server started again).
+  - Not tested in the browser suite: nothing draws from the feed until 2.5. It was tried by hand from two browsers
+    on both servers (join, a change seen by the other, a refusal, a refused save, a save, leaving, not logged in,
+    another origin).
 - **2.4** The room-backed `ItemFormState`. `set` and `remove` turn a path into a keyed change, show it at once, and
   queue it; the writes of one handler go as one batch, applied whole or not at all (bindings, shares and criteria's
   `same_one` write several fields together). `changed` is "the draft is not the base", so Save is on for everyone

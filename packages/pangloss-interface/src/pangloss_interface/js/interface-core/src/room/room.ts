@@ -446,6 +446,11 @@ export class Rooms {
     return room?.open ? room : undefined;
   }
 
+  /** The room of the item as it is held, ended or not: what a call from one of its members is answered by */
+  held(id: string): Room | undefined {
+    return this.rooms.get(id);
+  }
+
   /** How many rooms there are */
   get size(): number {
     return this.rooms.size;
