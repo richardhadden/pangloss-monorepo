@@ -1,0 +1,438 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { ApiError } from "../api/client";
+import type { HeadState } from "../api/fetch";
+import type { HeadView, ItemBody } from "../api/types";
+import type { FormData } from "../schema/formValue";
+import type { ModelDefinition, ModelDefinitions } from "../types";
+import { Room, RoomError, Rooms, sharedRooms } from "./room";
+import type { RoomApi, RoomSnapshot } from "./room";
+
+const model = (name: string, extra: Partial<ModelDefinition> = {}) =>
+  ({ name, kind: "Document", parent: null, abstract: false, concreteTypes: [name], fields: [], incoming: [], ...extra }) as ModelDefinition;
+const field = (key: string, kind: string, extra: object = {}) => ({ name: key, key, kind, readOnly: false, ...extra }) as never;
+const definitions = {
+  models: {
+    Factoid: model("Factoid", {
+      fields: [field("text", "literal"), field("note", "literal"), field("zoteroKey", "literal", { readOnly: true }), field("statements", "relation")],
+    }),
+    Activity: model("Activity", { fields: [field("place", "literal")] }),
+  },
+  enums: {},
+} as unknown as ModelDefinitions;
+
+const activity = (id: string, place: string): FormData => ({ type: "Activity", id, place });
+
+// A made-up API with one item: it keeps versions as the real one does (an update must be based on the version there
+// is, 412 otherwise), says who updated it, and counts what it is asked
+function madeUpApi() {
+  let view: HeadView = {
+    type: "Factoid",
+    id: "f1",
+    label: "A factoid",
+    text: "one",
+    note: "",
+    statements: [activity("a1", "York"), activity("a2", "Leeds")],
+    meta: { version: 1, updatedBy: null } as HeadView["meta"],
+  };
+  let state: Partial<HeadState> = {};
+  const asked = { editView: 0, headState: 0, update: 0 };
+  const refusing = new Map<string, ApiError>();
+  const write = (user: string, body: ItemBody) => {
+    view = { ...structuredClone(body), id: "f1", type: "Factoid", meta: { ...view.meta, version: view.meta.version + 1, updatedBy: user } } as HeadView;
+  };
+  const as = (user: string): RoomApi => ({
+    editView: async () => {
+      asked.editView += 1;
+      const refusal = refusing.get(user);
+      if (refusal) throw refusal;
+      return structuredClone(view);
+    },
+    headState: async () => {
+      asked.headState += 1;
+      const refusal = refusing.get(user);
+      if (refusal) throw refusal;
+      return { type: view.type, version: view.meta.version, updatedBy: view.meta.updatedBy, updatedWhen: null, deleted: false, mergedInto: null, ...state };
+    },
+    update: async (body, version) => {
+      asked.update += 1;
+      if (typeof body.text === "string" && body.text.includes("REFUSE")) throw new ApiError(422, "refused");
+      if (version !== view.meta.version) throw new ApiError(412, "stale", { currentVersion: view.meta.version });
+      write(user, body);
+      return { id: "f1", type: "Factoid", label: String(body.label) } as never;
+    },
+  });
+  return {
+    as,
+    asked,
+    view: () => view,
+    /** A write from outside the room: a worker, an API client */
+    outside: (user: string, change: FormData) => write(user, { ...view, ...change }),
+    become: (next: Partial<HeadState>) => (state = next),
+    refuse: (user: string, error?: ApiError) => (error ? refusing.set(user, error) : refusing.delete(user)),
+  };
+}
+
+const rooms = () => new Rooms(definitions, { pollMs: 0 });
+const set = (steps: (string | { id: string })[], value: unknown, node?: string) => ({ op: "set", ...(node && { node }), steps, value });
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+test("the first to join makes the room from the edit view; the next is let into the same one", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const ann = await all.join("f1", "ann", api.as("ann"));
+  const bob = await all.join("f1", "bob", api.as("bob"));
+  expect(bob.room).toBe(ann.room);
+  expect(bob.token).not.toBe(ann.token);
+  expect(all.size).toBe(1);
+  expect(all.find("f1")).toBe(ann.room);
+  const now = ann.room.snapshot();
+  expect(now).toMatchObject({ version: 1, changed: false, editors: ["ann", "bob"], contributors: [], conflicts: [], setAside: [] });
+  expect(now.draft).toEqual(api.view());
+  expect(now.saved).toBeUndefined();
+  // (the same person in two tabs is two members, and one editor)
+  await all.join("f1", "ann", api.as("ann"));
+  expect(ann.room.snapshot().editors).toEqual(["ann", "bob"]);
+});
+
+test("the API decides who may join: what it refuses the joiner is thrown, and no room is made for them", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  api.refuse("eve", new ApiError(401, "Not authenticated"));
+  await expect(all.join("f1", "eve", api.as("eve"))).rejects.toMatchObject({ status: 401 });
+  expect(all.size).toBe(0);
+  // (and not let into one that is there)
+  const ann = await all.join("f1", "ann", api.as("ann"));
+  await expect(all.join("f1", "eve", api.as("eve"))).rejects.toMatchObject({ status: 401 });
+  expect(ann.room.snapshot().editors).toEqual(["ann"]);
+});
+
+test("a change is made in the draft for everyone, and answers with the serial that has it", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  const { token: bob } = await all.join("f1", "bob", api.as("bob"));
+  const before = room.snapshot().serial;
+  const applied = await room.apply(ann, [set(["place"], "Ripon", "a2"), set(["text"], "two")]);
+  expect(applied).toEqual({ serial: before + 1 });
+  const now = room.snapshot();
+  expect(now).toMatchObject({ serial: before + 1, changed: true, contributors: ["ann"], version: 1 });
+  expect(now.draft).toMatchObject({ text: "two", statements: [activity("a1", "York"), activity("a2", "Ripon")] });
+  await room.apply(bob, [{ op: "remove", steps: ["statements", { id: "a1" }] }]);
+  expect(room.snapshot().contributors).toEqual(["ann", "bob"]);
+  // (nothing is written to the API by a change)
+  expect(api.asked.update).toBe(0);
+  expect(api.view().text).toBe("one");
+  // (what is sent is a copy: changing it changes no room)
+  now.draft.text = "mine alone";
+  expect(room.snapshot().draft.text).toBe("two");
+});
+
+test("a batch that is refused changes nothing, and says which change and why", async () => {
+  const api = madeUpApi();
+  const { room, token } = await rooms().join("f1", "ann", api.as("ann"));
+  const before = room.snapshot();
+  expect(await room.apply(token, [set(["text"], "two"), set(["zoteroKey"], "x")])).toEqual({ refused: "read_only", at: 1 });
+  expect(await room.apply(token, [set(["place"], "x", "gone")])).toEqual({ refused: "gone", at: 0 });
+  expect(await room.apply(token, ["nonsense"])).toEqual({ refused: "malformed", at: 0 });
+  expect(room.snapshot()).toEqual(before);
+});
+
+test("only a member changes or saves: a token that is not one's is refused", async () => {
+  const api = madeUpApi();
+  const { room, token } = await rooms().join("f1", "ann", api.as("ann"));
+  await expect(room.apply("not-a-token", [set(["text"], "two")])).rejects.toThrow(RoomError);
+  await expect(room.save("not-a-token")).rejects.toMatchObject({ code: "no_member" });
+  expect(() => room.settle("not-a-token", ["text"])).toThrow(RoomError);
+  expect(() => room.renew("not-a-token", api.as("ann"))).toThrow(RoomError);
+  const { token: bob } = await rooms().join("f1", "bob", api.as("bob"));
+  await expect(room.apply(bob, [set(["text"], "two")])).rejects.toMatchObject({ code: "no_member" });
+  room.leave(token);
+  await expect(room.apply(token, [set(["text"], "two")])).rejects.toMatchObject({ code: "no_member" });
+});
+
+test("a save writes the draft as the saver, based on the base; the saved version is the base from then on", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  const { token: bob } = await all.join("f1", "bob", api.as("bob"));
+  expect(await room.save(ann)).toEqual({ status: "unchanged" });
+  expect(api.asked.update).toBe(0);
+  await room.apply(ann, [set(["text"], "two")]);
+  await room.apply(bob, [set(["place"], "Ripon", "a2")]);
+  const saved = await room.save(bob);
+  expect(saved).toMatchObject({ status: "saved", item: { id: "f1" }, contributors: ["ann", "bob"] });
+  expect(api.view()).toMatchObject({ text: "two", meta: { version: 2, updatedBy: "bob" } });
+  // (what the API is sent is cleaned as a form's is: no `meta`)
+  const now = room.snapshot();
+  expect(now).toMatchObject({ version: 2, changed: false, contributors: [], saved: { version: 2, by: "bob", outside: false, serial: now.serial } });
+  expect(now.draft).toEqual(api.view());
+  // (and the next save is based on it)
+  await room.apply(ann, [set(["text"], "three")]);
+  expect(await room.save(ann)).toMatchObject({ status: "saved" });
+  expect(api.view()).toMatchObject({ text: "three", meta: { version: 3, updatedBy: "ann" } });
+});
+
+test("what the API refuses of a save is thrown to the saver, and the draft stays as it was", async () => {
+  const api = madeUpApi();
+  const { room, token } = await rooms().join("f1", "ann", api.as("ann"));
+  await room.apply(token, [set(["text"], "REFUSE this")]);
+  const before = room.snapshot();
+  await expect(room.save(token)).rejects.toMatchObject({ status: 422 });
+  expect(room.snapshot()).toEqual(before);
+  // (and it can be changed and saved after)
+  await room.apply(token, [set(["text"], "fine")]);
+  expect(await room.save(token)).toMatchObject({ status: "saved" });
+});
+
+test("a change made while a save is under way waits for it, and is made in what the save left", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  const { token: bob } = await all.join("f1", "bob", api.as("bob"));
+  await room.apply(ann, [set(["text"], "two")]);
+  const saving = room.save(ann);
+  const typing = room.apply(bob, [set(["note"], "typed during the save")]);
+  // (a second save at the same time waits too, and then has the change to save)
+  const [saved, applied] = await Promise.all([saving, typing]);
+  expect(saved).toMatchObject({ status: "saved", contributors: ["ann"] });
+  expect(api.view()).toMatchObject({ text: "two", meta: { version: 2 } });
+  expect(api.view().note).toBeUndefined();
+  expect(applied).toEqual({ serial: room.snapshot().serial });
+  expect(room.snapshot()).toMatchObject({ version: 2, changed: true, contributors: ["bob"], draft: { text: "two", note: "typed during the save" } });
+  const both = await Promise.all([room.save(ann), room.save(bob)]);
+  expect(both.map((each) => each.status).sort()).toEqual(["saved", "unchanged"]);
+  expect(api.view().meta.version).toBe(3);
+});
+
+test("a version saved from outside is taken in under the draft, by one look for the room", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  await all.join("f1", "bob", api.as("bob"));
+  await room.apply(ann, [set(["text"], "ours")]);
+  const asked = { ...api.asked };
+  await room.check();
+  // (nothing new: the head alone was asked, once, whoever is in the room)
+  expect(api.asked).toEqual({ ...asked, headState: asked.headState + 1 });
+  const quiet = room.snapshot();
+  await room.check();
+  expect(room.snapshot()).toEqual(quiet);
+  // (a worker changes a field we did not)
+  api.outside("worker", { note: "theirs", statements: [activity("a1", "York"), activity("a2", "Leeds"), activity("a3", "Hull")] });
+  await room.check();
+  const now = room.snapshot();
+  expect(now).toMatchObject({
+    version: 2,
+    changed: true,
+    contributors: ["ann"],
+    conflicts: [],
+    saved: { version: 2, by: "worker", outside: true, serial: now.serial },
+    draft: { text: "ours", note: "theirs" },
+  });
+  expect((now.draft.statements as FormData[]).map((each) => each.id)).toEqual(["a1", "a2", "a3"]);
+  // (and the save is based on it: not refused as stale)
+  expect(await room.save(ann)).toMatchObject({ status: "saved" });
+  expect(api.view()).toMatchObject({ text: "ours", note: "theirs", meta: { version: 3 } });
+});
+
+test("a look while the room is saving asks nothing: the version the save makes is its own, not one from outside", async () => {
+  const api = madeUpApi();
+  const { room, token } = await rooms().join("f1", "ann", api.as("ann"));
+  await room.apply(token, [set(["text"], "two")]);
+  const asked = api.asked.headState;
+  const [saved] = await Promise.all([room.save(token), room.check()]);
+  expect(saved).toMatchObject({ status: "saved" });
+  expect(api.asked.headState).toBe(asked);
+  expect(room.snapshot()).toMatchObject({ version: 2, changed: false, saved: { by: "ann", outside: false } });
+});
+
+test("what both changed keeps ours and is a conflict while it stands; a part of ours that is gone is set aside", async () => {
+  const api = madeUpApi();
+  const { room, token } = await rooms().join("f1", "ann", api.as("ann"));
+  await room.apply(token, [set(["text"], "ours"), set(["place"], "Ripon", "a2"), set(["place"], "Selby", "a1")]);
+  api.outside("worker", { text: "theirs", statements: [{ ...activity("a1", "Goole") }] });
+  await room.check();
+  const now = room.snapshot();
+  expect(now.draft).toMatchObject({ text: "ours", statements: [activity("a1", "Selby")] });
+  expect(now.conflicts).toEqual([
+    { steps: ["text"], ours: "ours", theirs: "theirs", by: "worker" },
+    { steps: ["statements", { id: "a1" }, "place"], ours: "Selby", theirs: "Goole", by: "worker" },
+  ]);
+  expect(now.setAside).toMatchObject([{ path: ["statements"], ours: activity("a2", "Ripon"), base: activity("a2", "Leeds"), serial: now.serial }]);
+  // ("Keep mine" ends one; changing the value ends the other)
+  room.settle(token, ["text"]);
+  expect(room.snapshot().conflicts.map((each) => each.steps)).toEqual([["statements", { id: "a1" }, "place"]]);
+  await room.apply(token, [set(["place"], "Goole", "a1")]);
+  expect(room.snapshot().conflicts).toEqual([]);
+  // (what was set aside is told until the next save)
+  expect(room.snapshot().setAside).toHaveLength(1);
+  await room.save(token);
+  expect(room.snapshot().setAside).toEqual([]);
+});
+
+test("a save that a write got in before is not made: the write is taken in, and the saver is told to look", async () => {
+  const api = madeUpApi();
+  const { room, token } = await rooms().join("f1", "ann", api.as("ann"));
+  await room.apply(token, [set(["text"], "ours")]);
+  api.outside("worker", { text: "theirs", note: "theirs too" });
+  expect(await room.save(token)).toEqual({ status: "stale" });
+  expect(api.view()).toMatchObject({ text: "theirs", meta: { version: 2 } });
+  const now = room.snapshot();
+  expect(now).toMatchObject({ version: 2, changed: true, draft: { text: "ours", note: "theirs too" }, saved: { outside: true, by: "worker" } });
+  expect(now.conflicts).toEqual([{ steps: ["text"], ours: "ours", theirs: "theirs", by: "worker" }]);
+  // (saved again, it is based on what was taken in)
+  expect(await room.save(token)).toMatchObject({ status: "saved" });
+  expect(api.view()).toMatchObject({ text: "ours", note: "theirs too", meta: { version: 3 } });
+});
+
+test("someone who joins when the API has a newer version than the room brings it in", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const { room, token } = await all.join("f1", "ann", api.as("ann"));
+  await room.apply(token, [set(["text"], "ours")]);
+  api.outside("worker", { note: "theirs" });
+  await all.join("f1", "bob", api.as("bob"));
+  expect(room.snapshot()).toMatchObject({ version: 2, draft: { text: "ours", note: "theirs" }, editors: ["ann", "bob"] });
+});
+
+test("a look goes on with another member's way to the API when one's fails, and a renewed way is used", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  await all.join("f1", "bob", api.as("bob"));
+  api.refuse("bob", new ApiError(401, "Not authenticated"));
+  api.outside("worker", { note: "theirs" });
+  await room.check();
+  expect(room.snapshot()).toMatchObject({ version: 2, draft: { note: "theirs" } });
+  // (no one's works: nothing happens, and nothing is thrown)
+  api.refuse("ann", new ApiError(401, "Not authenticated"));
+  api.outside("worker", { note: "again" });
+  await room.check();
+  expect(room.snapshot().version).toBe(2);
+  room.renew(ann, api.as("ann again"));
+  await room.check();
+  expect(room.snapshot()).toMatchObject({ version: 3, draft: { note: "again" } });
+});
+
+test("an item deleted, merged away or made another class ends the room; whoever opens it next gets a new one", async () => {
+  for (const [state, ending] of [
+    [{ deleted: true }, { kind: "deleted" }],
+    [{ mergedInto: "p2" }, { kind: "merged", into: "p2" }],
+    [{ type: "Other" }, { kind: "reclassed", type: "Other" }],
+  ] as const) {
+    const api = madeUpApi();
+    const all = rooms();
+    const { room, token } = await all.join("f1", "ann", api.as("ann"));
+    await room.apply(token, [set(["text"], "ours")]);
+    api.become(state);
+    await room.check();
+    // (what was unsaved is still there to be seen)
+    expect(room.snapshot()).toMatchObject({ ended: ending, draft: { text: "ours" } });
+    await expect(room.apply(token, [set(["text"], "more")])).rejects.toMatchObject({ code: "ended" });
+    await expect(room.save(token)).rejects.toMatchObject({ code: "ended" });
+    expect(all.find("f1")).toBeUndefined();
+    api.become({});
+    const next = await all.join("f1", "bob", api.as("bob"));
+    expect(next.room).not.toBe(room);
+    expect(next.room.snapshot()).toMatchObject({ editors: ["bob"], changed: false });
+  }
+});
+
+test("the last one out: a draft with nothing to save is given up at once, one with changes is kept for a time", async () => {
+  vi.useFakeTimers();
+  const api = madeUpApi();
+  const all = new Rooms(definitions, { pollMs: 0, keepMs: 30 * 60 * 1000 });
+  const first = await all.join("f1", "ann", api.as("ann"));
+  first.room.leave(first.token);
+  first.room.leave(first.token);
+  expect(all.size).toBe(0);
+  // (with changes: kept, and whoever comes within the time finds them)
+  const second = await all.join("f1", "ann", api.as("ann"));
+  expect(second.room).not.toBe(first.room);
+  await second.room.apply(second.token, [set(["text"], "unsaved")]);
+  const bob = await all.join("f1", "bob", api.as("bob"));
+  second.room.leave(second.token);
+  expect(second.room.snapshot().editors).toEqual(["bob"]);
+  second.room.leave(bob.token);
+  expect(all.size).toBe(1);
+  await vi.advanceTimersByTimeAsync(29 * 60 * 1000);
+  const back = await all.join("f1", "cat", api.as("cat"));
+  expect(back.room).toBe(second.room);
+  expect(back.room.snapshot()).toMatchObject({ editors: ["cat"], contributors: ["ann"], draft: { text: "unsaved" } });
+  // (the time starts again when they leave; after it, the draft is gone)
+  back.room.leave(back.token);
+  await vi.advanceTimersByTimeAsync(29 * 60 * 1000);
+  expect(all.size).toBe(1);
+  await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+  expect(all.size).toBe(0);
+  expect((await all.join("f1", "ann", api.as("ann"))).room.snapshot().draft.text).toBe("one");
+});
+
+test("the room asks the API on its own while someone is in it, once for all of them, and stops when no one is", async () => {
+  vi.useFakeTimers();
+  const api = madeUpApi();
+  const all = new Rooms(definitions, { pollMs: 2000 });
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  const { token: bob } = await all.join("f1", "bob", api.as("bob"));
+  expect(api.asked.headState).toBe(0);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(api.asked.headState).toBe(1);
+  api.outside("worker", { note: "theirs" });
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(api.asked.headState).toBe(2);
+  expect(room.snapshot()).toMatchObject({ version: 2, draft: { note: "theirs" } });
+  room.leave(ann);
+  room.leave(bob);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(api.asked.headState).toBe(2);
+});
+
+test("a reader is sent the room now and after each thing that changes it, and ends when it is aborted or the room given up", async () => {
+  const api = madeUpApi();
+  const { room, token } = await rooms().join("f1", "ann", api.as("ann"));
+  const abort = new AbortController();
+  const seen: RoomSnapshot[] = [];
+  const reading = (async () => {
+    for await (const each of room.follow(abort.signal)) seen.push(each);
+  })();
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  await settle();
+  expect(seen).toHaveLength(1);
+  const applied = await room.apply(token, [set(["text"], "two")]);
+  await settle();
+  expect(seen).toHaveLength(2);
+  expect(seen[1]).toMatchObject({ serial: "serial" in applied ? applied.serial : -1, draft: { text: "two" } });
+  // (a refused change sends nothing)
+  await room.apply(token, [set(["zoteroKey"], "x")]);
+  await settle();
+  expect(seen).toHaveLength(2);
+  abort.abort();
+  await reading;
+  // (given up: a reader ends by itself)
+  const other: RoomSnapshot[] = [];
+  const second = (async () => {
+    for await (const each of room.follow()) other.push(each);
+  })();
+  await settle();
+  room.drop();
+  await second;
+  expect(other.length).toBeGreaterThanOrEqual(1);
+  expect(room.open).toBe(false);
+});
+
+test("the rooms of a process are made once, and found again by a module made anew", () => {
+  delete (globalThis as { __panglossRooms?: Rooms }).__panglossRooms;
+  const first = sharedRooms(rooms);
+  expect(sharedRooms(() => {
+    throw new Error("made twice");
+  })).toBe(first);
+  delete (globalThis as { __panglossRooms?: Rooms }).__panglossRooms;
+});
+
+test("a room made by hand takes its type and id from the edit view", () => {
+  const room = new Room(definitions, madeUpApi().view());
+  expect([room.type, room.id, room.open]).toEqual(["Factoid", "f1", true]);
+});

@@ -1,0 +1,462 @@
+// The room of a head that is being edited (implementation_docs/live-editing-plan.md, step 2.2): held in the memory of
+// the interface's server, never in a browser. It has the saved version the editing is based on (the *base*), the
+// unsaved *draft*, and who is in it; it is the one thing that orders their changes. Nothing here knows of a request,
+// a cookie or a feed: the API is asked through a `RoomApi` that each member brings (theirs: the API answers as it
+// would that person), so that this is tried with a made-up one. The server functions and the feed are the
+// application's (step 2.3).
+import { ApiError } from "../api/client";
+import { getEditView, getHeadState, headEnding, updateItem } from "../api/fetch";
+import type { ApiClient } from "../api/client";
+import type { HeadEnding, HeadState } from "../api/fetch";
+import { pause } from "../api/poll";
+import type { HeadView, ItemBody, Summary } from "../api/types";
+import { isEmpty, sameValue } from "../schema/align";
+import { applyChanges, newKey } from "../schema/draftChange";
+import type { DraftRefusal } from "../schema/draftChange";
+import { cleanForSave, getAt } from "../schema/formValue";
+import type { FormData } from "../schema/formValue";
+import { anchorPath, findAnchored, mergeVersions } from "../schema/merge";
+import type { AnchoredStep, SetAside } from "../schema/merge";
+import { comparableItem } from "../schema/stash";
+import type { ModelDefinitions } from "../types";
+
+/** What a room asks of the API about its item, in the name of one person */
+export interface RoomApi {
+  editView: () => Promise<HeadView>;
+  headState: () => Promise<HeadState>;
+  update: (body: ItemBody, version: number, acknowledgeCitations?: "changes" | "removals") => Promise<Summary>;
+}
+
+/** The API for the item, asked through `client` (one that carries a person's cookies) */
+export function roomApiOf(client: ApiClient, type: string, id: string): RoomApi {
+  return {
+    editView: () => getEditView(client, type, id),
+    headState: () => getHeadState(client, type, id),
+    update: (body, version, acknowledge) => updateItem(client, type, id, body, version, acknowledge),
+  };
+}
+
+/**
+ * A value that the draft and a version saved meanwhile both changed: the draft keeps `ours`, at `steps` (the place by
+ * the ids of the nodes on the way, `findAnchored`), and `theirs` is what was saved, `by` whoever saved it
+ */
+export interface RoomConflict {
+  steps: AnchoredStep[];
+  ours: unknown;
+  theirs: unknown;
+  by: string | null;
+}
+
+/** A room as its members are sent it: all of it, each time */
+export interface RoomSnapshot {
+  /** Counts up with everything that changes what is sent: a change answers with the serial that has it */
+  serial: number;
+  draft: FormData;
+  /** The saved version the draft is a change of */
+  version: number;
+  /** Whether the draft is not the base: there is something to save */
+  changed: boolean;
+  /** The users in the room, each once */
+  editors: string[];
+  /** Those who have changed the draft since the base was saved */
+  contributors: string[];
+  /**
+   * The last version that became the base while the room was open: saved from the room (by one of its members), or
+   * from `outside` it and taken in under the draft. `serial` is the one that brought it: a browser tells it once
+   */
+  saved?: { serial: number; version: number; by: string | null; outside: boolean };
+  /** What a version taken in changed that the draft had changed too, while it stands */
+  conflicts: RoomConflict[];
+  /** Parts the draft had changed that a version taken in no longer has, each with the serial that set it aside */
+  setAside: (SetAside & { serial: number })[];
+  /** The item is no longer what the room was made for (deleted, merged away, another class): nothing more is taken */
+  ended?: HeadEnding;
+}
+
+/** Why a room does not do what it is asked: the token is of no member (left, or the room was made again), or it has ended */
+export class RoomError extends Error {
+  constructor(readonly code: "no_member" | "ended") {
+    super(`room: ${code}`);
+    this.name = "RoomError";
+  }
+}
+
+/** What `Room.apply` answers: the serial of the draft that has the changes, or why none of them was made */
+export type RoomApplied = { serial: number } | { refused: DraftRefusal; at: number };
+
+/**
+ * What `Room.save` answers. `saved`: written, and `item` is what the API said of it, `contributors` who had changed
+ * the draft. `unchanged`: there was nothing to save. `stale`: something else was saved first; it has been taken in
+ * under the draft, which the saver is to look at and save again. A refusal by the API is thrown, to the saver alone
+ */
+export type RoomSaved =
+  | { status: "saved"; item: Summary; contributors: string[] }
+  | { status: "unchanged" }
+  | { status: "stale" };
+
+export interface RoomOptions {
+  /** How often the API is asked where the item stands, while anyone is in the room; 0: never (a test asks itself, `check`) */
+  pollMs?: number;
+  /** How long a draft with changes is kept after the last member left */
+  keepMs?: number;
+}
+
+const DEFAULTS: Required<RoomOptions> = { pollMs: 2000, keepMs: 30 * 60 * 1000 };
+
+interface Member {
+  user: string;
+  api: RoomApi;
+}
+
+const copy = <T>(value: T): T => structuredClone(value);
+const sameOrBothEmpty = (a: unknown, b: unknown) => (isEmpty(a) && isEmpty(b)) || sameValue(a, b);
+const keyOf = (steps: AnchoredStep[]) => JSON.stringify(steps);
+
+export class Room {
+  readonly id: string;
+  readonly type: string;
+  private base: HeadView;
+  private draft: FormData;
+  private serial = 0;
+  private readonly members = new Map<string, Member>();
+  private contributors = new Set<string>();
+  private saved: RoomSnapshot["saved"];
+  private conflicts: RoomConflict[] = [];
+  private setAside: RoomSnapshot["setAside"] = [];
+  private ended: HeadEnding | undefined;
+  private dropped = false;
+  // (a save under way: changes wait for it)
+  private saving: Promise<void> | undefined;
+  private polling: AbortController | undefined;
+  private keeping: ReturnType<typeof setTimeout> | undefined;
+  private readonly waiting = new Set<() => void>();
+  private readonly options: Required<RoomOptions>;
+
+  constructor(
+    private readonly definitions: ModelDefinitions,
+    base: HeadView,
+    options: RoomOptions = {},
+    /** Called when the room is given up: no one is in it, and nothing is kept */
+    private readonly onDrop: (room: Room) => void = () => {},
+  ) {
+    this.id = base.id;
+    this.type = base.type;
+    this.base = copy(base);
+    this.draft = copy(base);
+    this.options = { ...DEFAULTS, ...options };
+  }
+
+  /** Whether a new member may come in: a room that has ended, or been given up, is made again */
+  get open(): boolean {
+    return !this.dropped && this.ended === undefined;
+  }
+
+  private get changed(): boolean {
+    return !sameValue(comparableItem(this.definitions, this.draft), comparableItem(this.definitions, this.base));
+  }
+
+  private bump(): void {
+    this.serial += 1;
+    const waiting = [...this.waiting];
+    this.waiting.clear();
+    for (const wake of waiting) wake();
+  }
+
+  private member(token: string): Member {
+    const member = this.members.get(token);
+    if (!member) throw new RoomError("no_member");
+    return member;
+  }
+
+  snapshot(): RoomSnapshot {
+    return {
+      serial: this.serial,
+      draft: copy(this.draft),
+      version: this.base.meta.version,
+      changed: this.changed,
+      editors: [...new Set([...this.members.values()].map((member) => member.user))],
+      contributors: [...this.contributors],
+      ...(this.saved && { saved: { ...this.saved } }),
+      conflicts: copy(this.conflicts),
+      setAside: copy(this.setAside),
+      ...(this.ended && { ended: this.ended }),
+    };
+  }
+
+  /**
+   * The room, now and after everything that changes it, until `signal` is aborted or the room is given up: what a
+   * feed sends. (A reader that is slow gets the room as it is when it asks next, not every state between)
+   */
+  async *follow(signal?: AbortSignal): AsyncGenerator<RoomSnapshot> {
+    let sent = -1;
+    while (!signal?.aborted) {
+      if (this.serial !== sent) {
+        sent = this.serial;
+        yield this.snapshot();
+        continue;
+      }
+      if (this.dropped) return;
+      await new Promise<void>((resolve) => {
+        const wake = () => {
+          signal?.removeEventListener("abort", wake);
+          this.waiting.delete(wake);
+          resolve();
+        };
+        this.waiting.add(wake);
+        signal?.addEventListener("abort", wake, { once: true });
+      });
+    }
+  }
+
+  /**
+   * Lets `user` in, who asks the API through `api`; gives the token their later calls carry. (That they may edit the
+   * item is for whoever calls this to have asked the API: `Rooms.join`)
+   */
+  join(user: string, api: RoomApi): string {
+    if (!this.open) throw new RoomError("ended");
+    const token = newKey();
+    this.members.set(token, { user, api });
+    if (this.keeping !== undefined) clearTimeout(this.keeping);
+    this.keeping = undefined;
+    this.startPolling();
+    this.bump();
+    return token;
+  }
+
+  /** A member's way to the API as it is now (their cookies were renewed) */
+  renew(token: string, api: RoomApi): void {
+    this.member(token).api = api;
+  }
+
+  /**
+   * Takes the member out. The last one out: a draft with nothing to save is given up at once, one with changes is
+   * kept for `keepMs`, for whoever comes next. Leaving twice is nothing
+   */
+  leave(token: string): void {
+    if (!this.members.delete(token)) return;
+    if (this.members.size === 0) {
+      this.polling?.abort();
+      this.polling = undefined;
+      if (!this.open || !this.changed) this.drop();
+      else this.keeping = setTimeout(() => this.drop(), this.options.keepMs);
+    }
+    if (!this.dropped) this.bump();
+  }
+
+  /** Gives the room up: its readers end, and nothing more is taken */
+  drop(): void {
+    if (this.dropped) return;
+    this.dropped = true;
+    this.polling?.abort();
+    if (this.keeping !== undefined) clearTimeout(this.keeping);
+    this.members.clear();
+    this.bump();
+    this.onDrop(this);
+  }
+
+  /**
+   * Makes the member's changes in the draft, in their order, all or none (`applyChanges`). While a save is under way
+   * they wait for it, and are then made in what it left
+   */
+  async apply(token: string, changes: readonly unknown[]): Promise<RoomApplied> {
+    this.member(token);
+    while (this.saving) await this.saving;
+    const member = this.member(token);
+    if (!this.open) throw new RoomError("ended");
+    const result = applyChanges(this.definitions, this.draft, changes);
+    if ("refused" in result) return result;
+    this.draft = result.draft;
+    this.contributors.add(member.user);
+    this.prune();
+    this.bump();
+    return { serial: this.serial };
+  }
+
+  /** Ends the conflict at `steps` with the draft's value kept ("Keep mine"; taking theirs is a change like any other) */
+  settle(token: string, steps: AnchoredStep[]): void {
+    this.member(token);
+    const key = keyOf(steps);
+    const left = this.conflicts.filter((conflict) => keyOf(conflict.steps) !== key);
+    if (left.length === this.conflicts.length) return;
+    this.conflicts = left;
+    this.bump();
+  }
+
+  // (a conflict stands while its place is there and still holds what we had: changed, or its node taken out, it is
+  // no longer one)
+  private prune(): void {
+    this.conflicts = this.conflicts.filter((conflict) => {
+      const path = findAnchored(this.draft, conflict.steps);
+      return path !== undefined && sameOrBothEmpty(getAt(this.draft, path), conflict.ours);
+    });
+  }
+
+  /**
+   * Saves the draft as the member (their way to the API), based on the base. While it is under way no change is
+   * made. The saved version is read back and is the base, and the draft, from then on
+   */
+  async save(token: string, acknowledgeCitations?: "changes" | "removals"): Promise<RoomSaved> {
+    this.member(token);
+    // (someone else's save first: what is left to save after it, if anything)
+    while (this.saving) await this.saving;
+    const member = this.member(token);
+    if (!this.open) throw new RoomError("ended");
+    if (!this.changed) return { status: "unchanged" };
+    let done!: () => void;
+    this.saving = new Promise<void>((resolve) => (done = resolve));
+    try {
+      const item = await member.api.update(cleanForSave(this.definitions, this.draft), this.base.meta.version, acknowledgeCitations);
+      const contributors = [...this.contributors];
+      let view: HeadView;
+      try {
+        view = await member.api.editView();
+      } catch {
+        // (written, but not read back: the next look at the API takes it in as any saved version)
+        return { status: "saved", item, contributors };
+      }
+      this.base = copy(view);
+      this.draft = copy(view);
+      this.contributors = new Set();
+      this.conflicts = [];
+      this.setAside = [];
+      this.saved = { serial: this.serial + 1, version: view.meta.version, by: view.meta.updatedBy ?? member.user, outside: false };
+      this.bump();
+      return { status: "saved", item, contributors };
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 412) throw error;
+      // (a write got in between: taken in, and the saver looks before saving over it)
+      await this.look(member.api);
+      return { status: "stale" };
+    } finally {
+      this.saving = undefined;
+      done();
+    }
+  }
+
+  /**
+   * Asks the API where the item stands, and takes in what was saved since the base: what the poll does, and what a
+   * test calls. Nothing while a save of the room's own is under way (it reads the version it made itself). What goes
+   * wrong with one member's way to the API (their cookie ran out) is tried with the next
+   */
+  async check(): Promise<void> {
+    if (this.saving || !this.open) return;
+    for (const member of [...this.members.values()].reverse()) {
+      try {
+        await this.look(member.api, true);
+        return;
+      } catch {
+        continue;
+      }
+    }
+  }
+
+  // (`unlessSaving`: what was read while a save began is the save's to deal with)
+  private async look(api: RoomApi, unlessSaving = false): Promise<void> {
+    const state = await api.headState();
+    const ending = headEnding(this.type, state);
+    if (ending) {
+      if (unlessSaving && this.saving) return;
+      this.end(ending);
+      return;
+    }
+    if (state.version === this.base.meta.version) return;
+    const view = await api.editView();
+    if (unlessSaving && this.saving) return;
+    this.takeIn(view);
+  }
+
+  /** Takes a saved version in under the draft (a three-way merge from the base, `mergeVersions`), if it is not the base */
+  takeIn(theirs: HeadView): void {
+    if (!this.open || theirs.meta.version === this.base.meta.version) return;
+    const by = theirs.meta.updatedBy ?? null;
+    const result = mergeVersions(this.definitions, this.base, this.draft, theirs);
+    const found: RoomConflict[] = result.conflicts.map((conflict) => ({
+      steps: anchorPath(result.merged, conflict.path),
+      ours: conflict.ours,
+      theirs: conflict.theirs,
+      by,
+    }));
+    // (what was in conflict before and is not said again: still one if they have not changed theirs since)
+    const again = new Set(found.map((conflict) => keyOf(conflict.steps)));
+    const kept = this.conflicts.filter((conflict) => {
+      if (again.has(keyOf(conflict.steps))) return false;
+      const place = findAnchored(theirs, conflict.steps);
+      return place !== undefined && sameOrBothEmpty(getAt(theirs, place), conflict.theirs);
+    });
+    this.base = copy(theirs);
+    this.draft = result.merged;
+    this.conflicts = [...kept, ...found];
+    this.prune();
+    const serial = this.serial + 1;
+    this.setAside = [...this.setAside, ...result.setAside.map((part) => ({ ...part, serial }))];
+    if (!this.changed) this.contributors = new Set();
+    this.saved = { serial, version: theirs.meta.version, by, outside: true };
+    this.bump();
+  }
+
+  private end(ending: HeadEnding): void {
+    this.ended = ending;
+    this.polling?.abort();
+    this.polling = undefined;
+    this.bump();
+  }
+
+  private startPolling(): void {
+    if (this.polling || this.options.pollMs <= 0) return;
+    const polling = (this.polling = new AbortController());
+    void (async () => {
+      while (!polling.signal.aborted) {
+        await pause(this.options.pollMs, polling.signal);
+        if (polling.signal.aborted) return;
+        await this.check();
+      }
+    })();
+  }
+}
+
+/** The rooms of a server, by the id of the head each is for */
+export class Rooms {
+  private readonly rooms = new Map<string, Room>();
+
+  constructor(
+    private readonly definitions: ModelDefinitions,
+    private readonly options: RoomOptions = {},
+  ) {}
+
+  /**
+   * Lets `user` into the room of the item, made if there is none (or the one there has ended). The edit view is read
+   * through `api`, the joiner's own, every time: the API decides who may edit, and what goes wrong there is thrown.
+   * If it is a newer version than the room's base, the room takes it in
+   */
+  async join(id: string, user: string, api: RoomApi): Promise<{ room: Room; token: string }> {
+    const view = await api.editView();
+    let room = this.rooms.get(id);
+    if (!room?.open) {
+      room = new Room(this.definitions, view, this.options, (dropped) => {
+        if (this.rooms.get(id) === dropped) this.rooms.delete(id);
+      });
+      this.rooms.set(id, room);
+    } else if (view.meta.version > room.snapshot().version) room.takeIn(view);
+    return { room, token: room.join(user, api) };
+  }
+
+  /** The room of the item, if there is one that is open */
+  find(id: string): Room | undefined {
+    const room = this.rooms.get(id);
+    return room?.open ? room : undefined;
+  }
+
+  /** How many rooms there are */
+  get size(): number {
+    return this.rooms.size;
+  }
+}
+
+/**
+ * The rooms of this process, made by `make` the first time: kept on `globalThis`, so that a hot reload of the
+ * development server (which makes this module again) does not empty them
+ */
+export function sharedRooms(make: () => Rooms): Rooms {
+  const holder = globalThis as { __panglossRooms?: Rooms };
+  return (holder.__panglossRooms ??= make());
+}

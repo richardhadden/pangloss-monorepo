@@ -1,7 +1,7 @@
 # Editing together: implementation plan ⏳
 
 *Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
-**step 2.1 of stage 2 is built**, and
+**steps 2.1 and 2.2 of stage 2 are built**, and
 **stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
@@ -314,6 +314,33 @@ This mends the worker problem by itself, for one editor.
 - **2.2** The room (core, server only): made on first join from the edit view; `join`, `apply`, `save`, `leave`; the
   version poll of stage 1 moved into it (one poll for a room, not one for each editor); the merge of 1.2 on a new
   version. Kept on `globalThis` so that a hot reload of the dev server does not empty it. Vitest with a made-up API.
+  *As built (2026-12-02): `room/room.ts` in core (`Room`, `Rooms`, `sharedRooms`, `roomApiOf`).*
+  - The room knows nothing of a request or a cookie. Each member brings a `RoomApi` (the edit view, the head's
+    state, an update, each asked as that person), so Vitest gives it a made-up API that keeps versions as the real
+    one does. `renew(token, api)` is for a member whose cookies were renewed (2.3).
+  - `Rooms.join(id, user, api)` reads the edit view through the joiner's `api` every time, not only for the first:
+    that is the API deciding who may edit, and a joiner who brings a newer version than the room's base brings it
+    in. It gives back the room and a random token. Rooms are by the id of the head.
+  - `apply(token, changes)` is `applyChanges` of 2.1 on the draft; it answers `{ serial }` or `{ refused, at }`,
+    and waits while a save is under way. A token that is no member's is a `RoomError` (`no_member`).
+  - `save(token, acknowledge?)` sends `cleanForSave` of the draft as the saver, `If-Match` the base, reads the
+    saved version back, and makes it base and draft. It answers `saved` (with who had changed the draft, for 2.9),
+    `unchanged`, or `stale` (a 412: the write that got in is taken in first). Anything else the API refuses is
+    thrown to the saver.
+  - `check()` is the poll: one read of the head for the room, through the member who joined last, the next one if
+    that fails; a new version is merged by `mergeVersions`. What both changed is kept by the room as conflicts,
+    anchored by node ids as the form of stage 1 keeps them, until the value is changed or `settle` ("Keep mine");
+    what was set aside is listed until the next save. The loop runs only while someone is in the room
+    (`pollMs`, 2,000; the application will read the environment variable).
+  - An item deleted, merged away or made another class **ends** the room: the draft stays to be read, nothing more
+    is taken, and whoever opens the form next gets a new room. Setting the unsaved aside for a class changed in
+    place (pitfall 10) is left to 2.5, which draws it.
+  - `leave`: the last one out gives up a draft with nothing to save at once; one with changes is kept for
+    `keepMs` (thirty minutes) and found by whoever joins within it. Who it was and since when (2.7) is not kept
+    yet beyond `contributors`.
+  - A `RoomSnapshot` is the whole of what a member is sent: `serial`, `draft`, `version`, `changed`, `editors`,
+    `contributors`, `saved` (the last version that became the base, by whom, from the room or from outside),
+    `conflicts`, `setAside`, `ended`. `follow(signal)` yields it now and after each change: the body of the feed.
 - **2.3** The feed and the server functions (application). Joining reads the edit view from the API with the
   joiner's cookies, so the API decides who may edit; the room gives back a random token that the later calls carry,
   and asks `/api/users/me` again every minute. A 401 from the API is passed back so that the browser renews its

@@ -5,3 +5,4 @@ export * from "./context";
 export * from "./primitives";
 export * from "./components";
 export * from "./registry";
+export * from "./room";
