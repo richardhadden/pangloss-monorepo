@@ -3312,7 +3312,8 @@ and `takes` run in a copy of the context (the library's and criteria's before-ho
 toolchain too. Each mend with a test seen failing before it.
 
 **Found, not mended**: the core runs neither `@before_create` nor `@before_update` for a node new to its head
-that is given an id (the worker's suggestion always is one): `TODO.md`. Criteria's read notes are a dict a copy
+that is given an id (the worker's suggestion always is one): `TODO.md` (mended 2026-12-02 with live editing's
+step 2.6: its `@before_create` runs). Criteria's read notes are a dict a copy
 of the context shares (harmless by reading: `reconcile.md`). No test pins `takes` running apart.
 
 `pangloss-reconcile`: 534 on Memgraph, and on Neo4j the same but for the three tests of a file of 10.5g's then

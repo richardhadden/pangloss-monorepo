@@ -245,6 +245,30 @@ async def test_a_nested_document_is_checked_against_itself_as_it_is_when_its_hea
         "Deliver",
     ]
 
+    # (and so is one that is given an id the head does not have: a form several people edit sends every new part so)
+    from uuid import uuid7
+
+    seen.clear()
+    kept = [c.model_dump() for c in (await Contract.get(contract.id)).clauses]
+    given = {"type": "Clause", "id": uuid7(), "label": "3", "text": " "}
+    with pytest.raises(PanglossWriteRefused, match="needs a text"):
+        await Contract.Update(id=contract.id, label="C", clauses=[*kept, given]).save()
+    assert seen == [
+        ("update", "Pay", "Pay"),
+        ("update", "Deliver", "Deliver"),
+        ("create", " "),
+    ]
+    assert len((await Contract.get(contract.id)).clauses) == 2
+
+    seen.clear()
+    await Contract.Update(
+        id=contract.id, label="C", clauses=[*kept, {**given, "text": "Sign"}]
+    ).save()
+    assert seen[-1] == ("create", "Sign")
+    assert [str(c.id) for c in (await Contract.get(contract.id)).clauses][-1] == str(
+        given["id"]
+    )
+
 
 @no_type_check
 async def test_an_entity_made_in_a_document_is_checked_as_a_new_one(

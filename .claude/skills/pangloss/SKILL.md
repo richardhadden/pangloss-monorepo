@@ -79,7 +79,7 @@ These are the facts that most mistakes come from not knowing.
    neither pydantic's nor Pangloss's is an error, and a `model_config` or `@computed_field` on a declared class a
    `PanglossModelWarning`. A class's methods are on its generated models; its pydantic validators run once, on
    `Create`/`Update`; `@create_validator`/`@update_validator` on the DB models, `@before_create`/`@before_update`
-   (async, may refuse) before a write (neither runs for a node an update gives an id the head did not have: `TODO.md`). Writes that cannot succeed raise typed `PanglossWriteError`s.
+   (async, may refuse) before a write (a node an update gives an id the head did not have is new: its `@before_create` runs, given its `UpdateDB`). Writes that cannot succeed raise typed `PanglossWriteError`s.
 7. **Python is `snake_case`, JSON is `camelCase`.** The API and the interface see `bornIn`; requests accept either.
    Every generated model has a `type` field, the discriminator of unions.
 8. **`Create` wants everything that has no default.** `X | None` and a field with a default (`count: int = 0`,

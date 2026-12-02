@@ -1,4 +1,5 @@
 import {
+  callRenewed,
   canEdit,
   canUpdate,
   createFeedReader,
@@ -26,8 +27,8 @@ import { invoke } from "@solidjs/web/server-functions";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import type { RouteProps } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, Errored, Loading, onSettled, refresh, Show, untrack } from "solid-js";
-import { apiClient } from "../api";
-import { changeRoom, roomFeed, settleRoom } from "../room";
+import { apiClient, renewSession } from "../api";
+import { changeRoom, roomFeed, saveRoom, settleRoom } from "../room";
 import { revalidateAll } from "../queries";
 import { useLeaveGuard } from "../leaving";
 import { ScrollToNested } from "../ScrollToNested";
@@ -36,7 +37,8 @@ import { ScrollToNested } from "../ScrollToNested";
 // edit button comes here, as such a document is edited only as a part of the one it is in). Only for someone logged in.
 //
 // The form is of the item's **room** (implementation_docs/live-editing-plan.md, stage 2): the draft that everyone who
-// has this page open edits together, kept on the interface's server and saved by whoever presses Save. The page
+// has this page open edits together, kept on the interface's server and saved by whoever presses Save (the room
+// writes its draft as that person: `saveRoom`). The page
 // reads the item first, as any page does (the title, and what the API refuses, are drawn on the server); the form is
 // drawn in the browser only, from the first answer of the room's feed, since the draft may already differ from what
 // is saved. The room follows the item: a version saved underneath (a worker, another person, a restore) is taken in
@@ -227,6 +229,13 @@ function EditTogether(props: { loaded: HeadView; show: string | undefined; onRel
       rest: () => answers,
       change: (token, changes) => changeRoom(loaded.id, token, changes),
       settle: (token, steps) => settleRoom(loaded.id, token, steps),
+      // (written as whoever saves: a cookie that ran out is renewed, and the save asked for once more)
+      save: (token, acknowledge) =>
+        callRenewed(
+          // (an argument that is not given is not sent: `undefined` is not JSON, and the call would be refused)
+          () => (acknowledge ? saveRoom(loaded.type, loaded.id, token, acknowledge) : saveRoom(loaded.type, loaded.id, token)),
+          renewSession,
+        ),
     };
   });
   return (

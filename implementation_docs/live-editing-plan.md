@@ -1,7 +1,7 @@
 # Editing together: implementation plan ⏳
 
 *Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
-**steps 2.1 to 2.5 of stage 2 are built**, and
+**steps 2.1 to 2.6 of stage 2 are built**, and
 **stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
@@ -179,7 +179,8 @@ of the JSON figure.)
 One thing follows that is not the room's to mend: a node new to its head but given an id gets neither its
 `@before_create` nor its `@before_update` run (`TODO.md`, found in step 10.5 of the similarity plan, item 8). A
 form that saves through the room would send every new node so. **To do before 2.6, in `pangloss-models`
-(`write_checks.check_before_update`): run `@before_create` for an `UpdateDB` the head did not have.** The other
+(`write_checks.check_before_update`): run `@before_create` for an `UpdateDB` the head did not have.** (Done
+with 2.6.) The other
 way, to take the ids of new nodes off again on save and match the saved nodes back by place, loses each new block's
 state in every browser at every save.
 
@@ -478,6 +479,55 @@ This mends the worker problem by itself, for one editor.
   the base, and tells everyone. The saver goes to the item's page as now; the others stay, with the toast. A refusal
   (422, cited documents to acknowledge) goes back to the saver alone. A 412 means a write got in between: the room
   merges it and the saver is asked to look and save again, never saved over unseen.
+  *As built (2026-12-02): `RoomLink.save` and `RoomFormState.save` in core `context/roomForm.tsx`; `ItemForm`
+  saves so when it has a room; first, the mend in `pangloss-models`.*
+  - **The mend** (`pangloss_models.write_checks.check_before_update`): a nested node an update gives an id the
+    head does not have is new, and its class's `@before_create`s run, given its `UpdateDB`. Before, neither kind
+    of check ran for it. If there is no such head nothing with an id is checked, as before (the write refuses it),
+    and the head itself is never "new" in an update. The head is now read once whenever a nested node with an id
+    is of a class that has a `@before_create`, not only for a `@before_update`. It holds for every such write, not
+    only the form's: the reconcile worker's suggestions (a test there said the old behaviour and now says the
+    new: a judge's value the suggestion's own `@before_create` refuses is found by the trial, and that mention
+    alone is left), and any other update that gives a new part an id. Tests: `test_write_checks.py`,
+    the conformance suite's `test_write_checks_live.py` (refused, then made, with the id given).
+  - **The browser sends the word, not the item.** `RoomFormState.save(acknowledge?)` sends what is typed, waits
+    until the room has every change made here (`settled`), and calls `saveRoom`, which writes the room's draft as
+    whoever called (their cookies; a 401 is renewed and the call made once more, `callRenewed`). It answers the
+    room's `saved`, `unchanged` or `stale`, or `unsent` (a change of ours did not reach the room in 15 s, or the
+    feed did not come back) or `ended`. A call refused with the token of a feed that was closed is made again with
+    the token of the feed that took its place, as a change is.
+  - `ItemForm` over a room: the checks of the browser run first, as before, on the draft as this browser has it.
+    `saved`: the toast, and the page goes to the item, as before. `stale`: a notice in the form
+    (`stale_taken_in`: not saved, nothing overwritten, what was saved is in the form now with the changes made
+    here kept, look and save again), with no button, as there is nothing to load; it goes at the next save.
+    `unsent`: a red toast. `unchanged` and `ended`: nothing (an ended room says so in place of the form).
+  - **A refusal is the saver's alone.** What the API refuses is thrown by `saveRoom` and reaches the browser as an
+    `ApiError` (status, detail, body), so a 422 is shown at its fields and a change to what other documents cite
+    opens the dialog, and "save anyway" saves again with the acknowledgement, all as before. The others see
+    nothing of it; the draft stays as it is for everyone.
+  - **"Saved by" is not told to the one who saved.** The feed may bring the saved version before the call is
+    answered, so what the room tells of while a save of ours is with it is held: dropped if the save was made, told
+    after it if it was not (a `stale` save is told who saved just before). The others are told by the room's
+    `saved`, as in 2.5, now at once and not at the room's next look.
+  - Found in the browser: an argument that is `undefined` is not JSON, and Solid refuses the whole call in the
+    browser ("Server function arguments are sent as JSON by default"), so a save with nothing to acknowledge is
+    called with three arguments. Typing and then Ctrl+S, with the box not left, saves what was typed.
+  - The strings are in `ui.jsonc` in three languages (`stale_taken_in`, `save_unsent`), with those of 2.5's red
+    toasts (`change_refused`, `change_refused_gone`, `change_refused_unreachable`), which had not been added.
+  - Not closed: what another person changes between this browser's checks and the room's save is saved without
+    this browser having checked it (the API checks the whole, and a refusal comes to the saver). The gap of 2.5 (a
+    version saved underneath within the pause before typed text is sent) is as it was. The form's own `stale`
+    notice with "Load the new version" is now only for a form with no room, which nothing in the application is.
+  - Tested: Vitest `roomForm.test.ts` (a save sends what is typed first and is told to the other; a refusal is
+    thrown to the saver and the draft stays; a stale save is not written and the next is; the token of a feed
+    that came back; `unsent`). In the browser, every test that saves an item that exists now saves through the
+    room (the citation tests among them: the dialog, the acknowledgement); new,
+    `test_a_save_just_after_a_version_was_saved_underneath_is_not_made_and_is_made_once_looked_at`, which is a
+    race with the room's look at the API (every 300 ms there) and tries again when the room saw the version first.
+    Five browser tests waited for the browser's own PUT, which is no more: they wait for the room's save
+    (`helpers.room_saved`). The whole suite ran before that mend (all else green but one Neo4j test of
+    `pangloss-compare`, `test_the_floor_and_k_are_kept_to`, which passed alone), and all 420 browser tests after it.
+    There is still no Vitest test of `ItemForm` itself over a room.
 - **2.7** Leaving: Cancel leaves the room and discards nothing while others are in it. The warning on leaving is
   shown only to the last person out with changes unsaved. A draft with no one in it is kept for a time (open point
   2), and whoever opens the form next is told whose it was and from when, with "Discard changes".

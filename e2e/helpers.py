@@ -17,6 +17,13 @@ def sent(page: Page):
     return page.expect_response(lambda response: "/_server/data/changeRoom-" in response.url)
 
 
+def room_saved(page: Page):
+    """`with room_saved(page) as answer: save.click()`: waits for the answer to the save of an item that exists, which
+    the form asks of the item's room (the browser sends no update of its own); `answer.value.ok` unless the API
+    refused it."""
+    return page.expect_response(lambda response: "/_server/data/saveRoom-" in response.url)
+
+
 def box(locator) -> dict:
     """Where an element is on the page (`bounding_box()` is `None` for one that is not visible)"""
     found = locator.bounding_box()

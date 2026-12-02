@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from conftest import forget
-from helpers import hydrated
+from helpers import hydrated, room_saved
 from playwright.sync_api import Page, expect
 
 
@@ -45,9 +45,7 @@ def toggle(scope, of: str):
 
 
 def save(page: Page, made: str) -> None:
-    with page.expect_response(
-        lambda response: response.request.method == "PUT" and f"/api/Affidavit/{made}" in response.url
-    ) as answer:
+    with room_saved(page) as answer:
         page.get_by_role("button", name="Save", exact=True).click()
     assert answer.value.ok, answer.value.text()
     expect(page).to_have_url(re.compile(rf"/Affidavit/{made}$"))

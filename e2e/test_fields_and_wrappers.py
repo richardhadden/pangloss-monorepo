@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from conftest import forget
-from helpers import hydrated, outside_similar
+from helpers import hydrated, outside_similar, room_saved
 from playwright.sync_api import Page, expect
 
 
@@ -296,9 +296,7 @@ def test_a_headless_space_has_no_head_in_the_form_and_keeps_its_band_on_the_page
     text = field_.get_by_label("Text", exact=True)
     expect(text).to_have_value("It burnt down")
     text.fill("It burnt to the ground")
-    with page.expect_response(
-        lambda response: response.request.method == "PUT" and f"/api/Deposition/{made}" in response.url
-    ) as answer:
+    with room_saved(page) as answer:
         page.get_by_role("button", name="Save", exact=True).click()
     assert answer.value.ok, answer.value.text()
     saved = depositions.api.ok("GET", f"/api/Deposition/{made}")["account"]

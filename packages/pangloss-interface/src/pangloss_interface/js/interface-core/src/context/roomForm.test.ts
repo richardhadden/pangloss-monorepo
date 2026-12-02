@@ -43,6 +43,7 @@ function server() {
             return answer;
           },
           settle: (token, steps) => inRoom(rooms, "f1", (room) => room.settle(token, steps)),
+          save: (token, acknowledge) => inRoom(rooms, "f1", (room) => room.save(token, acknowledge)),
         },
       });
       createEffect(
@@ -232,6 +233,7 @@ test("a feed that came back has a new token: a change refused with the old one i
           return inRoom(rooms, "f1", (room) => room.apply(token, changes));
         },
         settle: async () => undefined,
+        save: async () => ({ status: "unchanged" }),
       },
     });
     createEffect(() => state.get(["text"]), () => {});
@@ -410,4 +412,143 @@ test("what is typed is sent when the box is left, without waiting for the pause"
   expect(room().snapshot().draft.text).toBe("one, and more");
   expect(ann.state.get(["text"])).toBe("one, and more");
   ann.close();
+});
+
+test("a save sends what is typed first, is written as the saver from the room's draft, and is told to the other", async () => {
+  const { open, room, api } = server();
+  const ann = await open("ann");
+  const bob = await open("bob");
+  bob.state.set(["statements", 0, "place"], "Selby");
+  await bob.state.settled();
+  ann.state.set(["text"], "typed a moment ago");
+  flush();
+  // (not waited for the pause: the save sends it)
+  const result = await ann.state.save();
+  expect(result).toMatchObject({ status: "saved", item: { id: "f1" }, contributors: ["bob", "ann"] });
+  expect(api.view()).toMatchObject({ text: "typed a moment ago", statements: [{ place: "Selby" }, { place: "Leeds" }] });
+  expect(api.view().meta).toMatchObject({ version: 2, updatedBy: "ann" });
+  await tick();
+  expect(bob.state.changed()).toBe(false);
+  expect(bob.state.room().saved).toMatchObject({ version: 2, by: "ann", outside: false });
+  expect(bob.state.room().version).toBe(2);
+  // nothing more to save
+  expect(await bob.state.save()).toEqual({ status: "unchanged" });
+  ann.close();
+  bob.close();
+});
+
+test("a save the API refuses is thrown to the saver alone, and the draft stays for both", async () => {
+  const { open, room, api } = server();
+  const ann = await open("ann");
+  const bob = await open("bob");
+  ann.state.set(["text"], "REFUSE this");
+  flush();
+  await expect(ann.state.save()).rejects.toMatchObject({ name: "ApiError", status: 422 });
+  await tick();
+  expect(api.view().meta.version).toBe(1);
+  expect(room().snapshot().draft.text).toBe("REFUSE this");
+  expect(bob.state.get(["text"])).toBe("REFUSE this");
+  expect(bob.state.changed()).toBe(true);
+  expect(bob.state.room().saved).toBeUndefined();
+  ann.close();
+  bob.close();
+});
+
+test("a save after a version was saved underneath is not written: the version is taken in, and the next save is", async () => {
+  const { open, room, api } = server();
+  const ann = await open("ann");
+  ann.state.set(["text"], "ours");
+  flush();
+  await ann.state.settled();
+  // (saved from outside, and the room has not looked yet)
+  api.outside("worker", { note: "theirs" });
+  expect(await ann.state.save()).toEqual({ status: "stale" });
+  await tick();
+  expect(api.view()).toMatchObject({ text: "one", note: "theirs" });
+  expect(ann.state.get(["note"])).toBe("theirs");
+  expect(ann.state.get(["text"])).toBe("ours");
+  expect(ann.state.room().saved).toMatchObject({ version: 2, by: "worker", outside: true });
+  expect(await ann.state.save()).toMatchObject({ status: "saved" });
+  expect(api.view()).toMatchObject({ text: "ours", note: "theirs" });
+  expect(room().snapshot().version).toBe(3);
+  ann.close();
+});
+
+test("a save with the token of a feed that was closed is sent again with the token of the feed that took its place", async () => {
+  const api = madeUpApi();
+  const rooms = new Rooms(definitions, { pollMs: 0 });
+  const closing = new AbortController();
+  const feeds = [0, 1].map(() => followAsMember({ rooms, id: "f1", who: async () => "ann", api: api.as("ann"), signal: closing.signal, wait: never }));
+  const first = (await feeds[0]!.next()).value!;
+  let comeBack!: () => void;
+  const back = new Promise<void>((resolve) => (comeBack = resolve));
+  const tokens: string[] = [];
+  let state!: RoomFormState;
+  const dispose = createRoot((dispose) => {
+    state = createRoomFormState({
+      definitions,
+      waitMs: 300,
+      link: {
+        first,
+        rest: async function* () {
+          await back;
+          yield* feeds[1]!;
+        },
+        change: async (token, changes) => inRoom(rooms, "f1", (room) => room.apply(token, changes)),
+        settle: async () => undefined,
+        save: async (token) => {
+          tokens.push(token);
+          return inRoom(rooms, "f1", (room) => room.save(token));
+        },
+      },
+    });
+    createEffect(() => state.get(["text"]), () => {});
+    return dispose;
+  });
+  flush();
+  await tick();
+  rooms.find("f1")!.leave(first.token);
+  const saving = state.save();
+  await tick(5);
+  expect(tokens).toEqual([first.token]);
+  comeBack();
+  expect(await saving).toEqual({ status: "unchanged" });
+  expect(tokens).toHaveLength(2);
+  expect(tokens[1]).toBe(state.token());
+  expect(tokens[1]).not.toBe(first.token);
+  dispose();
+  closing.abort();
+});
+
+test("a save is not asked for when the feed does not come back: it is not sent", async () => {
+  const api = madeUpApi();
+  const rooms = new Rooms(definitions, { pollMs: 0 });
+  const closing = new AbortController();
+  const feed = followAsMember({ rooms, id: "f1", who: async () => "ann", api: api.as("ann"), signal: closing.signal, wait: never });
+  const first = (await feed.next()).value!;
+  let state!: RoomFormState;
+  const dispose = createRoot((dispose) => {
+    state = createRoomFormState({
+      definitions,
+      waitMs: 40,
+      link: {
+        first,
+        rest: async function* () {
+          await new Promise<void>((resolve) => closing.signal.addEventListener("abort", () => resolve()));
+        },
+        change: async (token, changes) => inRoom(rooms, "f1", (room) => room.apply(token, changes)),
+        settle: async () => undefined,
+        save: async (token) => inRoom(rooms, "f1", (room) => room.save(token)),
+      },
+    });
+    createEffect(() => state.get(["text"]), () => {});
+    return dispose;
+  });
+  flush();
+  await tick();
+  rooms.find("f1")!.leave(first.token);
+  expect(await state.save()).toEqual({ status: "unsent" });
+  expect(api.asked.update).toBe(0);
+  dispose();
+  closing.abort();
 });

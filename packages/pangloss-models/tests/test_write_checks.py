@@ -286,10 +286,23 @@ def test_an_update_checks_what_was_there_against_itself_as_it_was_and_what_is_ne
         ("action_new", "new"),
     ]
 
-    # one that the head does not have is not checked (the write refuses it)
+    # with no such head, nothing that has an id is checked (the write refuses it)
     calls.clear()
     asyncio.run(check_before_update(update, _nothing))
     assert calls == [("when_new", 1500), ("action_new", "new")]
+
+    # one given an id the head does not have is new: its before_create runs, on its `UpdateDB`
+    calls.clear()
+    given = Order.Update(
+        **payload(["now", "given"], [OTHER, "00000000-0000-0000-0000-0000000000aa"])
+    )._to_db_model()
+    asyncio.run(check_before_update(given, read_previous))
+    assert calls == [
+        ("order_again", "O", "Before"),
+        ("when_new", 1500),
+        ("action_again", "now", "was"),
+        ("action_new", "given"),
+    ]
 
     with pytest.raises(PanglossWriteRefused, match="^not this either$") as refused:
         asyncio.run(

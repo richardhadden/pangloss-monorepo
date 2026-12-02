@@ -11,7 +11,7 @@
 //   so what is typed is kept beside the store, shown from there, and sent when the typing stops for a moment.
 import { action, createContext, createOptimisticStore, createSignal, createStore, onCleanup, untrack, until, useContext } from "solid-js";
 import type { Accessor, ParentProps } from "solid-js";
-import type { RoomApplied, RoomFeedAnswer, RoomGone, RoomSnapshot } from "../room";
+import type { RoomApplied, RoomFeedAnswer, RoomGone, RoomSaved, RoomSnapshot } from "../room";
 import { applyChange, changeFor, changesBetween, findAnchored, getAt, partIds, withKeys } from "../schema";
 import type { AnchoredStep, DraftChange, DraftEdit, DraftRefusal, FieldProblem, FormData, Path } from "../schema";
 import type { ModelDefinitions } from "../types";
@@ -27,7 +27,17 @@ export interface RoomLink {
   change: (token: string, changes: DraftChange[]) => Promise<RoomApplied | RoomGone>;
   /** "Keep mine" at a conflict, by the steps the room said it at */
   settle: (token: string, steps: AnchoredStep[]) => Promise<unknown>;
+  /** Saves the room's draft as whoever calls. What the API refuses is thrown, as its `ApiError` */
+  save: (token: string, acknowledgeCitations?: "changes" | "removals") => Promise<RoomSaved | RoomGone>;
 }
+
+/**
+ * What a save through the room came to: what the room answers (`RoomSaved`: `saved`, `unchanged`, or `stale`, when
+ * a version saved meanwhile was taken in first and the saver is to look and save again), or that it was not asked:
+ * `unsent` (a change of ours did not reach the room, or the room could not be reached), `ended` (the item is no
+ * longer what the form is of)
+ */
+export type RoomSaveResult = RoomSaved | { status: "unsent" } | { status: "ended" };
 
 /** Why a change that was shown is taken back: the room refused it, has ended, or could not be reached */
 export type ChangeRefused = DraftRefusal | "ended" | "unreachable";
@@ -61,6 +71,12 @@ export interface RoomFormState extends ItemFormState {
    * moves the part the box is in) then reads it in the item
    */
   flush: () => void;
+  /**
+   * Saves the room's draft as this person: sends what is typed, waits until the room has every change made here,
+   * and asks the room to save. What the API refuses (a 422, cited documents to acknowledge) is thrown, to this
+   * caller alone
+   */
+  save: (acknowledgeCitations?: "changes" | "removals") => Promise<RoomSaveResult>;
 }
 
 interface Batch {
@@ -366,6 +382,17 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
     chrome.clearAt(path);
   };
 
+  const settled = (): Promise<boolean> => {
+    sendTyped();
+    if (ahead === 0) return Promise.resolve(true);
+    return new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => resolve(false), waitMs);
+      idle.push(() => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+    });
+  };
   return {
     get: (path) => {
       const kept = typedAt(path);
@@ -407,17 +434,18 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
     room: () => view.room,
     token: () => token,
     flush: () => sendTyped(),
-    settled: () => {
-      sendTyped();
-      if (ahead === 0) return Promise.resolve(true);
-      return new Promise<boolean>((resolve) => {
-        const timer = setTimeout(() => resolve(false), waitMs);
-        idle.push(() => {
-          clearTimeout(timer);
-          resolve(true);
-        });
-      });
+    save: async (acknowledgeCitations) => {
+      if (!(await settled())) return { status: "unsent" };
+      while (true) {
+        const with_ = token;
+        const answer = await link.save(with_, acknowledgeCitations);
+        if (!("gone" in answer)) return answer;
+        if (answer.gone === "ended") return { status: "ended" };
+        // (the feed this token came with was closed: with the token of the one that takes its place)
+        if (token === with_ && !(await untilTokenChanges())) return { status: "unsent" };
+      }
     },
+    settled,
   };
 }
 

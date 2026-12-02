@@ -14,7 +14,8 @@ at the two points after that, on the server only:
   entity made with `create_new`). `@before_create(self)` is given the `CreateDB` of what is new; in an update,
   `@before_update(self, previous)` is given the `UpdateDB` of what was there and is written again, and what it is
   now (`previous`, found by its id in the head as it is now: the `HeadView`, or the view of the nested node), and
-  what is new in it has its `@before_create`s. They can read the database (by the models: `await
+  what is new in it has its `@before_create`s (also a node given an id the head does not have, which is then given
+  as its `UpdateDB`). They can read the database (by the models: `await
   Person.search(...)`) and refuse the write by raising `PanglossWriteRefused`. Run by every write of the models
   (the API, a script, `bulk-load`), but not by the SDK's client (they run on the server it sends to); before the
   write's transaction, so two writes at once can both pass a check that would refuse one after the other.
@@ -174,37 +175,53 @@ async def check_before_create(db_instance: Any) -> None:
 async def check_before_update(
     db_instance: Any, read_previous: Callable[[], Any]
 ) -> None:
-    """The checks of everything in a head written again: of a node that is new in it (a `CreateDB`), the
-    `@before_create`s; of one that was there (an `UpdateDB`), the `@before_update`s, given it as it is now, found by
-    its id in the head as it is now (`await read_previous()`, its `HeadView`: read only if there are any). One that
-    is not there (no such head, or an id it does not have) is not checked: the write refuses it."""
+    """The checks of everything in a head written again: of a node that is new in it, the `@before_create`s; of one
+    that was there, the `@before_update`s, given it as it is now, found by its id in the head as it is now (`await
+    read_previous()`, its `HeadView`: read only if there is something it is needed for).
+
+    New is a `CreateDB` (a node with no id), and also an `UpdateDB` with an id the head does not have: a new node
+    may be given its id by whoever writes it (a worker's suggestion, a form several people edit), and is then
+    checked as the new one it is, its `@before_create` given its `UpdateDB`. The head itself is never new here: if
+    there is no such head nothing that has an id is checked, and the write refuses it."""
     from pangloss_models.model_bases.base_models import _UpdateDBBase
 
     checks = []
     for path, node in nodes_of(db_instance):
-        kind = "before_update" if isinstance(node, _UpdateDBBase) else "before_create"
-        if found := marked(type(node)._owner, kind):
-            checks.append((path, node, kind, found))
+        owner = type(node)._owner
+        if not isinstance(node, _UpdateDBBase):
+            if found := marked(owner, "before_create"):
+                checks.append((path, node, found, None))
+            continue
+        again = marked(owner, "before_update")
+        # (the head is the one being written again)
+        new = marked(owner, "before_create") if path else {}
+        if again or new:
+            checks.append((path, node, new, again))
     if not checks:
         return
-    previous_by_id: dict[Any, Any] | None = None
+    # (the head as it is now, by the ids of what is in it; False until read; None if there is no such head)
+    there: dict[Any, Any] | None | bool = False
     token = _whole_write.set(db_instance)
     try:
-        for path, node, kind, found in checks:
-            if kind == "before_create":
-                for function in found.values():
+        for path, node, new, again in checks:
+            if again is None:
+                for function in new.values():
                     await _run(function, path, node)
                 continue
-            if previous_by_id is None:
+            if there is False:
                 previous = await read_previous()
-                previous_by_id = (
+                there = (
                     {getattr(n, "id", None): n for _, n in nodes_of(previous)}
                     if previous
-                    else {}
+                    else None
                 )
-            if (before := previous_by_id.get(node.id)) is None:
+            if not isinstance(there, dict):
                 continue
-            for function in found.values():
-                await _run(function, path, node, before)
+            if (before := there.get(node.id)) is not None:
+                for function in again.values():
+                    await _run(function, path, node, before)
+            else:
+                for function in new.values():
+                    await _run(function, path, node)
     finally:
         _whole_write.reset(token)

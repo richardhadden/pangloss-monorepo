@@ -12,7 +12,7 @@ from contextlib import contextmanager
 import neo4j
 import pytest
 from conftest import MEMGRAPH_AUTH, MEMGRAPH_URI, forget
-from helpers import add_filter, hydrated, outside_similar
+from helpers import add_filter, hydrated, outside_similar, room_saved
 from playwright.sync_api import Page, expect
 
 
@@ -544,9 +544,7 @@ def test_removing_the_place_that_holds_the_criteria_gives_them_to_the_other(logg
     # (the other place holds them now: a description of its own)
     expect(editors.get_by_test_id("criteria-same-one-mark")).to_have_count(0)
     expect(editors.get_by_test_id("criteria-summary")).to_contain_text("Marie's advisor")
-    with page.expect_response(
-        lambda response: response.request.method in ("PUT", "PATCH") and f"/api/Sighting/{made['id']}" in response.url
-    ) as answer:
+    with room_saved(page) as answer:
         page.get_by_role("banner", name="Console").get_by_role("button", name="Save", exact=True).click()
     assert answer.value.ok, answer.value.text()
     read = people.api.ok("GET", f"/api/Sighting/{made['id']}")

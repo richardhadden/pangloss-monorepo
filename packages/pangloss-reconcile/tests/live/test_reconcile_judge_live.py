@@ -669,9 +669,8 @@ async def test_a_sync_judge_that_holds_every_thread_fails_at_once_and_the_defaul
 
 
 def checked_suggestion(library, declared):
-    """A suggestion of the project's: a `note` a `@before_create` refuses when it is "a guess" (but the core runs it
-    neither in the trial nor in the write: `test_a_before_create_of_the_suggestion_s_class_...`), and an
-    `informant`, a person"""
+    """A suggestion of the project's: a `note` a `@before_create` refuses when it is "a guess", and an `informant`,
+    a person"""
     from pangloss_models import PanglossWriteRefused, before_create
 
     Person = declared.Person
@@ -758,29 +757,21 @@ async def test_what_the_write_s_own_checks_refuse_is_found_before_it_for_that_me
 
 
 @no_type_check
-async def test_a_before_create_of_the_suggestion_s_class_is_run_neither_in_the_trial_nor_in_the_write(
-    database, judged_by, answers, a_new_worker, setting
+async def test_a_before_create_of_the_suggestion_s_class_is_run_in_the_trial_as_in_the_write(
+    database, judged_by, answers, caplog, a_new_worker, setting
 ):
-    """What is true today, not what is wanted: a node new to a head that is given an id (as the worker's suggestion
-    is) is an `UpdateDB` with no previous one, and `write_checks.check_before_update` runs neither its
-    `@before_create` nor its `@before_update`, in the write as in the trial; so the judge's value that the
-    suggestion's own `@before_create` would refuse is written. Left in the core as it is: an item of `TODO.md`. When
-    the core runs the hook, this test is to say that the mention is left, as `fails_alone` says"""
+    """A node new to a head that is given an id (as the worker's suggestion is) is an `UpdateDB` the head does not
+    have, and `write_checks.check_before_update` runs its `@before_create`; so a judge's value that the
+    suggestion's own `@before_create` refuses is found by the trial, and that mention alone is left"""
     m = worker_models(checked_suggestion)
     ids = await world(m, database)
     setting("RECONCILE_SUGGEST_AS", "CheckedSuggestion")
     judged_by()
     answers[NAME] = Suggest([(ref(ids["jon"]), 1)], fields={"note": "a guess"})
     answers[STRANGER] = Suggest([(ref(ids["Dee"]), 1)])
-    made = await factoid(m, ids, unknown(), unknown(STRANGER))
-    await settle(database)
-
-    assert await drained() == 1
-
-    found = written(database, made.id)
-    assert sorted(found) == [NAME, STRANGER]
-    assert found[NAME]["note"] == "a guess"
-    assert a_new_worker.stats.judge_failures == 0
+    await fails_alone(
+        m, ids, database, caplog, a_new_worker, "a guess is no suggestion"
+    )
 
 
 @pytest.mark.parametrize("judge", [None, "unchanged"])

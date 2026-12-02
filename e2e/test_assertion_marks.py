@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 from conftest import forget
-from helpers import hydrated, pick
+from helpers import hydrated, pick, room_saved
 from playwright.sync_api import Page, expect
 
 
@@ -99,9 +99,7 @@ def test_the_degree_is_beside_a_spaces_head_on_the_page_and_set_in_the_form(logg
     expect(page.locator("main dt", has_text=re.compile("^How likely", re.I))).to_have_count(0)
     pick(menu, "unlikely")
     expect(menu).to_have_attribute("data-value", "unlikely")
-    with page.expect_response(
-        lambda response: response.request.method == "PUT" and f"/api/Hearsay/{claims.plain}" in response.url
-    ) as answer:
+    with room_saved(page) as answer:
         page.get_by_role("button", name="Save", exact=True).click()
     assert answer.value.ok, answer.value.text()
     assert claims.api.ok("GET", f"/api/Hearsay/{claims.plain}")["account"]["howLikely"] == "unlikely"

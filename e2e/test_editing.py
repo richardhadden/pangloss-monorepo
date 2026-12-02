@@ -364,6 +364,51 @@ def test_two_tabs_on_one_item_edit_one_draft_and_a_save_in_one_is_told_in_the_ot
     expect(label).to_have_value("Court at Lille")
 
 
+def test_a_save_just_after_a_version_was_saved_underneath_is_not_made_and_is_made_once_looked_at(
+    logged_in: Page, data
+):
+    page = logged_in
+    at = f"/api/Statement/{data.statement}"
+    text = page.get_by_label("Text", exact=True)
+    label = page.get_by_label("Label", exact=True)
+    save = page.get_by_role("button", name="Save", exact=True)
+    notice = page.get_by_test_id("stale-taken-in")
+    # (the room looks at the API every 300 ms here: a save that gets in before it has seen the version is the case.
+    # When the room saw it first, the save is simply made, and it is tried again)
+    for attempt in range(8):
+        page.goto(f"/Statement/{data.statement}/edit")
+        hydrated(page)
+        with sent(page):
+            text.fill(f"Marie held court at Bruges ({attempt})")
+        edit = data.api.ok("GET", f"{at}/edit")
+        was = edit["text"]
+        status, result = data.api.send(
+            "PUT", at, {**edit, "label": f"Court at Lille ({attempt})"}, headers={"If-Match": "*"}
+        )
+        assert status < 300, result
+        save.click()
+        try:
+            expect(notice).to_be_visible(timeout=3000)
+            break
+        except AssertionError:
+            page.wait_for_url(f"**/Statement/{data.statement}")
+    else:
+        raise AssertionError("the save never got in before the room had seen the version saved underneath")
+    # nothing was written over it, and nothing of ours is saved yet
+    now = data.api.ok("GET", f"{at}/edit")
+    assert (now["label"], now["text"]) == (f"Court at Lille ({attempt})", was)
+    # theirs is in the form, under ours, and it is told
+    expect(label).to_have_value(f"Court at Lille ({attempt})")
+    expect(text).to_have_value(f"Marie held court at Bruges ({attempt})")
+    expect(page.get_by_role("status").filter(has_text="saved by")).to_be_visible()
+    # looked at, and saved again: made
+    expect(save).to_be_enabled()
+    save.click()
+    page.wait_for_url(f"**/Statement/{data.statement}")
+    expect(page.get_by_role("heading", name=f"Court at Lille ({attempt})")).to_be_visible()
+    expect(page.get_by_text(f"Marie held court at Bruges ({attempt})")).to_be_visible()
+
+
 def test_an_optional_relation_and_embedded_object_start_empty_may_be_left_out_and_removed(logged_in: Page, data):
     page = logged_in
     page.goto("/Letter/new")

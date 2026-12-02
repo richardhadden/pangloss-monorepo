@@ -19,6 +19,7 @@ import {
 import { buttonClass, CloseIcon, ConsoleButton } from "../../primitives";
 import { blankItem, cleanForSave, comparableItem, createFormHooks, getModel } from "../../schema";
 import type { FormData, Path, SetAside } from "../../schema";
+import type { RoomSaveResult } from "../../context";
 import type { ItemFormProps, NewItemForm } from "../../types";
 import { StashIcon } from "./Clip";
 import { dialogIsOpen, isSaveShortcut } from "../keys";
@@ -41,6 +42,10 @@ import { StashDialog } from "./StashDialog";
  * notice what we had changed in a part the saved version no longer has (it is set aside: not saved). A save that
  * worked is told in a toast (`useToasts`). With `onDeleted`, an item being edited has Delete too, which asks first
  * (`DeleteDialog`), or says why it cannot be deleted.
+ *
+ * Under a `RoomFormProvider` for its item, the form is of the item's room (several people edit one draft): Save asks
+ * the room to save its draft as this person (`RoomFormState.save`), and nothing is sent from here. A version saved
+ * just before (the room's `stale`) has been taken in by then, and a notice asks to look and save again.
  *
  * Save is on only when the item has changed (`ItemFormState.changed`). A form with changes asks before the page is left
  * (`guardLeaving`, and the browser's own warning when the page is closed or reloaded): stay, leave without saving, or,
@@ -82,6 +87,15 @@ export function ItemForm(props: ItemFormProps) {
   // (in a room: the serial of the newest saved version that was told, or was there when the form opened; and of the
   // newest part set aside whose notice was closed)
   let told = untrack(() => room?.room().saved?.serial ?? -1);
+  // (while a save of ours is with the room: a version it tells of meanwhile is ours, unless the save was not made,
+  // and is then told after it)
+  let ownSave = false;
+  const held: { back?: { serial: number; by: string | null } } = {};
+  const takeHeld = () => {
+    const back = held.back;
+    held.back = undefined;
+    return back;
+  };
   const [closedTo, setClosedTo] = createSignal(-1);
   const asideShown = (): SetAside[] => (room ? room.room().setAside.filter((part) => part.serial > closedTo()) : setAside());
   const closeAside = () => {
@@ -98,6 +112,10 @@ export function ItemForm(props: ItemFormProps) {
           : t("toast_saved_by", "{type} “{label}” saved by {user}", named),
       );
     });
+  const tellOf = (saved: { serial: number; by: string | null }) => {
+    told = saved.serial;
+    tellSaved(String(untrack(() => state.get(["label"])) ?? ""), saved.by ?? undefined);
+  };
   if (room) {
     createEffect(
       () => {
@@ -107,10 +125,8 @@ export function ItemForm(props: ItemFormProps) {
       (saved) => {
         // (`done`: our own save, seen before the page has gone on)
         if (done || !saved || saved.serial <= told) return;
-        told = saved.serial;
-        // (what a save was refused for is no longer so: it is based on the new version now)
-        setStale(false);
-        tellSaved(String(untrack(() => state.get(["label"])) ?? ""), saved.by ?? undefined);
+        if (ownSave) held.back = saved;
+        else tellOf(saved);
       },
     );
   }
@@ -237,12 +253,44 @@ export function ItemForm(props: ItemFormProps) {
       props.type,
       String(props.initial.id),
       body,
-      // (in a room, the version its draft is a change of now)
-      room ? untrack(() => room.room().version) : (untrack(version) ?? props.version),
+      untrack(version) ?? props.version,
       acknowledge,
     )) as Summary;
     return { item, companions: [] as Summary[] };
   });
+  // In a room it is the room that saves: its draft, as this person, based on the version it has. The browser sends
+  // nothing but the word
+  const sendRoom = action(function* (acknowledge?: "changes" | "removals") {
+    setSaving(true);
+    return (yield room!.save(acknowledge)) as RoomSaveResult;
+  });
+  // (what the item was saved as, or nothing: what is wrong is then shown, as for any save. A room that has ended
+  // says so in place of the form)
+  async function saveInRoom(acknowledge?: "changes" | "removals"): Promise<Summary | undefined> {
+    ownSave = true;
+    held.back = undefined;
+    let result: RoomSaveResult | undefined;
+    try {
+      result = await sendRoom(acknowledge);
+    } catch (error) {
+      const citing = citedRefusal(error);
+      if (citing) setCited(citing);
+      else checks.refused(error);
+    }
+    if (result?.status === "saved") return result.item;
+    ownSave = false;
+    // (a version saved meanwhile, by someone else: said now)
+    const meanwhile = takeHeld();
+    if (meanwhile && meanwhile.serial > told) tellOf(meanwhile);
+    if (result?.status === "stale") setStale(true);
+    else if (result?.status === "unsent") {
+      toasts?.show(
+        t("save_unsent", "Not saved: your last changes could not be sent. Try again in a moment."),
+        "error",
+      );
+    }
+    return undefined;
+  }
 
   async function save(acknowledge?: "changes" | "removals") {
     if (!state.changed()) return;
@@ -264,15 +312,21 @@ export function ItemForm(props: ItemFormProps) {
       return;
     }
     let made: { item: Summary; companions: Summary[] };
-    try {
-      made = await send(cleanForSave(definitions, state.plain()), companionsSent, acknowledge);
-    } catch (error) {
-      // (it changes what other documents cite: asked about, and saved again if the answer is yes)
-      const citing = citedRefusal(error);
-      if (citing) setCited(citing);
-      else if (error instanceof ApiError && error.status === 412) setStale(true);
-      else if (!companions?.refused(error, checks)) checks.refused(error);
-      return;
+    if (room) {
+      const item = await saveInRoom(acknowledge);
+      if (!item) return;
+      made = { item, companions: [] };
+    } else {
+      try {
+        made = await send(cleanForSave(definitions, state.plain()), companionsSent, acknowledge);
+      } catch (error) {
+        // (it changes what other documents cite: asked about, and saved again if the answer is yes)
+        const citing = citedRefusal(error);
+        if (citing) setCited(citing);
+        else if (error instanceof ApiError && error.status === 412) setStale(true);
+        else if (!companions?.refused(error, checks)) checks.refused(error);
+        return;
+      }
     }
     const saved = made.item;
     if (stashedKey) stash?.remove(stashedKey);
@@ -414,19 +468,27 @@ export function ItemForm(props: ItemFormProps) {
               role="alert"
               class="flex items-center gap-4 rounded-xs border-[0.5px] border-amber-700/60 bg-amber-100/70 p-3 text-sm"
             >
-              <span>
-                {t(
-                  "stale_version",
-                  "Someone has saved this item since you opened it. Nothing was overwritten: load the new version, and make your changes again.",
-                )}
-              </span>
-              <button
-                type="button"
-                class={buttonClass("ordinary")}
-                onClick={() => props.onReload?.()}
+              <Show
+                when={!room}
+                fallback={
+                  <span data-testid="stale-taken-in">
+                    {t(
+                      "stale_taken_in",
+                      "Not saved: this item was saved by someone else just before. Nothing was overwritten. What they saved is in the form now, with the changes made here kept: look at it, and save again.",
+                    )}
+                  </span>
+                }
               >
-                {t("reload", "Load the new version")}
-              </button>
+                <span>
+                  {t(
+                    "stale_version",
+                    "Someone has saved this item since you opened it. Nothing was overwritten: load the new version, and make your changes again.",
+                  )}
+                </span>
+                <button type="button" class={buttonClass("ordinary")} onClick={() => props.onReload?.()}>
+                  {t("reload", "Load the new version")}
+                </button>
+              </Show>
             </div>
           </Show>
           <Show when={asideShown().length > 0}>
