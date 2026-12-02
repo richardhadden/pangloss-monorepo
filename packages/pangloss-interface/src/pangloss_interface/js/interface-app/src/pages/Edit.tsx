@@ -2,66 +2,47 @@ import {
   canEdit,
   canUpdate,
   createFeedReader,
+  createFormHooks,
   createInBrowser,
+  createRoomFormState,
   getEditView,
-  headEnding,
+  loadFormParts,
   PageTitle,
   preload,
   references,
   RequireLogin,
+  RoomFormProvider,
   useComponent,
   useModels,
+  useModules,
   useToasts,
   useTranslations,
   Spinner,
   PageFrame,
   buttonClass,
-  whileVisible,
 } from "@pangloss/interface-core";
-import type { HeadState, HeadView, Summary } from "@pangloss/interface-core";
+import type { ChangeRefused, HeadView, LiveSource, RoomFeedAnswer, RoomLink, Summary } from "@pangloss/interface-core";
 import { invoke } from "@solidjs/web/server-functions";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import type { RouteProps } from "@solidjs/router";
-import { createEffect, createMemo, createSignal, createStore, Errored, Loading, onSettled, refresh, Show, untrack } from "solid-js";
-import { headStateFeed } from "../feed";
+import { createEffect, createMemo, createSignal, Errored, Loading, onSettled, refresh, Show, untrack } from "solid-js";
 import { apiClient } from "../api";
+import { changeRoom, roomFeed, settleRoom } from "../room";
 import { revalidateAll } from "../queries";
 import { useLeaveGuard } from "../leaving";
 import { ScrollToNested } from "../ScrollToNested";
 
 // Change an item: /Person/<id>/edit (`?show=<id>`: of a document inside it, to scroll to; its own page's
-// edit button comes here, as such a document is edited only as a part of the one it is in). Only for someone logged in. The form works on a copy of the
-// edit view, and saving sends it back with the version it was loaded at; if someone saved
-// meanwhile, the form offers to load the item again (`reload`). That is the rare case: the page follows the item
-// (`FollowHead`), and when a version is saved underneath the form (a worker, another person, a restore) it reads
-// the new edit view and gives it to the form, which takes it in under its own changes. An item that is deleted or
-// merged into another while the form is open has no form any more: a notice is in its place (`Ended`). One made
-// another class in place is edited as that class: the page goes to its form there, and says so.
-
-/** Tells `onState` where the item stands, at first and whenever it changes: one connection to the feed, in the browser only */
-function FollowHead(props: { type: string; id: string; onState: (state: HeadState) => void }) {
-  const type = untrack(() => props.type);
-  const id = untrack(() => props.id);
-  const read = createFeedReader<HeadState>(
-    (leaving) => whileVisible((signal) => invoke(headStateFeed, { signal }, type, id), leaving),
-    apiClient(),
-  );
-  const [view] = createStore<{ state: HeadState | undefined }>(
-    async function* () {
-      // (one connection, closed when the page is left: `createFeedReader`)
-      for await (const state of read()) yield { state };
-    },
-    { state: undefined },
-    { seedLoadingValue: true },
-  );
-  createEffect(
-    () => (view.state ? { ...view.state } : undefined),
-    (state) => {
-      if (state) props.onState(state);
-    },
-  );
-  return null;
-}
+// edit button comes here, as such a document is edited only as a part of the one it is in). Only for someone logged in.
+//
+// The form is of the item's **room** (implementation_docs/live-editing-plan.md, stage 2): the draft that everyone who
+// has this page open edits together, kept on the interface's server and saved by whoever presses Save. The page
+// reads the item first, as any page does (the title, and what the API refuses, are drawn on the server); the form is
+// drawn in the browser only, from the first answer of the room's feed, since the draft may already differ from what
+// is saved. The room follows the item: a version saved underneath (a worker, another person, a restore) is taken in
+// under the draft for everyone. An item that is deleted or merged into another while the form is open has no form any
+// more: a notice is in its place (`Ended`). One made another class in place is edited as that class: the page goes
+// to its form there, and says so.
 
 /** Does `go` once it is on the page: when what was there before it, the form, has gone, and no longer asks before the page is left */
 function Then(props: { go: () => void }) {
@@ -116,47 +97,58 @@ function Ended(props: { type: string; label: string; into?: Summary; merged: boo
   );
 }
 
-/** The form of an item that was read, kept up with what is saved underneath it */
-function EditLoaded(props: { loaded: HeadView; show: string | undefined; onReload: () => void }) {
+/** The form over the room, once its feed has answered */
+function EditRoom(props: { link: RoomLink; loaded: HeadView; show: string | undefined; onReload: () => void }) {
   const ItemForm = useComponent("ItemForm");
   const navigate = useNavigate();
   const guardLeaving = useLeaveGuard();
-  const inBrowser = createInBrowser();
-  const loaded = untrack(() => props.loaded);
-  // (the newest version read since the form was made, and the version of what was read or is being read)
-  const [latest, setLatest] = createSignal<HeadView>();
-  let asked = loaded.meta.version;
+  const definitions = useModels();
+  const modules = useModules();
   const toasts = useToasts();
   const { t, modelName } = useTranslations();
-  // (how the item has ended as what the form is of, and the entity it was merged into, once read. `going`: the
-  // form's own save or delete, after which the page goes on and nothing more is said)
-  const [ended, setEnded] = createSignal<{ merged: boolean; reclassed?: string }>();
-  const [into, setInto] = createSignal<Summary>();
-  let going = false;
-  const follow = (state: HeadState) => {
-    if (going || untrack(ended)) return;
-    const api = apiClient();
-    const ending = headEnding(loaded.type, state);
-    if (ending) {
-      setEnded({ merged: ending.kind === "merged", reclassed: ending.kind === "reclassed" ? ending.type : undefined });
-      if (ending.kind === "merged") {
-        references(api, [ending.into])
-          .then(([found]) => setInto(() => found))
-          // (not read: the notice is without it)
-          .catch(() => undefined);
-      }
-      return;
-    }
-    if (state.version === asked) return;
-    asked = state.version;
-    getEditView(api, loaded.type, loaded.id)
-      .then((view) => {
-        // (two reads may answer out of order: only a later version is taken)
-        if (view.meta.version > (untrack(latest) ?? loaded).meta.version) setLatest(() => view);
-      })
-      // (not read: the form is as it was, and a save says so if it is stale)
-      .catch(() => undefined);
+  const loaded = untrack(() => props.loaded);
+  const link = untrack(() => props.link);
+  // (a change that was shown and is taken back. An ended room says so in place of the form)
+  const refused = (why: ChangeRefused) => {
+    if (why === "ended") return;
+    toasts?.show(
+      untrack(() =>
+        why === "gone"
+          ? t("change_refused_gone", "Not changed: what you were changing is no longer in the form (someone removed it)")
+          : why === "unreachable"
+            ? t("change_refused_unreachable", "Your last change could not be sent, and has been taken back")
+            : t("change_refused", "That change was not taken, and has been taken back"),
+      ),
+      "error",
+    );
   };
+  const state = createRoomFormState({
+    definitions,
+    link,
+    binder: createFormHooks(definitions, modules.labelFormatter),
+    onRefused: refused,
+  });
+  // (the form's own save or delete, after which the page goes on and nothing more is said)
+  let going = false;
+  // (how the item has ended as what the form is of, and the entity it was merged into, once read)
+  const ended = createMemo(() => {
+    const ending = state.room().ended;
+    return ending ? { ...ending } : undefined;
+  });
+  const [into, setInto] = createSignal<Summary>();
+  createEffect(
+    () => {
+      const ending = ended();
+      return ending?.kind === "merged" ? ending.into : undefined;
+    },
+    (id) => {
+      if (!id || going) return;
+      references(apiClient(), [id])
+        .then(([found]) => setInto(() => found))
+        // (not read: the notice is without it)
+        .catch(() => undefined);
+    },
+  );
   // (the item is of another class now: its form is that class's, made from the item as it is)
   const editAs = (type: string) => {
     toasts?.show(
@@ -170,25 +162,28 @@ function EditLoaded(props: { loaded: HeadView; show: string | undefined; onReloa
     void revalidateAll();
     navigate(`/${type}/${encodeURIComponent(loaded.id)}/edit`, { replace: true });
   };
+  const reclassed = () => {
+    const ending = ended();
+    return ending?.kind === "reclassed" ? ending.type : undefined;
+  };
   return (
-    <>
-      <Show
-        when={!ended()}
-        fallback={
-          <Show
-            when={ended()?.reclassed}
-            fallback={<Ended type={loaded.type} label={loaded.label ?? ""} merged={!!ended()?.merged} into={into()} />}
-          >
-            {(type) => <Then go={() => editAs(type())} />}
-          </Show>
-        }
-      >
+    <Show
+      when={!ended() || going}
+      fallback={
+        <Show
+          when={reclassed()}
+          fallback={<Ended type={loaded.type} label={loaded.label ?? ""} merged={ended()?.kind === "merged"} into={into()} />}
+        >
+          {(type) => <Then go={() => editAs(type())} />}
+        </Show>
+      }
+    >
+      <RoomFormProvider state={state}>
       <ItemForm
         type={loaded.type}
-        initial={loaded}
-        version={loaded.meta.version}
-        meta={(latest() ?? loaded).meta}
-        latest={latest()}
+        initial={link.first.draft}
+        version={link.first.version}
+        meta={(state.get(["meta"]) as HeadView["meta"] | undefined) ?? loaded.meta}
         guardLeaving={guardLeaving}
         show={props.show}
         onSaved={(saved) => {
@@ -204,16 +199,60 @@ function EditLoaded(props: { loaded: HeadView; show: string | undefined; onReloa
         }}
         onReload={props.onReload}
       />
-      </Show>
-      {/* (a feed is opened only in the browser; one that fails leaves the form as it would be without it) */}
-      <Show when={inBrowser()}>
-        <Errored fallback={() => null}>
-          <Loading>
-            <FollowHead type={loaded.type} id={loaded.id} onState={follow} />
-          </Loading>
-        </Errored>
-      </Show>
-    </>
+      </RoomFormProvider>
+      <ScrollToNested id={props.show} />
+    </Show>
+  );
+}
+
+/** Joins the room of the item (the feed is the membership: it is left when the page is) and draws the form from its first answer */
+function EditTogether(props: { loaded: HeadView; show: string | undefined; onReload: () => void }) {
+  const ErrorMessage = useComponent("ErrorMessage");
+  const loaded = untrack(() => props.loaded);
+  const read = createFeedReader<RoomFeedAnswer>(
+    // (typed as the server's function, which answers a promise; in the browser, where this runs, it is the feed itself)
+    (signal) => invoke(roomFeed, { signal }, loaded.type, loaded.id) as unknown as LiveSource<RoomFeedAnswer>,
+    apiClient(),
+  );
+  const definitions = useModels();
+  const modules = useModules();
+  const link = createMemo(async (): Promise<RoomLink> => {
+    // (one connection for as long as the page is there: its first answer here, the rest read by the form's store)
+    const answers = read();
+    // (what the modules draw in a form is loaded before there is a form: `loadFormParts` says why)
+    const [first] = await Promise.all([answers.next(), loadFormParts(modules, definitions)]);
+    if (first.done) throw new Error("the feed of the item's room ended before it said anything");
+    return {
+      first: first.value,
+      rest: () => answers,
+      change: (token, changes) => changeRoom(loaded.id, token, changes),
+      settle: (token, steps) => settleRoom(loaded.id, token, steps),
+    };
+  });
+  return (
+    <Errored fallback={(error) => <ErrorMessage error={error()} />}>
+      <Loading fallback={<Waiting />}>
+        <Show when={link()} keyed>
+          {(joined) => <EditRoom link={joined} loaded={loaded} show={props.show} onReload={props.onReload} />}
+        </Show>
+      </Loading>
+    </Errored>
+  );
+}
+
+const Waiting = () => (
+  <p class="pt-2 text-slate-500">
+    <Spinner class="size-5" />
+  </p>
+);
+
+/** The form of an item that was read: drawn in the browser only (a feed is opened only there) */
+function EditLoaded(props: { loaded: HeadView; show: string | undefined; onReload: () => void }) {
+  const inBrowser = createInBrowser();
+  return (
+    <Show when={inBrowser()} fallback={<Waiting />}>
+      <EditTogether loaded={props.loaded} show={props.show} onReload={props.onReload} />
+    </Show>
   );
 }
 export default function EditItem(props: RouteProps<"/:type/:id/edit">) {
@@ -260,7 +299,7 @@ export default function EditItem(props: RouteProps<"/:type/:id/edit">) {
       <PageFrame>
         <PageTitle action={t("title_edit", "Edit")} type={props.params.type} />
         <Errored fallback={(error) => <ErrorMessage error={error()} />}>
-          <Loading fallback={<p class="pt-2 text-slate-500"><Spinner class="size-5" /></p>}>
+          <Loading fallback={<Waiting />}>
             {/* (the form starts from a copy of the item, so it is made once the item is here, and again for a new one) */}
             <Show when={item()} keyed>
               {(loaded) => (
@@ -273,9 +312,6 @@ export default function EditItem(props: RouteProps<"/:type/:id/edit">) {
                 />
                 </>
               )}
-            </Show>
-            <Show when={item()}>
-              <ScrollToNested id={typeof search.show === "string" ? search.show : undefined} />
             </Show>
           </Loading>
         </Errored>

@@ -6,7 +6,7 @@ rendered in the browser, not on the server), and fails on any error in the page.
 import re
 
 import pytest
-from helpers import add_filter, drag, expand_nav, fit_in_use, hydrated, pick, row, until_candidates, until_similar
+from helpers import add_filter, drag, expand_nav, fit_in_use, hydrated, pick, row, sent, until_candidates, until_similar
 from playwright.sync_api import Page, expect
 from test_compare import accounts, until_near  # noqa: F401
 
@@ -223,7 +223,7 @@ def test_a_label_worked_out_by_its_template(page: Page, data, dev_url: str, erro
 
 
 def test_a_form_whose_item_is_saved_and_then_deleted_underneath_it(page: Page, data, dev_url: str, errors: list[str]):
-    """The edit form following its item (implementation_docs/live-editing-plan.md, stage 1; `test_editing.py`)"""
+    """The edit form over its item's room, which follows the item (implementation_docs/live-editing-plan.md, stages 1 and 2; `test_editing.py`)"""
     from conftest import PASSWORD, USERNAME
 
     response = page.request.post(
@@ -240,7 +240,9 @@ def test_a_form_whose_item_is_saved_and_then_deleted_underneath_it(page: Page, d
     page.goto(f"{dev_url}/Statement/{made}/edit")
     hydrated(page)
     text = page.get_by_role("textbox", name="Text")
-    text.fill("She held court at Namur")
+    # (the item's room has what was typed before the other version is saved)
+    with sent(page):
+        text.fill("She held court at Namur")
     # (a version saved underneath: taken in, with a mark where both changed, and theirs taken)
     edit = data.api.ok("GET", f"{at}/edit")
     status, result = data.api.send(

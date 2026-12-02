@@ -2,7 +2,7 @@
 
 import re
 
-from helpers import hydrated
+from helpers import hydrated, sent
 from playwright.sync_api import Page, Request, expect
 
 
@@ -272,7 +272,9 @@ def test_a_field_changed_in_the_form_and_in_a_version_saved_underneath_is_marked
     page.goto(f"/Statement/{data.statement}/edit")
     hydrated(page)
     text = page.get_by_label("Text", exact=True)
-    text.fill("Marie held court at Bruges")
+    # (the room has our change before theirs is saved: what is typed after their save is no conflict)
+    with sent(page):
+        text.fill("Marie held court at Bruges")
     # (something else changes the same field, and saves)
     at = f"/api/Statement/{data.statement}"
     edit = data.api.ok("GET", f"{at}/edit")
@@ -320,35 +322,46 @@ def test_an_item_deleted_while_its_form_is_open_has_a_notice_in_place_of_the_for
     page.wait_for_url("**/Statement")
 
 
-def test_an_item_saved_meanwhile_is_not_overwritten_and_the_new_version_can_be_loaded(
+def test_two_tabs_on_one_item_edit_one_draft_and_a_save_in_one_is_told_in_the_other(
     logged_in: Page, data
 ):
     page = logged_in
-    # (the form does not learn of the other save before its own: the feed it follows the item by cannot be opened.
-    # With the feed, it takes the other save in, and this is a race only: the test before this one)
-    page.route("**/_server/live/headStateFeed-*", lambda route: route.abort())
     page.goto(f"/Statement/{data.statement}/edit")
     hydrated(page)
-    expect(page.get_by_label("Label", exact=True)).to_have_value("Court at Ghent")
-    # (someone else, in another tab, saves first)
+    label = page.get_by_label("Label", exact=True)
+    expect(label).to_have_value("Court at Ghent")
+    save = page.get_by_role("button", name="Save", exact=True)
+    expect(save).to_be_disabled()
     other = page.context.new_page()
     other.goto(f"/Statement/{data.statement}/edit")
     hydrated(other)
+    # what is typed in one is in the other, which has something to save too
     other.get_by_label("Label", exact=True).fill("Court at Lille")
-    other.get_by_role("button", name="Save").click()
+    expect(label).to_have_value("Court at Lille")
+    expect(save).to_be_enabled()
+    # and the other way, in another field
+    page.get_by_label("Text", exact=True).fill("Marie held court at Lille")
+    expect(other.get_by_label("Text", exact=True)).to_have_value(
+        "Marie held court at Lille"
+    )
+    # a form opened now starts from the draft, not from what is saved
+    third = page.context.new_page()
+    third.goto(f"/Statement/{data.statement}/edit")
+    hydrated(third)
+    expect(third.get_by_label("Label", exact=True)).to_have_value("Court at Lille")
+    expect(third.get_by_role("button", name="Save", exact=True)).to_be_enabled()
+    third.close()
+    # one saves: all of it is saved, and the other is told and has nothing left to save
+    other.get_by_role("button", name="Save", exact=True).click()
     other.wait_for_url(f"**/Statement/{data.statement}")
+    expect(other.get_by_role("heading", name="Court at Lille")).to_be_visible()
+    expect(other.get_by_text("Marie held court at Lille")).to_be_visible()
     other.close()
-    page.get_by_label("Label", exact=True).fill("Court at Bruges")
-    page.get_by_role("button", name="Save").click()
-    expect(page.get_by_role("alert")).to_contain_text("Someone has saved this item since you opened it")
-    page.get_by_role("button", name="Load the new version").click()
-    # (the form is made again from the item as it is now)
-    expect(page.get_by_label("Label", exact=True)).to_have_value("Court at Lille")
-    expect(page.get_by_role("alert")).to_have_count(0)
-    page.get_by_label("Label", exact=True).fill("Court at Bruges")
-    page.get_by_role("button", name="Save").click()
-    page.wait_for_url(f"**/Statement/{data.statement}")
-    expect(page.get_by_role("heading", name="Court at Bruges")).to_be_visible()
+    expect(
+        page.get_by_role("status").filter(has_text="“Court at Lille” saved by")
+    ).to_be_visible()
+    expect(save).to_be_disabled()
+    expect(label).to_have_value("Court at Lille")
 
 
 def test_an_optional_relation_and_embedded_object_start_empty_may_be_left_out_and_removed(logged_in: Page, data):

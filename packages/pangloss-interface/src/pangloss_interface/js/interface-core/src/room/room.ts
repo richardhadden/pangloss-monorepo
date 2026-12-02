@@ -11,7 +11,7 @@ import type { HeadEnding, HeadState } from "../api/fetch";
 import { pause } from "../api/poll";
 import type { HeadView, ItemBody, Summary } from "../api/types";
 import { isEmpty, sameValue } from "../schema/align";
-import { applyChanges, newKey } from "../schema/draftChange";
+import { applyChanges, newKey, partIds } from "../schema/draftChange";
 import type { DraftRefusal } from "../schema/draftChange";
 import { cleanForSave, getAt } from "../schema/formValue";
 import type { FormData } from "../schema/formValue";
@@ -65,6 +65,8 @@ export interface RoomSnapshot {
    * from `outside` it and taken in under the draft. `serial` is the one that brought it: a browser tells it once
    */
   saved?: { serial: number; version: number; by: string | null; outside: boolean };
+  /** The ids of the parts of the draft that the saved version has not: made in the room, and new until it is saved */
+  unsaved: string[];
   /** What a version taken in changed that the draft had changed too, while it stands */
   conflicts: RoomConflict[];
   /** Parts the draft had changed that a version taken in no longer has, each with the serial that set it aside */
@@ -168,6 +170,12 @@ export class Room {
     return member;
   }
 
+  private unsaved(): string[] {
+    // (not only when there is something to save: a part just added, with nothing in it yet, is no change to save)
+    const saved = partIds(this.definitions, this.base);
+    return [...partIds(this.definitions, this.draft)].filter((id) => !saved.has(id));
+  }
+
   snapshot(): RoomSnapshot {
     return {
       serial: this.serial,
@@ -177,6 +185,7 @@ export class Room {
       editors: [...new Set([...this.members.values()].map((member) => member.user))],
       contributors: [...this.contributors],
       ...(this.saved && { saved: { ...this.saved } }),
+      unsaved: this.unsaved(),
       conflicts: copy(this.conflicts),
       setAside: copy(this.setAside),
       ...(this.ended && { ended: this.ended }),

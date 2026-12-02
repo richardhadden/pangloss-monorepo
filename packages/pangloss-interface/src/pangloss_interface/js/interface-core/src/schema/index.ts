@@ -118,5 +118,6 @@ export {
   isKeyed,
   newKey,
   withKeys,
+  partIds,
 } from "./draftChange";
 export type { AppliedChanges, DraftAddress, DraftChange, DraftEdit, DraftRefusal, KeyStep } from "./draftChange";

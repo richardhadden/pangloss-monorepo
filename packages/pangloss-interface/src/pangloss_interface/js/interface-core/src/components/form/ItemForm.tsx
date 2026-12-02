@@ -11,6 +11,7 @@ import {
   useComponent,
   useModels,
   useModules,
+  useRoomForm,
   useStash,
   useToasts,
   useTranslations,
@@ -53,7 +54,10 @@ export function ItemForm(props: ItemFormProps) {
   const definitions = useModels();
   const modules = useModules();
   const { t, modelName, fieldName } = useTranslations();
-  const state = createItemFormState(untrack(() => props.initial), {
+  // (the draft of a room that several people edit, if the page gave one for this item (`RoomFormProvider`): the room
+  // then keeps the versions, and the form makes no state of its own)
+  const room = useRoomForm(untrack(() => (props.version === undefined ? undefined : String(props.initial.id))));
+  const state = room ?? createItemFormState(untrack(() => props.initial), {
     headId: untrack(() => (props.version === undefined ? undefined : String(props.initial.id))),
     binder: createFormHooks(definitions, modules.labelFormatter),
     // (a new item has nothing to save while it is blank, whatever it was started with: a value a module filled in is
@@ -75,6 +79,41 @@ export function ItemForm(props: ItemFormProps) {
   // (the parts we had changed that a saved version no longer has, each with the fields we had changed in it: shown
   // until the notice is closed)
   const [setAside, setSetAside] = createSignal<SetAside[]>([]);
+  // (in a room: the serial of the newest saved version that was told, or was there when the form opened; and of the
+  // newest part set aside whose notice was closed)
+  let told = untrack(() => room?.room().saved?.serial ?? -1);
+  const [closedTo, setClosedTo] = createSignal(-1);
+  const asideShown = (): SetAside[] => (room ? room.room().setAside.filter((part) => part.serial > closedTo()) : setAside());
+  const closeAside = () => {
+    if (room) setClosedTo(Math.max(-1, ...untrack(() => room.room().setAside).map((part) => part.serial)));
+    else setSetAside([]);
+  };
+  // (said once, in the language the page is in now)
+  const tellSaved = (label: string, by: string | undefined) =>
+    untrack(() => {
+      const named = { type: modelName(props.type), label, user: by ?? "" };
+      toasts?.show(
+        by === undefined
+          ? t("toast_saved_meanwhile", "{type} “{label}” was saved while you were editing", named)
+          : t("toast_saved_by", "{type} “{label}” saved by {user}", named),
+      );
+    });
+  if (room) {
+    createEffect(
+      () => {
+        const saved = room.room().saved;
+        return saved ? { ...saved } : undefined;
+      },
+      (saved) => {
+        // (`done`: our own save, seen before the page has gone on)
+        if (done || !saved || saved.serial <= told) return;
+        told = saved.serial;
+        // (what a save was refused for is no longer so: it is based on the new version now)
+        setStale(false);
+        tellSaved(String(untrack(() => state.get(["label"])) ?? ""), saved.by ?? undefined);
+      },
+    );
+  }
   createEffect(
     () => props.latest,
     (latest) => {
@@ -88,15 +127,7 @@ export function ItemForm(props: ItemFormProps) {
       // (what a save was refused for is no longer so: it is based on the new version now)
       setStale(false);
       if (result.setAside.length > 0) setSetAside((all) => [...all, ...result.setAside]);
-      // (said once, in the language the page is in now)
-      untrack(() => {
-        const named = { type: modelName(props.type), label: String(latest.label ?? ""), user: by ?? "" };
-        toasts?.show(
-          by === undefined
-            ? t("toast_saved_meanwhile", "{type} “{label}” was saved while you were editing", named)
-            : t("toast_saved_by", "{type} “{label}” saved by {user}", named),
-        );
-      });
+      tellSaved(String(latest.label ?? ""), by);
     },
   );
   const wherePath = (path: Path) =>
@@ -206,7 +237,8 @@ export function ItemForm(props: ItemFormProps) {
       props.type,
       String(props.initial.id),
       body,
-      untrack(version) ?? props.version,
+      // (in a room, the version its draft is a change of now)
+      room ? untrack(() => room.room().version) : (untrack(version) ?? props.version),
       acknowledge,
     )) as Summary;
     return { item, companions: [] as Summary[] };
@@ -265,6 +297,16 @@ export function ItemForm(props: ItemFormProps) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   });
+
+  // (what was typed goes to the room when its box is left, without waiting for the pause: a button pressed next
+  // reads it in the item. On the document: a box in a dialog is not inside the form's element)
+  if (room) {
+    onSettled(() => {
+      const left = () => room.flush();
+      document.addEventListener("focusout", left);
+      return () => document.removeEventListener("focusout", left);
+    });
+  }
 
   // (`show` is read once: it is where the page scrolls to when the form first shows)
   return (
@@ -387,7 +429,7 @@ export function ItemForm(props: ItemFormProps) {
               </button>
             </div>
           </Show>
-          <Show when={setAside().length > 0}>
+          <Show when={asideShown().length > 0}>
             <div
               role="alert"
               data-set-aside=""
@@ -400,7 +442,7 @@ export function ItemForm(props: ItemFormProps) {
                 )}
               </span>
               <ul class="flex flex-col gap-1.5">
-                <For each={setAside()}>
+                <For each={asideShown()}>
                   {(part) => (
                     <li class="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span class="text-xs font-semibold text-slate-600 uppercase">{wherePath(part.path)}</span>
@@ -417,7 +459,7 @@ export function ItemForm(props: ItemFormProps) {
                   )}
                 </For>
               </ul>
-              <button type="button" class={buttonClass("ordinary")} onClick={() => setSetAside([])}>
+              <button type="button" class={buttonClass("ordinary")} onClick={closeAside}>
                 {t("set_aside_close", "Close this notice")}
               </button>
             </div>

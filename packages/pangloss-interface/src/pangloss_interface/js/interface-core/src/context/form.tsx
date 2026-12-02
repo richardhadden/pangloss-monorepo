@@ -22,6 +22,12 @@ export interface ItemFormState {
   remove: (path: Path) => void;
   /** The whole item as it is now, a plain copy */
   plain: () => FormData;
+  /**
+   * Whether `part` (a document inside the item, or the like) is one the saved item has, as against one made in the
+   * form and not saved yet. Ask this, not whether it has an id: in a form several people edit, what is new has an id
+   * from the start
+   */
+  isSaved: (part: unknown) => boolean;
   /** The id of the item, if it is one that exists (not one being made): what is cut from it and pasted back keeps its ids */
   headId?: string;
   /**
@@ -288,6 +294,7 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
     remove,
     plain: () => snapshot(data) as FormData,
     headId,
+    isSaved: (part) => typeof (part as FormData | null | undefined)?.id === "string" && (part as FormData).id !== "",
     takeIn: (theirs, by) => {
       const result = mergeVersions(options.definitions ?? { models: {}, enums: {} }, base, snapshot(data) as FormData, theirs);
       // (what was in conflict before and is not said again: still one if we kept ours and they have not changed theirs

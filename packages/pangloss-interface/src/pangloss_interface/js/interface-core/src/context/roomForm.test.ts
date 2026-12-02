@@ -368,3 +368,46 @@ test("what is typed while the first part is on its way, and not sent yet when it
   expect(ann.shown.filter((text, at) => text !== ann.shown[at - 1])).toEqual(["one", "a", "ab"]);
   ann.close();
 });
+
+test("a part made in the form is not a saved one, here at once and for the other, though it has an id; one the item had is", async () => {
+  const { open, room } = server();
+  const ann = await open("ann");
+  const bob = await open("bob");
+  expect(ann.state.isSaved(ann.state.get(["statements", 0]))).toBe(true);
+  ann.state.set(["statements", 2], { type: "Activity", place: "York" });
+  flush();
+  const added = ann.state.plain().statements as { id: string }[];
+  expect(typeof added[2]!.id).toBe("string");
+  expect(ann.state.isSaved(added[2])).toBe(false);
+  expect(ann.state.isSaved({ type: "Activity" })).toBe(false);
+  await ann.state.settled();
+  await tick();
+  // (said by the room now, to both)
+  expect(room().snapshot().unsaved).toEqual([added[2]!.id]);
+  expect(ann.state.isSaved(ann.state.get(["statements", 2]))).toBe(false);
+  expect(bob.state.isSaved(bob.state.get(["statements", 2]))).toBe(false);
+  expect(bob.state.isSaved(bob.state.get(["statements", 1]))).toBe(true);
+  // saved: it is one the item has
+  await room().save(ann.state.token());
+  await tick();
+  expect(bob.state.isSaved(bob.state.get(["statements", 2]))).toBe(true);
+  ann.close();
+  bob.close();
+
+});
+
+test("what is typed is sent when the box is left, without waiting for the pause", async () => {
+  const { open, room } = server();
+  const ann = await open("ann", { pauseMs: 10_000 });
+  const before = ann.calls.length;
+  ann.state.set(["text"], "one, and more");
+  flush();
+  await tick(5);
+  expect(ann.calls.length).toBe(before);
+  ann.state.flush();
+  await tick(5);
+  expect(ann.calls.slice(before)).toEqual([[{ op: "set", steps: ["text"], value: "one, and more" }]]);
+  expect(room().snapshot().draft.text).toBe("one, and more");
+  expect(ann.state.get(["text"])).toBe("one, and more");
+  ann.close();
+});

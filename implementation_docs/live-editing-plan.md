@@ -1,7 +1,7 @@
 # Editing together: implementation plan ⏳
 
 *Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
-**steps 2.1 to 2.4 of stage 2 are built**, and
+**steps 2.1 to 2.5 of stage 2 are built**, and
 **stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
@@ -419,6 +419,60 @@ This mends the worker problem by itself, for one editor.
     errors.
 - **2.5** `Edit.tsx` draws the form from the feed's first answer, in the browser only (no server render of the form:
   the draft may already differ from the saved item).
+  *As built (2026-12-02): `pages/Edit.tsx` in the application; `ItemForm` takes the state from a `RoomFormProvider` above it.*
+  - The page still reads the item first, as it did (the title, and what the API refuses, a 404 or a class not
+    edited, are drawn on the server as before). The form is then drawn in the browser only: the page opens
+    `roomFeed` (through `createFeedReader`, so a cookie that ran out is renewed and the feed opened again), waits for
+    its first answer, and makes `createRoomFormState` from it. One read of the edit view more than before for each
+    opening of the form (the page's, then the room's when it is joined).
+  - The feed is the membership, and is open for as long as the page is, in a hidden tab too (not `whileVisible`): a
+    room is asked about once for all its members, and stage 3 wants to say who is away.
+  - The page puts the state in a `RoomFormProvider`, and `ItemForm` asks `useRoomForm(id)`: if a state is given
+    for the item it is the form of, it makes none of its own (a form inside it, of an entity made in a dialog, is
+    its own). Not a prop: the props are of the bottom layer of the library, which knows nothing of a room. `room/`
+    is now a layer of core, between `api` and `context` (`.dependency-cruiser.cjs`). Its save is based on
+    the version the room says; "saved by" is told from the room's `saved` (once for each, not for what was there
+    when the form opened, nor for its own save); the notice of what was set aside lists the room's `setAside`, and
+    closing it hides what was set aside up to then. `latest` and the form's own `takeIn` are still there for a form
+    with no room, which nothing in the application is now.
+  - The feed of stage 1 (`headStateFeed`) and the page's following of it are gone: the room follows the item. An
+    item deleted or merged, or made another class, is the room's `ended`, shown as in stage 1.
+  - A change taken back is said in a red toast (`change_refused`, `change_refused_gone`,
+    `change_refused_unreachable`).
+  - **Save is still the form's own until 2.6**: the browser sends the draft as it has it (`plain()`, with what was
+    typed a moment ago), based on the room's version. The room then learns of it as of any version saved from
+    outside, at its next look, and its draft is then the base. So for now a new node's `@before_create` does not
+    run (the mend of 2.6), and a 412 shows stage 1's notice with "Load the new version", which joins the room again.
+  - **New and saved are no longer told apart by an id.** Every part made in a room has an id from the start, so a
+    part "with an id" is not "one the saved item has". The room says which parts of its draft the saved version has
+    not (`RoomSnapshot.unsaved`, ids), and a form's state answers `isSaved(part)` (in a form of one's own: it has
+    an id; over a room: it has one, and neither the room nor this browser, for what it made a moment ago, says it
+    is new). Review's editor of a mention asked for an id, and drew a new mention as a saved one; it asks
+    `isSaved` now. The whole suite found no other, but anything else that asks for an id to mean "saved" is wrong
+    in the same way.
+  - **What is typed is also sent when its box is left** (`RoomFormState.flush`, at `focusout` on the document), as
+    stage 0 said. Without it a button pressed straight after typing, which moves the part the box is in, read the
+    part without the text. A key pressed in the box that does such a thing within the pause would still read it so.
+  - **What the modules draw in a form is loaded before the form is drawn** (`loadFormParts` in core: the edit cards
+    the models name, the actions beside a part, the rows modules add). Found in the browser: a lazy component
+    loaded for the first time inside the optimistic write of a pending action (a mention added, whose editor is
+    review's) sends Solid's scheduler round for ever ("Maximum call stack size exceeded" in `linkBlocked`, Solid
+    2.0.1; the page stops). Not reported to Solid yet, and no small case made of it. Anything else lazy that a
+    change of the draft draws for the first time would do the same.
+  - **A gap found, not closed:** what is typed reaches the room a pause later (300 ms). If a version that changes
+    the same field is saved underneath in that time, the room has no change of ours to compare it with: it takes
+    theirs, then ours arrives as a change of the new version and replaces it in the draft, with no mark. Nothing is
+    saved by it, and the toast "saved by" is shown, but the field is not marked. The two browser tests of a conflict
+    wait for the change to have gone up (`helpers.sent`). To close it, a change would say the version it was typed
+    at, and the room would keep what the last version taken in had changed.
+  - The whole suite was run once before these mends (three failures, which are the three points above and the
+    layer rule), and all the browser tests after them (419 passed), with core's Vitest, the typecheck and the
+    layer check.
+  - Tested in the browser: the tests of stage 1 now run through the room (`test_editing.py`, and
+    `test_dev_mode.py` on the development server). The test of a 412 with the feed held off is gone (without the
+    feed there is no form now; the room's own test of a stale save is in Vitest, and 2.6 shows it); in its place two
+    tabs on one item: what is typed in one is in the other, a form opened later starts from the draft, and a save
+    in one is told in the other, which has nothing left to save.
 - **2.6** Save goes through the room: the saver's browser runs the checks it runs now, then the room stops taking
   changes, sends its own draft as the saver (their cookies, `If-Match` the base), reads the saved version, makes it
   the base, and tells everyone. The saver goes to the item's page as now; the others stay, with the toast. A refusal

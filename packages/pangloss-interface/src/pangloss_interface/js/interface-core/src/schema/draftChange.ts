@@ -179,6 +179,18 @@ export function changeFor(definitions: ModelDefinitions, draft: FormData, edit: 
   return edit.op === "set" ? { op: "set", ...address(), value: edit.value } : { op: "remove", ...address() };
 }
 
+/** The ids of the parts of `item` that are its own (documents inside it and the like: not the entities it refers to), itself included */
+export function partIds(definitions: ModelDefinitions, item: unknown, into: Set<string> = new Set()): Set<string> {
+  if (Array.isArray(item)) for (const one of item) partIds(definitions, one, into);
+  else if (typeof item === "object" && item !== null) {
+    const id = idOf(item);
+    if (id !== undefined && isKeyed(definitions, item)) into.add(id);
+    // (an entity is referred to: what it holds is not of this item)
+    if (id === undefined || isKeyed(definitions, item)) for (const inner of Object.values(item)) partIds(definitions, inner, into);
+  }
+  return into;
+}
+
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**

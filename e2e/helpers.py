@@ -10,6 +10,13 @@ def hydrated(page: Page) -> None:
     page.wait_for_function("window._$HY && window._$HY.done")
 
 
+def sent(page: Page):
+    """`with sent(page): field.fill(...)`: waits until what the form of an item was given has gone up to the item's
+    room (what is typed goes when the typing has stopped for a moment, not at each key). For a test that then writes
+    to the item some other way and means the room to have had the form's change first."""
+    return page.expect_response(lambda response: "/_server/data/changeRoom-" in response.url)
+
+
 def box(locator) -> dict:
     """Where an element is on the page (`bounding_box()` is `None` for one that is not visible)"""
     found = locator.bounding_box()

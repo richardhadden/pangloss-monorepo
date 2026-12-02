@@ -9,10 +9,10 @@
 //   made in the room whole or not at all; batches go up one at a time;
 // - while a change of ours is on its way nothing the feed brings is shown (how Solid's transitions work: stage 0),
 //   so what is typed is kept beside the store, shown from there, and sent when the typing stops for a moment.
-import { action, createOptimisticStore, createSignal, createStore, onCleanup, untrack, until } from "solid-js";
-import type { Accessor } from "solid-js";
+import { action, createContext, createOptimisticStore, createSignal, createStore, onCleanup, untrack, until, useContext } from "solid-js";
+import type { Accessor, ParentProps } from "solid-js";
 import type { RoomApplied, RoomFeedAnswer, RoomGone, RoomSnapshot } from "../room";
-import { applyChange, changeFor, changesBetween, findAnchored, getAt, withKeys } from "../schema";
+import { applyChange, changeFor, changesBetween, findAnchored, getAt, partIds, withKeys } from "../schema";
 import type { AnchoredStep, DraftChange, DraftEdit, DraftRefusal, FieldProblem, FormData, Path } from "../schema";
 import type { ModelDefinitions } from "../types";
 import { createFormChrome } from "./form";
@@ -56,6 +56,11 @@ export interface RoomFormState extends ItemFormState {
    * back by the feed (true), or was not in `waitMs` (false): what a save waits for
    */
   settled: () => Promise<boolean>;
+  /**
+   * Sends what is typed now, without waiting for the pause: when the box is left. What is done next (a button that
+   * moves the part the box is in) then reads it in the item
+   */
+  flush: () => void;
 }
 
 interface Batch {
@@ -102,9 +107,13 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
   let gone = false;
   // (how many batches of ours the feed does not have)
   let ahead = 0;
+  // (the ids of the parts made here that the feed may not have said are new yet)
+  let madeHere = new Set<string>();
   const count = () => {
     ahead = answered.length + queue.length + (open ? 1 : 0) + (typed.length > 0 ? 1 : 0);
     if (ahead === 0) {
+      // (the feed has all of ours: what is new, it says)
+      madeHere = new Set();
       const waiting = idle;
       idle = [];
       for (const wake of waiting) wake();
@@ -280,6 +289,10 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
       mirror = withKeys(definitions, after);
       changes.push(...changesBetween(definitions, made, mirror));
     } else mirror = made;
+    if (adding || changes.length > 1) {
+      const had = partIds(definitions, before);
+      for (const id of partIds(definitions, mirror)) if (!had.has(id)) madeHere.add(id);
+    }
     const key = addressKey(main);
     // (what a box holds as it is typed in: a text or a number at a key, and such a value emptied again)
     const plainValue = (value: unknown) => typeof value === "string" || typeof value === "number";
@@ -367,6 +380,10 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
     remove,
     plain: () => copy(mirror),
     headId: link.first.draft.id as string,
+    isSaved: (part) => {
+      const id = (part as FormData | null | undefined)?.id;
+      return typeof id === "string" && id !== "" && !view.room.unsaved.includes(id) && !madeHere.has(id);
+    },
     // (the room takes in what is saved underneath, for everyone: there is nothing for a form to do)
     takeIn: () => ({ merged: copy(mirror), conflicts: [], setAside: [] }),
     settleConflict: (path, take) => {
@@ -389,6 +406,7 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
     registerRow: chrome.registerRow,
     room: () => view.room,
     token: () => token,
+    flush: () => sendTyped(),
     settled: () => {
       sendTyped();
       if (ahead === 0) return Promise.resolve(true);
@@ -401,4 +419,21 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
       });
     },
   };
+}
+
+const RoomFormContext = createContext<RoomFormState | null>(null);
+
+/**
+ * Gives the form of the item below it the draft of the item's room. `ItemForm` uses it, and makes no state of its
+ * own, if it is the form of that item (an item that exists, with the id of the draft's): a form inside it, of an
+ * entity made in a dialog, is its own
+ */
+export function RoomFormProvider(props: ParentProps<{ state: RoomFormState }>) {
+  return <RoomFormContext value={props.state}>{props.children}</RoomFormContext>;
+}
+
+/** The draft of a room for the form of the item `id`, if one was given above for that item */
+export function useRoomForm(id: string | undefined): RoomFormState | undefined {
+  const state = useContext(RoomFormContext);
+  return state && id !== undefined && state.headId === id ? state : undefined;
 }

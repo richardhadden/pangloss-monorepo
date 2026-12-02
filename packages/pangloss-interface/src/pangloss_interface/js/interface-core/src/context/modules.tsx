@@ -3,6 +3,7 @@ import type { Component, ParentProps } from "solid-js";
 import { findLoader, orderModules, slotOf } from "../schema";
 import type {
   CollapseRule,
+  ModelDefinitions,
   ComponentLoader,
   ComponentReference,
   ConsoleActionProps,
@@ -303,4 +304,23 @@ export function useModules(): ModulesValue {
 /** The component a model names for a slot, or undefined: `useCustom()(type, "viewCard")` */
 export function useCustom(): ModulesValue["custom"] {
   return useModules().custom;
+}
+
+/**
+ * Loads what the interface modules draw inside a form (the edit cards the models name, the actions beside a part,
+ * the rows of the form that edits an item), and resolves when they are here. For a form over a room
+ * (`createRoomFormState`), before it is drawn: there a part is added by an optimistic write of a pending action, and
+ * a lazy component loaded for the first time inside one sends Solid's scheduler round for ever (found in step 2.5 of
+ * implementation_docs/live-editing-plan.md, Solid 2.0.1: "Maximum call stack size exceeded" in `linkBlocked`). One
+ * that fails to load says so where it is shown, not here
+ */
+export function loadFormParts(modules: ModulesValue, definitions: ModelDefinitions): Promise<void> {
+  const parts: unknown[] = [
+    ...Object.keys(definitions.models).map((type) => modules.custom(type, "editCard")),
+    ...modules.partActions(),
+    ...modules.editItemFields(),
+  ];
+  return Promise.all(
+    parts.map((part) => (part as { preload?: () => Promise<unknown> } | undefined)?.preload?.()?.catch(() => undefined)),
+  ).then(() => undefined);
 }
