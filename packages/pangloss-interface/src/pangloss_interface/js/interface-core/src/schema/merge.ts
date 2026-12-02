@@ -166,3 +166,37 @@ function mergeList(context: Context, lists: NodeLists, path: Path): unknown[] {
     return mergeValue(context, base.get(key), mine, saved, [...path, index], false);
   });
 }
+
+/** A step of a path that stays true while a list changes: a key, or the node of a list by its id, wherever it is in it */
+export type AnchoredStep = string | number | { id: string };
+
+/**
+ * `path` of `root` with each place in a list that holds a node said by the node's id: where a conflict is, for as
+ * long as the form goes on being changed (a node moved in its list, or one added before it)
+ */
+export function anchorPath(root: unknown, path: Path): AnchoredStep[] {
+  let at = root;
+  return path.map((key) => {
+    at = typeof at === "object" && at !== null ? (at as Record<string | number, unknown>)[key] : undefined;
+    const id = typeof key === "number" ? idOf(at) : undefined;
+    return id === undefined ? key : { id };
+  });
+}
+
+/** Where `steps` (of `anchorPath`) lead in `root` as it is now; nothing if a node on the way is no longer in its list */
+export function findAnchored(root: unknown, steps: AnchoredStep[]): Path | undefined {
+  const path: Path = [];
+  let at = root;
+  for (const step of steps) {
+    if (typeof at !== "object" || at === null) return undefined;
+    let key: string | number;
+    if (typeof step === "object") {
+      if (!Array.isArray(at)) return undefined;
+      key = at.findIndex((item) => idOf(item) === step.id);
+      if (key < 0) return undefined;
+    } else key = step;
+    path.push(key);
+    at = (at as Record<string | number, unknown>)[key];
+  }
+  return path;
+}

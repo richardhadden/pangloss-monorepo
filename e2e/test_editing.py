@@ -257,11 +257,44 @@ def test_a_version_saved_underneath_an_open_form_is_taken_in_and_the_save_is_bas
     # the form has it without being loaded again, and keeps what was typed
     expect(label).to_have_value("Court at Lille")
     expect(page.get_by_label("Text", exact=True)).to_have_value("Marie held court at Bruges")
-    # and a save is based on the version taken in: not refused as stale
-    page.get_by_role("button", name="Save").click()
+    # and a save is based on the version taken in: not refused as stale. (The toast that says it was saved has a
+    # button too, named by what it says)
+    page.get_by_role("button", name="Save", exact=True).click()
     page.wait_for_url(f"**/Statement/{data.statement}")
     expect(page.get_by_role("heading", name="Court at Lille")).to_be_visible()
     expect(page.get_by_text("Marie held court at Bruges")).to_be_visible()
+
+
+def test_a_field_changed_in_the_form_and_in_a_version_saved_underneath_is_marked_and_theirs_can_be_taken(
+    logged_in: Page, data
+):
+    page = logged_in
+    page.goto(f"/Statement/{data.statement}/edit")
+    hydrated(page)
+    text = page.get_by_label("Text", exact=True)
+    text.fill("Marie held court at Bruges")
+    # (something else changes the same field, and saves)
+    at = f"/api/Statement/{data.statement}"
+    edit = data.api.ok("GET", f"{at}/edit")
+    status, result = data.api.send(
+        "PUT", at, {**edit, "label": "Court at Lille", "text": "Marie held court at Lille"}, headers={"If-Match": "*"}
+    )
+    assert status < 300, result
+    saved_by = data.api.ok("GET", f"{at}/edit")["meta"]["updatedBy"]
+    # it is told, with who saved it
+    expect(page.get_by_role("status").filter(has_text=f"“Court at Lille” saved by {saved_by}")).to_be_visible()
+    # ours is kept, and theirs is shown at the field, which is not marked as wrong
+    expect(text).to_have_value("Marie held court at Bruges")
+    mark = page.locator("[data-conflict]")
+    expect(mark).to_have_count(1)
+    expect(mark).to_contain_text(f"the version {saved_by} saved")
+    expect(mark).to_contain_text("Marie held court at Lille")
+    expect(page.locator("[data-problem]")).to_have_count(0)
+    mark.get_by_role("button", name="Take theirs").click()
+    expect(text).to_have_value("Marie held court at Lille")
+    expect(mark).to_have_count(0)
+    # (what is left is theirs: nothing to save)
+    expect(page.get_by_role("button", name="Save", exact=True)).to_be_disabled()
 
 
 def test_an_item_saved_meanwhile_is_not_overwritten_and_the_new_version_can_be_loaded(

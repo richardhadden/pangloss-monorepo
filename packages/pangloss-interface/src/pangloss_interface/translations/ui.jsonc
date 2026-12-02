@@ -319,12 +319,22 @@
   "invalid_json": { "en": "This is not valid JSON, so it is not changed", "de": "Das ist kein gültiges JSON und wird daher nicht übernommen", "fr": "Ce n’est pas du JSON valide : rien n’est modifié" },
   "stale_version": { "en": "Someone has saved this item since you opened it. Nothing was overwritten: load the new version, and make your changes again.", "de": "Jemand hat dieses Objekt gespeichert, seit Sie es geöffnet haben. Nichts wurde überschrieben: Laden Sie die neue Version und nehmen Sie Ihre Änderungen erneut vor.", "fr": "Quelqu’un a enregistré cet élément depuis que vous l’avez ouvert. Rien n’a été écrasé : chargez la nouvelle version, puis refaites vos modifications." },
   "reload": { "en": "Load the new version", "de": "Neue Version laden", "fr": "Charger la nouvelle version" },
+  // A version saved underneath an open form (implementation_docs/live-editing-plan.md, stage 1)
+  "conflict_saved": { "en": "You changed this, and so does a version saved meanwhile. Yours is kept. Saved:", "de": "Sie haben dies geändert, und eine inzwischen gespeicherte Version ebenfalls. Ihre Fassung bleibt. Gespeichert:", "fr": "Vous avez modifié ceci, et une version enregistrée entre-temps aussi. La vôtre est gardée. Enregistré :" },
+  "conflict_saved_by": { "en": "You changed this, and so does the version {user} saved. Yours is kept. Saved:", "de": "Sie haben dies geändert, und die von {user} gespeicherte Version ebenfalls. Ihre Fassung bleibt. Gespeichert:", "fr": "Vous avez modifié ceci, et la version enregistrée par {user} aussi. La vôtre est gardée. Enregistré :" },
+  "conflict_take": { "en": "Take theirs", "de": "Gespeichertes nehmen", "fr": "Prendre l’autre" },
+  "conflict_keep": { "en": "Keep mine", "de": "Meines behalten", "fr": "Garder le mien" },
+  "nothing_there": { "en": "nothing", "de": "nichts", "fr": "rien" },
+  "set_aside": { "en": "You had changed these parts, and the version saved meanwhile no longer has them. What you had written in them is not in the form, and will not be saved:", "de": "Sie hatten diese Teile geändert, und die inzwischen gespeicherte Version enthält sie nicht mehr. Was Sie darin geschrieben hatten, steht nicht im Formular und wird nicht gespeichert:", "fr": "Vous aviez modifié ces parties, et la version enregistrée entre-temps ne les contient plus. Ce que vous y aviez écrit n’est pas dans le formulaire et ne sera pas enregistré :" },
+  "set_aside_close": { "en": "Close this notice", "de": "Hinweis schließen", "fr": "Fermer cet avis" },
 
   // Toasts (the short messages at the bottom right)
   "toasts": { "en": "Notifications", "de": "Benachrichtigungen", "fr": "Notifications" },
   "toast_dismiss": { "en": "Dismiss: {message}", "de": "Schließen: {message}", "fr": "Fermer : {message}" },
   "toast_created": { "en": "{type} “{label}” created", "de": "{type} „{label}“ angelegt", "fr": "{type} « {label} » créé" },
   "toast_saved": { "en": "{type} “{label}” saved", "de": "{type} „{label}“ gespeichert", "fr": "{type} « {label} » enregistré" },
+  "toast_saved_by": { "en": "{type} “{label}” saved by {user}", "de": "{type} „{label}“ von {user} gespeichert", "fr": "{type} « {label} » enregistré par {user}" },
+  "toast_saved_meanwhile": { "en": "{type} “{label}” was saved while you were editing", "de": "{type} „{label}“ wurde gespeichert, während Sie es bearbeiteten", "fr": "{type} « {label} » a été enregistré pendant votre modification" },
   "toast_created_with": { "en": "{type} “{label}” created, with {others}", "de": "{type} „{label}“ angelegt, mit {others}", "fr": "{type} « {label} » créé, avec {others}" },
   "toast_item": { "en": "{type} “{label}”", "de": "{type} „{label}“", "fr": "{type} « {label} »" },
 

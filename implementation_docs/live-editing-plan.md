@@ -1,6 +1,6 @@
 # Editing together: implementation plan ⏳
 
-*Written 2026-12-02 at the user's request. **Stage 1 is being built** (steps 1.1 to 1.3 done; "As built" notes below); the
+*Written 2026-12-02 at the user's request. **Stage 1 is being built** (steps 1.1 to 1.4 done; "As built" notes below); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
 
@@ -147,6 +147,22 @@ This mends the worker problem by itself, for one editor.
 - **1.4** In the form: the toast "⟨item⟩ saved by ⟨user⟩" (`updatedBy`), the marks on fields both changed (through
   the notices the form already shows at a row, `problemsAt`), the notice of what was set aside. Save is then based
   on the new version, so the 412 notice becomes a rare race and not the usual path.
+
+  *As built (2026-12-02):* the form says each version it takes in, in a toast: "⟨type⟩ “⟨label⟩” saved by ⟨user⟩"
+  (`meta.updatedBy` of the edit view; without one, "was saved while you were editing"); not for its own save.
+  `takeIn(theirs, by)` keeps what both changed, each by the ids of the nodes on its path (`anchorPath`,
+  `findAnchored` in `schema/merge.ts`), so a mark follows its node when the list around it changes and goes when
+  the node does. `problemsAt` gives each as a notice of the code `saved_differently` with `theirs`, at the row it
+  is under; `FieldProblems` shows it in amber under the field's name, with their value (`SavedValue`: a text as it
+  is, a node or reference as a chip) and two buttons, "Take theirs" and "Keep mine" (`settleConflict`). Such a
+  notice is not something wrong: the row is not red and a save is not stopped (ours is what is saved). Changing
+  the value by hand settles it too. One not settled stands through later versions unless they change the value
+  again (then the newer value is shown) or make it ours. What was set aside is listed in an amber notice at the top
+  of the form: where it was, the part as a chip, and each field we had changed in it with what we had written; it
+  stays until closed. Not done: what was set aside cannot be put back with a click (it can be written again by
+  hand), and a conflict inside a row that is folded away is said at the row above it.
+  Tests: `formTakeIn.test.ts`, `merge.test.ts`, one in `ItemForm.test.tsx`, and the browser test
+  `test_a_field_changed_in_the_form_and_in_a_version_saved_underneath_is_marked_and_theirs_can_be_taken`.
 - **1.5** Endings: the head was deleted (the form closes with a notice), merged into another (a notice with a chip of
   the survivor), or its class was changed in place (the form is made again on the new class, our changes set aside).
 - **1.6** Tests: Vitest for the form; one e2e test that updates through the API while a form is open.

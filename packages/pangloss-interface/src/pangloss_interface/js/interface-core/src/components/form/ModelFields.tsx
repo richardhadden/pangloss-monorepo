@@ -111,7 +111,7 @@ import { TypeChooser, TypeGrid, TypeMenu, useSelectTitle } from "./TypeMenu";
 import { revealAdded } from "./reveal";
 import { RetypeButtons } from "./Retype";
 import { ClipButtons, EmbeddedPasteSlot, RelationPasteSlot, useClipActions } from "./Clip";
-import { FieldProblems, useRowProblems, useSaveChecks } from "./Problems";
+import { FieldProblems, isWrong, useRowProblems, useSaveChecks } from "./Problems";
 import { Customised, PartActions } from "../Customised";
 import { Head } from "../Head";
 import { MenuSelect } from "../search/MenuSelect";
@@ -261,7 +261,7 @@ export function FieldRow(
   }>,
 ) {
   const problems = useRowProblems(() => props.path);
-  const bad = () => problems().length > 0;
+  const bad = () => problems().some(isWrong);
   return (
     <Show
       when={!props.bare}
@@ -535,7 +535,7 @@ function TitleBox(props: {
   onInput: (value: string) => void;
 }) {
   const problems = useRowProblems(() => props.path);
-  const bad = () => problems().length > 0;
+  const bad = () => problems().some(isWrong);
   let box: HTMLTextAreaElement | undefined;
   // (as tall as what is in it: first none, so that it can shrink too)
   const fit = () => {
@@ -1040,7 +1040,7 @@ function HeadDegree(props: { field: FieldDefinition; model: ModelDefinition; pat
     <div
       class="flex min-w-0 flex-wrap items-center gap-x-2 py-0.5 pr-2"
       data-space-degree={value() || undefined}
-      data-problem={problems().length > 0 ? "" : undefined}
+      data-problem={problems().some(isWrong) ? "" : undefined}
     >
       <MenuSelect
         label={fieldName(props.model.name, props.field.name)}

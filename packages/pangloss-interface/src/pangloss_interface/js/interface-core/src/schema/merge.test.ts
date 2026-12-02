@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { ModelDefinition, ModelDefinitions } from "../types";
 import type { FormData } from "./formValue";
-import { mergeVersions } from "./merge";
+import { anchorPath, findAnchored, mergeVersions } from "./merge";
 
 const model = (name: string, extra: Partial<ModelDefinition> = {}) =>
   ({ name, kind: "Document", parent: null, abstract: false, concreteTypes: [name], fields: [], incoming: [], ...extra }) as ModelDefinition;
@@ -290,4 +290,21 @@ test("merged again with the same version, on it as the base, nothing changes and
   // (and taking theirs at a conflict is setting their value there: then it is no change of ours)
   const taken = { ...first.merged, text: "theirs" };
   expect(merge(theirs, taken, factoid(3, { ...theirs, text: "three", meta: { version: 3 } })).merged.text).toBe("three");
+});
+
+test("a path is kept by the ids of the nodes on it, and found again when the lists have changed", () => {
+  const root = {
+    statements: [
+      { id: "a1", type: "Activity", tags: ["x", "y"], parts: [{ id: "p1", type: "Part", text: "one" }] },
+      { id: "a2", type: "Activity" },
+    ],
+  };
+  const steps = anchorPath(root, ["statements", 0, "parts", 0, "text"]);
+  expect(steps).toEqual(["statements", { id: "a1" }, "parts", { id: "p1" }, "text"]);
+  // (a place in a list of values stays a number)
+  expect(anchorPath(root, ["statements", 0, "tags", 1])).toEqual(["statements", { id: "a1" }, "tags", 1]);
+  const moved = { statements: [root.statements[1], { id: "new", type: "Activity" }, root.statements[0]] };
+  expect(findAnchored(moved, steps)).toEqual(["statements", 2, "parts", 0, "text"]);
+  expect(findAnchored({ statements: [root.statements[1]] }, steps)).toBeUndefined();
+  expect(findAnchored({ statements: "gone" }, steps)).toBeUndefined();
 });

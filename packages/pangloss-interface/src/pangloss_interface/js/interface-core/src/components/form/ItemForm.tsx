@@ -17,7 +17,7 @@ import {
 } from "../../context";
 import { buttonClass, CloseIcon, ConsoleButton } from "../../primitives";
 import { blankItem, cleanForSave, comparableItem, createFormHooks, getModel } from "../../schema";
-import type { FormData } from "../../schema";
+import type { FormData, Path, SetAside } from "../../schema";
 import type { ItemFormProps, NewItemForm } from "../../types";
 import { StashIcon } from "./Clip";
 import { dialogIsOpen, isSaveShortcut } from "../keys";
@@ -25,7 +25,7 @@ import { DeleteButton } from "./DeleteButton";
 import { CompanionSections, ItemFields, useCompanions } from "./ModelFields";
 import { RevealProvider } from "../nesting";
 import { NewItemActions } from "./NewItemActions";
-import { useSaveChecks } from "./Problems";
+import { SavedValue, useSaveChecks } from "./Problems";
 import { StashDialog } from "./StashDialog";
 
 /**
@@ -35,7 +35,9 @@ import { StashDialog } from "./StashDialog";
  * checked first, by the schemas of the models (`useSaveChecks`): what is wrong is not sent, but
  * shown at its fields, red, with a red toast; so is what the API refuses. An item someone else saved
  * meanwhile (a 412) is not overwritten, and the form offers to load the new version; a page that follows the item
- * gives each version saved meanwhile as `latest`, and the form takes it in under its own changes. A save that
+ * gives each version saved meanwhile as `latest`, and the form takes it in under its own changes, says so in a toast
+ * ("saved by"), marks each field both changed at its row (ours kept, theirs shown, to take or not), and lists in a
+ * notice what we had changed in a part the saved version no longer has (it is set aside: not saved). A save that
  * worked is told in a toast (`useToasts`). With `onDeleted`, an item being edited has Delete too, which asks first
  * (`DeleteDialog`), or says why it cannot be deleted.
  *
@@ -50,7 +52,7 @@ export function ItemForm(props: ItemFormProps) {
   const api = useApi();
   const definitions = useModels();
   const modules = useModules();
-  const { t, modelName } = useTranslations();
+  const { t, modelName, fieldName } = useTranslations();
   const state = createItemFormState(untrack(() => props.initial), {
     headId: untrack(() => (props.version === undefined ? undefined : String(props.initial.id))),
     binder: createFormHooks(definitions, modules.labelFormatter),
@@ -65,19 +67,42 @@ export function ItemForm(props: ItemFormProps) {
   // (while a save is being sent: it goes back to false when the save is over, whatever the answer)
   const [saving, setSaving] = createOptimistic(false);
   const [stale, setStale] = createSignal(false);
+  const toasts = useToasts();
+  // (saved, deleted or stashed: the page may go without asking, and what is saved underneath is no longer taken in)
+  let done = false;
   // (the version an update is based on: the one the form was opened at, then each saved since that it took in)
   const [version, setVersion] = createSignal(untrack(() => props.version));
+  // (the parts we had changed that a saved version no longer has, each with the fields we had changed in it: shown
+  // until the notice is closed)
+  const [setAside, setSetAside] = createSignal<SetAside[]>([]);
   createEffect(
     () => props.latest,
     (latest) => {
-      const saved = (latest?.meta as { version?: unknown } | undefined)?.version;
-      if (!latest || typeof saved !== "number" || saved === untrack(version)) return;
-      state.takeIn(latest);
+      const meta = latest?.meta as { version?: unknown; updatedBy?: unknown } | undefined;
+      const saved = meta?.version;
+      // (`done`: our own save, seen by the page before it has gone on)
+      if (done || !latest || typeof saved !== "number" || saved === untrack(version)) return;
+      const by = typeof meta?.updatedBy === "string" && meta.updatedBy !== "" ? meta.updatedBy : undefined;
+      const result = state.takeIn(latest, by);
       setVersion(saved);
       // (what a save was refused for is no longer so: it is based on the new version now)
       setStale(false);
+      if (result.setAside.length > 0) setSetAside((all) => [...all, ...result.setAside]);
+      const named = { type: modelName(untrack(() => props.type)), label: String(latest.label ?? ""), user: by ?? "" };
+      toasts?.show(
+        by === undefined
+          ? t("toast_saved_meanwhile", "{type} “{label}” was saved while you were editing", named)
+          : t("toast_saved_by", "{type} “{label}” saved by {user}", named),
+      );
     },
   );
+  const wherePath = (path: Path) =>
+    path.map((key) => (typeof key === "number" ? `#${key + 1}` : fieldName("", key))).join(" › ");
+  // (the fields of a part that we had changed, with what we had written)
+  const writtenIn = (part: SetAside) =>
+    Object.keys(part.ours)
+      .filter((key) => key !== "meta" && JSON.stringify(part.ours[key]) !== JSON.stringify(part.base[key]))
+      .map((key) => ({ key, value: part.ours[key] }));
   // (what a save was refused for, if it changes what other documents cite: `CitedDialog` asks)
   const [cited, setCited] = createSignal<{ changed: CitingDocument[]; removed: CitingDocument[] }>();
   let formElement: HTMLFormElement | undefined;
@@ -87,7 +112,6 @@ export function ItemForm(props: ItemFormProps) {
   const companions = untrack(() => creating() && model()?.kind === "Entity")
     ? useCompanions(untrack(() => props.type), state, null, () => formElement)
     : undefined;
-  const toasts = useToasts();
   // (tells the clipboard bar there is somewhere to paste, for as long as the page has this)
   const clipboard = useClipboard();
   onSettled(() => clipboard?.registerForm());
@@ -100,8 +124,6 @@ export function ItemForm(props: ItemFormProps) {
   const stash = useStash();
   const stashedKey = untrack(() => props.stashed?.key);
   const canStash = () => creating() && !!stash && model() !== undefined && model()!.kind !== "Entity";
-  // (saved, deleted or stashed: the page may go without asking)
-  let done = false;
   const mayLeave = () => done || (!state.edited() && !companions?.edited());
   // (the dialog open: leaving, with how to go on, or stashing from the button)
   const [asking, setAsking] = createSignal<{ leave?: () => void }>();
@@ -359,6 +381,41 @@ export function ItemForm(props: ItemFormProps) {
                 onClick={() => props.onReload?.()}
               >
                 {t("reload", "Load the new version")}
+              </button>
+            </div>
+          </Show>
+          <Show when={setAside().length > 0}>
+            <div
+              role="alert"
+              data-set-aside=""
+              class="flex flex-col items-start gap-2 rounded-xs border-[0.5px] border-amber-700/60 bg-amber-100/70 p-3 text-sm"
+            >
+              <span>
+                {t(
+                  "set_aside",
+                  "You had changed these parts, and the version saved meanwhile no longer has them. What you had written in them is not in the form, and will not be saved:",
+                )}
+              </span>
+              <ul class="flex flex-col gap-1.5">
+                <For each={setAside()}>
+                  {(part) => (
+                    <li class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span class="text-xs font-semibold text-slate-600 uppercase">{wherePath(part.path)}</span>
+                      <SavedValue value={part.ours} />
+                      <For each={writtenIn(part)}>
+                        {(written) => (
+                          <span class="inline-flex flex-wrap items-center gap-1">
+                            <span class="text-xs text-slate-600">{fieldName(String(part.ours.type ?? ""), written.key)}:</span>
+                            <SavedValue value={written.value} />
+                          </span>
+                        )}
+                      </For>
+                    </li>
+                  )}
+                </For>
+              </ul>
+              <button type="button" class={buttonClass("ordinary")} onClick={() => setSetAside([])}>
+                {t("set_aside_close", "Close this notice")}
               </button>
             </div>
           </Show>

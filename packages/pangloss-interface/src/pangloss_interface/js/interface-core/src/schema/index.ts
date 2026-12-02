@@ -103,5 +103,5 @@ export type { AlignedRow, AlignOptions, Cell as AlignedCellOf, Mark as AlignMark
 export { wordDiff } from "./wordDiff";
 export type { Piece as WordPiece } from "./wordDiff";
 
-export { mergeVersions } from "./merge";
-export type { MergeConflict, Merged, SetAside } from "./merge";
+export { anchorPath, findAnchored, mergeVersions } from "./merge";
+export type { AnchoredStep, MergeConflict, Merged, SetAside } from "./merge";

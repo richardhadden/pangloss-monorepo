@@ -831,6 +831,67 @@ test("a version saved underneath the form is taken in: theirs where we changed n
   });
 });
 
+test("a version saved underneath is told in a toast, what both changed is marked with theirs to take or not, and what is gone is listed", async () => {
+  const { client, sent } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "G" }));
+  const version = (n: number, extra: object = {}) => ({
+    id: "f1",
+    type: "Factoid",
+    label: "F",
+    year: 476,
+    statements: [{ type: "Activity", id: "a1", label: "A meeting", text: "one" }],
+    meta: { version: n, updatedBy: "ada" },
+    ...extra,
+  });
+  const [latest, setLatest] = createSignal<Record<string, unknown>>();
+  show(client, {
+    initial: version(3),
+    version: 3,
+    get latest() {
+      return latest();
+    },
+  });
+  await settle();
+  type("year", "477");
+  type("Label", "Ours");
+  type("text", "ours");
+  await settle();
+  setLatest(version(4, { label: "Theirs", year: 500, statements: [] }));
+  await settle();
+  expect(toastText()).toContain("Factoid “Theirs” saved by ada");
+
+  // both changed: ours stays in the boxes, theirs is said at each row, and the rows are not red
+  expect(byLabel<HTMLInputElement>("year").value).toBe("477");
+  const marks = () => [...document.body.querySelectorAll("[data-conflict]")];
+  expect(marks().map((mark) => mark.querySelector("[data-saved-value]")?.textContent).sort()).toEqual(["500", "Theirs"]);
+  expect(marks()[0]!.textContent).toContain("the version ada saved");
+  expect(document.body.querySelector("[data-problem]")).toBeNull();
+
+  // the statement we were writing in is gone from their version: not in the form, and said with what we had written
+  const notice = document.body.querySelector("[data-set-aside]")!;
+  expect(notice.textContent).toContain("statements");
+  expect(notice.textContent).toContain("A meeting");
+  expect(notice.textContent).toContain("ours");
+  expect(document.body.querySelector('[aria-label="text"]')).toBeNull();
+
+  // one is taken, the other kept: both marks go, and Save sends what was chosen, based on the new version
+  const markOf = (value: string) => marks().find((mark) => mark.querySelector("[data-saved-value]")?.textContent === value)!;
+  click([...markOf("500").querySelectorAll("button")].find((b) => b.textContent === "Take theirs"));
+  click([...markOf("Theirs").querySelectorAll("button")].find((b) => b.textContent === "Keep mine"));
+  await settle();
+  expect(marks()).toEqual([]);
+  expect(byLabel<HTMLInputElement>("year").value).toBe("500");
+  click(button("Close this notice"));
+  await settle();
+  expect(document.body.querySelector("[data-set-aside]")).toBeNull();
+  click(button("Save"));
+  await settle();
+  expect(sent[0]).toMatchObject({
+    method: "PUT",
+    headers: { "If-Match": '"4"' },
+    body: { id: "f1", label: "Ours", year: 500, statements: [] },
+  });
+});
+
 test("Delete asks first, then deletes; a new item has no Delete, nor one without onDeleted", async () => {
   const { client } = fakeClient(() => ({}));
   const deleted: string[] = [];

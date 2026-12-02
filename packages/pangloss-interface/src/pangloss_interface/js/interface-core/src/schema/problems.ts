@@ -32,7 +32,9 @@ export type ProblemCode =
   | "type_not_allowed"
   | "bound_not_held"
   | "invalid"
-  | "server";
+  | "server"
+  // (not wrong: a value we changed that a version saved meanwhile changed too, `FieldProblem.theirs`)
+  | "saved_differently";
 
 /**
  * Something wrong in an item, at `path` of the form; `params` are what its text needs (`{n}`, the
@@ -43,4 +45,9 @@ export interface FieldProblem {
   code: ProblemCode;
   params: Record<string, string | number>;
   message: string;
+  /**
+   * For `saved_differently`: what the saved version has there (nothing: it has none). The form keeps ours until one
+   * is chosen (`ItemFormState.settleConflict`). Such a notice does not stop a save
+   */
+  theirs?: unknown;
 }

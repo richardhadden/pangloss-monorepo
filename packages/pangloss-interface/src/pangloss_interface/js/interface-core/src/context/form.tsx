@@ -1,7 +1,7 @@
-import { createContext, createMemo, createSignal, createStore, reconcile, snapshot, useContext } from "solid-js";
+import { createContext, createMemo, createSignal, createStore, reconcile, snapshot, untrack, useContext } from "solid-js";
 import type { Accessor, ParentProps } from "solid-js";
-import { getAt, mergeVersions, removeAt, sameValue, setAt } from "../schema";
-import type { FieldProblem, FormData, FormHook, Merged, Path } from "../schema";
+import { anchorPath, findAnchored, getAt, isEmptyValue, mergeVersions, removeAt, sameValue, setAt } from "../schema";
+import type { AnchoredStep, FieldProblem, FormData, FormHook, Merged, Path } from "../schema";
 import type { ModelDefinitions } from "../types";
 
 /** A problem, and the row of the form it is shown at (none: it is told elsewhere, in the toast) */
@@ -28,9 +28,16 @@ export interface ItemFormState {
    * Takes in a version of the item saved since the form began (`theirs`, its edit view), under the changes the form
    * has: a three-way merge (`mergeVersions`) from the version the form is based on, which is `theirs` from then on.
    * What we did not change becomes theirs, where it is, without the rest of the form being made again; what is left
-   * of our changes is what `changed` and `edited` then say. Gives back what both changed and what was set aside
+   * of our changes is what `changed` and `edited` then say. Gives back what both changed and what was set aside.
+   * What both changed keeps ours, and is said at its row (`problemsAt`, a `saved_differently` notice with their
+   * value, and `by` who saved it) until it is settled, or the value is changed
    */
-  takeIn: (theirs: FormData) => Merged;
+  takeIn: (theirs: FormData, by?: string) => Merged;
+  /**
+   * Ends the `saved_differently` notice at `path` (the notice's own path): with `take`, the value there becomes the
+   * saved version's; without, ours stays
+   */
+  settleConflict: (path: Path, take: boolean) => void;
   /**
    * What is wrong (found when it was saved), each at the row of the form it is shown at: the row
    * with the longest path that the problem is under. Changing a value takes away the problems in it.
@@ -40,7 +47,8 @@ export interface ItemFormState {
   setProblems: (problems: FieldProblem[]) => PlacedProblem[];
   /**
    * The problems shown at the row of `path` (reactive): those found on save placed there, and what the form's hooks
-   * say about the field at `path` as the item is now (`FormHook.notices`: a bound value that cannot go there)
+   * say about the field at `path` as the item is now (`FormHook.notices`: a bound value that cannot go there), and
+   * what a version saved meanwhile changed that we changed too (`takeIn`), which is not wrong and stops no save
    */
   problemsAt: (path: Path) => FieldProblem[];
   /** Says that a row of the form shows the field at `path`, for as long as it is there: call what it gives back to take it away */
@@ -79,6 +87,14 @@ export interface FormFolds {
 }
 
 const keyOf = (path: Path) => JSON.stringify(path);
+// (a value both changed, kept by where it is whatever is moved around it)
+interface HeldConflict {
+  steps: AnchoredStep[];
+  ours: unknown;
+  theirs: unknown;
+  by: string | undefined;
+}
+const sameOrBothEmpty = (a: unknown, b: unknown) => (isEmptyValue(a) && isEmptyValue(b)) || sameValue(a, b);
 const startsWith = (path: Path, prefix: Path) => prefix.length <= path.length && prefix.every((key, at) => path[at] === key);
 
 /** What a form does beside keeping the item (see `createItemFormState`) */
@@ -125,6 +141,12 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
   const changed = createMemo(() => !sameValue(now(), baseline()));
   const edited = createMemo(() => !sameValue(now(), startedAs()));
   const [problems, setPlaced] = createSignal<PlacedProblem[]>([]);
+  // (what both changed, not yet settled; and a count of the rows coming and going, followed only while there are any)
+  const [held, setHeld] = createSignal<HeldConflict[]>([]);
+  const [rowsChanged, setRowsChanged] = createSignal(0);
+  const rowsMoved = () => {
+    if (untrack(held).length > 0) setRowsChanged((count) => count + 1);
+  };
   const [blocks, setBlocks] = createSignal(0);
   const [allFolded, setAllFolded] = createSignal(false);
   const [foldOrder, setFoldOrder] = createSignal<{ fold: boolean }>();
@@ -145,31 +167,91 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
       all.filter(({ problem }) => !startsWith(problem.path, path) && !startsWith(path, problem.path)),
     );
   };
+  // (the conflicts that still stand, each where it is now: its place is still there, and holds what we had. One whose
+  // node was taken out, or whose value was changed by something else, such as a binding, is no longer one)
+  const conflicts = createMemo(() =>
+    held().flatMap((conflict) => {
+      const path = findAnchored(data, conflict.steps);
+      if (!path || !sameOrBothEmpty(snapshotDeep(getAt(data, path)), conflict.ours)) return [];
+      return [{ ...conflict, path }];
+    }),
+  );
+  // (a value changed by hand is settled: at the conflict or inside it. Found before the change is made)
+  const settledBy = (path: Path) => {
+    if (untrack(held).length === 0) return [];
+    return untrack(conflicts).filter((conflict) => startsWith(path, conflict.path));
+  };
+  const forget = (settled: { steps: AnchoredStep[] }[]) => {
+    if (settled.length === 0) return;
+    const keys = new Set(settled.map((conflict) => keyOf(conflict.steps as Path)));
+    setHeld((all) => all.filter((conflict) => !keys.has(keyOf(conflict.steps as Path))));
+  };
+  const write = (path: Path, next: unknown) => {
+    const pending = binder?.before(data, path, typeof next === "object" && next !== null) ?? [];
+    setData((draft) => {
+      setAt(draft, path, next);
+      binder?.after(draft, pending);
+    });
+    clearAt(path);
+  };
+  const remove = (path: Path) => {
+    const settled = settledBy(path);
+    const pending = binder?.before(data, path, false) ?? [];
+    setData((draft) => {
+      removeAt(draft, path);
+      binder?.after(draft, pending);
+    });
+    // (the places after it in a list move up: what was found in the list is no longer where it was)
+    clearAt(typeof path.at(-1) === "number" ? path.slice(0, -1) : path);
+    forget(settled);
+  };
+  // (each at the row with the longest path it is under, as the rows are now: one folded away shows it on the row above)
+  const conflictsAt = (key: string): FieldProblem[] => {
+    const standing = conflicts();
+    if (standing.length === 0) return [];
+    rowsChanged();
+    return standing
+      .filter((conflict) => {
+        const row = rowOf(conflict.path);
+        return row !== undefined && keyOf(row) === key;
+      })
+      .map((conflict): FieldProblem => ({
+        path: conflict.path,
+        code: "saved_differently",
+        params: conflict.by === undefined ? {} : { user: conflict.by },
+        message: "",
+        theirs: conflict.theirs,
+      }));
+  };
   return {
     get: (path) => getAt(data, path),
     set: (path, value) => {
       if (typeof value === "object" && value !== null) setAllFolded(false);
       const next = fill && typeof value === "object" && value !== null && !Array.isArray(value) ? fill(value as FormData) : value;
-      const pending = binder?.before(data, path, typeof next === "object" && next !== null) ?? [];
-      setData((draft) => {
-        setAt(draft, path, next);
-        binder?.after(draft, pending);
-      });
-      clearAt(path);
+      const settled = settledBy(path);
+      write(path, next);
+      forget(settled);
     },
-    remove: (path) => {
-      const pending = binder?.before(data, path, false) ?? [];
-      setData((draft) => {
-        removeAt(draft, path);
-        binder?.after(draft, pending);
-      });
-      // (the places after it in a list move up: what was found in the list is no longer where it was)
-      clearAt(typeof path.at(-1) === "number" ? path.slice(0, -1) : path);
-    },
+    remove,
     plain: () => snapshot(data) as FormData,
     headId,
-    takeIn: (theirs) => {
+    takeIn: (theirs, by) => {
       const result = mergeVersions(options.definitions ?? { models: {}, enums: {} }, base, snapshot(data) as FormData, theirs);
+      // (what was in conflict before and is not said again: still one if we kept ours and they have not changed theirs
+      // since. Changed again, it is either a conflict of this merge or the same as ours)
+      const found: HeldConflict[] = result.conflicts.map((conflict) => ({
+        steps: anchorPath(result.merged, conflict.path),
+        ours: conflict.ours,
+        theirs: conflict.theirs,
+        by,
+      }));
+      const again = new Set(found.map((conflict) => keyOf(conflict.steps as Path)));
+      const kept = untrack(conflicts).filter((conflict) => {
+        if (again.has(keyOf(conflict.steps as Path))) return false;
+        const place = findAnchored(theirs, conflict.steps);
+        return place !== undefined && sameOrBothEmpty(getAt(theirs, place), conflict.theirs);
+      });
+      setHeld([...kept.map(({ steps, ours, theirs: saved, by: who }) => ({ steps, ours, theirs: saved, by: who })), ...found]);
       // (not through the hooks: nothing here is typed by the person, and what a binding copies was saved as it is)
       setData((draft) => {
         reconcile(structuredClone(result.merged), "id")(draft);
@@ -179,6 +261,17 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
       setStartedAs(() => saved);
       setBaseline(() => saved);
       return result;
+    },
+    settleConflict: (path, take) => {
+      const key = keyOf(path);
+      const conflict = untrack(conflicts).find((one) => keyOf(one.path) === key);
+      if (!conflict) return;
+      if (take) {
+        // (as a change made by hand, so that what is bound to the value follows it)
+        if (conflict.theirs === undefined && typeof path.at(-1) === "string") remove(path);
+        else write(path, structuredClone(conflict.theirs));
+      }
+      forget([conflict]);
     },
     fixed: options.fixed,
     problems,
@@ -194,6 +287,7 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
           .filter(({ row }) => row !== undefined && keyOf(row) === key)
           .map(({ problem }) => problem),
         ...notices().filter((notice) => keyOf(notice.path) === key),
+        ...conflictsAt(key),
       ];
     },
     changed,
@@ -215,10 +309,12 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
     registerRow: (path) => {
       const key = keyOf(path);
       rows.set(key, (rows.get(key) ?? 0) + 1);
+      rowsMoved();
       return () => {
         const left = (rows.get(key) ?? 1) - 1;
         if (left > 0) rows.set(key, left);
         else rows.delete(key);
+        rowsMoved();
       };
     },
   };
