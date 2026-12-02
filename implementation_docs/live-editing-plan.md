@@ -1,6 +1,6 @@
 # Editing together: implementation plan ⏳
 
-*Written 2026-12-02 at the user's request. **Stage 1 is being built** (steps 1.1 to 1.5 done; "As built" notes below); the
+*Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
 
@@ -179,6 +179,16 @@ This mends the worker problem by itself, for one editor.
   deleted (`test_editing.py`), merged (`test_merges.py`), made another class by Zotero's `base-on`
   (`test_zotero.py`).
 - **1.6** Tests: Vitest for the form; one e2e test that updates through the API while a form is open.
+
+  *As built (2026-12-02):* the tests were written with each step. Vitest: `merge.test.ts` (the merge and the
+  anchored paths), `formTakeIn.test.ts` (the form's state: taking in, conflicts kept, settled, following a node),
+  `ItemForm.test.tsx` (focus kept, the toast, the marks, the notice of what was set aside, the worker's case: a
+  node replaced in a part we had not touched), `fetch.test.ts` (`headEnding`). Browser tests, each writing
+  through the API while a form is open: taken in and saved on the new version; a conflict marked and theirs
+  taken; deleted; merged; made another class. One more on the development server
+  (`test_a_form_whose_item_is_saved_and_then_deleted_underneath_it` in `test_dev_mode.py`), which found two
+  untracked reads in the toast of 1.4, since corrected. Not tested in a browser: the notice of what was set aside,
+  "Keep mine", and a feed that fails (Vitest has the first two).
 
 ### Stage 2: the shared draft
 

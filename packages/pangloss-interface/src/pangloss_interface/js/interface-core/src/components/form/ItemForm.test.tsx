@@ -892,6 +892,49 @@ test("a version saved underneath is told in a toast, what both changed is marked
   });
 });
 
+test("what a worker writes into a part we have not touched appears in the form, with no mark, while our own change stays", async () => {
+  const { client, sent } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "F" }));
+  const version = (n: number, statements: object[]) => ({
+    id: "f1",
+    type: "Factoid",
+    label: "F",
+    year: 476,
+    statements,
+    meta: { version: n, updatedBy: "worker" },
+  });
+  const [latest, setLatest] = createSignal<Record<string, unknown>>();
+  show(client, {
+    initial: version(3, [{ type: "Activity", id: "a1", text: "one" }]),
+    version: 3,
+    get latest() {
+      return latest();
+    },
+  });
+  await settle();
+  type("year", "477");
+  await settle();
+  // (the node is replaced by another, and one is added)
+  setLatest(
+    version(4, [
+      { type: "Activity", id: "a9", text: "suggested" },
+      { type: "Activity", id: "a10", text: "added" },
+    ]),
+  );
+  await settle();
+  const texts = [...document.body.querySelectorAll<HTMLInputElement>('[aria-label="text"]')].map((box) => box.value);
+  expect(texts).toEqual(["suggested", "added"]);
+  expect(byLabel<HTMLInputElement>("year").value).toBe("477");
+  expect(document.body.querySelector("[data-conflict]")).toBeNull();
+  expect(document.body.querySelector("[data-set-aside]")).toBeNull();
+  expect(toastText()).toContain("saved by worker");
+  click(button("Save"));
+  await settle();
+  expect(sent[0]).toMatchObject({
+    headers: { "If-Match": '"4"' },
+    body: { year: 477, statements: [{ id: "a9", text: "suggested" }, { id: "a10", text: "added" }] },
+  });
+});
+
 test("Delete asks first, then deletes; a new item has no Delete, nor one without onDeleted", async () => {
   const { client } = fakeClient(() => ({}));
   const deleted: string[] = [];

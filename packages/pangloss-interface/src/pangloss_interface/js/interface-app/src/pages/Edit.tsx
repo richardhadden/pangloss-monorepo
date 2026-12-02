@@ -65,7 +65,7 @@ function FollowHead(props: { type: string; id: string; onState: (state: HeadStat
 
 /** Does `go` once it is on the page: when what was there before it, the form, has gone, and no longer asks before the page is left */
 function Then(props: { go: () => void }) {
-  onSettled(() => untrack(() => props.go)());
+  onSettled(() => untrack(() => props.go()));
   return null;
 }
 

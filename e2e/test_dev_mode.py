@@ -222,6 +222,45 @@ def test_a_label_worked_out_by_its_template(page: Page, data, dev_url: str, erro
     assert errors == []
 
 
+def test_a_form_whose_item_is_saved_and_then_deleted_underneath_it(page: Page, data, dev_url: str, errors: list[str]):
+    """The edit form following its item (implementation_docs/live-editing-plan.md, stage 1; `test_editing.py`)"""
+    from conftest import PASSWORD, USERNAME
+
+    response = page.request.post(
+        f"{dev_url}/api/users/session",
+        form={"username": USERNAME, "password": PASSWORD},
+    )
+    assert response.ok, response.text()
+    made = data.api.ok(
+        "POST",
+        "/api/Statement",
+        {"label": "Court at Namur", "text": "She held court", "about": {"type": "Person", "id": data.marie}},
+    )["id"]
+    at = f"/api/Statement/{made}"
+    page.goto(f"{dev_url}/Statement/{made}/edit")
+    hydrated(page)
+    text = page.get_by_role("textbox", name="Text")
+    text.fill("She held court at Namur")
+    # (a version saved underneath: taken in, with a mark where both changed, and theirs taken)
+    edit = data.api.ok("GET", f"{at}/edit")
+    status, result = data.api.send(
+        "PUT", at, {**edit, "label": "Court at Dinant", "text": "She held court at Dinant"}, headers={"If-Match": "*"}
+    )
+    assert status < 300, result
+    mark = page.locator("[data-conflict]")
+    expect(mark).to_contain_text("She held court at Dinant")
+    expect(page.locator("main")).not_to_contain_text(SOLID_ERROR)
+    mark.get_by_role("button", name="Take theirs").click()
+    expect(text).to_have_value("She held court at Dinant")
+    expect(mark).to_have_count(0)
+    # (and then deleted: the notice in place of the form)
+    text.fill("She held court at Dinant, once")
+    data.api.ok("DELETE", at)
+    expect(page.get_by_test_id("edit-ended")).to_contain_text("was deleted while you were editing it")
+    expect(page.locator("main")).not_to_contain_text(SOLID_ERROR)
+    assert errors == []
+
+
 def test_a_headless_space_on_its_page_and_in_its_form(page: Page, data, dev_url: str, errors: list[str]):
     """`Deposition.account: Reported[Claim]`, a space with no head (`test_fields_and_wrappers.py`)"""
     from conftest import PASSWORD, USERNAME

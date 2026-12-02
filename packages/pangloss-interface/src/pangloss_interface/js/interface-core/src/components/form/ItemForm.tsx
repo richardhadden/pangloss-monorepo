@@ -88,12 +88,15 @@ export function ItemForm(props: ItemFormProps) {
       // (what a save was refused for is no longer so: it is based on the new version now)
       setStale(false);
       if (result.setAside.length > 0) setSetAside((all) => [...all, ...result.setAside]);
-      const named = { type: modelName(untrack(() => props.type)), label: String(latest.label ?? ""), user: by ?? "" };
-      toasts?.show(
-        by === undefined
-          ? t("toast_saved_meanwhile", "{type} “{label}” was saved while you were editing", named)
-          : t("toast_saved_by", "{type} “{label}” saved by {user}", named),
-      );
+      // (said once, in the language the page is in now)
+      untrack(() => {
+        const named = { type: modelName(props.type), label: String(latest.label ?? ""), user: by ?? "" };
+        toasts?.show(
+          by === undefined
+            ? t("toast_saved_meanwhile", "{type} “{label}” was saved while you were editing", named)
+            : t("toast_saved_by", "{type} “{label}” saved by {user}", named),
+        );
+      });
     },
   );
   const wherePath = (path: Path) =>
