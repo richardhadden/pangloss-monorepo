@@ -1,6 +1,7 @@
 # Editing together: implementation plan ⏳
 
-*Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below); the
+*Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below), and
+**stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
 
@@ -107,6 +108,90 @@ Each stage is useful without the next. Stop and commit after each step.
   may; the form's rule "no id inside a node that has none" suggests the generated models may refuse it). If it may,
   the room's keys are simply ids. If not, keys are the room's own, stripped on save, and matched back by place to
   the version the save made.
+
+#### What stage 0 found (2026-12-02)
+
+Nothing of stage 0 is in the code. The spike is on the branch `live-editing-spike` (not for merging): a room in
+memory (`interface-app/src/spikeRoom.ts`), a form state over `createOptimisticStore` (`?together=plain|pause&delay=MS`
+on the edit page), and `e2e/test_zz_spike.py`, which drives two browsers on the development server and prints what
+it sees.
+
+**0.1: the optimistic store works in the real form, on one condition. Plan B is not needed.**
+
+- *Works.* With a feed of whole drafts reconciled by `id`: the box being typed in keeps the focus and the cursor
+  when a draft arrives, with a server made 400 ms slow as well (no value seen in the box but what was typed); the
+  other browser sees each change; a block folded in one browser stays folded when the other changes another
+  block; the date editor (a module's card over an embedded object, which has no id) keeps focus while the other
+  browser changes another part of the same date; a block whose node has an id keeps its box and its focus when a
+  block above it is removed; picking an entity and removing one show at once with a server 2 s slow. No error
+  of the development build of Solid; two of its warnings at the loading of the page (`ABANDONED_FLIGHTS` of the
+  user's query, `SILENT_HOLD` of the session's), not looked into, and not known to be the spike's.
+- *The condition: an action must be short, and there must be few.* While any change of ours is on its way,
+  **nothing the feed brings is shown**: what another person changed appeared only when every one of our actions
+  had ended. With an action for each keystroke and a round trip of 60 ms (longer than the gap between keystrokes),
+  their change waited until we stopped typing; with 400 ms, 97 keystrokes took 13 s to settle and their change was
+  shown at 13.4 s. A change the server refused stayed in the box for the same time (11 s in the trial). With no
+  delay at all there is no wait. This is the known trap (a pending action holds what comes after it), and it is
+  how Solid's transitions are meant to work, not a fault to be mended.
+- *The remedy, tried:* a text being typed is kept beside the store (by path), read first by `get`, and sent as one
+  action when the typing stops for 300 ms; it is taken away when that action has ended (the feed then has it).
+  With that, nothing is held while a person types, their box never shows any value but their own, and the other's
+  change was shown at once. Two orders that do **not** work: taking the kept text away before the action starts
+  (the box is written with the old value for a moment and the cursor goes to its end: characters typed next land
+  in the wrong place), and taking it away in the tick that starts the action (later typing is held behind the
+  action: `STACKED_HOLDS`).
+- *As expected, and the plan's answers stand:* two people typing in one box at once lose one side's text (the
+  claims of 3.3, pitfall 2); a change addressed by a path with a number in it goes to the wrong place when the list
+  changes above it, and a new node with no id is drawn again when its list changes, losing the focus and what was
+  being typed (keys, pitfall 4).
+- *Not tried:* the form drawn on the server and the feed opened after (the spike draws the form in the browser
+  only, as 2.5 says, because of the known trap); a hot reload of the server; bindings and shares across browsers
+  (the spike sends only the change itself, not what a hook wrote after it); Save.
+
+**0.2: the feed sends the whole draft each time.** The largest edit view in the demo (182,000 nodes in all) is a
+factoid of 16 nodes below its head: 5.4 kB of JSON. Measured in Node with Solid's browser build, medians of 21:
+
+| Size | JSON, there and back | Serialised for the wire (seroval) | Copied and reconciled into a store, one field changed |
+|---|---|---|---|
+| The demo's largest (33 ids, 5 kB) | 0.02 ms | 0.05 ms | 0.03 ms |
+| × 10 (46 kB) | 0.15 ms | 0.24 ms | 0.17 ms |
+| × 100 (455 kB, 3,000 nodes) | 1.5 ms | 1.5 ms | 1.6 ms |
+| × 1,000 (4.6 MB) | 15 ms | 35 ms | 17 ms |
+
+The time is nothing at any size a person edits; what grows is the bytes sent to each editor at each change (half a
+megabyte at 100 times the demo's largest). So: whole drafts, which is also what the optimistic store wants, a
+change sent at a pause and not at a keystroke (0.1), and the limit on the size of a draft of step 4.2 (suggested:
+1 MB). Changes one by one after a first snapshot are not built unless a project meets that limit. (The time to
+read a serialised draft back could not be measured in a loop: the engine keeps the parsed text. It is of the order
+of the JSON figure.)
+
+**0.3: a new node may carry an id the client chose, so the room's keys are ids.** Tried against the API (a
+`Report` with sections and findings):
+
+- an update with a new nested node that has an id nobody has used: accepted, and the node is stored under that id;
+- a new node with an id, holding another new node with an id: accepted, both kept;
+- a new node **without** an id holding a node with one: refused (422, "Extra inputs are not permitted": the outer
+  node is read as a `Create`, which has no `id`). So every new node of a draft gets an id, from the top down, or
+  none does;
+- an id that belongs to a node of another head: refused (409).
+
+One thing follows that is not the room's to mend: a node new to its head but given an id gets neither its
+`@before_create` nor its `@before_update` run (`TODO.md`, found in step 10.5 of the similarity plan, item 8). A
+form that saves through the room would send every new node so. **To do before 2.6, in `pangloss-models`
+(`write_checks.check_before_update`): run `@before_create` for an `UpdateDB` the head did not have.** The other
+way, to take the ids of new nodes off again on save and match the saved nodes back by place, loses each new block's
+state in every browser at every save.
+
+**What this changes in stage 2:**
+
+- 2.1: a key is the node's id; the room (or the browser that adds the node) gives every new node a UUID. The
+  reserved key of pitfall 4 is not needed; `cleanForSave` must then keep the id of a new node inside a new node
+  (today it takes it out, as the API refuses it under a node with no id).
+- 2.3: the feed yields the whole draft with a serial number; a call that changes the draft answers with the serial
+  that has the change, and the action waits for the feed to reach it (`until`), as in the spike.
+- 2.4: one action for each change that is not typing; typing is kept beside the store and sent at a pause, on
+  blur, and before a save (the remedy above). What a form's hooks write after a change travels in the same call.
+- New, before 2.6: the mend in `pangloss-models` above.
 
 ### Stage 1: a form knows, and takes the change (no room yet)
 
