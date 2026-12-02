@@ -179,6 +179,65 @@ export function changeFor(definitions: ModelDefinitions, draft: FormData, edit: 
   return edit.op === "set" ? { op: "set", ...address(), value: edit.value } : { op: "remove", ...address() };
 }
 
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The changes that make `before` into `after`, two states of one draft: what a form's hooks wrote after a change
+ * (a binding, a share), which goes to the room with it. Part by part, by id; a key whose value differs is set whole
+ * unless it holds the same part in both, or lists of items with ids in one order, of which those gone are removed,
+ * those new added after the item before them, and those in both looked into. (`id` and `meta` are not looked at)
+ */
+export function changesBetween(definitions: ModelDefinitions, before: FormData, after: FormData): DraftChange[] {
+  const out: DraftChange[] = [];
+  const ids = (list: unknown[]): string[] | undefined => {
+    const found = list.map(idOf);
+    return found.every((id) => id !== undefined) && new Set(found).size === found.length ? (found as string[]) : undefined;
+  };
+  const item = (at: DraftAddress, id: string): DraftAddress => ({ ...at, steps: [...at.steps, { id }] });
+  // (said item by item, if it can be: false, the list is to be set whole)
+  const list = (was: unknown[], is: unknown[], at: DraftAddress): boolean => {
+    const [old, now] = [ids(was), ids(is)];
+    if (!old || !now) return false;
+    const kept = now.filter((id) => old.includes(id));
+    if (!sameJson(kept, old.filter((id) => now.includes(id)))) return false;
+    // (nothing can be added before the first item)
+    if (now.length > kept.length && kept.length > 0 && !old.includes(now[0]!)) return false;
+    for (const id of old) if (!now.includes(id)) out.push({ op: "remove", ...item(at, id) });
+    is.forEach((entry, index) => {
+      const id = now[index]!;
+      const previous = was[old.indexOf(id)];
+      if (previous === undefined) {
+        out.push({ op: "add", ...at, value: plainCopy(entry), ...(index > 0 && { after: now[index - 1]! }) });
+      } else if (isKeyed(definitions, entry)) walk(previous as FormData, entry, { node: id, steps: [] });
+      else if (!sameJson(previous, entry)) out.push({ op: "set", ...item(at, id), value: plainCopy(entry) });
+    });
+    return true;
+  };
+  const walk = (was: FormData, is: FormData, address: DraftAddress) => {
+    const literals = literalKeys(modelOf(definitions, is));
+    for (const key of new Set([...Object.keys(was), ...Object.keys(is)])) {
+      if (address.steps.length === 0 && (key === "id" || key === "meta")) continue;
+      const at: DraftAddress = { ...address, steps: [...address.steps, key] };
+      const [old, now] = [was[key], is[key]];
+      if (sameJson(old, now)) continue;
+      if (now === undefined) {
+        out.push({ op: "remove", ...at });
+        continue;
+      }
+      if (!literals.has(key)) {
+        if (isKeyed(definitions, now) && idOf(old) === idOf(now)) {
+          walk(old as FormData, now, { node: idOf(now)!, steps: [] });
+          continue;
+        }
+        if (Array.isArray(old) && Array.isArray(now) && list(old, now, at)) continue;
+      }
+      out.push({ op: "set", ...at, value: plainCopy(now) });
+    }
+  };
+  walk(before, after, { steps: [] });
+  return out;
+}
+
 const isStep = (step: unknown): step is KeyStep =>
   typeof step === "string" || (isObject(step) && typeof step.id === "string" && Object.keys(step).length === 1);
 

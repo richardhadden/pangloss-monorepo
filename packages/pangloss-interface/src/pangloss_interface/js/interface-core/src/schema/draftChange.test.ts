@@ -4,6 +4,7 @@ import {
   applyChange,
   applyChanges,
   changeFor,
+  changesBetween,
   checkChange,
   draftKeys,
   findNode,
@@ -455,4 +456,77 @@ test("changes that do touch the same thing: in every order each is made where it
     // (the one field both wrote has the value written last)
     expect(end.text).toBe(order.indexOf(mine[3]!) > order.indexOf(theirs[3]!) ? "mine" : "theirs");
   }
+});
+
+// (what the diff says, applied to the first state, gives the second)
+function diffed(before: FormData, after: FormData) {
+  const changes = changesBetween(definitions, before, after);
+  const made = applyChanges(definitions, before, changes);
+  expect(made).toEqual({ draft: after });
+  expect(changes.every(isDraftChange)).toBe(true);
+  return changes;
+}
+
+test("the changes between two states of a draft are said part by part, by id", () => {
+  const person = (id: string, extra: object = {}) => ({ type: "Person", id, label: id, ...extra });
+  const act = (id: string, place: string, extra: object = {}) => ({ type: "Activity", id, place, ...extra });
+  const before: FormData = {
+    type: "Factoid",
+    id: "f1",
+    meta: { version: 1 },
+    text: "one",
+    tags: ["a", "b"],
+    statements: [act("a1", "York", { people: [person("p1"), person("p2")] }), act("a2", "Leeds", { when: { type: "Day", id: "d1", year: 1500 } }), act("a3", "Hull")],
+  };
+  expect(diffed(before, structuredClone(before))).toEqual([]);
+  // (a value of the head, a value of a part two levels down, a key taken out)
+  const after = structuredClone(before) as any;
+  after.text = "two";
+  after.statements[1].when.year = 1501;
+  delete after.statements[2].place;
+  expect(diffed(before, after)).toEqual([
+    { op: "set", steps: ["text"], value: "two" },
+    { op: "set", node: "d1", steps: ["year"], value: 1501 },
+    { op: "remove", node: "a3", steps: ["place"] },
+  ]);
+  // (a list of literals is one value; an item gone, one added after another, one at the end)
+  const lists = structuredClone(before) as any;
+  lists.tags = ["a", "b", "c"];
+  lists.statements.splice(1, 1);
+  lists.statements.splice(1, 0, act("a4", "Ripon"));
+  lists.statements.push(act("a5", "Selby"));
+  lists.statements[0].people = [person("p2", { edgeProperties: { certainty: 1 } }), person("p3")];
+  expect(diffed(before, lists)).toEqual([
+    { op: "set", steps: ["tags"], value: ["a", "b", "c"] },
+    { op: "remove", steps: ["statements", { id: "a2" }] },
+    { op: "remove", node: "a1", steps: ["people", { id: "p1" }] },
+    { op: "set", node: "a1", steps: ["people", { id: "p2" }], value: person("p2", { edgeProperties: { certainty: 1 } }) },
+    { op: "add", node: "a1", steps: ["people"], value: person("p3"), after: "p2" },
+    { op: "add", steps: ["statements"], value: act("a4", "Ripon"), after: "a1" },
+    { op: "add", steps: ["statements"], value: act("a5", "Selby"), after: "a3" },
+  ]);
+});
+
+test("what cannot be said item by item is set whole: another order, an item with no id, one put first", () => {
+  const act = (id: string | undefined, place: string) => ({ type: "Activity", ...(id && { id }), place });
+  const before: FormData = { type: "Factoid", id: "f1", statements: [act("a1", "York"), act("a2", "Leeds")] };
+  const turned = { ...before, statements: [act("a2", "Leeds"), act("a1", "York")] };
+  expect(diffed(before, turned)).toEqual([{ op: "set", steps: ["statements"], value: turned.statements }]);
+  const unkeyed = { ...before, statements: [act("a1", "York"), act("a2", "Leeds"), act(undefined, "Hull")] };
+  expect(diffed(before, unkeyed)).toEqual([{ op: "set", steps: ["statements"], value: unkeyed.statements }]);
+  const first = { ...before, statements: [act("a0", "Hull"), act("a1", "York"), act("a2", "Leeds")] };
+  expect(diffed(before, first)).toEqual([{ op: "set", steps: ["statements"], value: first.statements }]);
+  // (a list that was empty, or not there, takes what is added)
+  const empty: FormData = { type: "Factoid", id: "f1", statements: [] };
+  expect(diffed(empty, before)).toEqual([
+    { op: "add", steps: ["statements"], value: act("a1", "York") },
+    { op: "add", steps: ["statements"], value: act("a2", "Leeds"), after: "a1" },
+  ]);
+  // (one part in the place of another is a new value; a literal that is an object is one value)
+  const one: FormData = { type: "Factoid", id: "f1", source: act("a1", "York"), pattern: { type: "Person", id: "x", where: 1 } };
+  const other = { ...one, source: act("a9", "York"), pattern: { type: "Person", id: "x", where: 2 } };
+  expect(diffed(one, other)).toEqual([
+    { op: "set", steps: ["source"], value: act("a9", "York") },
+    { op: "set", steps: ["pattern"], value: { type: "Person", id: "x", where: 2 } },
+  ]);
 });

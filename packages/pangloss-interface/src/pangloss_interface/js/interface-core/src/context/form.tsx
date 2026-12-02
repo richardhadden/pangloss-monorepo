@@ -97,6 +97,80 @@ interface HeldConflict {
 const sameOrBothEmpty = (a: unknown, b: unknown) => (isEmptyValue(a) && isEmptyValue(b)) || sameValue(a, b);
 const startsWith = (path: Path, prefix: Path) => prefix.length <= path.length && prefix.every((key, at) => path[at] === key);
 
+/**
+ * What a form keeps beside its item, whichever way the item is kept (here, or in a room: `createRoomFormState`): the
+ * problems found on save and the rows they are placed at, and the folding of every block. `watching` says whether
+ * the rows coming and going are to be followed (`rowsChanged`): only while something is placed by them as they are
+ */
+export function createFormChrome(watching: () => boolean = () => false) {
+  const [problems, setPlaced] = createSignal<PlacedProblem[]>([]);
+  const [rowsChanged, setRowsChanged] = createSignal(0);
+  const rowsMoved = () => {
+    if (untrack(watching)) setRowsChanged((count) => count + 1);
+  };
+  const [blocks, setBlocks] = createSignal(0);
+  const [allFolded, setAllFolded] = createSignal(false);
+  const [foldOrder, setFoldOrder] = createSignal<{ fold: boolean }>();
+  // (the rows on the page, by path: a plain count, read only when problems are placed)
+  const rows = new Map<string, number>();
+  const rowOf = (path: Path): Path | undefined => {
+    for (let length = path.length; length >= 0; length -= 1) {
+      if (rows.has(keyOf(path.slice(0, length)))) return path.slice(0, length);
+    }
+    return undefined;
+  };
+  const folds: FormFolds = {
+    any: () => blocks() > 0,
+    register: () => {
+      setBlocks((count) => count + 1);
+      return () => setBlocks((count) => count - 1);
+    },
+    allFolded,
+    order: foldOrder,
+    toggle: () => {
+      const fold = !allFolded();
+      setAllFolded(fold);
+      setFoldOrder({ fold });
+    },
+  };
+  return {
+    problems,
+    rowsChanged,
+    rowOf,
+    folds,
+    /** Something was added: what is folded all at once is no longer */
+    unfold: () => setAllFolded(false),
+    // (what is changed at `path` is no longer what was found wrong: what is in it, and what it is in, such as a list too short)
+    clearAt: (path: Path) => {
+      if (problems().length === 0) return;
+      setPlaced((all) =>
+        all.filter(({ problem }) => !startsWith(problem.path, path) && !startsWith(path, problem.path)),
+      );
+    },
+    setProblems: (found: FieldProblem[]) => {
+      const placed = found.map((problem) => ({ problem, row: rowOf(problem.path) }));
+      setPlaced(placed);
+      return placed;
+    },
+    /** The problems found on save that are placed at the row with this key */
+    placedAt: (key: string): FieldProblem[] =>
+      problems()
+        .filter(({ row }) => row !== undefined && keyOf(row) === key)
+        .map(({ problem }) => problem),
+    registerRow: (path: Path) => {
+      const key = keyOf(path);
+      rows.set(key, (rows.get(key) ?? 0) + 1);
+      rowsMoved();
+      return () => {
+        const left = (rows.get(key) ?? 1) - 1;
+        if (left > 0) rows.set(key, left);
+        else rows.delete(key);
+        rowsMoved();
+      };
+    },
+  };
+}
+
 /** What a form does beside keeping the item (see `createItemFormState`) */
 export interface ItemFormOptions {
   /** The id of the item, if it is one that exists */
@@ -140,33 +214,12 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
   const now = createMemo(() => comparable(data));
   const changed = createMemo(() => !sameValue(now(), baseline()));
   const edited = createMemo(() => !sameValue(now(), startedAs()));
-  const [problems, setPlaced] = createSignal<PlacedProblem[]>([]);
-  // (what both changed, not yet settled; and a count of the rows coming and going, followed only while there are any)
+  // (what both changed, not yet settled)
   const [held, setHeld] = createSignal<HeldConflict[]>([]);
-  const [rowsChanged, setRowsChanged] = createSignal(0);
-  const rowsMoved = () => {
-    if (untrack(held).length > 0) setRowsChanged((count) => count + 1);
-  };
-  const [blocks, setBlocks] = createSignal(0);
-  const [allFolded, setAllFolded] = createSignal(false);
-  const [foldOrder, setFoldOrder] = createSignal<{ fold: boolean }>();
+  const chrome = createFormChrome(() => held().length > 0);
+  const { problems, rowsChanged, rowOf, clearAt } = chrome;
   // (what the hooks say about the item as it is, by the path of the field: worked out again when the item changes)
   const notices = createMemo(() => binder?.notices?.(data) ?? []);
-  // (the rows on the page, by path: a plain count, read only when problems are placed)
-  const rows = new Map<string, number>();
-  const rowOf = (path: Path): Path | undefined => {
-    for (let length = path.length; length >= 0; length -= 1) {
-      if (rows.has(keyOf(path.slice(0, length)))) return path.slice(0, length);
-    }
-    return undefined;
-  };
-  // (what is changed at `path` is no longer what was found wrong: what is in it, and what it is in, such as a list too short)
-  const clearAt = (path: Path) => {
-    if (problems().length === 0) return;
-    setPlaced((all) =>
-      all.filter(({ problem }) => !startsWith(problem.path, path) && !startsWith(path, problem.path)),
-    );
-  };
   // (the conflicts that still stand, each where it is now: its place is still there, and holds what we had. One whose
   // node was taken out, or whose value was changed by something else, such as a binding, is no longer one)
   const conflicts = createMemo(() =>
@@ -226,7 +279,7 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
   return {
     get: (path) => getAt(data, path),
     set: (path, value) => {
-      if (typeof value === "object" && value !== null) setAllFolded(false);
+      if (typeof value === "object" && value !== null) chrome.unfold();
       const next = fill && typeof value === "object" && value !== null && !Array.isArray(value) ? fill(value as FormData) : value;
       const settled = settledBy(path);
       write(path, next);
@@ -275,48 +328,15 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
     },
     fixed: options.fixed,
     problems,
-    setProblems: (found) => {
-      const placed = found.map((problem) => ({ problem, row: rowOf(problem.path) }));
-      setPlaced(placed);
-      return placed;
-    },
+    setProblems: chrome.setProblems,
     problemsAt: (path) => {
       const key = keyOf(path);
-      return [
-        ...problems()
-          .filter(({ row }) => row !== undefined && keyOf(row) === key)
-          .map(({ problem }) => problem),
-        ...notices().filter((notice) => keyOf(notice.path) === key),
-        ...conflictsAt(key),
-      ];
+      return [...chrome.placedAt(key), ...notices().filter((notice) => keyOf(notice.path) === key), ...conflictsAt(key)];
     },
     changed,
     edited,
-    folds: {
-      any: () => blocks() > 0,
-      register: () => {
-        setBlocks((count) => count + 1);
-        return () => setBlocks((count) => count - 1);
-      },
-      allFolded,
-      order: foldOrder,
-      toggle: () => {
-        const fold = !allFolded();
-        setAllFolded(fold);
-        setFoldOrder({ fold });
-      },
-    },
-    registerRow: (path) => {
-      const key = keyOf(path);
-      rows.set(key, (rows.get(key) ?? 0) + 1);
-      rowsMoved();
-      return () => {
-        const left = (rows.get(key) ?? 1) - 1;
-        if (left > 0) rows.set(key, left);
-        else rows.delete(key);
-        rowsMoved();
-      };
-    },
+    folds: chrome.folds,
+    registerRow: chrome.registerRow,
   };
 }
 

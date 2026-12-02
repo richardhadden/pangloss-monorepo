@@ -1,0 +1,404 @@
+// The item of a form that several people edit: the draft of a room (implementation_docs/live-editing-plan.md, step
+// 2.4). The same `ItemFormState` as a form of one's own (`createItemFormState`), so every field and every module's
+// part reads and writes as it does there. What differs:
+//
+// - the item is an optimistic store over the room's feed: a write is shown at once, over the room's draft, until the
+//   feed brings the draft that has it;
+// - a write by path becomes a change by keys (`changeFor`), with what the form's hooks wrote after it
+//   (`changesBetween`), and every new node in it given an id (`withKeys`). The writes of one handler are one batch,
+//   made in the room whole or not at all; batches go up one at a time;
+// - while a change of ours is on its way nothing the feed brings is shown (how Solid's transitions work: stage 0),
+//   so what is typed is kept beside the store, shown from there, and sent when the typing stops for a moment.
+import { action, createOptimisticStore, createSignal, createStore, onCleanup, untrack, until } from "solid-js";
+import type { Accessor } from "solid-js";
+import type { RoomApplied, RoomFeedAnswer, RoomGone, RoomSnapshot } from "../room";
+import { applyChange, changeFor, changesBetween, findAnchored, getAt, withKeys } from "../schema";
+import type { AnchoredStep, DraftChange, DraftEdit, DraftRefusal, FieldProblem, FormData, Path } from "../schema";
+import type { ModelDefinitions } from "../types";
+import { createFormChrome } from "./form";
+import type { ItemFormOptions, ItemFormState } from "./form";
+
+/** The room, as the browser reaches it (the application's feed and server functions) */
+export interface RoomLink {
+  /** The feed's first answer: what the form is drawn from */
+  first: RoomFeedAnswer;
+  /** The answers after it, for as long as the form is there */
+  rest: () => AsyncIterable<RoomFeedAnswer>;
+  change: (token: string, changes: DraftChange[]) => Promise<RoomApplied | RoomGone>;
+  /** "Keep mine" at a conflict, by the steps the room said it at */
+  settle: (token: string, steps: AnchoredStep[]) => Promise<unknown>;
+}
+
+/** Why a change that was shown is taken back: the room refused it, has ended, or could not be reached */
+export type ChangeRefused = DraftRefusal | "ended" | "unreachable";
+
+export interface RoomFormOptions extends Pick<ItemFormOptions, "fill" | "binder" | "fixed"> {
+  definitions: ModelDefinitions;
+  link: RoomLink;
+  /** How long typing must stop before what was typed is sent (300 ms) */
+  pauseMs?: number;
+  /** How long a change waits for the feed to bring it, or for a feed that comes back, before it is given up (15 s) */
+  waitMs?: number;
+  /** Told when changes that were shown are taken back */
+  onRefused?: (why: ChangeRefused) => void;
+}
+
+/** What the room says beside the draft */
+export type RoomState = Omit<RoomSnapshot, "draft">;
+
+export interface RoomFormState extends ItemFormState {
+  /** The room as the feed last said it (reactive): who is in it, the version, what was saved, what was set aside, whether it ended */
+  room: Accessor<RoomState>;
+  /** The token of the feed as it is now, for a call (a save) */
+  token: () => string;
+  /**
+   * Sends what is typed now, and resolves when every change made so far has been answered by the room and brought
+   * back by the feed (true), or was not in `waitMs` (false): what a save waits for
+   */
+  settled: () => Promise<boolean>;
+}
+
+interface Batch {
+  changes: DraftChange[];
+  /** The serial of the room that has it, once the room has said */
+  serial?: number;
+  /** Resolved when the room has answered: its serial, or nothing if the changes were not made */
+  done: Promise<number | undefined>;
+  answer: (serial: number | undefined) => void;
+}
+
+const copy = <T,>(value: T): T => structuredClone(value);
+const keyOf = (value: unknown) => JSON.stringify(value);
+const addressKey = (change: DraftChange) => keyOf([change.node ?? null, change.steps]);
+
+function newBatch(changes: DraftChange[] = []): Batch {
+  let answer!: Batch["answer"];
+  const done = new Promise<number | undefined>((resolve) => (answer = resolve));
+  return { changes, done, answer };
+}
+
+export function createRoomFormState(options: RoomFormOptions): RoomFormState {
+  const { definitions, link, fill, binder } = options;
+  const pauseMs = options.pauseMs ?? 300;
+  const waitMs = options.waitMs ?? 15_000;
+  const shaped = ({ draft, token: _token, ...room }: RoomFeedAnswer) => ({ item: draft, room: room as RoomState });
+
+  // What the feed last said, and that with our changes that it does not have yet (`mirror`): plain, and what every
+  // change is worked out from, since the store shows a write only after the tick it was made in
+  let last = copy(link.first.draft);
+  let lastSerial = link.first.serial;
+  let mirror = copy(last);
+  let token = link.first.token;
+  let tokenChanged: (() => void)[] = [];
+  // (batches in the order they were made: answered by the room and not yet in the feed; waiting to be sent, the
+  // first of them on its way; being gathered in this tick; typed and not sent yet)
+  let answered: Batch[] = [];
+  const queue: Batch[] = [];
+  let open: Batch | undefined;
+  let typed: DraftChange[] = [];
+  let typingTimer: ReturnType<typeof setTimeout> | undefined;
+  let flight: Promise<void> | undefined;
+  let idle: (() => void)[] = [];
+  let gone = false;
+  // (how many batches of ours the feed does not have)
+  let ahead = 0;
+  const count = () => {
+    ahead = answered.length + queue.length + (open ? 1 : 0) + (typed.length > 0 ? 1 : 0);
+    if (ahead === 0) {
+      const waiting = idle;
+      idle = [];
+      for (const wake of waiting) wake();
+    }
+  };
+  // (whether something typed has not been sent: there is then something to save, whatever the room says. What was
+  // sent says so in the store, with the change: a signal written in the tick that starts an action is held with it)
+  const [typedAhead, setTypedAhead] = createSignal(false);
+  const rebuild = () => {
+    mirror = copy(last);
+    const ours = [...answered, ...queue, ...(open ? [open] : [])].flatMap((batch) => batch.changes);
+    for (const change of [...ours, ...typed]) applyChange(definitions, mirror, change);
+  };
+
+  const [view, setView] = createOptimisticStore<{ item: FormData; room: RoomState }>(
+    async function* () {
+      yield shaped(link.first);
+      for await (const answer of link.rest()) {
+        if (answer.token !== token) {
+          token = answer.token;
+          const waiting = tokenChanged;
+          tokenChanged = [];
+          for (const wake of waiting) wake();
+        }
+        // (a change on its way may or may not be in this draft: the room's answer says which)
+        while (flight) await flight;
+        last = copy(answer.draft);
+        lastSerial = answer.serial;
+        answered = answered.filter((batch) => batch.serial! > lastSerial);
+        rebuild();
+        count();
+        yield shaped(answer);
+      }
+    },
+    shaped(copy(link.first)),
+    { key: "id", seedLoadingValue: true },
+  );
+
+  // What is typed, by where it is (the key of its change): shown in place of the store's value while it is there
+  const [typing, setTyping] = createStore<Record<string, { value: unknown }>>({});
+  const [typingCount, setTypingCount] = createSignal(0);
+  const overlay = new Set<string>();
+  const dropTyping = (key: string, unless?: (value: unknown) => boolean) => {
+    if (!overlay.has(key)) return;
+    if (unless?.(untrack(() => typing[key]?.value))) return;
+    overlay.delete(key);
+    setTyping((draft) => {
+      delete draft[key];
+    });
+    setTypingCount(overlay.size);
+  };
+
+  // Shows changes over the room's draft until the feed has them (or the room did not make them: they are then gone)
+  const show = action(function* (changes: DraftChange[], done: Promise<number | undefined>) {
+    setView((draft) => {
+      for (const change of changes) applyChange(definitions, draft.item, change);
+      draft.room.changed = true;
+    });
+    const serial: number | undefined = yield done;
+    if (serial === undefined) return;
+    try {
+      yield until(() => view.room.serial >= serial, { timeout: waitMs });
+    } catch {
+      // (the feed is down: the draft it brings when it is back has the change)
+    }
+  });
+  const shown = (changes: DraftChange[], done: Promise<number | undefined>) => show(changes, done).catch(() => undefined);
+
+  const untilTokenChanges = () =>
+    new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => resolve(false), waitMs);
+      tokenChanged.push(() => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+    });
+  // (the room's serial that has the changes, or why they were not made)
+  async function send(changes: DraftChange[]): Promise<number | ChangeRefused> {
+    while (true) {
+      const with_ = token;
+      let answer: RoomApplied | RoomGone;
+      try {
+        answer = await link.change(with_, changes);
+      } catch {
+        return "unreachable";
+      }
+      if ("serial" in answer) return answer.serial;
+      if ("refused" in answer) return answer.refused;
+      if (answer.gone === "ended") return "ended";
+      // (the feed this token came with was closed: with the token of the one that takes its place)
+      if (token === with_ && !(await untilTokenChanges())) return "unreachable";
+    }
+  }
+  let pumping = false;
+  async function pump() {
+    if (pumping) return;
+    pumping = true;
+    while (queue.length > 0) {
+      const batch = queue[0]!;
+      let landed!: () => void;
+      flight = new Promise<void>((resolve) => (landed = resolve));
+      const result = gone ? "ended" : await send(batch.changes);
+      queue.shift();
+      if (typeof result === "number") {
+        batch.serial = result;
+        if (result > lastSerial) answered.push(batch);
+      } else {
+        if (result === "ended") gone = true;
+        rebuild();
+        options.onRefused?.(result);
+      }
+      batch.answer(typeof result === "number" ? result : undefined);
+      flight = undefined;
+      landed();
+      count();
+    }
+    pumping = false;
+  }
+  // (the batch of this tick: what one handler writes goes together)
+  const gather = (changes: DraftChange[]): Batch => {
+    if (!open) {
+      const batch = (open = newBatch());
+      queueMicrotask(() => {
+        open = undefined;
+        queue.push(batch);
+        void pump();
+      });
+    }
+    open.changes.push(...changes);
+    count();
+    return open;
+  };
+  // (what was typed goes up: one change for each place, the last, unless something was added between)
+  const sendTyped = (display = true) => {
+    clearTimeout(typingTimer);
+    typingTimer = undefined;
+    if (typed.length === 0) return;
+    let changes = typed;
+    typed = [];
+    setTypedAhead(false);
+    if (changes.every((change) => change.op !== "add")) {
+      const lastAt = new Map(changes.map((change, at) => [addressKey(change), at]));
+      changes = changes.filter((change, at) => lastAt.get(addressKey(change)) === at);
+    }
+    const batch = gather(changes);
+    const values = new Map(changes.filter((change) => change.op === "set").map((change) => [addressKey(change), change.value]));
+    if (!display) return;
+    // (the text stays beside the store until the feed has it: taken away before, the box is written with the old
+    // value for a moment and the cursor goes to its end)
+    void shown(changes, batch.done).then(() => {
+      for (const [key, value] of values) dropTyping(key, (now) => now !== value);
+    });
+  };
+
+  // One write of the form: the change it is, with what the hooks do after it, made in the mirror
+  const write = (edit: DraftEdit) => {
+    if (gone) return;
+    const adding = edit.op === "set" && typeof edit.value === "object" && edit.value !== null;
+    const pending = binder?.before(mirror, edit.path, adding) ?? [];
+    const main = changeFor(definitions, mirror, edit);
+    const before = mirror;
+    const made = copy(mirror);
+    const refused = applyChange(definitions, made, main);
+    if (refused) {
+      options.onRefused?.(refused);
+      return;
+    }
+    const changes = [main];
+    if (binder) {
+      const after = copy(made);
+      binder.after(after, pending);
+      // (what a hook copies is new, and has an id like anything new)
+      mirror = withKeys(definitions, after);
+      changes.push(...changesBetween(definitions, made, mirror));
+    } else mirror = made;
+    const key = addressKey(main);
+    // (what a box holds as it is typed in: a text or a number at a key, and such a value emptied again)
+    const plainValue = (value: unknown) => typeof value === "string" || typeof value === "number";
+    const text =
+      typeof edit.path.at(-1) === "string" &&
+      typeof main.steps.at(-1) === "string" &&
+      main.steps.at(-1) !== "type" &&
+      (main.op === "set" ? plainValue(main.value) : main.op === "remove" && plainValue(getAt(before, edit.path)));
+    if (text) {
+      typed.push(...changes);
+      overlay.add(key);
+      setTyping((draft) => {
+        draft[key] = { value: main.op === "set" ? main.value : undefined };
+      });
+      setTypingCount(overlay.size);
+      setTypedAhead(true);
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(sendTyped, pauseMs);
+      count();
+      return;
+    }
+    // (in the order they were made: what was typed before this goes first)
+    sendTyped();
+    dropTyping(key);
+    void shown(changes, gather(changes).done);
+  };
+
+  onCleanup(() => {
+    // (the form is left: what was typed and not sent yet is sent, and not shown)
+    sendTyped(false);
+  });
+
+  const chrome = createFormChrome(() => untrack(() => view.room.conflicts.length) > 0);
+  const notices = () => binder?.notices?.(view.item) ?? [];
+  // (what both the draft and a saved version changed, as the room says it, each where it is now)
+  const conflicts = () =>
+    view.room.conflicts.flatMap((conflict) => {
+      const path = findAnchored(view.item, conflict.steps);
+      return path ? [{ ...conflict, path }] : [];
+    });
+  const conflictsAt = (key: string): FieldProblem[] => {
+    const standing = conflicts();
+    if (standing.length === 0) return [];
+    chrome.rowsChanged();
+    return standing
+      .filter((conflict) => {
+        const row = chrome.rowOf(conflict.path);
+        return row !== undefined && keyOf(row) === key;
+      })
+      .map((conflict): FieldProblem => ({
+        path: conflict.path,
+        code: "saved_differently",
+        params: conflict.by === null ? {} : { user: conflict.by },
+        message: "",
+        theirs: conflict.theirs,
+      }));
+  };
+  // (where `path` is by keys, if what is typed there could be kept: read only while something is)
+  const typedAt = (path: Path): { value: unknown } | undefined => {
+    if (typingCount() === 0 || typeof path.at(-1) !== "string") return undefined;
+    const change = changeFor(definitions, view.item, { op: "remove", path });
+    return change.op === "remove" ? typing[addressKey(change)] : undefined;
+  };
+  const remove = (path: Path) => {
+    write({ op: "remove", path });
+    // (the places after it in a list move up: what was found in the list is no longer where it was)
+    chrome.clearAt(typeof path.at(-1) === "number" ? path.slice(0, -1) : path);
+  };
+  const set = (path: Path, value: unknown) => {
+    write({ op: "set", path, value });
+    chrome.clearAt(path);
+  };
+
+  return {
+    get: (path) => {
+      const kept = typedAt(path);
+      return kept ? kept.value : getAt(view.item, path);
+    },
+    set: (path, value) => {
+      const object = typeof value === "object" && value !== null;
+      if (object) chrome.unfold();
+      const filled = fill && object && !Array.isArray(value) ? fill(value as FormData) : value;
+      set(path, object ? withKeys(definitions, filled) : filled);
+    },
+    remove,
+    plain: () => copy(mirror),
+    headId: link.first.draft.id as string,
+    // (the room takes in what is saved underneath, for everyone: there is nothing for a form to do)
+    takeIn: () => ({ merged: copy(mirror), conflicts: [], setAside: [] }),
+    settleConflict: (path, take) => {
+      const conflict = untrack(conflicts).find((one) => keyOf(one.path) === keyOf(path));
+      if (!conflict) return;
+      if (!take) void link.settle(token, conflict.steps).catch(() => undefined);
+      else if (conflict.theirs === undefined && typeof path.at(-1) === "string") remove(path);
+      else set(path, copy(conflict.theirs));
+    },
+    fixed: options.fixed,
+    problems: chrome.problems,
+    setProblems: chrome.setProblems,
+    problemsAt: (path) => {
+      const key = keyOf(path);
+      return [...chrome.placedAt(key), ...notices().filter((notice) => keyOf(notice.path) === key), ...conflictsAt(key)];
+    },
+    changed: () => view.room.changed || typedAhead(),
+    edited: () => view.room.changed || typedAhead(),
+    folds: chrome.folds,
+    registerRow: chrome.registerRow,
+    room: () => view.room,
+    token: () => token,
+    settled: () => {
+      sendTyped();
+      if (ahead === 0) return Promise.resolve(true);
+      return new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => resolve(false), waitMs);
+        idle.push(() => {
+          clearTimeout(timer);
+          resolve(true);
+        });
+      });
+    },
+  };
+}

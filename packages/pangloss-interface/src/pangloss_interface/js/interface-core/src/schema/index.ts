@@ -110,6 +110,7 @@ export {
   applyChange,
   applyChanges,
   changeFor,
+  changesBetween,
   checkChange,
   draftKeys,
   findNode,

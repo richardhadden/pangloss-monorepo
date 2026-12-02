@@ -1,0 +1,370 @@
+// @vitest-environment happy-dom
+import { createEffect, createRoot, flush } from "solid-js";
+import { expect, test } from "vitest";
+import { definitions, madeUpApi } from "../room/madeUp";
+import { followAsMember, inRoom } from "../room/member";
+import { Rooms } from "../room/room";
+import type { FormHook } from "../schema";
+import { createRoomFormState } from "./roomForm";
+import type { ChangeRefused, RoomFormOptions, RoomFormState } from "./roomForm";
+
+const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+const never = (_ms: number, signal?: AbortSignal) => new Promise<void>((resolve) => signal?.addEventListener("abort", () => resolve()));
+
+// One made-up API and the rooms of one server; `open(user)` is a browser with the form of f1 open: its state, what
+// its text box has shown, and the calls it made
+function server() {
+  const api = madeUpApi();
+  const rooms = new Rooms(definitions, { pollMs: 0 });
+  const open = async (user: string, more: Partial<RoomFormOptions> & { delay?: () => Promise<unknown>; late?: () => Promise<unknown> } = {}) => {
+    const closing = new AbortController();
+    const feed = followAsMember({ rooms, id: "f1", who: async () => user, api: api.as(user), signal: closing.signal, wait: never });
+    const first = (await feed.next()).value!;
+    const calls: unknown[][] = [];
+    const refused: ChangeRefused[] = [];
+    const shown: unknown[] = [];
+    let state!: RoomFormState;
+    const dispose = createRoot((dispose) => {
+      state = createRoomFormState({
+        definitions,
+        pauseMs: 15,
+        waitMs: 300,
+        onRefused: (why) => refused.push(why),
+        ...more,
+        link: {
+          first,
+          rest: () => feed,
+          change: async (token, changes) => {
+            calls.push(changes);
+            // (`delay`: the call is slow to arrive; `late`: its answer is slow to come back)
+            await more.delay?.();
+            const answer = await inRoom(rooms, "f1", (room) => room.apply(token, changes));
+            await more.late?.();
+            return answer;
+          },
+          settle: (token, steps) => inRoom(rooms, "f1", (room) => room.settle(token, steps)),
+        },
+      });
+      createEffect(
+        () => state.get(["text"]),
+        (text) => {
+          shown.push(text);
+        },
+      );
+      return dispose;
+    });
+    flush();
+    await tick();
+    return { state, calls, refused, shown, close: () => (dispose(), closing.abort()) };
+  };
+  return { api, rooms, open, room: () => rooms.find("f1")! };
+}
+
+test("a write is shown at once, made in the room, and seen by the other", async () => {
+  const { open, room } = server();
+  const ann = await open("ann");
+  const bob = await open("bob");
+  expect(ann.state.get(["text"])).toBe("one");
+  expect(ann.state.changed()).toBe(false);
+  ann.state.set(["statements", 1, "place"], "Ripon");
+  ann.state.remove(["statements", 0]);
+  flush();
+  // (shown, and what a save would send, before the room has answered)
+  expect(ann.state.plain().statements).toEqual([{ type: "Activity", id: "a2", place: "Ripon" }]);
+  expect(ann.state.changed()).toBe(true);
+  expect(await ann.state.settled()).toBe(true);
+  await tick();
+  expect(room().snapshot().draft.statements).toEqual([{ type: "Activity", id: "a2", place: "Ripon" }]);
+  expect(ann.state.get(["statements", 0, "place"])).toBe("Ripon");
+  expect(bob.state.get(["statements", 0, "place"])).toBe("Ripon");
+  expect(bob.state.get(["statements"])).toHaveLength(1);
+  expect(bob.state.changed()).toBe(true);
+  expect(bob.state.room().contributors).toEqual(["ann"]);
+  expect(ann.refused).toEqual([]);
+  ann.close();
+  bob.close();
+});
+
+test("what is typed is shown from beside the store and sent once, when the typing stops; nothing is held meanwhile", async () => {
+  const { open, room } = server();
+  const ann = await open("ann");
+  const bob = await open("bob");
+  const before = ann.calls.length;
+  for (const text of ["o", "on", "one!", "one!!"]) {
+    ann.state.set(["text"], text);
+    flush();
+    expect(ann.state.get(["text"])).toBe(text);
+    await tick(2);
+  }
+  expect(ann.calls.length).toBe(before);
+  expect(ann.state.changed()).toBe(true);
+  expect(ann.state.plain().text).toBe("one!!");
+  // (what the other does while we type is shown at once, and our box keeps what we typed)
+  bob.state.set(["statements", 0, "place"], "Selby");
+  await bob.state.settled();
+  await tick(2);
+  expect(ann.state.get(["statements", 0, "place"])).toBe("Selby");
+  expect(ann.state.get(["text"])).toBe("one!!");
+  await tick(40);
+  expect(ann.calls.slice(before)).toEqual([[{ op: "set", steps: ["text"], value: "one!!" }]]);
+  expect(room().snapshot().draft).toMatchObject({ text: "one!!", statements: [{ place: "Selby" }, { place: "Leeds" }] });
+  expect(bob.state.get(["text"])).toBe("one!!");
+  // (the box never showed anything but what was typed, in the order it was typed)
+  expect(ann.shown.filter((text, at) => text !== ann.shown[at - 1])).toEqual(["one", "o", "on", "one!", "one!!"]);
+  expect(ann.state.get(["text"])).toBe("one!!");
+  // (a box emptied is typing too)
+  ann.state.remove(["text"]);
+  flush();
+  expect(ann.state.get(["text"])).toBeUndefined();
+  expect(await ann.state.settled()).toBe(true);
+  expect(room().snapshot().draft.text).toBeUndefined();
+  ann.close();
+  bob.close();
+});
+
+test("the writes of one handler are one batch, with what the form's hooks wrote; a hook is not run where it arrives", async () => {
+  const { open, room } = server();
+  let ran = 0;
+  // (a hook that keeps `note` the length of the statements)
+  const binder: FormHook<string> = {
+    before: (_root, path) => (path[0] === "statements" ? ["count"] : []),
+    after: (root, pending) => {
+      if (pending.length === 0) return;
+      ran += 1;
+      root.note = `${(root.statements as unknown[]).length} statements`;
+    },
+  };
+  const ann = await open("ann", { binder: binder as FormHook<unknown> });
+  let ranAtBob = 0;
+  const bob = await open("bob", { binder: { before: () => [], after: () => void (ranAtBob += 1) } });
+  ann.state.set(["statements", 2], { type: "Activity", place: "Hull" });
+  ann.state.set(["statements", 2, "label"], true);
+  ann.state.remove(["statements", 0]);
+  expect(await ann.state.settled()).toBe(true);
+  await tick();
+  expect(ann.calls).toHaveLength(1);
+  const [batch] = ann.calls as { op: string; value?: { id?: string }; node?: string }[][];
+  // (the new statement was given an id by this browser, and what is written in it next is said by that id)
+  const id = batch![0]!.value!.id!;
+  expect(id).toMatch(/^[0-9a-f-]{36}$/);
+  expect(batch).toEqual([
+    { op: "add", steps: ["statements"], value: { type: "Activity", place: "Hull", id } },
+    { op: "set", steps: ["note"], value: "3 statements" },
+    { op: "set", node: id, steps: ["label"], value: true },
+    { op: "remove", steps: ["statements", { id: "a1" }] },
+    { op: "set", steps: ["note"], value: "2 statements" },
+  ]);
+  expect(ran).toBe(3);
+  const draft = room().snapshot().draft;
+  expect(draft.note).toBe("2 statements");
+  expect(draft.statements).toEqual([{ type: "Activity", id: "a2", place: "Leeds" }, { type: "Activity", place: "Hull", id, label: true }]);
+  expect(bob.state.get(["note"])).toBe("2 statements");
+  expect(bob.state.get(["statements", 1, "place"])).toBe("Hull");
+  expect(ranAtBob).toBe(0);
+  ann.close();
+  bob.close();
+});
+
+test("a change the form may not make is not sent; one the room refuses is taken back, and both are told", async () => {
+  const { open, room } = server();
+  const ann = await open("ann");
+  const bob = await open("bob", { delay: () => tick(5) });
+  ann.state.set(["zoteroKey"], { key: "x" });
+  await ann.state.settled();
+  expect(ann.refused).toEqual(["read_only"]);
+  expect(ann.calls).toEqual([]);
+  expect(ann.state.changed()).toBe(false);
+  // (bob writes in a statement that ann removes while his change is on its way)
+  bob.state.set(["statements", 0, "people"], []);
+  flush();
+  expect(bob.state.get(["statements", 0, "people"])).toEqual([]);
+  ann.state.remove(["statements", 0]);
+  expect(await bob.state.settled()).toBe(true);
+  await tick();
+  expect(bob.refused).toEqual(["gone"]);
+  expect(room().snapshot().draft.statements).toEqual([{ type: "Activity", id: "a2", place: "Leeds" }]);
+  expect(bob.state.get(["statements"])).toHaveLength(1);
+  expect(bob.state.plain().statements).toEqual([{ type: "Activity", id: "a2", place: "Leeds" }]);
+  ann.close();
+  bob.close();
+});
+
+test("the room's answer may come after the draft that has the change: nothing is made twice", async () => {
+  const { open } = server();
+  const ann = await open("ann", { late: () => tick(10) });
+  ann.state.set(["statements", 2], { type: "Activity", place: "Hull" });
+  flush();
+  // (the feed has brought the statement; the call has not been answered)
+  await tick(3);
+  expect(ann.state.plain().statements).toHaveLength(3);
+  ann.state.set(["statements", 3], { type: "Activity", place: "Selby" });
+  expect(await ann.state.settled()).toBe(true);
+  await tick();
+  expect((ann.state.plain().statements as { place: string }[]).map((each) => each.place)).toEqual(["York", "Leeds", "Hull", "Selby"]);
+  expect((ann.state.get(["statements"]) as unknown[]).length).toBe(4);
+  expect(ann.calls).toHaveLength(2);
+  ann.close();
+});
+
+test("a feed that came back has a new token: a change refused with the old one is sent again with it", async () => {
+  const api = madeUpApi();
+  const rooms = new Rooms(definitions, { pollMs: 0 });
+  const closing = new AbortController();
+  const feeds = [0, 1].map(() => followAsMember({ rooms, id: "f1", who: async () => "ann", api: api.as("ann"), signal: closing.signal, wait: never }));
+  const first = (await feeds[0]!.next()).value!;
+  let comeBack!: () => void;
+  const back = new Promise<void>((resolve) => (comeBack = resolve));
+  const tokens: string[] = [];
+  let state!: RoomFormState;
+  const dispose = createRoot((dispose) => {
+    state = createRoomFormState({
+      definitions,
+      waitMs: 300,
+      link: {
+        first,
+        // (the first feed is given up, as a connection that dropped; the second is opened when the test says)
+        rest: async function* () {
+          await back;
+          yield* feeds[1]!;
+        },
+        change: async (token, changes) => {
+          tokens.push(token);
+          return inRoom(rooms, "f1", (room) => room.apply(token, changes));
+        },
+        settle: async () => undefined,
+      },
+    });
+    createEffect(() => state.get(["text"]), () => {});
+    return dispose;
+  });
+  flush();
+  await tick();
+  rooms.find("f1")!.leave(first.token);
+  state.set(["statements", 0, "people"], []);
+  await tick(5);
+  expect(tokens).toEqual([first.token]);
+  comeBack();
+  expect(await state.settled()).toBe(true);
+  expect(tokens).toHaveLength(2);
+  expect(tokens[1]).toBe(state.token());
+  expect(tokens[1]).not.toBe(first.token);
+  expect(rooms.find("f1")!.snapshot().draft.statements).toMatchObject([{ id: "a1", people: [] }, { id: "a2" }]);
+  dispose();
+  closing.abort();
+});
+
+test("what a saved version changed that the draft changed too is said at its row, and settled through the room", async () => {
+  const { open, room, api } = server();
+  const ann = await open("ann");
+  ann.state.registerRow(["text"]);
+  ann.state.set(["text"], "ours");
+  await ann.state.settled();
+  api.outside("worker", { text: "theirs", note: "also theirs" });
+  await room().check();
+  await tick();
+  expect(ann.state.get(["text"])).toBe("ours");
+  expect(ann.state.get(["note"])).toBe("also theirs");
+  expect(ann.state.room()).toMatchObject({ version: 2, saved: { by: "worker", outside: true } });
+  expect(ann.state.problemsAt(["text"])).toEqual([
+    { path: ["text"], code: "saved_differently", params: { user: "worker" }, message: "", theirs: "theirs" },
+  ]);
+  // ("Keep mine")
+  ann.state.settleConflict(["text"], false);
+  await tick();
+  expect(room().snapshot().conflicts).toEqual([]);
+  expect(ann.state.problemsAt(["text"])).toEqual([]);
+  expect(ann.state.get(["text"])).toBe("ours");
+  // ("Take theirs" is a change like any other)
+  api.outside("worker", { text: "theirs again" });
+  await room().check();
+  await tick();
+  expect(ann.state.problemsAt(["text"])).toHaveLength(1);
+  ann.state.settleConflict(["text"], true);
+  await ann.state.settled();
+  await tick();
+  expect(room().snapshot()).toMatchObject({ draft: { text: "theirs again" }, conflicts: [] });
+  expect(ann.state.problemsAt(["text"])).toEqual([]);
+  ann.close();
+});
+
+test("a form that is left sends what was typed and not sent yet", async () => {
+  const { open, room } = server();
+  const ann = await open("ann", { pauseMs: 10_000 });
+  const bob = await open("bob");
+  ann.state.set(["text"], "typed and left");
+  ann.close();
+  await tick(5);
+  expect(room().snapshot().draft.text).toBe("typed and left");
+  expect(bob.state.get(["text"])).toBe("typed and left");
+  bob.close();
+});
+
+test("a room that has ended takes nothing more, and the form says so", async () => {
+  const { open, room, api } = server();
+  const ann = await open("ann");
+  api.become({ deleted: true });
+  const held = room();
+  await held.check();
+  await tick();
+  expect(ann.state.room().ended).toEqual({ kind: "deleted" });
+  ann.state.set(["statements", 0, "people"], []);
+  expect(await ann.state.settled()).toBe(true);
+  expect(ann.refused).toEqual(["ended"]);
+  ann.close();
+});
+
+test("a change the room alone refuses is taken out of what a save would send, with no draft to say so", async () => {
+  const { open, room } = server();
+  const ann = await open("ann");
+  // (a statement pasted with the id of one that is there: only the whole batch shows it)
+  ann.state.set(["statements", 2], { type: "Activity", id: "a1", place: "Twice" });
+  expect(ann.state.plain().statements).toHaveLength(3);
+  expect(await ann.state.settled()).toBe(true);
+  await tick();
+  expect(ann.refused).toEqual(["duplicate_key"]);
+  expect(ann.state.plain().statements).toHaveLength(2);
+  expect(ann.state.get(["statements"])).toHaveLength(2);
+  expect(ann.state.changed()).toBe(false);
+  expect(room().snapshot().changed).toBe(false);
+  ann.close();
+});
+
+test("what is typed after a pause, while the first part is on its way, stays in the box when that part arrives", async () => {
+  const { open, room } = server();
+  const ann = await open("ann", { pauseMs: 5, late: () => tick(20) });
+  ann.state.set(["text"], "a");
+  await tick(12);
+  expect(ann.calls).toHaveLength(1);
+  ann.state.set(["text"], "ab");
+  flush();
+  // (what a save would send has it at once. The box's value as the form reads it follows only when the first part
+  // has arrived: a write made while an action is on its way is held with it, and the box itself keeps what was typed)
+  expect(ann.state.plain().text).toBe("ab");
+  await tick(25);
+  expect(await ann.state.settled()).toBe(true);
+  await tick();
+  expect(ann.state.get(["text"])).toBe("ab");
+  expect(room().snapshot().draft.text).toBe("ab");
+  const shown = ann.shown.filter((text, at) => text !== ann.shown[at - 1]);
+  expect(shown).toEqual(["one", "a", "ab"]);
+  ann.close();
+});
+
+test("what is typed while the first part is on its way, and not sent yet when it arrives, is still what the box shows", async () => {
+  const { open, room } = server();
+  const ann = await open("ann", { pauseMs: 30, late: () => tick(6) });
+  ann.state.set(["text"], "a");
+  await tick(33);
+  expect(ann.calls).toHaveLength(1);
+  ann.state.set(["text"], "ab");
+  // (the first part has arrived; the pause after "ab" has not ended)
+  await tick(15);
+  expect(ann.calls).toHaveLength(1);
+  expect(room().snapshot().draft.text).toBe("a");
+  expect(ann.state.get(["text"])).toBe("ab");
+  expect(await ann.state.settled()).toBe(true);
+  await tick();
+  expect(room().snapshot().draft.text).toBe("ab");
+  expect(ann.shown.filter((text, at) => text !== ann.shown[at - 1])).toEqual(["one", "a", "ab"]);
+  ann.close();
+});

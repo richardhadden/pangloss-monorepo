@@ -14,7 +14,7 @@ export const definitions = {
     Factoid: model("Factoid", {
       fields: [field("text", "literal"), field("note", "literal"), field("zoteroKey", "literal", { readOnly: true }), field("statements", "relation")],
     }),
-    Activity: model("Activity", { fields: [field("place", "literal")] }),
+    Activity: model("Activity", { fields: [field("place", "literal"), field("people", "relation")] }),
   },
   enums: {},
 } as unknown as ModelDefinitions;

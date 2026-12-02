@@ -1,7 +1,7 @@
 # Editing together: implementation plan ⏳
 
 *Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
-**steps 2.1 to 2.3 of stage 2 are built**, and
+**steps 2.1 to 2.4 of stage 2 are built**, and
 **stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
@@ -380,6 +380,43 @@ This mends the worker problem by itself, for one editor.
   `same_one` write several fields together). `changed` is "the draft is not the base", so Save is on for everyone
   once anyone has changed something. The hooks of a form (bindings, label templates) run in the browser that made
   the change and their results travel with it; they are never run again on a browser that receives it.
+  *As built (2026-12-02): `createRoomFormState` in core `context/roomForm.tsx`; `changesBetween` in
+  `schema/draftChange.ts`. No page uses it yet (2.5).*
+  - It is an `ItemFormState` like the form's own, and more: `room()` (what the feed says beside the draft: who is
+    in it, the version, what was saved, set aside, whether it ended), `token()`, and `settled()` (sends what is
+    typed and resolves when the feed has every change made so far: what a save waits for). It is given a
+    `RoomLink`: the feed's first answer, the answers after it, and the calls. What both kinds of form state share
+    (problems and their rows, folds) is `createFormChrome`.
+  - **The store** is `createOptimisticStore` over the feed, reconciled by `id`. Beside it the state keeps a plain
+    `mirror`: the feed's last draft with our changes that it does not have yet. Every change is worked out from
+    the mirror, because the store shows a write only after the tick it was made in, and one handler may write
+    several times. `plain()` is the mirror, so a save sends what was typed a moment ago too.
+  - **A write** becomes `changeFor` of it, then the hooks run on a copy and what they wrote is found by
+    `changesBetween` (a diff by id: a value, a part looked into, items of a list removed and added; another order,
+    or an item with no id, the list whole). A new node, the form's or a hook's, is given its id here (`withKeys`).
+    A change the models do not allow is not sent (`onRefused`).
+  - **Batches.** The writes of one tick are one call. Each write is shown by an action of its own, and all of a
+    tick's actions wait for the one answer. Calls go one at a time, in order.
+  - **The room's answer and the feed may come in either order.** A draft that arrives while a call is unanswered
+    waits for the answer, which says whether the draft has the change (otherwise an item added would be in the
+    mirror twice). The token of a feed that came back is read at once, and a call refused with the old one
+    (`no_member`) is sent again with it.
+  - **Typing** (a text or a number at a key, and such a value emptied) is kept beside the store by the key of its
+    change, read first by `get`, and sent when it stops for `pauseMs` (300), before any other write, by
+    `settled()`, and when the form is left. Only the last value for each place is sent. The kept text is taken
+    away when its action has ended, and only if nothing was typed since. A hook's writes for a typed change go
+    with it at the pause, so a bound field follows a moment late.
+  - Found, as stage 0 foresaw: a signal written in the tick that starts an action is held with the action. So
+    "there is something to save" is written into the optimistic store with the change (`room.changed`), not kept
+    in a signal; and what is typed while an earlier part is on its way is read by the form only when that part has
+    arrived (the box itself keeps what was typed; `plain()` has it at once).
+  - A refusal by the room takes the change back (the optimistic write ends) and is told through `onRefused`
+    (a code of 2.1, `ended`, or `unreachable`); 2.5 says it in a toast.
+  - Conflicts are the room's (`room.conflicts`), shown at their rows as stage 1's are. "Keep mine" is `settleRoom`;
+    "Take theirs" is a change. `takeIn` does nothing: the room takes in what is saved underneath.
+  - Vitest (in a DOM, with Solid's browser build) against a real `Room` over the made-up API, two forms at once.
+    Not yet run in a browser: 2.5 draws it, and `e2e/test_dev_mode.py` is what finds the development build's
+    errors.
 - **2.5** `Edit.tsx` draws the form from the feed's first answer, in the browser only (no server render of the form:
   the draft may already differ from the saved item).
 - **2.6** Save goes through the room: the saver's browser runs the checks it runs now, then the room stops taking
