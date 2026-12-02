@@ -257,6 +257,22 @@ def test_a_book_made_by_hand_is_linked_to_an_item(logged_in: Page, items):
     assert items.api.send("GET", f"/api/ZoteroObject/{items.ids['E2ETWO']}")[0] == 404
 
 
+def test_an_item_made_another_class_while_its_form_is_open_is_edited_as_that_class(logged_in: Page, items):
+    page = logged_in
+    item = items.ids["E2ETWO"]
+    page.goto(f"/ZoteroObject/{item}/edit")
+    hydrated(page)
+    # (a change of our own, not saved: the page is still left without asking)
+    page.get_by_label("Label", exact=True).fill("Our own name for it")
+    expect(page.get_by_role("button", name="Save", exact=True)).to_be_enabled()
+    # (someone makes the item a Book, in place: the same id, another class)
+    items.api.ok("POST", "/api/zotero/base-on", {"model": "Book", "item": item, "data": {"label": "The book", "pages": 9}})
+    # the page goes to the form of the class it is now, and says so
+    page.wait_for_url(f"**/Book/{item}/edit")
+    expect(page.get_by_role("status").filter(has_text="is now a Book, and is edited as one")).to_be_visible()
+    expect(page.get_by_role("spinbutton", name="pages")).to_have_value("9")
+
+
 def cite(items, label: str, type: str, id: str) -> str:
     return items.api.ok("POST", "/api/Citation", {"label": label, "source": {"type": type, "id": id}})["id"]
 

@@ -14,6 +14,7 @@ import {
   references,
   searchItems,
   withCurrentReferences,
+  headEnding,
 } from "./fetch";
 import type { ModelDefinitions } from "../types";
 
@@ -251,4 +252,14 @@ test("a stashed item is brought up to date with what the API says of its entitie
   });
   expect(refreshed.value.people).toEqual([{ type: "Person", id: "p1", label: "Alice Smith" }]);
   expect(refreshed.gone).toEqual([{ type: "Person", id: "p2", label: "Bob" }]);
+});
+
+test("an item a form has open has ended when it is deleted, merged into another or of another class; not when it is only saved", () => {
+  const state = { type: "Person", version: 4, updatedBy: "ada", updatedWhen: null, deleted: false, mergedInto: null };
+  expect(headEnding("Person", state)).toBeUndefined();
+  expect(headEnding("Person", { ...state, deleted: true })).toEqual({ kind: "deleted" });
+  expect(headEnding("Person", { ...state, mergedInto: "p2" })).toEqual({ kind: "merged", into: "p2" });
+  expect(headEnding("Draft", state)).toEqual({ kind: "reclassed", type: "Person" });
+  // (one merged away and then deleted is deleted)
+  expect(headEnding("Person", { ...state, deleted: true, mergedInto: "p2" })).toEqual({ kind: "deleted" });
 });

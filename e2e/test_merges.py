@@ -304,6 +304,25 @@ def test_the_merge_pages_and_button_are_for_someone_logged_in(page: Page, duplic
     expect(page.get_by_role("button", name="Merge with…")).to_have_count(0)
 
 
+def test_an_entity_merged_into_another_while_its_form_is_open_has_a_notice_with_the_one_it_is_now(
+    logged_in: Page, duplicates
+):
+    page = logged_in
+    page.goto(f"/Person/{duplicates.second}/edit")
+    hydrated(page)
+    # (a change of our own, not saved)
+    page.get_by_label("Label", exact=True).fill("Maximilian the First")
+    duplicates.api.ok(
+        "POST", f"/api/Person/{duplicates.first}/merge", {"absorb": duplicates.second}
+    )
+    notice = page.get_by_test_id("edit-ended")
+    expect(notice).to_contain_text("Person “Maximilian I” was merged into another while you were editing it")
+    # the form is gone, and the one it is now is a chip that leads to it, without being asked about what was not saved
+    expect(page.get_by_label("Label", exact=True)).to_have_count(0)
+    notice.get_by_role("link", name="Maximilian", exact=False).first.click()
+    page.wait_for_url(f"**/Person/{duplicates.first}")
+
+
 def test_an_admin_sees_the_merges_made_lately_on_the_admin_page(
     logged_in: Page, duplicates
 ):

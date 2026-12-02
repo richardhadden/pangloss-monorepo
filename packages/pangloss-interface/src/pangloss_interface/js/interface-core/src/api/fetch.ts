@@ -116,6 +116,25 @@ export function getHeadState(client: ApiClient, type: string, id: string): Promi
   return client.get(`/${segment(type)}/${segment(id)}/version`);
 }
 
+/** How an item that a form has open has ended, as a form of it: nothing can be saved to it as it was */
+export type HeadEnding =
+  | { kind: "deleted" }
+  /** (an entity) merged into the entity of this id, which goes on */
+  | { kind: "merged"; into: string }
+  /** made another class in place: it is edited as that one */
+  | { kind: "reclassed"; type: string };
+
+/**
+ * What `state` says has become of an item that was read as a `type`: deleted, merged into another, or of another
+ * class now. Nothing while it is still the item that was read, at whatever version
+ */
+export function headEnding(type: string, state: HeadState): HeadEnding | undefined {
+  if (state.deleted) return { kind: "deleted" };
+  if (state.mergedInto) return { kind: "merged", into: state.mergedInto };
+  if (state.type !== type) return { kind: "reclassed", type: state.type };
+  return undefined;
+}
+
 /** Make an item of the type (which is not abstract); the answer is a summary of it. Needs a login */
 export function createItem(client: ApiClient, type: string, body: ItemBody): Promise<Summary> {
   return client.post(`/${segment(type)}`, body);

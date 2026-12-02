@@ -297,6 +297,29 @@ def test_a_field_changed_in_the_form_and_in_a_version_saved_underneath_is_marked
     expect(page.get_by_role("button", name="Save", exact=True)).to_be_disabled()
 
 
+def test_an_item_deleted_while_its_form_is_open_has_a_notice_in_place_of_the_form(
+    logged_in: Page, data
+):
+    page = logged_in
+    made = data.api.ok(
+        "POST",
+        "/api/Statement",
+        {"label": "Court at Mons", "text": "She held court", "about": {"type": "Person", "id": data.marie}},
+    )["id"]
+    page.goto(f"/Statement/{made}/edit")
+    hydrated(page)
+    # (a change of our own, not saved)
+    page.get_by_label("Text", exact=True).fill("She held court at Mons")
+    data.api.ok("DELETE", f"/api/Statement/{made}")
+    notice = page.get_by_test_id("edit-ended")
+    expect(notice).to_contain_text("Statement “Court at Mons” was deleted while you were editing it")
+    # the form is gone, with its Save, and the page is left without being asked about what was not saved
+    expect(page.get_by_label("Text", exact=True)).to_have_count(0)
+    expect(page.get_by_role("button", name="Save", exact=True)).to_have_count(0)
+    notice.get_by_role("link", name="To the list").click()
+    page.wait_for_url("**/Statement")
+
+
 def test_an_item_saved_meanwhile_is_not_overwritten_and_the_new_version_can_be_loaded(
     logged_in: Page, data
 ):

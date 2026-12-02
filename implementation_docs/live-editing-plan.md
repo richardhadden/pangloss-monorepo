@@ -1,6 +1,6 @@
 # Editing together: implementation plan ⏳
 
-*Written 2026-12-02 at the user's request. **Stage 1 is being built** (steps 1.1 to 1.4 done; "As built" notes below); the
+*Written 2026-12-02 at the user's request. **Stage 1 is being built** (steps 1.1 to 1.5 done; "As built" notes below); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
 
@@ -165,6 +165,19 @@ This mends the worker problem by itself, for one editor.
   `test_a_field_changed_in_the_form_and_in_a_version_saved_underneath_is_marked_and_theirs_can_be_taken`.
 - **1.5** Endings: the head was deleted (the form closes with a notice), merged into another (a notice with a chip of
   the survivor), or its class was changed in place (the form is made again on the new class, our changes set aside).
+
+  *As built (2026-12-02):* core's `headEnding(type, state)` says what the feed's state means for an item read as a
+  class: deleted, merged into an id, or of another class. The edit page (`pages/Edit.tsx`) acts on it. Deleted or
+  merged: the form is taken off the page and an amber notice is in its place (`Ended`), saying which, that what
+  was not saved is not kept, with a link to the list and, for a merge, a chip of the entity it is now (read by
+  `references`) that leads to its page. Another class: the form is taken off, the page goes to
+  `/NEWTYPE/ID/edit`, where the form is made from the item as it is, and a toast says so and that what was not
+  saved is not kept. With the form gone the page is left without the question about unsaved changes. The form's
+  own save and delete are not endings (the page is going on already). What was unsaved is not listed in any of the
+  three: the form closes, as planned; who deleted or merged it is not said (the route does not say).
+  Tests: `fetch.test.ts` (`headEnding`), and three browser tests, each with an unsaved change in the form:
+  deleted (`test_editing.py`), merged (`test_merges.py`), made another class by Zotero's `base-on`
+  (`test_zotero.py`).
 - **1.6** Tests: Vitest for the form; one e2e test that updates through the API while a form is open.
 
 ### Stage 2: the shared draft
