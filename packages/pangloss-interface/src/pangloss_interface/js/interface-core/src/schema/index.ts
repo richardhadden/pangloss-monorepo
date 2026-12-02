@@ -102,3 +102,6 @@ export { align, changedRows, mergeOrder, partKeys, isEmpty as isEmptyValue, same
 export type { AlignedRow, AlignOptions, Cell as AlignedCellOf, Mark as AlignMark, Step as AlignStep } from "./align";
 export { wordDiff } from "./wordDiff";
 export type { Piece as WordPiece } from "./wordDiff";
+
+export { mergeVersions } from "./merge";
+export type { MergeConflict, Merged, SetAside } from "./merge";

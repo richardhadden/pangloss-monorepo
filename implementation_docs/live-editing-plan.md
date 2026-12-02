@@ -1,6 +1,6 @@
 # Editing together: implementation plan ⏳
 
-*Written 2026-12-02 at the user's request. **Stage 1 is being built** (step 1.1 done; "As built" notes below); the
+*Written 2026-12-02 at the user's request. **Stage 1 is being built** (steps 1.1 and 1.2 done; "As built" notes below); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
 
@@ -121,6 +121,15 @@ This mends the worker problem by itself, for one editor.
   class it is now (what 1.5 needs). A deleted or merged head is found and said to be so. Not in the SDK.
 - **1.2** `schema/merge.ts` in core: the three-way merge above over form data, pure. Vitest, including the
   reconcile worker's exact change (a mention replaced by a suggestion with a new id) and a restore.
+  *As built (2026-12-02):* `mergeVersions(definitions, base, ours, theirs)` gives `{merged, conflicts, setAside}`
+  (`merge.test.ts`). Beyond the rules above: a literal (whatever it holds), a list of values and a list of annotated
+  values are each one value, in conflict as a whole; an embedded object and a relation's properties are merged by
+  their parts; "" and an empty list are the same as nothing. One thing in a single relation follows the rules of a
+  list of one: a node we changed that they replaced is set aside and theirs stands (the worker's case when the
+  mention was being edited), and one both replaced is a conflict. Order: theirs, unless they moved nothing, then
+  ours; what the other side added comes straight after what it follows there, so a suggestion is where its mention
+  was. Not marked: that both moved things (their order stands), and a node we removed that they changed (it stays
+  removed). A conflict's path is a place in the merged item, so taking theirs is `set(path, theirs)`.
 - **1.3** A feed of the head's version (in the application, as the other feeds: `pollChanges`, `createFeedReader`,
   `whileVisible`, drawn only in the browser). When it moves, the form reads the new edit view and merges.
 - **1.4** In the form: the toast "⟨item⟩ saved by ⟨user⟩" (`updatedBy`), the marks on fields both changed (through
