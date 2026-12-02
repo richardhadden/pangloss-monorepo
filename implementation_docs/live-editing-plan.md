@@ -1,6 +1,7 @@
 # Editing together: implementation plan ⏳
 
-*Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below), and
+*Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
+**step 2.1 of stage 2 is built**, and
 **stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
@@ -280,6 +281,36 @@ This mends the worker problem by itself, for one editor.
 - **2.1** Pure parts in core `schema/`: keys, a change (`set` or `remove` at node key + field, `add` to a list after
   a key), applying one, checking one against the models (a field that exists, not `readOnly`). Vitest, with a test
   that changes applied in any interleaving the room could produce give every browser the same draft.
+  *As built (2026-12-02): `schema/draftChange.ts` in core, all pure.*
+  - A change is `{ op: "set" | "remove" | "add", node?, steps, value?, after? }`. `node` is the id of the nearest
+    part with an id around what is changed (none: the head); `steps` go from there, each a key or `{ id }` for an
+    item of a list (a reference to an entity by the entity's id). There is never a number in a change. A saved
+    embedded value has an id in the edit view, so it is a part too.
+  - `changeFor(definitions, draft, edit)` turns a form's write by path into a change. A write just past the end of
+    a list is an `add`, which goes to the end of the list as it then is (`after`, an id to follow, is there for
+    later and is not used by the form). An item with no id (a value in a list of literals, an entity not yet
+    chosen, anything inside a new node that was given no id), or an entity that is in one list twice, cannot be
+    said by a key: the change is then of the whole list, and the last one written wins. That is the plan's "a list
+    of literals is claimed and changed as one field"; the claims of 3.3 are what keep two people out of one list.
+  - `withKeys(definitions, value)` gives every new document, reified relation, semantic space and conjunction in
+    a value a UUID, from the top down (`newKey`, which also works on a page not served securely). Tried against the
+    API beyond what 0.3 tried: a new semantic space holding a new document, a new reified relation and a new
+    citation are each accepted with an id the client chose, and stored under it. A new embedded value is given
+    none. `cleanForSave` needed no change: it takes an id out only under a node that has none, and now none is.
+  - `checkChange` refuses by shape (`isDraftChange`: what a server is sent is anything), a node that is gone, and
+    by the models: the first step must be a field a person writes (not `readOnly` or computed, not `id`, `meta` or
+    an incoming relation) that the node has. "Has" is a field of its class, a key the node already holds (what a
+    read gave: `changedSinceCited`), or one of `type`, `label`, `labelAuto`, `edgeProperties`, `urls`. What is
+    deeper than the first step is not checked here; the save checks the whole. The codes: `malformed`, `gone`,
+    `read_only`, `no_such_field`, `not_a_list`, `duplicate_key`.
+  - `applyChange` makes one change in place (for a store's setter); `applyChanges` makes a batch on a copy, all or
+    none, and refuses a draft in which two parts would have one id. A `remove` of what is no longer there is not
+    refused: there is nothing left to do. A `set` or an `add` in a node that is gone is refused, with its batch.
+  - The test of interleavings: the room is what orders and every browser is sent its draft, so that all show the
+    same is by construction. What Vitest tries, over all 70 orders of two editors' four batches each: changes that
+    do not touch the same thing end the same in every order with none refused; changes that do (a statement
+    removed while the other writes in it) leave each change in the node it was meant for, or refused whole, with
+    one node for each key.
 - **2.2** The room (core, server only): made on first join from the edit view; `join`, `apply`, `save`, `leave`; the
   version poll of stage 1 moved into it (one poll for a room, not one for each editor); the merge of 1.2 on a new
   version. Kept on `globalThis` so that a hot reload of the dev server does not empty it. Vitest with a made-up API.

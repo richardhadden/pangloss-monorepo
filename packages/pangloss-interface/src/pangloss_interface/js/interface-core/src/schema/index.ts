@@ -105,3 +105,17 @@ export type { Piece as WordPiece } from "./wordDiff";
 
 export { anchorPath, findAnchored, mergeVersions } from "./merge";
 export type { AnchoredStep, MergeConflict, Merged, SetAside } from "./merge";
+
+export {
+  applyChange,
+  applyChanges,
+  changeFor,
+  checkChange,
+  draftKeys,
+  findNode,
+  isDraftChange,
+  isKeyed,
+  newKey,
+  withKeys,
+} from "./draftChange";
+export type { AppliedChanges, DraftAddress, DraftChange, DraftEdit, DraftRefusal, KeyStep } from "./draftChange";
