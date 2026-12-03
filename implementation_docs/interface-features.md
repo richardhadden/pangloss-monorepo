@@ -251,6 +251,97 @@ It is `Entity.references(ids)` (`Person.references(ids)` keeps only people), bou
 - A card in the bar shows the item as it was stashed; only the form opened from it has the labels brought up to date
   (the entry itself is not rewritten until it is stashed again).
 
+## Editing together ✅
+
+*Built 2026-12-02 and 03 on the branch `live-editing`. How it was built, step by step, with what was chosen and why,
+is in [live-editing-plan.md](live-editing-plan.md); this is what there is.*
+
+The edit page of an item that exists (`/Person/<id>/edit`) is a form over the item's **room**: one unsaved draft, on
+the interface's server, that everyone who has the page open edits. A form for a new item is as it was: it has no id
+to share.
+
+### What a person sees
+
+- **What someone else does, as it is done.** A part added, removed or moved, a value written (about 300 ms after
+  the typing stops, or when the box is left), an entity chosen, a label worked out.
+- **Who is in the form**: an icon for each person in the console (initials; "(you)", "(away)" for a tab that is
+  hidden). A person with two tabs is one icon.
+- **Whose a field is.** The field someone writes in is theirs: the others see that person's icon on the row and
+  cannot write in it. A date, an embedded value and a part with a dialog open on it (criteria, review) are held
+  whole. A part someone writes in cannot be removed, cut or given another type by the others. A field is let go when
+  its box is left, the tab is hidden, or nothing has been changed for two minutes.
+- **Nothing is written until someone presses Save.** The room saves its draft as that person; everyone else gets a
+  toast, "⟨item⟩ saved by ⟨user⟩", and goes on in the saved version. The version is the saver's **with** whoever
+  else changed the draft (`meta.updatedWith`; "bob with ann" in the console, the toast and the history panel).
+  What the API refuses of a save is the saver's to see.
+- **What is saved underneath** (a worker, an API client, a restore, another person's form of long ago) is taken in
+  for everyone: a field the draft did not change takes the new value; a field both changed keeps the draft's and is
+  marked, with theirs to take or not; a part the draft changed that is gone is listed in a notice. There is no lock
+  against the API. An item deleted or merged away has a notice in place of its form; one made another class is
+  edited as that class.
+- **Leaving** asks only the last one out with changes: *Stay*, *Discard changes*, or *Leave them here*, where the
+  room keeps them thirty minutes and tells whoever opens the form next whose they were.
+- **A server started again** has lost its rooms. A form that was open gives the new room the draft it had, and says
+  so; if the item was saved meanwhile, what was not saved is lost, and the form says that.
+
+### Where it is
+
+| What | Where |
+|---|---|
+| The changes of a draft, by keys and never by a place in a list | `interface-core/src/schema/draftChange.ts` |
+| Taking a saved version in under a draft (a three-way merge by node id) | `schema/merge.ts` |
+| The room, and the rooms of a server | `room/room.ts` (`Room`, `Rooms`) |
+| The feed as membership, and how a call is answered | `room/member.ts` (`followAsMember`, `roomSource`, `inRoom`) |
+| The feed and the server functions | `interface-app/src/room.ts` (`roomFeed`, `changeRoom`, `claimRoom`, `attendRoom`, `settleRoom`, `saveRoom`, `discardRoom`, `restoreRoom`) |
+| The form's state over a room (the same `ItemFormState` as a form of its own) | `context/roomForm.tsx` (`createRoomFormState`) |
+| The page | `interface-app/src/pages/Edit.tsx` |
+| Who is there, and whose a field is | `RoomEditors`, `components/form/Held.tsx` (`HeldAsOne`, `useClaim`), `ItemFormState.claims` |
+| In the API | `GET /api/NAME/{id}/version`, `POST /api/NAME/{id}/contribution`, the header `Pangloss-Contributors` ([api.md](api.md)) |
+
+What a module's form part has to do is nothing, if it reads and writes through `useItemForm()`. One that draws
+several rows that are one value wraps them in `<HeldAsOne path>`; one that changes a part from a dialog calls
+`useClaim`; one that asks whether a part is new asks `isSaved(part)`, not whether it has an id.
+
+### Deploying it
+
+- **One interface server process.** The rooms are in its memory: two processes would be two rooms for one item, and
+  the editors would not see each other. (Nothing wrong is saved even so: an update still says which version it is
+  based on.) See [interface.md](interface.md#one-process).
+- **A proxy in front must not buffer** the feeds (`text/event-stream`): the form is drawn from its feed's first
+  answer.
+- **Limits**, each an environment variable of the interface's server:
+
+  | Variable | Default | What |
+  |---|---|---|
+  | `PANGLOSS_EDIT_POLL_MS` | 2000 | How often a room asks the API where its item stands |
+  | `PANGLOSS_EDIT_MAX_ROOMS` | 500 | Rooms at once. A draft that was left and has no one in it gives way first; with someone in every room, the form of one item more is refused, and the page says so |
+  | `PANGLOSS_EDIT_MAX_MEMBERS` | 50 | Open forms of one item |
+  | `PANGLOSS_EDIT_MAX_UNSAVED_BYTES` | 2000000 | How much bigger than the saved version a draft may be, in characters of JSON |
+  | `PANGLOSS_EDIT_MAX_CALLS_PER_SECOND` | 20 | Changes and claims a second from one open form, over five seconds; 0 for no limit |
+
+### Not done
+
+- Who made *which* change is not recorded: review's and reconciliation's "who confirmed this" are the saver's.
+- No grace for a dropped connection: the person is out of the room until their feed is back (a moment), and what
+  they held is let go meanwhile.
+- A draft is in memory only. A restart is survived only by a form that was open through it, and not if the item was
+  saved meanwhile.
+- A tab left open and in view keeps its room for as long as it is open.
+- A conflict that falls in the 300 ms between typing and sending is not marked (accepted by the user).
+- A part drawn with no head, or under a "not" toggle, has no button that is turned off while someone writes in it:
+  the room refuses, and a toast says who.
+- The page of a type (`pangloss-typology`) and a form a module shows itself have no room.
+- The list of open rooms on `/admin`.
+
+### Tests
+
+Vitest: `schema/draftChange.test.ts`, `schema/merge.test.ts`, `room/room.test.ts`, `room/member.test.ts`,
+`room/roomSource.test.ts`, `context/roomForm.test.ts`, `components/form/ItemFormRoom.test.tsx`, `Held.test.tsx`; and
+every test of an edit form is run both on its own state and over a room of one (`both`, `roomOfOne.testing.tsx`).
+In a browser: `e2e/test_editing.py`, `test_editing_together.py`, `test_editing_together_modules.py`,
+`test_editing_restart.py`, and the edit page on the development server in `test_dev_mode.py`. The API's side in the
+conformance suite (`test_contributors.py`).
+
 ## Interface hooks: the timeline in pangloss-dates, the derived section in pangloss-derived
 
 2026-11-05. Moves two pieces of the item page out of `interface-core` into the packages they belong to. Core gets

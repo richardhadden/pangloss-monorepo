@@ -182,6 +182,18 @@ page's code and runs the route's `preload`, which calls the page's queries (`voi
 is instant. A list's `preload` reads the search from the address (`searchOf` in `queries.ts`, shared with the page). A link
 that must not do this has `preload="false"`.
 
+### One process
+
+**The interface's server must be one process** ✅. The edit form of an item is over a *room* that is in the memory of
+that server ([editing together](interface-features.md#editing-together-)): with two processes behind one address
+there would be two rooms for one item, and two people in one form would not see each other's changes. It cannot be
+detected from inside, so it is a rule of deployment, as "the background workers run in the API's process" is.
+Nothing wrong is saved if the rule is broken (an update says which version it is based on, and a stale one is
+refused); what is lost is the editing together. A restart loses the drafts that no open form has: a form that stayed
+open gives its draft back. A proxy in front of the interface must not buffer its feeds (`text/event-stream`). The
+limits of the rooms are environment variables of this server (`PANGLOSS_EDIT_MAX_ROOMS` and others: the table in
+[editing together](interface-features.md#deploying-it)).
+
 ### Sessions
 
 The interface uses **the API's own cookie session** (`POST /api/users/session` puts the access and refresh tokens in HTTP-only

@@ -1,11 +1,15 @@
-# Editing together ⏳
+# Editing together: the first specification
 
 *An initial specification, written 2026-11-23 at the user's request. **Nothing here is built**, and nothing is
 decided beyond the first section. It is a later feature: it is written down now because Pangloss's own toolchain
 (the build plan's [step 10.5](similarity-build-plan.md)) makes the case for it sharper.*
 
 *2026-12-02: the questions below are answered, and the steps set out, in
-[live-editing-plan.md](live-editing-plan.md). Still nothing built.*
+[live-editing-plan.md](live-editing-plan.md).*
+
+*2026-12-03: **built** ✅, as that plan says, and described as it is in
+[interface-features.md](interface-features.md#editing-together-). This page stays as it was written: what it says of
+"today" is how things were before, and its open questions are answered there.*
 
 ## What the user asked for
 

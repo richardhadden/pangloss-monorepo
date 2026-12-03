@@ -1,9 +1,10 @@
-# Editing together: implementation plan ⏳
+# Editing together: implementation plan ✅
 
-*Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
-**stage 2 is built** (steps 2.1 to 2.9), **stage 3 is built** (steps 3.1 to 3.5), and
-**stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
-rest is not. It answers the questions that the first
+*Written 2026-12-02 at the user's request. **All of it is built** (2026-12-03, on the branch `live-editing`):
+stage 1 (steps 1.1 to 1.6), stage 2 (2.1 to 2.9), stage 3 (3.1 to 3.5), stage 4 (4.1 to 4.3), and stage 0 before
+them (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4). Each step has "As
+built" notes below; what there is now, in one place, is
+[interface-features.md](interface-features.md#editing-together-). It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
 
 ## What was asked for
@@ -881,6 +882,15 @@ This mends the worker problem by itself, for one editor.
 - **4.3** Docs (this page "as built", `live-editing.md` marked, `interface-features.md`, `interface.md` for the
   one-process rule, `status.md`, the skill), strings in `ui.jsonc` in three languages, `e2e/COVERAGE.md`, the edit
   page in `e2e/test_dev_mode.py`.
+  *As built (2026-12-03):* what there is, in one place, is a section of
+  [interface-features.md](interface-features.md#editing-together-) (what a person sees, where the code is, how to
+  deploy it with the table of limits, what is not done, the tests). The one-process rule is in
+  [interface.md](interface.md#one-process); `status.md` has a row; `live-editing.md` is marked as built and left as
+  written; the skill's interface reference no longer says "being built". The strings were added with each step
+  (`ui.jsonc` in three languages, `interface-strings.md`), and `e2e/COVERAGE.md` likewise. The development server
+  had the edit page over a room already (stage 2); it now has two people in one form too
+  (`test_dev_mode.py::test_two_people_in_one_form`: who is there, a field held, a part not removed meanwhile, a
+  change and a new part seen), with nothing reported by Solid's development build.
 
 ## Pitfalls and difficulties
 

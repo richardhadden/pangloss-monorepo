@@ -263,6 +263,50 @@ def test_a_form_whose_item_is_saved_and_then_deleted_underneath_it(page: Page, d
     assert errors == []
 
 
+def test_two_people_in_one_form(page: Page, data, dev_url: str, errors: list[str], browser):
+    """Who is in the form, whose a field is, a part held whole, and a change seen by the other, on the development
+    server (implementation_docs/live-editing-plan.md, stage 3; `test_editing_together.py`)"""
+    from conftest import OTHER_PASSWORD, OTHER_USERNAME, PASSWORD, USERNAME
+
+    marie = {"type": "Person", "id": data.marie}
+    will = data.api.ok(
+        "POST",
+        "/api/Will",
+        {"testator": marie, "bequests": [{"type": "Bequest", "item": "a psalter", "recipient": marie}]},
+    )["id"]
+    context = browser.new_context()
+    try:
+        theirs = context.new_page()
+        theirs.on("pageerror", lambda error: errors.append(str(error)))
+        for each, (username, password) in ((page, (USERNAME, PASSWORD)), (theirs, (OTHER_USERNAME, OTHER_PASSWORD))):
+            response = each.request.post(f"{dev_url}/api/users/session", form={"username": username, "password": password})
+            assert response.ok, response.text()
+            each.goto(f"{dev_url}/Will/{will}/edit")
+            hydrated(each)
+            expect(each.get_by_label("Item", exact=True)).to_have_value("a psalter")
+        for each in (page, theirs):
+            expect(each.get_by_test_id("console-editor")).to_have_count(2)
+        # one writes in a field: it is theirs, the other sees whose, and has what is written
+        page.get_by_label("Item", exact=True).click()
+        held = theirs.get_by_test_id("field-held")
+        expect(held.first).to_have_attribute("data-user", USERNAME)
+        # (the part the field is in is not removed meanwhile)
+        expect(theirs.get_by_role("button", name="Remove Bequest").first).to_be_disabled()
+        page.get_by_label("Item", exact=True).fill("a breviary")
+        expect(theirs.get_by_label("Item", exact=True)).to_have_value("a breviary")
+        page.get_by_label("Item", exact=True).blur()
+        expect(held).to_have_count(0)
+        expect(theirs.get_by_role("button", name="Remove Bequest").first).to_be_enabled()
+        # the other adds a part: the first has it
+        theirs.get_by_role("button", name="Add Bequests").click()
+        expect(page.get_by_label("Item", exact=True)).to_have_count(2)
+        for each in (page, theirs):
+            expect(each.locator("main")).not_to_contain_text(SOLID_ERROR)
+        assert errors == []
+    finally:
+        context.close()
+
+
 def test_changes_left_in_a_form_found_again_and_discarded(page: Page, data, dev_url: str, errors: list[str]):
     """Leaving the room of an item with changes, and the draft it keeps (implementation_docs/live-editing-plan.md, step 2.7; `test_editing.py`)"""
     from conftest import PASSWORD, USERNAME
