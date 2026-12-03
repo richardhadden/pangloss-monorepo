@@ -8,6 +8,7 @@ import {
   nestedClass,
   plainTint,
   typeChipClass,
+  useClaim,
   useItemForm,
   useModels,
   useToasts,
@@ -92,14 +93,21 @@ export default function UnreconciledEditor(props: EditCardProps) {
   const starting = untrack(label);
   const tint = () => kindTint("Document", props.model.interfaceMeta?.colour) || plainTint;
   const rule = () => kindRule("Document", props.model.interfaceMeta?.colour);
+  // (in a form several people edit: who else is writing in the mention, or has its dialog open. It is not taken
+  // out meanwhile)
+  const held = useClaim(
+    () => undefined,
+    () => props.path,
+  );
   const remove = () => (
     <Show when={props.onRemove}>
       {(onRemove) => (
         <button
           type="button"
-          class={[saved() ? mentionButtonClass : NEW_BAR_BUTTON, "text-red-800 hover:bg-red-400/30"]}
+          class={[saved() ? mentionButtonClass : NEW_BAR_BUTTON, "text-red-800 hover:bg-red-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"]}
           aria-label={t("remove_item", "Remove {name}", { name: modelName(props.type) })}
-          title={t("remove_item", "Remove {name}", { name: modelName(props.type) })}
+          title={held()?.says ?? t("remove_item", "Remove {name}", { name: modelName(props.type) })}
+          disabled={!!held()}
           onClick={() => onRemove()()}
         >
           ✕

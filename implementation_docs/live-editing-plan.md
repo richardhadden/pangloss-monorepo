@@ -1,7 +1,7 @@
 # Editing together: implementation plan ⏳
 
 *Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
-**stage 2 is built** (steps 2.1 to 2.9), **stage 3 is being built** (steps 3.1 to 3.4), and
+**stage 2 is built** (steps 2.1 to 2.9), **stage 3 is built** (steps 3.1 to 3.5), and
 **stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
@@ -670,7 +670,7 @@ This mends the worker problem by itself, for one editor.
   - **Someone away is in the room in every other way**: their changes are taken (what was typed as the tab was
     hidden still goes up), the draft is not discarded under them, and the last one out is not the last while they
     are there. This is what a hidden tab was before, when its feed stayed open.
-  - **A place is kept for thirty minutes** (`RoomOptions.awayMs`; my choice: the plan gave no time, and it is how
+  - **A place is kept for thirty minutes** (`RoomOptions.awayMs`; my choice, agreed by the user 2026-12-03: the plan gave no time, and it is how
     long a draft outlives its editors). After it the member has left, as anyone does, and a tab that comes back
     later joins anew.
   - **A tab opened in the background** joins when it is first seen, and shows the spinner until then.
@@ -681,7 +681,7 @@ This mends the worker problem by itself, for one editor.
     (`e2e/test_editing_together.py`): one tab hidden, told nothing meanwhile, seen again with what was changed,
     and saving as the member it was. Nothing is drawn of presence yet (3.2).
 - **3.2** The editors in the console of the edit page: initials, the name on hover, linked through `userHref`. One
-  person in two tabs is shown once. (The look is to be agreed: open point 5.)
+  person in two tabs is shown once. (The look was agreed by the user, 2026-12-03.)
 
   **As built (2026-12-03).**
   - `RoomEditors` (`components/form/RoomEditors.tsx`), drawn by `ItemForm` over a room as a cell of the console,
@@ -691,7 +691,7 @@ This mends the worker problem by itself, for one editor.
     looks, "(away)" for someone away. It is a link where a module gives `userHref`.
   - **Once each** (`editorsOf`): a person with the form open twice is one icon, and is away only when every tab of
     theirs is.
-  - **The look, to be agreed** (open point 5; my choices): everyone is shown, the one who looks included, so the
+  - **The look** (open point 5; my choices, agreed by the user 2026-12-03): everyone is shown, the one who looks included, so the
     cell is there with one icon when no one else is; a dark filled circle for someone here, an outline for someone
     away; no colour for each person. Round, so that it is not taken for one of the bar's square buttons.
   - Tests: Vitest (`room.test.ts` for the two functions, `ItemFormRoom.test.tsx` for the cell), and the two
@@ -727,7 +727,7 @@ This mends the worker problem by itself, for one editor.
     module's row does too, and a card of several boxes in one row is one claim. **What counts as writing**: a box
     for text or a number (`input`, `textarea`, `contenteditable`), not read-only. Not the box of a search for an
     entity (the user: autocomplete dropdowns do not count), nor a tick box, a pill, a menu or a button, which
-    change at a click (my reading: to be said if wrong).
+    change at a click (my reading, agreed by the user 2026-12-03).
   - **What the others see**: the holder's icon at the top right of the field (the user's choice; the icon of the
     console, smaller, with "⟨name⟩ is writing here"), and the field's side of the row `inert` and dimmed: nothing
     in it takes the pointer or the focus. What the holder writes arrives in it as before.
@@ -777,6 +777,36 @@ This mends the worker problem by itself, for one editor.
     and cut off while the other writes in it, the one beside it removed; a date held whole from any of its boxes).
     The criteria and review dialogs are not tested with two browsers: 3.5.
 - **3.5** Go through every module's form part with two browsers (list below) and fix what does not behave.
+
+  **As built (2026-12-03).** Each was tried with two browsers (`e2e/test_editing_together_modules.py`). The tests
+  passed as first written but for their own mistakes: nothing in the modules had to be mended beyond what 3.4 gave
+  them. What was added is the rest of 3.4's "not done".
+  - **Tried, and behaving**:
+    - criteria: the description is its person's while its dialog is open (the other's pencil and ✕ off), nothing
+      of it is in the form until Done, then the other has it and opens it in turn;
+    - review: a mention reconciled in the form, and an identification confirmed in it, each through its dialog
+      (the other's spanner, ✕ and "Confirm identification" off meanwhile), done for both;
+    - library: a share dragged by one gives way in both forms, also the share whose slider the other is at (what
+      gives way is a hook's change, which passes a claim: pitfall 8 holds as decided in 3.3);
+    - dates: a date made another kind by one is that kind for both, and is one person's whole while they write in
+      it (its menu of kinds off for the other);
+    - a bound field: the thing chosen for a provenance by one is its step's object in both forms, while the other
+      holds a box of that step;
+    - retyping: the type buttons of a part are off for the other while someone writes in it;
+    - Zotero: an item made another class under two open forms takes both to the form of the new class, where they
+      are in one room again (pitfall 10).
+  - **Added**:
+    - an embedded value is held whole by core (`EmbeddedEditor` wraps what it draws in `HeldAsOne`), not only a
+      date: its menu of kinds, cut and ✕ are in the row that is then off;
+    - the chip of an entity (`ReferenceChipProps.held`) and the frame of a semantic space have their remove and cut
+      buttons off while someone else writes in what they hold (the properties of the relation: a share);
+    - the ✕ of review's mention is off while someone else writes in it or has its dialog open.
+  - **Not tried with two browsers**: a restore from the history panel while two are in the form, Zotero's link and
+    unlink (both are writes made at once to the saved item, from the item's page: each room takes them in as it
+    does any save underneath, which stage 2 tests), the recurrence editor, a "same one as" description's dialog,
+    and a type's own page (`pangloss-typology`), which has no room.
+  - **Left as it is**: a part drawn with no head, and one drawn as its item under a "not" toggle, have no button
+    that is turned off; the room refuses and the toast says who.
 
 ### Stage 4: holding up
 

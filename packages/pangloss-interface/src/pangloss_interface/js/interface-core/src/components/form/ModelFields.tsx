@@ -110,7 +110,7 @@ import {
 import { TypeChooser, TypeGrid, TypeMenu, useSelectTitle } from "./TypeMenu";
 import { revealAdded } from "./reveal";
 import { RetypeButtons } from "./Retype";
-import { HeldAboveProvider, HeldBy, useHeldSaying, useRowClaim } from "./Held";
+import { HeldAboveProvider, HeldAsOne, HeldBy, useHeldSaying, useRowClaim } from "./Held";
 import { ClipButtons, EmbeddedPasteSlot, RelationPasteSlot, useClipActions } from "./Clip";
 import { FieldProblems, isWrong, useRowProblems, useSaveChecks } from "./Problems";
 import { Customised, PartActions } from "../Customised";
@@ -782,6 +782,9 @@ function EmbeddedEditor(props: { field: EmbeddedField; path: Accessor<Path>; lab
   };
   let root: HTMLDivElement | undefined;
   return (
+    // (its fields are one value: in a form several people edit it is one person's whole while they write anywhere
+    // in it, and its type is not changed, nor is it taken out, under them)
+    <HeldAsOne path={props.path()}>
     <div ref={root} class="flex w-full min-w-0 flex-col">
       <Show
         when={value()}
@@ -859,6 +862,7 @@ function EmbeddedEditor(props: { field: EmbeddedField; path: Accessor<Path>; lab
         </div>
       </Show>
     </div>
+    </HeldAsOne>
   );
 }
 
@@ -1215,6 +1219,8 @@ function RelationItem(props: {
   );
   // (who else is writing in it, or in what it is in: it stays where it is, and what it is, meanwhile)
   const heldIn = () => form.claims?.heldIn((props.whole ?? props.path)());
+  const heldSaying = useHeldSaying();
+  const heldTitle = () => heldSaying(heldIn())?.says;
   const clip = useClipActions(() => (props.whole ?? props.path)(), () => props.onRemove(), () => {
     const found = option();
     return found && "edgeModel" in found ? found.edgeModel : null;
@@ -1370,6 +1376,7 @@ function RelationItem(props: {
                 onCopy={clip?.copy}
                 onCut={clip?.cut}
                 removeLabel={t("remove_item", "Remove {name}", { name: label() ?? type() })}
+                held={heldTitle()}
                 actions={
                   <Show when={toggle()}>
                     <NotToggle toggle={toggle()!} name={toggleName()} class={chipToggleClass} />
@@ -1444,15 +1451,18 @@ function RelationItem(props: {
               <Show when={clip}>
                 <ClipButtons
                   name={modelName(type())}
-                  buttonClass={[headButtonClass, "h-7 text-slate-600 hover:bg-slate-400/30"].join(" ")}
+                  buttonClass={[headButtonClass, "h-7 text-slate-600 hover:bg-slate-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"].join(" ")}
                   onCopy={() => clip!.copy()}
                   onCut={() => clip!.cut()}
+                  cutOff={heldTitle()}
                 />
               </Show>
               <button
                 type="button"
-                class={[headButtonClass, "h-7 text-red-800 hover:bg-red-400/30"]}
+                class={[headButtonClass, "h-7 text-red-800 hover:bg-red-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"]}
                 aria-label={t("remove_item", "Remove {name}", { name: modelName(type()) })}
+                title={heldTitle()}
+                disabled={heldTitle() !== undefined}
                 onClick={props.onRemove}
               >
                 ✕

@@ -303,6 +303,11 @@ export interface ReferenceChipProps {
   onCopy?: () => void;
   /** Gives the chip a cut button, in a form */
   onCut?: () => void;
+  /**
+   * Why the chip is not to be removed or cut for now, in a form several people edit (someone else is writing in what
+   * it holds): those buttons are off, with this as their title
+   */
+  held?: string;
   /** Buttons of a form, drawn as parts of the chip before its copy, cut and remove buttons (the "not" toggle) */
   actions?: JSX.Element;
 }
