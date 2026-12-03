@@ -374,3 +374,39 @@ test("the console says who is in the form: each person once, by the letters of t
   await settle();
   expect(editors().map((each) => each.user)).toEqual(["me"]);
 });
+
+test("the field whose box has the focus is this person's; one someone else writes in is marked with who, and off", async () => {
+  const shown = show();
+  await settle();
+  const { room } = shown.room;
+  const claimOf = (user: string) => room.snapshot().present.find((each) => each.user === user)?.claim;
+  box("text").focus();
+  await settle();
+  expect(claimOf("me")).toEqual({ steps: ["text"] });
+  expect(document.body.querySelector('[data-testid="field-held"]')).toBeNull();
+  box("text").blur();
+  await settle();
+  expect(claimOf("me")).toBeUndefined();
+
+  const bob = shown.room.join("bob");
+  expect(room.claim(bob, { steps: ["remark"] })).toEqual({ claimed: true });
+  await settle();
+  const mark = document.body.querySelector<HTMLElement>('[data-testid="field-held"]')!;
+  expect(mark.dataset.user).toBe("bob");
+  expect(mark.querySelector("[title]")!.getAttribute("title")).toBe("bob is writing here");
+  expect(mark.textContent?.trim()).toBe("BO");
+  const row = mark.closest("[data-field-row]")!;
+  expect(row.contains(box("remark"))).toBe(true);
+  expect(box("remark").closest("[inert]")).not.toBeNull();
+  // (the mark itself can be pointed at; the other rows are as they were)
+  expect(mark.closest("[inert]")).toBeNull();
+  expect(box("text").closest("[inert]")).toBeNull();
+  // (what they write there arrives as before)
+  await room.apply(bob, [set("remark", "bob's")]);
+  await settle();
+  expect(box("remark").value).toBe("bob's");
+  room.claim(bob);
+  await settle();
+  expect(document.body.querySelector('[data-testid="field-held"]')).toBeNull();
+  expect(box("remark").closest("[inert]")).toBeNull();
+});

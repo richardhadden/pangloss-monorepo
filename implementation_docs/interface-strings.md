@@ -154,6 +154,8 @@ These are not shown, but are read aloud, or appear when the pointer rests on the
 | `editors_here` | Editing now | `RoomEditors` (the console of an edit form: the name of the cell with an icon for each person in the form) | to a screen reader only |
 | `editor_you` | {name} (you) | `RoomEditors` (tooltip and name of the icon of whoever is looking) | `{name}` is the full name with the user name in brackets, or the user name |
 | `editor_away` | {name} (away) | `RoomEditors` (the same, of someone whose tab cannot be seen) | |
+| `field_held` | {name} is writing here | `FieldRow` (tooltip and name of the icon at the top right of a field someone else is writing in) | `{name}` as for `editor_you` |
+| `change_refused_claimed` | Not changed: {user} is writing in that field. Your change has been taken back | the edit page (a toast, when the room refuses a change in a field someone else holds) | rare: the row is off while it is held |
 | `step_up` | Increase {name} | `NumberInput` (`aria-label` of its up button) | `{name}` is the label of the box; the buttons are not Tab stops (the Up key does the same) |
 | `step_down` | Decrease {name} | `NumberInput` (`aria-label` of its down button) | |
 | `date_year` | Year | `pangloss_dates` `DateEditor` (placeholder and `aria-label` of the year of an exact date) | a module's string, in the same `ui` slots |

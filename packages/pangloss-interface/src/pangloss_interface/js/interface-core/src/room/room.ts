@@ -11,8 +11,8 @@ import type { Contribution, HeadEnding, HeadState } from "../api/fetch";
 import { pause } from "../api/poll";
 import type { HeadView, ItemBody, Summary } from "../api/types";
 import { isEmpty, sameValue } from "../schema/align";
-import { applyChanges, newKey, partIds } from "../schema/draftChange";
-import type { DraftRefusal } from "../schema/draftChange";
+import { addressInside, applyChanges, isDraftChange, newKey, partIds } from "../schema/draftChange";
+import type { DraftAddress, DraftRefusal } from "../schema/draftChange";
 import { cleanForSave, getAt } from "../schema/formValue";
 import type { FormData } from "../schema/formValue";
 import { anchorPath, findAnchored, mergeVersions } from "../schema/merge";
@@ -67,8 +67,8 @@ export interface RoomPresence {
   name: string | null;
   /** Their tab cannot be seen: their place is kept (for `awayMs`), and what they had claimed is let go */
   away: boolean;
-  /** The place in the draft that is theirs for now, by the ids of the nodes on the way (`findAnchored`) */
-  claim?: AnchoredStep[];
+  /** The place in the draft that is theirs for now (step 3.3), by keys, as a change says where it is */
+  claim?: DraftAddress;
 }
 
 /** A person in the room, once however many times they have the form open: what is shown of who is there (step 3.2) */
@@ -153,8 +153,14 @@ export class RoomError extends Error {
   }
 }
 
-/** What `Room.apply` answers: the serial of the draft that has the changes, or why none of them was made */
-export type RoomApplied = { serial: number } | { refused: DraftRefusal; at: number };
+/**
+ * What `Room.apply` answers: the serial of the draft that has the changes, or why none of them was made. `claimed`:
+ * the change at `at` is in a place that is someone else's for now, `by` that user
+ */
+export type RoomApplied = { serial: number } | { refused: DraftRefusal; at: number } | { refused: "claimed"; at: number; by: string };
+
+/** What `Room.claim` answers: the place is the member's (or let go), or it is not, as it is in or around the place of `by` */
+export type RoomClaimed = { claimed: true } | { claimed: false; by: string };
 
 /**
  * What `Room.save` answers. `saved`: written, and `item` is what the API said of it, `contributors` who had changed
@@ -176,11 +182,13 @@ export interface RoomOptions {
   keepMs?: number;
   /** How long the place of a member who is away, and whose feed is closed, is kept: after it they have left */
   awayMs?: number;
+  /** How long a place stays its holder's while they change nothing: a cursor left in a box must not block a field */
+  claimIdleMs?: number;
   /** The time now, in ms (a test says its own) */
   now?: () => number;
 }
 
-const DEFAULTS: Required<RoomOptions> = { pollMs: 2000, keepMs: 30 * 60 * 1000, awayMs: 30 * 60 * 1000, now: () => Date.now() };
+const DEFAULTS: Required<RoomOptions> = { pollMs: 2000, keepMs: 30 * 60 * 1000, awayMs: 30 * 60 * 1000, claimIdleMs: 2 * 60 * 1000, now: () => Date.now() };
 // (a note that runs out within this is asked for again at its person's next change: a save may be a while off)
 const NOTE_MARGIN_MS = 60 * 60 * 1000;
 
@@ -193,7 +201,9 @@ interface Member {
   away: boolean;
   /** Whether a feed is sending them the room: not so while a tab that is away has closed its own */
   connected: boolean;
-  claim?: AnchoredStep[];
+  claim?: DraftAddress;
+  /** What lets go of their claim, if they change nothing */
+  idling?: ReturnType<typeof setTimeout>;
   /** What takes them out, if they do not come back */
   leaving?: ReturnType<typeof setTimeout>;
   /** The draft they found when they came into a room with no one in it */
@@ -359,23 +369,64 @@ export class Room {
     const member = this.member(token);
     if (member.away === away) return;
     member.away = away;
-    if (away) delete member.claim;
+    if (away) this.letGo(member);
     this.bump();
   }
 
-  /**
-   * Says which place in the draft is the member's for now, or (with none) that none is. Only told to the others so
-   * far: that the room refuses a change in someone else's place is step 3.3
-   */
-  claim(token: string, steps?: AnchoredStep[]): void {
-    const member = this.member(token);
-    if (steps === undefined ? member.claim === undefined : member.claim && keyOf(member.claim) === keyOf(steps)) return;
-    if (steps === undefined) delete member.claim;
-    else {
-      member.claim = copy(steps);
-      member.away = false;
+  // (the claim is no longer the member's; whoever calls says so to the others, `bump`)
+  private letGo(member: Member): void {
+    if (member.idling !== undefined) clearTimeout(member.idling);
+    delete member.idling;
+    delete member.claim;
+  }
+
+  // (a claim lasts `claimIdleMs` from when it was made, and from each change its holder makes)
+  private holding(member: Member): void {
+    if (member.idling !== undefined) clearTimeout(member.idling);
+    member.idling = setTimeout(() => {
+      delete member.idling;
+      if (!member.claim) return;
+      delete member.claim;
+      this.bump();
+    }, this.options.claimIdleMs);
+  }
+
+  // (the other member whose place `address` is in, or, with `around`, is around)
+  private holder(asking: Member, address: DraftAddress, around = false): Member | undefined {
+    for (const each of this.members.values()) {
+      if (each === asking || !each.claim) continue;
+      if (addressInside(this.definitions, this.draft, each.claim, address)) return each;
+      if (around && addressInside(this.definitions, this.draft, address, each.claim)) return each;
     }
-    this.bump();
+    return undefined;
+  }
+
+  /**
+   * Makes a place in the draft the member's for now (the field they write in: step 3.3), or, with none, lets go of
+   * the one they have. While it is theirs the room makes no one else's change in it (`apply`), and the others are
+   * told (`RoomPresence.claim`). Not given if it is in, or around, the place of another member: the answer says
+   * whose. It is let go when they are away or leave, and when they have changed nothing for `claimIdleMs`
+   */
+  claim(token: string, address?: DraftAddress): RoomClaimed {
+    const member = this.member(token);
+    if (address === undefined) {
+      if (!member.claim) return { claimed: true };
+      this.letGo(member);
+      this.bump();
+      return { claimed: true };
+    }
+    if (!this.open) throw new RoomError("ended");
+    const other = this.holder(member, address, true);
+    if (other) return { claimed: false, by: other.user };
+    const place: DraftAddress = { ...(address.node !== undefined && { node: address.node }), steps: copy(address.steps) };
+    const same = member.claim && JSON.stringify(member.claim) === JSON.stringify(place);
+    member.claim = place;
+    this.holding(member);
+    if (!same || member.away) {
+      member.away = false;
+      this.bump();
+    }
+    return { claimed: true };
   }
 
   /**
@@ -418,6 +469,7 @@ export class Room {
     const member = this.members.get(token);
     if (!member) return;
     if (member.leaving !== undefined) clearTimeout(member.leaving);
+    if (member.idling !== undefined) clearTimeout(member.idling);
     this.members.delete(token);
     if (this.members.size === 0) {
       this.polling?.abort();
@@ -437,7 +489,10 @@ export class Room {
     this.dropped = true;
     this.polling?.abort();
     if (this.keeping !== undefined) clearTimeout(this.keeping);
-    for (const member of this.members.values()) if (member.leaving !== undefined) clearTimeout(member.leaving);
+    for (const member of this.members.values()) {
+      if (member.leaving !== undefined) clearTimeout(member.leaving);
+      if (member.idling !== undefined) clearTimeout(member.idling);
+    }
     this.members.clear();
     this.bump();
     this.onDrop(this);
@@ -445,16 +500,24 @@ export class Room {
 
   /**
    * Makes the member's changes in the draft, in their order, all or none (`applyChanges`). While a save is under way
-   * they wait for it, and are then made in what it left
+   * they wait for it, and are then made in what it left. None is made if one of them is in a place another member
+   * has claimed (`claim`)
    */
   async apply(token: string, changes: readonly unknown[]): Promise<RoomApplied> {
     this.member(token);
     while (this.saving) await this.saving;
     const member = this.member(token);
     if (!this.open) throw new RoomError("ended");
+    // (a place that is someone else's for now takes no change of a person's: what a hook wrote after one, it does)
+    for (const [at, change] of changes.entries()) {
+      if (!isDraftChange(change) || change.derived) continue;
+      const other = this.holder(member, change);
+      if (other) return { refused: "claimed", at, by: other.user };
+    }
     const result = applyChanges(this.definitions, this.draft, changes);
     if ("refused" in result) return result;
     this.draft = result.draft;
+    if (member.claim) this.holding(member);
     this.contributors.add(member.user);
     this.note(member);
     this.prune();

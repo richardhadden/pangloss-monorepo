@@ -5,6 +5,31 @@ import { useTranslations } from "../../context/translations";
 import { editorsOf, initialsOf } from "../../room/room";
 import type { RoomEditor, RoomPresence } from "../../room/room";
 
+/** The round icon of a person in a form several people edit: the letters of their name, dark, or an outline when `away` */
+export function EditorIcon(props: { user: string; name: string | null; away?: boolean; title: string; href?: string; small?: boolean }) {
+  const icon = () => [
+    "flex items-center justify-center rounded-full border-[0.5px] leading-none font-medium tracking-normal normal-case select-none",
+    props.small ? "size-5 text-[0.55rem]" : "size-6 text-[0.6rem]",
+    props.away ? "border-slate-500 text-slate-500" : "border-slate-600 bg-slate-600 text-white",
+  ];
+  return (
+    <Show
+      when={props.href}
+      fallback={
+        <span class={icon()} title={props.title} aria-label={props.title} role="img">
+          {initialsOf(props.user, props.name)}
+        </span>
+      }
+    >
+      {(href) => (
+        <a href={href()} class={[...icon(), "hover:ring-1 hover:ring-slate-500"]} title={props.title} aria-label={props.title}>
+          {initialsOf(props.user, props.name)}
+        </a>
+      )}
+    </Show>
+  );
+}
+
 /**
  * Who is in the form of an item several people edit, as a cell of the console (implementation_docs/live-editing-plan.md,
  * step 3.2): a small round icon for each person, with the letters of their name, and the name itself to a pointer
@@ -20,10 +45,6 @@ export function RoomEditors(props: { present: readonly RoomPresence[]; self?: st
     if (editor.self) return t("editor_you", "{name} (you)", { name });
     return editor.away ? t("editor_away", "{name} (away)", { name }) : name;
   };
-  const icon = (editor: RoomEditor) => [
-    "flex size-6 items-center justify-center rounded-full border-[0.5px] text-[0.6rem] leading-none font-medium tracking-normal select-none",
-    editor.away ? "border-slate-500 text-slate-500" : "border-slate-600 bg-slate-600 text-white",
-  ];
   return (
     <Show when={editors().length > 0}>
       <ul
@@ -35,26 +56,14 @@ export function RoomEditors(props: { present: readonly RoomPresence[]; self?: st
           {(editor) => (
             <li data-testid="console-editor" data-user={editor().user} data-away={editor().away ? "" : undefined}>
               {/* (reading who is logged in may wait, so it has a boundary of its own) */}
-              <Loading fallback={<span class={icon(editor())}>{initialsOf(editor().user, editor().name)}</span>}>
-                <Show
-                  when={userIsLoggedIn() && userHref(editor().user)}
-                  fallback={
-                    <span class={icon(editor())} title={said(editor())} aria-label={said(editor())} role="img">
-                      {initialsOf(editor().user, editor().name)}
-                    </span>
-                  }
-                >
-                  {(href) => (
-                    <a
-                      href={href()}
-                      class={[...icon(editor()), "hover:ring-1 hover:ring-slate-500"]}
-                      title={said(editor())}
-                      aria-label={said(editor())}
-                    >
-                      {initialsOf(editor().user, editor().name)}
-                    </a>
-                  )}
-                </Show>
+              <Loading fallback={<EditorIcon user={editor().user} name={editor().name} away={editor().away} title={said(editor())} />}>
+                <EditorIcon
+                  user={editor().user}
+                  name={editor().name}
+                  away={editor().away}
+                  title={said(editor())}
+                  href={userIsLoggedIn() ? userHref(editor().user) : undefined}
+                />
               </Loading>
             </li>
           )}

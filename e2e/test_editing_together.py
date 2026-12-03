@@ -155,6 +155,10 @@ def test_a_tab_that_cannot_be_seen_is_away_and_comes_back_to_its_place(logged_in
         expect(ours.get_by_test_id("console-editor")).to_have_count(2)
         expect(theirs.get_by_label("Item", exact=True)).to_have_count(2)
         expect(theirs.get_by_label("Item", exact=True).first).to_have_value("a book of hours")
+        # (the first one's cursor is in the part they added, whose field is theirs until they leave it: 3.3)
+        expect(theirs.get_by_test_id("field-held")).to_have_attribute("data-user", USERNAME)
+        ours.evaluate("document.activeElement.blur()")
+        expect(theirs.get_by_test_id("field-held")).to_have_count(0)
         theirs.get_by_label("Item", exact=True).nth(1).fill("a missal")
         expect(ours.get_by_label("Item", exact=True).nth(1)).to_have_value("a missal")
         theirs.get_by_label("Find Person…").last.fill("Maximilian")
@@ -168,5 +172,71 @@ def test_a_tab_that_cannot_be_seen_is_away_and_comes_back_to_its_place(logged_in
         assert [b["item"] for b in stored["bequests"]] == ["a book of hours", "a missal"]
         assert stored["meta"]["updatedBy"] == OTHER_USERNAME
         assert stored["meta"]["updatedWith"] == [USERNAME]
+    finally:
+        context.close()
+
+
+def test_a_field_is_its_writers_while_they_write_in_it(logged_in: Page, data, browser, base_url):
+    """Step 3.3: the field whose box has the cursor is that person's. The other sees their icon on it and cannot
+    write in it, until they leave the box. The box of a search for an entity holds nothing."""
+    marie = {"type": "Person", "id": data.marie}
+    will = data.api.ok(
+        "POST",
+        "/api/Will",
+        {
+            "testator": marie,
+            "bequests": [
+                {"type": "Bequest", "item": "a psalter", "recipient": marie},
+                {"type": "Bequest", "item": "a ring", "recipient": marie},
+            ],
+        },
+    )["id"]
+    ours = logged_in
+    context = browser.new_context(base_url=base_url)
+    try:
+        theirs = context.new_page()
+        response = theirs.request.post(
+            "/api/users/session", form={"username": OTHER_USERNAME, "password": OTHER_PASSWORD}
+        )
+        assert response.ok, response.text()
+        for page in (ours, theirs):
+            page.goto(f"/Will/{will}/edit")
+            hydrated(page)
+            expect(page.get_by_label("Item", exact=True).first).to_have_value("a psalter")
+        held = theirs.get_by_test_id("field-held")
+        expect(held).to_have_count(0)
+
+        # one puts the cursor in a box: the other sees whose the field is, and its box is off
+        ours.get_by_label("Item", exact=True).first.click()
+        expect(held).to_have_count(1)
+        expect(held).to_have_attribute("data-user", USERNAME)
+        expect(held.get_by_title(f"{USERNAME} is writing here")).to_be_visible()
+        expect(theirs.locator("[inert]").get_by_label("Item", exact=True)).to_have_count(1)
+        expect(theirs.locator("[inert]").get_by_label("Item", exact=True)).to_have_value("a psalter")
+        # (the one who holds it is not told so)
+        expect(ours.get_by_test_id("field-held")).to_have_count(0)
+        ours.get_by_label("Item", exact=True).first.fill("a breviary")
+        expect(theirs.get_by_label("Item", exact=True).first).to_have_value("a breviary")
+        if SHOTS:
+            theirs.screenshot(path=f"{SHOTS}/field-held.png")
+
+        # the other writes beside it meanwhile, in a field that is then theirs
+        theirs.get_by_label("Item", exact=True).nth(1).fill("a brooch")
+        expect(ours.get_by_label("Item", exact=True).nth(1)).to_have_value("a brooch")
+        expect(ours.get_by_test_id("field-held")).to_have_attribute("data-user", OTHER_USERNAME)
+        expect(ours.locator("[inert]").get_by_label("Item", exact=True)).to_have_value("a brooch")
+
+        # the first adds a part, and the cursor is in it: that field is theirs now, and the one before anyone's
+        ours.get_by_role("button", name="Add Bequests").click()
+        expect(theirs.get_by_label("Item", exact=True)).to_have_count(3)
+        expect(held).to_have_count(1)
+        expect(theirs.locator("[inert]").get_by_label("Item", exact=True)).to_have_value("")
+        # then goes to the search for a person, which holds nothing
+        ours.get_by_label("Find Person…").last.click()
+        expect(held).to_have_count(0)
+        expect(theirs.locator("[inert]")).to_have_count(0)
+        theirs.get_by_label("Item", exact=True).first.fill("a missal")
+        expect(ours.get_by_label("Item", exact=True).first).to_have_value("a missal")
+        expect(ours.get_by_test_id("field-held")).to_have_attribute("data-user", OTHER_USERNAME)
     finally:
         context.close()

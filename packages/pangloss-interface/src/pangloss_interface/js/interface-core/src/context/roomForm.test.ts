@@ -45,6 +45,7 @@ function server() {
           settle: (token, steps) => inRoom(rooms, "f1", (room) => room.settle(token, steps)),
           save: (token, acknowledge) => inRoom(rooms, "f1", (room) => room.save(token, acknowledge)),
           discard: (token) => inRoom(rooms, "f1", (room) => room.discard(token)),
+          claim: async (token, address) => inRoom(rooms, "f1", (room) => room.claim(token, address ?? undefined)),
         },
       });
       createEffect(
@@ -151,10 +152,10 @@ test("the writes of one handler are one batch, with what the form's hooks wrote;
   expect(id).toMatch(/^[0-9a-f-]{36}$/);
   expect(batch).toEqual([
     { op: "add", steps: ["statements"], value: { type: "Activity", place: "Hull", id } },
-    { op: "set", steps: ["note"], value: "3 statements" },
+    { op: "set", steps: ["note"], value: "3 statements", derived: true },
     { op: "set", node: id, steps: ["label"], value: true },
     { op: "remove", steps: ["statements", { id: "a1" }] },
-    { op: "set", steps: ["note"], value: "2 statements" },
+    { op: "set", steps: ["note"], value: "2 statements", derived: true },
   ]);
   expect(ran).toBe(3);
   const draft = room().snapshot().draft;
@@ -235,6 +236,7 @@ test("a feed that came back has a new token: a change refused with the old one i
         },
         settle: async () => undefined,
         discard: async (token) => inRoom(rooms, "f1", (room) => room.discard(token)),
+        claim: async (token, address) => inRoom(rooms, "f1", (room) => room.claim(token, address ?? undefined)),
         save: async () => ({ status: "unchanged" }),
       },
     });
@@ -499,6 +501,7 @@ test("a save with the token of a feed that was closed is sent again with the tok
         change: async (token, changes) => inRoom(rooms, "f1", (room) => room.apply(token, changes)),
         settle: async () => undefined,
         discard: async (token) => inRoom(rooms, "f1", (room) => room.discard(token)),
+        claim: async (token, address) => inRoom(rooms, "f1", (room) => room.claim(token, address ?? undefined)),
         save: async (token) => {
           tokens.push(token);
           return inRoom(rooms, "f1", (room) => room.save(token));
@@ -542,6 +545,7 @@ test("a save is not asked for when the feed does not come back: it is not sent",
         change: async (token, changes) => inRoom(rooms, "f1", (room) => room.apply(token, changes)),
         settle: async () => undefined,
         discard: async (token) => inRoom(rooms, "f1", (room) => room.discard(token)),
+        claim: async (token, address) => inRoom(rooms, "f1", (room) => room.claim(token, address ?? undefined)),
         save: async (token) => inRoom(rooms, "f1", (room) => room.save(token)),
       },
     });
@@ -609,4 +613,63 @@ test("a form opened on changes that were left with no one in the form is told wh
   expect(room().snapshot().members).toBe(2);
   bob.close();
   cat.close();
+});
+
+test("a field held here is this person's: the other sees whose it is, and a change of theirs in it is taken back, with who holds it (step 3.3)", async () => {
+  const { open, room } = server();
+  const told: [ChangeRefused, string | undefined][] = [];
+  const ann = await open("ann");
+  const bob = await open("bob", { onRefused: (why, by) => told.push([why, by]) });
+  expect(bob.state.claims!.heldBy(["text"])).toBeUndefined();
+  ann.state.claims!.hold(["statements", 0, "place"]);
+  await tick(20);
+  expect(room().snapshot().present[0]).toMatchObject({ user: "ann", claim: { node: "a1", steps: ["place"] } });
+  expect(bob.state.claims!.heldBy(["statements", 0, "place"])).toEqual({ user: "ann", name: null });
+  expect(bob.state.claims!.heldBy(["statements", 1, "place"])).toBeUndefined();
+  // (the holder is not told their own field is held)
+  expect(ann.state.claims!.heldBy(["statements", 0, "place"])).toBeUndefined();
+
+  // (a change that got past the row that is off: shown, refused by the room, and taken back)
+  bob.state.set(["statements", 0, "place"], "Hull");
+  await tick(60);
+  expect(told).toEqual([["claimed", "ann"]]);
+  expect(bob.state.get(["statements", 0, "place"])).toBe("York");
+  expect(room().snapshot().draft).toMatchObject({ statements: [{ place: "York" }, { place: "Leeds" }] });
+  ann.state.set(["statements", 0, "place"], "Ripon");
+  await tick(60);
+  expect(bob.state.get(["statements", 0, "place"])).toBe("Ripon");
+
+  // (letting go of another field is nothing; of this one, it is anyone's again)
+  ann.state.claims!.release(["text"]);
+  await tick(20);
+  expect(room().snapshot().present[0]).toHaveProperty("claim");
+  ann.state.claims!.release(["statements", 0, "place"]);
+  await tick(20);
+  expect(room().snapshot().present[0]).not.toHaveProperty("claim");
+  expect(bob.state.claims!.heldBy(["statements", 0, "place"])).toBeUndefined();
+  bob.state.set(["statements", 0, "place"], "Hull");
+  await tick(60);
+  expect(ann.state.get(["statements", 0, "place"])).toBe("Hull");
+  ann.close();
+  bob.close();
+});
+
+test("going from one box to the next asks the room in that order; a field let go for idleness is asked for again when written in", async () => {
+  const { open, room } = server();
+  const ann = await open("ann");
+  ann.state.claims!.hold(["text"]);
+  ann.state.claims!.release(["text"]);
+  ann.state.claims!.hold(["statements", 1, "place"]);
+  await tick(30);
+  expect(room().snapshot().present[0]!.claim).toEqual({ node: "a2", steps: ["place"] });
+  // (the room let it go, as it does after two minutes with nothing changed: the cursor is still in the box)
+  room().attend(ann.state.token(), true);
+  room().attend(ann.state.token(), false);
+  await tick(20);
+  expect(room().snapshot().present[0]).not.toHaveProperty("claim");
+  ann.state.set(["statements", 1, "place"], "Ripon");
+  await tick(60);
+  expect(room().snapshot().present[0]!.claim).toEqual({ node: "a2", steps: ["place"] });
+  expect(room().snapshot().draft).toMatchObject({ statements: [{ place: "York" }, { place: "Ripon" }] });
+  ann.close();
 });

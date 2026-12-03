@@ -11,12 +11,12 @@
 //   so what is typed is kept beside the store, shown from there, and sent when the typing stops for a moment.
 import { action, createContext, createOptimisticStore, createSignal, createStore, onCleanup, untrack, until, useContext } from "solid-js";
 import type { Accessor, ParentProps } from "solid-js";
-import type { KeptDraft, RoomApplied, RoomDiscarded, RoomFeedAnswer, RoomGone, RoomSaved, RoomSnapshot } from "../room";
-import { applyChange, changeFor, changesBetween, findAnchored, getAt, partIds, withKeys } from "../schema";
-import type { AnchoredStep, DraftChange, DraftEdit, DraftRefusal, FieldProblem, FormData, Path } from "../schema";
+import type { KeptDraft, RoomApplied, RoomClaimed, RoomDiscarded, RoomFeedAnswer, RoomGone, RoomSaved, RoomSnapshot } from "../room";
+import { addressOf, applyChange, changeFor, changesBetween, findAnchored, getAt, partIds, withKeys } from "../schema";
+import type { AnchoredStep, DraftAddress, DraftChange, DraftEdit, DraftRefusal, FieldProblem, FormData, Path } from "../schema";
 import type { ModelDefinitions } from "../types";
 import { createFormChrome } from "./form";
-import type { ItemFormOptions, ItemFormState } from "./form";
+import type { FormClaims, ItemFormOptions, ItemFormState } from "./form";
 
 /** The room, as the browser reaches it (the application's feed and server functions) */
 export interface RoomLink {
@@ -31,6 +31,8 @@ export interface RoomLink {
   save: (token: string, acknowledgeCitations?: "changes" | "removals") => Promise<RoomSaved | RoomGone>;
   /** Gives up what is not saved in the room's draft, unless another person is in the room */
   discard: (token: string) => Promise<RoomDiscarded | RoomGone>;
+  /** Asks for a place in the draft for this connection (the field being written in), or, with null, lets go of it */
+  claim: (token: string, address: DraftAddress | null) => Promise<RoomClaimed | RoomGone>;
 }
 
 /**
@@ -47,8 +49,11 @@ export type RoomSaveResult = RoomSaved | { status: "unsent" } | { status: "ended
  */
 export type RoomDiscardResult = RoomDiscarded | { status: "unsent" } | { status: "ended" };
 
-/** Why a change that was shown is taken back: the room refused it, has ended, or could not be reached */
-export type ChangeRefused = DraftRefusal | "ended" | "unreachable";
+/**
+ * Why a change that was shown is taken back: the room refused it (`claimed`: it is in a field someone else is
+ * writing in), has ended, or could not be reached
+ */
+export type ChangeRefused = DraftRefusal | "claimed" | "ended" | "unreachable";
 
 export interface RoomFormOptions extends Pick<ItemFormOptions, "fill" | "binder" | "fixed"> {
   definitions: ModelDefinitions;
@@ -57,8 +62,8 @@ export interface RoomFormOptions extends Pick<ItemFormOptions, "fill" | "binder"
   pauseMs?: number;
   /** How long a change waits for the feed to bring it, or for a feed that comes back, before it is given up (15 s) */
   waitMs?: number;
-  /** Told when changes that were shown are taken back */
-  onRefused?: (why: ChangeRefused) => void;
+  /** Told when changes that were shown are taken back; `by`: who holds the field, for `claimed` */
+  onRefused?: (why: ChangeRefused, by?: string) => void;
 }
 
 /** What the room says beside the draft */
@@ -238,7 +243,7 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
       });
     });
   // (the room's serial that has the changes, or why they were not made)
-  async function send(changes: DraftChange[]): Promise<number | ChangeRefused> {
+  async function send(changes: DraftChange[]): Promise<number | ChangeRefused | { claimedBy: string }> {
     while (true) {
       const with_ = token;
       let answer: RoomApplied | RoomGone;
@@ -248,7 +253,7 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
         return "unreachable";
       }
       if ("serial" in answer) return answer.serial;
-      if ("refused" in answer) return answer.refused;
+      if ("refused" in answer) return answer.refused === "claimed" ? { claimedBy: answer.by } : answer.refused;
       if (answer.gone === "ended") return "ended";
       // (the feed this token came with was closed: with the token of the one that takes its place)
       if (token === with_ && !(await untilTokenChanges())) return "unreachable";
@@ -270,7 +275,8 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
       } else {
         if (result === "ended") gone = true;
         rebuild();
-        options.onRefused?.(result);
+        if (typeof result === "object") options.onRefused?.("claimed", result.claimedBy);
+        else options.onRefused?.(result);
       }
       batch.answer(typeof result === "number" ? result : undefined);
       flight = undefined;
@@ -334,7 +340,8 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
       binder.after(after, pending);
       // (what a hook copies is new, and has an id like anything new)
       mirror = withKeys(definitions, after);
-      changes.push(...changesBetween(definitions, made, mirror));
+      // (not this person's own: made where someone else is writing too, `Room.claim`)
+      changes.push(...changesBetween(definitions, made, mirror).map((change) => ({ ...change, derived: true as const })));
     } else mirror = made;
     if (adding || changes.length > 1) {
       const had = partIds(definitions, before);
@@ -349,6 +356,8 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
       main.steps.at(-1) !== "type" &&
       (main.op === "set" ? plainValue(main.value) : main.op === "remove" && plainValue(getAt(before, edit.path)));
     if (text) {
+      // (the field being written in is this person's again, if it was let go meanwhile: nothing changed for a while)
+      reclaim();
       typed.push(...changes);
       overlay.add(key);
       setTyping((draft) => {
@@ -365,6 +374,52 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
     sendTyped();
     dropTyping(key);
     void shown(changes, gather(changes).done);
+  };
+
+  // The field this person writes in (the row that has the focus): asked of the room, one call at a time, the last
+  // one wanted winning. What the room does not give is someone else's, and the feed says whose
+  let wanted: { key: string; address: DraftAddress } | undefined;
+  let told = "";
+  let telling = false;
+  const tellClaim = async () => {
+    if (telling) return;
+    telling = true;
+    while (!gone && (wanted?.key ?? "") !== told) {
+      const now = wanted;
+      try {
+        const answer = await link.claim(token, now?.address ?? null);
+        if ("gone" in answer && answer.gone === "ended") break;
+      } catch {
+        break;
+      }
+      told = now?.key ?? "";
+    }
+    telling = false;
+  };
+  const mine = () => lastRoom.present.find((each) => each.member === lastRoom.member)?.claim;
+  const reclaim = () => {
+    if (!wanted || telling || mine() !== undefined) return;
+    told = "";
+    void tellClaim();
+  };
+  const claims: FormClaims = {
+    hold: (path) => {
+      const address = addressOf(definitions, mirror, path);
+      wanted = { key: keyOf(address), address };
+      void tellClaim();
+    },
+    release: (path) => {
+      if (wanted?.key !== keyOf(addressOf(definitions, mirror, path))) return;
+      wanted = undefined;
+      void tellClaim();
+    },
+    heldBy: (path) => {
+      const others = view.room.present.filter((each) => each.claim && each.member !== view.room.member);
+      if (others.length === 0) return undefined;
+      const key = keyOf(addressOf(definitions, view.item, path));
+      const holder = others.find((each) => keyOf({ ...(each.claim!.node !== undefined && { node: each.claim!.node }), steps: each.claim!.steps }) === key);
+      return holder && { user: holder.user, name: holder.name };
+    },
   };
 
   onCleanup(() => {
@@ -480,6 +535,7 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
     edited: changed,
     folds: chrome.folds,
     registerRow: chrome.registerRow,
+    claims,
     room: () => view.room,
     token: () => token,
     flush: () => sendTyped(),

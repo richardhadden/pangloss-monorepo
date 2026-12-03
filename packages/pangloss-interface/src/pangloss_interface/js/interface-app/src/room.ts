@@ -8,11 +8,12 @@ import {
   createRequestApiClient,
   followAsMember,
   inRoom,
+  isDraftAddress,
   roomApiOf,
   Rooms,
   sharedRooms,
 } from "@pangloss/interface-core";
-import type { RoomApplied, RoomDiscarded, RoomGone, RoomSaved, User } from "@pangloss/interface-core";
+import type { DraftAddress, RoomApplied, RoomClaimed, RoomDiscarded, RoomGone, RoomSaved, User } from "@pangloss/interface-core";
 import { definitions } from "@generated/models";
 import { getRequestEvent, respond } from "@solidjs/web";
 import { live } from "@solidjs/web/server-functions";
@@ -119,4 +120,18 @@ export async function discardRoom(id: string, token: string): Promise<RoomDiscar
   "use server";
   if (!given(id) || !given(token)) throw refuse("an id and a token are needed");
   return inRoom(rooms(), id, (room) => room.discard(token));
+}
+
+/**
+ * Asks for a place in the draft for the caller (the field they write in: a `DraftAddress`), or, with null, lets go
+ * of the one they have. While it is theirs no one else's change is made in it. The answer says whether it was given,
+ * and if not, whose place it is in or around
+ */
+export async function claimRoom(id: string, token: string, address: unknown): Promise<RoomClaimed | RoomGone> {
+  "use server";
+  if (!given(id) || !given(token) || (address !== null && !isDraftAddress(address))) {
+    throw refuse("an id, a token and a place (or null) are needed");
+  }
+  const place = address === null ? undefined : (address as DraftAddress);
+  return inRoom(rooms(), id, (room) => room.claim(token, place));
 }

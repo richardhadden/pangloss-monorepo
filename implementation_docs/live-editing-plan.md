@@ -1,7 +1,7 @@
 # Editing together: implementation plan ⏳
 
 *Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
-**stage 2 is built** (steps 2.1 to 2.9), **stage 3 is being built** (steps 3.1 and 3.2), and
+**stage 2 is built** (steps 2.1 to 2.9), **stage 3 is being built** (steps 3.1 to 3.3), and
 **stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
@@ -674,7 +674,7 @@ This mends the worker problem by itself, for one editor.
     long a draft outlives its editors). After it the member has left, as anyone does, and a tab that comes back
     later joins anew.
   - **A tab opened in the background** joins when it is first seen, and shows the spinner until then.
-  - **The claim is only held and told so far**: `Room.claim(token, steps?)` keeps one place for a member, by the
+  - **The claim is only held and told so far** (made real in 3.3, and by keys, not anchored steps): `Room.claim(token, steps?)` keeps one place for a member, by the
     ids of the nodes on the way (as a conflict's), and lets it go when they are away. No browser calls it, and
     nothing is refused by it: 3.3.
   - Tests: Vitest (`room.test.ts`, `member.test.ts`, `roomSource.test.ts`), and two browsers
@@ -701,6 +701,45 @@ This mends the worker problem by itself, for one editor.
   another's claim, and the change shown in the sender's browser is undone with a toast naming who holds it. Others
   see the row marked with the name and its boxes turned off. A claim also ends when its holder disconnects (after
   ten seconds' grace) or has changed nothing for two minutes: a cursor left in a box must not block a field.
+
+  **As built (2026-12-03).**
+  - **A claim is a place by keys**, as a change says where it is (`DraftAddress`: the node and the steps from
+    it; `addressOf(definitions, draft, path)`), not by a path with numbers in it. So a row inside a list of values
+    with no ids claims the list's field whole, as the plan said of lists of literals. (3.1 held it as anchored
+    steps; that is changed.)
+  - **The room** (`Room.claim(token, address?)`): one claim for each member; not given if it is in, or around,
+    the place of another member (the answer says whose: two people who go into one box at once). `Room.apply`
+    makes none of a batch if one of its changes is in another member's place, and answers
+    `{ refused: "claimed", at, by }`. "In" is at or under the place, or in a part of the draft that is at or under
+    it (`addressInside`). A person's other tab is another member: two tabs do not write in one box either.
+  - **What a hook wrote is not held back.** A form's hooks write after a person's change (a bound field, a label
+    worked out), and those changes go up marked `derived`; the room makes them in a claimed place too. Otherwise
+    a cursor left in a label box would refuse every change the label is worked out from (pitfall 8, decided here
+    this way and not through a claim; the mark is the browser's word, and a claim is a courtesy between people
+    who may all edit).
+  - **It ends** when its holder leaves the box, claims another, is away or leaves the room, or has changed
+    nothing for two minutes (`RoomOptions.claimIdleMs`; each change of theirs starts the time again). The form
+    asks for it again when its person writes in a box whose claim was let go.
+  - **No ten seconds' grace.** A feed that closes with nothing said is still a leaving (3.1), so the claim ends
+    with it; the form that comes back is a new member, and claims again when written in. A grace belongs with 4.1.
+  - **The form** (`ItemFormState.claims`, only over a room: `hold`, `release`, `heldBy`). `FieldRow` holds its
+    field while a box for writing in it has the focus (`focusin`/`focusout`, the nearest row around the box), so a
+    module's row does too, and a card of several boxes in one row is one claim. **What counts as writing**: a box
+    for text or a number (`input`, `textarea`, `contenteditable`), not read-only. Not the box of a search for an
+    entity (the user: autocomplete dropdowns do not count), nor a tick box, a pill, a menu or a button, which
+    change at a click (my reading: to be said if wrong).
+  - **What the others see**: the holder's icon at the top right of the field (the user's choice; the icon of the
+    console, smaller, with "⟨name⟩ is writing here"), and the field's side of the row `inert` and dimmed: nothing
+    in it takes the pointer or the focus. What the holder writes arrives in it as before.
+  - **A change that is refused** (a race, or a box written in by other means) is taken back in the sender's
+    browser, with a toast: "Not changed: ⟨user⟩ is writing in that field".
+  - The server function is `claimRoom(id, token, address | null)`.
+  - Tests: Vitest (`room.test.ts`: given and refused, changes refused, hooks' changes made, idleness;
+    `roomForm.test.ts`: the form state over a real room; `ItemFormRoom.test.tsx`: the row), and two browsers
+    (`e2e/test_editing_together.py`): the icon and the box off for the other, writing beside it, a part added, the
+    search box holding nothing. An existing browser test had to move a cursor out of a box first: after "Add", the
+    cursor is in the new part, and that field is its adder's.
+  - Not done: a claim wider than a row, and refusing the removal of a block that holds a claim (3.4).
 - **3.4** `claim(path)` on `ItemFormState` for what is wider than a row: a module's card with several boxes (a date),
   or a dialog that holds changes until it is confirmed (criteria, reconcile). Removing, cutting or retyping a block
   that holds someone else's claim is refused.

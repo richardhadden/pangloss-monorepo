@@ -615,25 +615,72 @@ test("the room says who is in it: each member, with their name, here or away (st
   expect(() => room.attend(bob.token, true)).toThrow(RoomError);
 });
 
-test("a claimed place is told with its member, and let go when they are away", async () => {
+test("a claimed place is its member's: told to the others, let go when they are away, and no one else's change is made in it (step 3.3)", async () => {
   const api = madeUpApi();
   const all = rooms();
   const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
-  const steps = ["statements", { id: "a1" }, "place"];
+  const { token: bob } = await all.join("f1", "bob", api.as("bob"));
+  const place = { node: "a1", steps: ["place"] };
   const before = room.snapshot().serial;
-  room.claim(ann, steps);
-  expect(room.snapshot()).toMatchObject({ serial: before + 1, present: [{ user: "ann", claim: steps }] });
-  room.claim(ann, steps);
+  expect(room.claim(ann, place)).toEqual({ claimed: true });
+  expect(room.snapshot()).toMatchObject({ serial: before + 1, present: [{ user: "ann", claim: place }, { user: "bob" }] });
+  // (said again: nothing is sent)
+  room.claim(ann, place);
   expect(room.snapshot().serial).toBe(before + 1);
-  room.claim(ann, ["text"]);
-  expect(room.snapshot().present[0]!.claim).toEqual(["text"]);
+
+  // (theirs to change; not bob's, and none of what bob sent with it is made)
+  expect(await room.apply(ann, [set(["place"], "Ripon", "a1")])).toHaveProperty("serial");
+  expect(await room.apply(bob, [set(["text"], "bob's"), set(["place"], "Hull", "a1")])).toEqual({ refused: "claimed", at: 1, by: "ann" });
+  expect(room.snapshot().draft).toMatchObject({ text: "one", statements: [activity("a1", "Ripon"), activity("a2", "Leeds")] });
+  // (beside it, bob changes what he likes; and what a hook of his form wrote after a change of his goes in)
+  expect(await room.apply(bob, [set(["place"], "Hull", "a2")])).toHaveProperty("serial");
+  expect(await room.apply(bob, [set(["text"], "bob's"), { ...set(["place"], "Derived", "a1"), derived: true }])).toHaveProperty("serial");
+  expect(room.snapshot().draft).toMatchObject({ text: "bob's", statements: [activity("a1", "Derived"), activity("a2", "Hull")] });
+
+  // (a place is one person's: not given in it, nor around it; beside it, it is)
+  expect(room.claim(bob, place)).toEqual({ claimed: false, by: "ann" });
+  expect(room.claim(bob, { steps: ["statements", { id: "a1" }] })).toEqual({ claimed: false, by: "ann" });
+  expect(room.claim(bob, { steps: ["statements"] })).toEqual({ claimed: false, by: "ann" });
+  expect(room.claim(bob, { node: "a2", steps: ["place"] })).toEqual({ claimed: true });
+  // (and what is in a part that is claimed whole is in the claim)
+  room.claim(ann, { steps: ["statements", { id: "a1" }] });
+  expect(await room.apply(bob, [set(["place"], "Hull", "a1")])).toMatchObject({ refused: "claimed", by: "ann" });
+  expect(await room.apply(bob, [{ op: "remove", steps: ["statements", { id: "a1" }] }])).toMatchObject({ refused: "claimed" });
+
+  // (one claim each: the next takes the place of the last. Away, or gone, it is let go)
+  room.claim(ann, { steps: ["text"] });
+  expect(room.snapshot().present[0]!.claim).toEqual({ steps: ["text"] });
+  expect(await room.apply(bob, [set(["place"], "Hull", "a1")])).toHaveProperty("serial");
   room.attend(ann, true);
   expect(room.snapshot().present[0]).not.toHaveProperty("claim");
+  expect(await room.apply(bob, [set(["text"], "bob's again")])).toHaveProperty("serial");
   // (claiming is being here)
-  room.claim(ann, ["text"]);
-  expect(room.snapshot().present[0]).toMatchObject({ away: false, claim: ["text"] });
+  room.claim(ann, { steps: ["text"] });
+  expect(room.snapshot().present[0]).toMatchObject({ away: false, claim: { steps: ["text"] } });
   room.claim(ann);
   expect(room.snapshot().present[0]).not.toHaveProperty("claim");
+  room.claim(ann, { steps: ["text"] });
+  room.leave(ann);
+  expect(await room.apply(bob, [set(["text"], "bob's once more")])).toHaveProperty("serial");
+});
+
+test("a claim is let go when its holder has changed nothing for a while: a cursor left in a box blocks no one", async () => {
+  vi.useFakeTimers();
+  const api = madeUpApi();
+  const all = new Rooms(definitions, { pollMs: 0, claimIdleMs: 120_000 });
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  const { token: bob } = await all.join("f1", "bob", api.as("bob"));
+  room.claim(ann, { steps: ["text"] });
+  await vi.advanceTimersByTimeAsync(100_000);
+  // (a change of theirs, and it is theirs for as long again)
+  await room.apply(ann, [set(["text"], "two")]);
+  await vi.advanceTimersByTimeAsync(100_000);
+  expect(await room.apply(bob, [set(["text"], "bob's")])).toMatchObject({ refused: "claimed" });
+  const before = room.snapshot().serial;
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(room.snapshot()).toMatchObject({ serial: before + 1, present: [{ user: "ann" }, { user: "bob" }] });
+  expect(room.snapshot().present[0]).not.toHaveProperty("claim");
+  expect(await room.apply(bob, [set(["text"], "bob's")])).toHaveProperty("serial");
 });
 
 test("a feed that closes is a leaving, but for one who was away: their place is kept a while, and they come back to it", async () => {

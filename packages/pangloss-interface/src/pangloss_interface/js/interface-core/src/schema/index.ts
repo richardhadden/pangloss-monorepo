@@ -107,6 +107,8 @@ export { anchorPath, findAnchored, mergeVersions } from "./merge";
 export type { AnchoredStep, MergeConflict, Merged, SetAside } from "./merge";
 
 export {
+  addressInside,
+  addressOf,
   applyChange,
   applyChanges,
   changeFor,
@@ -114,6 +116,7 @@ export {
   checkChange,
   draftKeys,
   findNode,
+  isDraftAddress,
   isDraftChange,
   isKeyed,
   newKey,

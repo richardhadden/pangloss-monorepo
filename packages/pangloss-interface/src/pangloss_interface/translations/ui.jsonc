@@ -262,6 +262,13 @@
   "editors_here": { "en": "Editing now", "de": "Bearbeiten gerade", "fr": "En cours de modification par" },
   "editor_you": { "en": "{name} (you)", "de": "{name} (Sie)", "fr": "{name} (vous)" },
   "editor_away": { "en": "{name} (away)", "de": "{name} (abwesend)", "fr": "{name} (absent)" },
+  // (at the top right of a field someone else is writing in, on their icon; and when a change there is not taken)
+  "field_held": { "en": "{name} is writing here", "de": "{name} schreibt hier", "fr": "{name} écrit ici" },
+  "change_refused_claimed": {
+    "en": "Not changed: {user} is writing in that field. Your change has been taken back",
+    "de": "Nicht geändert: {user} schreibt in diesem Feld. Ihre Änderung wurde zurückgenommen",
+    "fr": "Non modifié : {user} écrit dans ce champ. Votre modification a été annulée"
+  },
   "label": { "en": "Label", "de": "Bezeichnung", "fr": "Libellé" },
   "opens_in_new_tab": { "en": "(opens in a new tab)", "de": "(öffnet in neuem Tab)", "fr": "(s'ouvre dans un nouvel onglet)" },
   "uris": { "en": "URIs", "de": "URIs", "fr": "URI" },

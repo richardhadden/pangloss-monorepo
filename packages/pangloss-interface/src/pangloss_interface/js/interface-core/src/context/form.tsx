@@ -14,7 +14,23 @@ export interface PlacedProblem {
  * The item being edited by a form: a store (so that the field being typed in is changed, and
  * not the whole tree, and keeps the focus), read and written by path.
  */
+/**
+ * The places of a form several people edit that are one person's while they write in them
+ * (implementation_docs/live-editing-plan.md, step 3.3). A row of the form holds its field while a box in it has the
+ * focus; a row someone else holds is marked with who, and its boxes are off
+ */
+export interface FormClaims {
+  /** Asks for the field at `path` for this person, until `release` */
+  hold: (path: Path) => void;
+  /** Lets go of the field at `path`, if it is the one held */
+  release: (path: Path) => void;
+  /** Who else holds the field at `path`, if anyone (reactive) */
+  heldBy: (path: Path) => { user: string; name: string | null } | undefined;
+}
+
 export interface ItemFormState {
+  /** Only in a form several people edit (a room's): `FormClaims` */
+  claims?: FormClaims;
   /** What is at `path` (reactive) */
   get: (path: Path) => unknown;
   set: (path: Path, value: unknown) => void;

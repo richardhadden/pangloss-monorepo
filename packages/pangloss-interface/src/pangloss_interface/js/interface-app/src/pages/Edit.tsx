@@ -29,7 +29,7 @@ import { useNavigate, useSearchParams } from "@solidjs/router";
 import type { RouteProps } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, Errored, Loading, onSettled, refresh, Show, untrack } from "solid-js";
 import { apiClient, renewSession } from "../api";
-import { attendRoom, changeRoom, discardRoom, roomFeed, saveRoom, settleRoom } from "../room";
+import { attendRoom, changeRoom, claimRoom, discardRoom, roomFeed, saveRoom, settleRoom } from "../room";
 import { revalidateAll } from "../queries";
 import { useLeaveGuard } from "../leaving";
 import { ScrollToNested } from "../ScrollToNested";
@@ -112,11 +112,13 @@ function EditRoom(props: { link: RoomLink; loaded: HeadView; show: string | unde
   const loaded = untrack(() => props.loaded);
   const link = untrack(() => props.link);
   // (a change that was shown and is taken back. An ended room says so in place of the form)
-  const refused = (why: ChangeRefused) => {
+  const refused = (why: ChangeRefused, by?: string) => {
     if (why === "ended") return;
     toasts?.show(
       untrack(() =>
-        why === "gone"
+        why === "claimed"
+          ? t("change_refused_claimed", "Not changed: {user} is writing in that field. Your change has been taken back", { user: by ?? "" })
+          : why === "gone"
           ? t("change_refused_gone", "Not changed: what you were changing is no longer in the form (someone removed it)")
           : why === "unreachable"
             ? t("change_refused_unreachable", "Your last change could not be sent, and has been taken back")
@@ -247,6 +249,7 @@ function EditTogether(props: { loaded: HeadView; show: string | undefined; onRel
           renewSession,
         ),
       discard: (token) => discardRoom(loaded.id, token),
+      claim: (token, address) => claimRoom(loaded.id, token, address),
     };
   });
   return (

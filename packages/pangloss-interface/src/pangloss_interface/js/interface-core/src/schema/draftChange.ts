@@ -23,6 +23,11 @@ export type KeyStep = string | { id: string };
 export interface DraftAddress {
   node?: string;
   steps: KeyStep[];
+  /**
+   * (of a change) Written by a form's hook after someone's change, not by a person: a bound field, a label worked
+   * out. It is made in a place that is someone else's for now too (`Room.claim`): what it follows was changed
+   */
+  derived?: true;
 }
 
 /**
@@ -252,6 +257,49 @@ export function changesBetween(definitions: ModelDefinitions, before: FormData, 
 
 const isStep = (step: unknown): step is KeyStep =>
   typeof step === "string" || (isObject(step) && typeof step.id === "string" && Object.keys(step).length === 1);
+
+/** Whether `value` has the shape of a place in a draft (`node` and `steps`): what a server is sent is anything at all */
+export function isDraftAddress(value: unknown): value is DraftAddress {
+  if (!isObject(value)) return false;
+  const { node, steps } = value;
+  if (node !== undefined && typeof node !== "string") return false;
+  return Array.isArray(steps) && steps.length > 0 && steps.every(isStep) && typeof steps[0] === "string";
+}
+
+/** The place `path` of `draft` is, by keys: where a change there would be said to be (`changeFor`) */
+export function addressOf(definitions: ModelDefinitions, draft: FormData, path: Path): DraftAddress {
+  const { node, steps } = changeFor(definitions, draft, { op: "remove", path });
+  return node === undefined ? { steps } : { node, steps };
+}
+
+// (what is at a place, if it is there)
+function valueAt(definitions: ModelDefinitions, draft: FormData, address: DraftAddress): unknown {
+  let at: unknown = findNode(definitions, draft, address.node);
+  for (const step of address.steps) {
+    if (typeof step === "string") at = isObject(at) ? at[step] : undefined;
+    else at = Array.isArray(at) ? at.find((item) => idOf(item) === step.id) : undefined;
+    if (at === undefined || at === null) return undefined;
+  }
+  return at;
+}
+
+/**
+ * Whether the place `inner` is `outer` or inside it, in `draft`: in the same node at or under its steps, or in a
+ * part of the draft that is at or under `outer`
+ */
+export function addressInside(definitions: ModelDefinitions, draft: FormData, outer: DraftAddress, inner: DraftAddress): boolean {
+  const head = idOf(draft);
+  const nodeOf = (address: DraftAddress) => address.node ?? head;
+  if (nodeOf(outer) === nodeOf(inner)) {
+    return (
+      outer.steps.length <= inner.steps.length &&
+      outer.steps.every((step, index) => JSON.stringify(step) === JSON.stringify(inner.steps[index]))
+    );
+  }
+  if (inner.node === undefined || inner.node === head) return false;
+  const value = valueAt(definitions, draft, outer);
+  return value !== undefined && partIds(definitions, value).has(inner.node);
+}
 
 /** Whether `value` has the shape of a change: what a server is sent is anything at all */
 export function isDraftChange(value: unknown): value is DraftChange {

@@ -93,6 +93,7 @@ export function roomOfOne(
     settle: (with_, steps) => asked(() => room.settle(with_, steps)),
     save: (with_, acknowledge) => asked(() => room.save(with_, acknowledge)),
     discard: (with_) => asked(() => room.discard(with_)),
+    claim: (with_, address) => asked(() => room.claim(with_, address ?? undefined)),
   };
   return {
     room,

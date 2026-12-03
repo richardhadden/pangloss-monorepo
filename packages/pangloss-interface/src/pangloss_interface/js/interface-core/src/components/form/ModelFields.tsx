@@ -110,6 +110,7 @@ import {
 import { TypeChooser, TypeGrid, TypeMenu, useSelectTitle } from "./TypeMenu";
 import { revealAdded } from "./reveal";
 import { RetypeButtons } from "./Retype";
+import { EditorIcon } from "./RoomEditors";
 import { ClipButtons, EmbeddedPasteSlot, RelationPasteSlot, useClipActions } from "./Clip";
 import { FieldProblems, isWrong, useRowProblems, useSaveChecks } from "./Problems";
 import { Customised, PartActions } from "../Customised";
@@ -262,19 +263,21 @@ export function FieldRow(
 ) {
   const problems = useRowProblems(() => props.path);
   const bad = () => problems().some(isWrong);
+  const held = useRowClaim(() => props.path);
   return (
     <Show
       when={!props.bare}
       fallback={
-        <div class={fieldRowClass} data-problem={bad() ? "" : undefined}>
-          <div class="col-span-full min-w-0">
+        <div class={[fieldRowClass, "relative"]} data-problem={bad() ? "" : undefined} {...held.row}>
+          <div class={["col-span-full min-w-0", { "opacity-60": !!held.by() }]} inert={!!held.by()}>
             <FieldProblems problems={problems()} path={props.path ?? []} />
             {props.children}
           </div>
+          <HeldBy by={held.by()} />
         </div>
       }
     >
-      <div class={fieldRowClass} data-problem={bad() ? "" : undefined}>
+      <div class={[fieldRowClass, "relative"]} data-problem={bad() ? "" : undefined} {...held.row}>
         <dt
           class={[
             "pt-2 text-xs font-semibold uppercase transition-colors",
@@ -298,8 +301,72 @@ export function FieldRow(
           </Show>
           <FieldProblems problems={problems()} path={props.path ?? []} />
         </dt>
-        <dd class="flex min-w-0 flex-col items-start gap-1">{props.children}</dd>
+        <dd class={["flex min-w-0 flex-col items-start gap-1", { "opacity-60": !!held.by() }]} inert={!!held.by()}>
+          {props.children}
+        </dd>
+        <HeldBy by={held.by()} />
       </div>
+    </Show>
+  );
+}
+
+// (what a person writes in: a box for text or a number. Not the box of a search for an entity, whose list is no
+// editing of a field; nor a tick box, a pill or a button, which change at a click)
+const WRITTEN_IN =
+  'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="file"]):not([role="combobox"]):not([readonly]), textarea:not([readonly]), [contenteditable]:not([contenteditable="false"])';
+
+/**
+ * In a form several people edit, makes the row of the field at `path` its person's while a box in it has the focus
+ * (`FormClaims`: implementation_docs/live-editing-plan.md, step 3.3): `row` goes on the row's element, and `by` is who
+ * else holds the field, if anyone. In any other form it does nothing
+ */
+function useRowClaim(path: () => Path | undefined) {
+  const form = useItemForm();
+  const claims = form.claims;
+  // (the row a box is in is the nearest one around it: a row of a document inside this field is its own)
+  const own = (event: FocusEvent) => {
+    const target = event.target as Element | null;
+    return (
+      !!target?.matches?.(WRITTEN_IN) && target.closest("[data-field-row]") === (event.currentTarget as Element)
+    );
+  };
+  const at = () => untrack(path);
+  return {
+    by: () => {
+      const where = path();
+      return claims && where ? claims.heldBy(where) : undefined;
+    },
+    row: claims
+      ? {
+          "data-field-row": "",
+          onFocusIn: (event: FocusEvent) => {
+            const where = at();
+            if (where && own(event)) claims.hold(where);
+          },
+          onFocusOut: (event: FocusEvent) => {
+            const where = at();
+            if (where && own(event)) claims.release(where);
+          },
+        }
+      : {},
+  };
+}
+
+/** Who else is writing in a row, at its top right: their icon, with their name */
+function HeldBy(props: { by: { user: string; name: string | null } | undefined }) {
+  const { t } = useTranslations();
+  return (
+    <Show when={props.by}>
+      {(by) => (
+        <span class="absolute top-0.5 right-0 z-10" data-testid="field-held" data-user={by().user}>
+          <EditorIcon
+            small
+            user={by().user}
+            name={by().name}
+            title={t("field_held", "{name} is writing here", { name: by().name ? `${by().name} (${by().user})` : by().user })}
+          />
+        </span>
+      )}
     </Show>
   );
 }
