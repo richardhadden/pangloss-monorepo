@@ -2,7 +2,7 @@
 // It is made again each time the interface is built.
 import type { AnyRelationCondition, ChoiceCondition, CompareCondition, ItemsCondition, ModelDefinitions, NodePattern, RelationCondition, SearchOrder, SearchPattern, TextCondition } from "@pangloss/interface-core";
 
-export type ModelName = "AbstractFactoid" | "Activity" | "Artwork" | "AtPage" | "Book" | "Causes" | "Certainty" | "ChildOf" | "CreationOfArtwork" | "CreationOfPainting" | "CreationOfPhysicalObject" | "Date" | "DateCharacterisation" | "DateRange" | "DerivedFactoid" | "Description" | "EDTFDate" | "ExactDate" | "Factoid" | "Feast" | "Gendering" | "Group" | "Hypothetical" | "Identification" | "IdentificationByToolchain" | "InRole" | "Inference" | "Likelihood" | "MatchesCriteria" | "MemberOf" | "Naming" | "Negative" | "NegativeSubjunctive" | "NoRule" | "OccupationType" | "OngoingDate" | "Order" | "PGCitation" | "PGCitedBasis" | "PGUnprotectedCitation" | "Painting" | "Period" | "Person" | "PhysicalObject" | "Place" | "PositiveSubjunctive" | "Recurrence" | "SameEntity" | "SamePerson" | "Sibling" | "Source" | "Statement" | "Transfer" | "UnknownDate" | "Unreconciled" | "WeightedAlternative" | "WithCertainty" | "ZoteroBacked" | "ZoteroLibrary" | "ZoteroObject";
+export type ModelName = "AbstractFactoid" | "Activity" | "Artwork" | "AtPage" | "Birth" | "Book" | "Causes" | "Certainty" | "ChildOf" | "Childhood" | "Commendation" | "Confirmation" | "Confirmed" | "Coronation" | "CreationOfArtwork" | "CreationOfPainting" | "CreationOfPhysicalObject" | "Date" | "DateCharacterisation" | "DateRange" | "Death" | "DerivedFactoid" | "Description" | "EDTFDate" | "EventJudgement" | "ExactDate" | "Expectation" | "Factoid" | "Feast" | "Gendering" | "Grant" | "Group" | "HoldingOffice" | "Hypothetical" | "Identification" | "IdentificationByToolchain" | "IdentificationByToolchainFromText" | "IdentificationFromText" | "Illness" | "InRole" | "Inference" | "Known" | "LegendaryFigure" | "Letter" | "Likelihood" | "MatchesCriteria" | "MemberOf" | "Monastery" | "MonasticCommunity" | "Naming" | "Negative" | "NegativeExpectation" | "NegativeSubjunctive" | "NoRule" | "OccupationType" | "Office" | "OfficeType" | "OneOf" | "OngoingDate" | "Order" | "PGCitation" | "PGCitedBasis" | "PGUnprotectedCitation" | "Painting" | "Partition" | "Period" | "Permitted" | "Person" | "PhysicalObject" | "Place" | "PositiveSubjunctive" | "PresenceAt" | "Recurrence" | "ResearchNote" | "SameEntity" | "SamePerson" | "Seal" | "Share" | "Sibling" | "Source" | "Statement" | "StatementJudgement" | "Transfer" | "UnknownDate" | "Unreconciled" | "Vision" | "WeightedAlternative" | "WithCertainty" | "Witness" | "ZoteroBacked" | "ZoteroLibrary" | "ZoteroObject";
 
 export const definitions: ModelDefinitions = {
   "models": {
@@ -23,9 +23,17 @@ export const definitions: ModelDefinitions = {
       "globalSearch": true,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "Activity": {
@@ -49,6 +57,13 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "date",
@@ -159,6 +174,11 @@ export const definitions: ModelDefinitions = {
           "options": [
             {
               "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
               "type": "Place",
               "edgeModel": null
             }
@@ -209,12 +229,23 @@ export const definitions: ModelDefinitions = {
               "type": "Unreconciled",
               "edgeModel": "Certainty",
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
             },
             {
               "kind": "entity",
               "type": "Group",
+              "edgeModel": "Certainty"
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": "Certainty"
+            },
+            {
+              "kind": "entity",
+              "type": "MonasticCommunity",
               "edgeModel": "Certainty"
             },
             {
@@ -230,6 +261,11 @@ export const definitions: ModelDefinitions = {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -278,12 +314,23 @@ export const definitions: ModelDefinitions = {
                       "type": "Unreconciled",
                       "edgeModel": null,
                       "standsInFor": [
+                        "LegendaryFigure",
                         "Person"
                       ]
                     },
                     {
                       "kind": "entity",
                       "type": "Group",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "MonasticCommunity",
                       "edgeModel": null
                     },
                     {
@@ -299,6 +346,11 @@ export const definitions: ModelDefinitions = {
                         "T": {
                           "typeVar": "T",
                           "options": [
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
                             {
                               "kind": "entity",
                               "type": "Person",
@@ -324,6 +376,13 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "Dateable"
       ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
       "interfaceMeta": null
     },
     "Artwork": {
@@ -343,6 +402,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": true,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
       "fields": [],
       "incoming": [
         {
@@ -369,6 +435,7 @@ export const definitions: ModelDefinitions = {
         }
       ],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "AtPage": {
@@ -388,7 +455,7 @@ export const definitions: ModelDefinitions = {
       "requireLabel": false,
       "labelTemplate": {
         "alternatives": [
-          "{target}[, p. {page}]"
+          "{target}[, {page}]"
         ]
       },
       "useInSemanticSpaceLabel": true,
@@ -446,6 +513,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -453,11 +521,249 @@ export const definitions: ModelDefinitions = {
         "itemPage": null,
         "viewCard": null,
         "editCard": null,
-        "collapse": null,
+        "collapse": {
+          "module": "demo_app",
+          "name": "short_page"
+        },
         "headless": true,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
+    },
+    "Birth": {
+      "name": "Birth",
+      "kind": "Document",
+      "abstract": false,
+      "description": "Someone was born (once: an exact date, a range, or not known). Nothing of them can be before it: a denied\nstatement of them that is earlier is suggested to be impossible (\"How expected was it?\")",
+      "parent": "Statement",
+      "concreteTypes": [
+        "Birth"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": false,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "labelTemplate": {
+        "alternatives": [
+          "{born} born[, {date}]"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "date",
+          "key": "date",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "embedded",
+          "model": "Date",
+          "types": [
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ],
+          "markers": [],
+          "readOnly": false
+        },
+        {
+          "name": "date_sort_day",
+          "key": "dateSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_end_sort_day",
+          "key": "dateEndSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_text",
+          "key": "dateText",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "text",
+          "key": "text",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 5
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "places",
+          "key": "places",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "places_reverse",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "markers": [
+            {
+              "name": "RDFField"
+            }
+          ],
+          "readOnly": false
+        },
+        {
+          "name": "born",
+          "key": "born",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "birth_in",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [
+            "involves"
+          ],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [
+        "Dateable",
+        "SingleDateable"
+      ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ]
+      },
+      "interfaceMeta": null
     },
     "Book": {
       "name": "Book",
@@ -475,6 +781,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": true,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
       "fields": [
         {
           "name": "zotero_url",
@@ -802,6 +1115,17 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [
         {
+          "name": "cites_reverse",
+          "key": "citesReverse",
+          "sources": [
+            {
+              "model": "ResearchNote",
+              "field": "cites",
+              "viaReified": true
+            }
+          ]
+        },
+        {
           "name": "object_created_reverse",
           "key": "objectCreatedReverse",
           "sources": [
@@ -825,6 +1149,7 @@ export const definitions: ModelDefinitions = {
         }
       ],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -837,6 +1162,7 @@ export const definitions: ModelDefinitions = {
         "editCard": null,
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": [
           "itemTypeOverride"
         ],
@@ -919,6 +1245,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "Certainty": {
@@ -961,6 +1288,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "ChildOf": {
@@ -984,6 +1312,13 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "date",
@@ -1094,6 +1429,11 @@ export const definitions: ModelDefinitions = {
           "options": [
             {
               "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
               "type": "Place",
               "edgeModel": null
             }
@@ -1126,8 +1466,14 @@ export const definitions: ModelDefinitions = {
               "type": "Unreconciled",
               "edgeModel": null,
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
             },
             {
               "kind": "entity",
@@ -1142,6 +1488,11 @@ export const definitions: ModelDefinitions = {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -1177,8 +1528,14 @@ export const definitions: ModelDefinitions = {
               "type": "Unreconciled",
               "edgeModel": null,
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
             },
             {
               "kind": "entity",
@@ -1193,6 +1550,11 @@ export const definitions: ModelDefinitions = {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -1214,17 +1576,23 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "Dateable"
       ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
       "interfaceMeta": null
     },
-    "CreationOfArtwork": {
-      "name": "CreationOfArtwork",
+    "Childhood": {
+      "name": "Childhood",
       "kind": "Document",
       "abstract": false,
-      "description": null,
-      "parent": "CreationOfPhysicalObject",
+      "description": "Someone was a child, from birth to a coming of age: a child holds no office, commends themselves to no one and\ngives no orders, so a denied statement of one of these while it lasts is suggested to be impossible",
+      "parent": "Statement",
       "concreteTypes": [
-        "CreationOfArtwork",
-        "CreationOfPainting"
+        "Childhood"
       ],
       "typeParameters": [],
       "createWithId": false,
@@ -1234,10 +1602,17 @@ export const definitions: ModelDefinitions = {
       "requireLabel": true,
       "labelTemplate": {
         "alternatives": [
-          "{created_by} made {artwork_created}[, {date}]"
+          "Childhood of {child}[, {date}]"
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "date",
@@ -1348,6 +1723,1359 @@ export const definitions: ModelDefinitions = {
           "options": [
             {
               "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "markers": [
+            {
+              "name": "RDFField"
+            }
+          ],
+          "readOnly": false
+        },
+        {
+          "name": "child",
+          "key": "child",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "childhood_in",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [
+            "involves"
+          ],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [
+        "Dateable",
+        "PeriodDateable"
+      ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ]
+      },
+      "interfaceMeta": null
+    },
+    "Commendation": {
+      "name": "Commendation",
+      "kind": "Document",
+      "abstract": false,
+      "description": "Someone commended themselves to a lord, and became his man: the lord has authority over him (`LordOf`, in\n`derived.py`), so an order from the lord to the man was the more likely carried out",
+      "parent": "Statement",
+      "concreteTypes": [
+        "Commendation"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": false,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "labelTemplate": {
+        "alternatives": [
+          "{vassal} commended himself to {lord}[, {date}]"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "date",
+          "key": "date",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "embedded",
+          "model": "Date",
+          "types": [
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ],
+          "markers": [],
+          "readOnly": false
+        },
+        {
+          "name": "date_sort_day",
+          "key": "dateSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_end_sort_day",
+          "key": "dateEndSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_text",
+          "key": "dateText",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "text",
+          "key": "text",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 5
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "places",
+          "key": "places",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "places_reverse",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "markers": [
+            {
+              "name": "RDFField"
+            }
+          ],
+          "readOnly": false
+        },
+        {
+          "name": "vassal",
+          "key": "vassal",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "commended_self",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [
+            "involves"
+          ],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "lord",
+          "key": "lord",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "received_commendation",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [
+        "Dateable"
+      ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
+      "interfaceMeta": null
+    },
+    "Confirmation": {
+      "name": "Confirmation",
+      "kind": "Document",
+      "abstract": false,
+      "description": "A ruler confirmed what was done before: a grant made by his father, confirmed by charter",
+      "parent": "Statement",
+      "concreteTypes": [
+        "Confirmation"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": false,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "labelTemplate": {
+        "alternatives": [
+          "{confirmed_by} confirmed[: {thing_confirmed}]"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "date",
+          "key": "date",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "embedded",
+          "model": "Date",
+          "types": [
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ],
+          "markers": [],
+          "readOnly": false
+        },
+        {
+          "name": "date_sort_day",
+          "key": "dateSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_end_sort_day",
+          "key": "dateEndSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_text",
+          "key": "dateText",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "text",
+          "key": "text",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 5
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "places",
+          "key": "places",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "places_reverse",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "markers": [
+            {
+              "name": "RDFField"
+            }
+          ],
+          "readOnly": false
+        },
+        {
+          "name": "confirmed_by",
+          "key": "confirmedBy",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "confirmed",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "Group",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "MonasticCommunity",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [
+            "involves"
+          ],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "thing_confirmed",
+          "key": "thingConfirmed",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "thing_confirmed_reverse",
+          "options": [
+            {
+              "kind": "semanticSpace",
+              "type": "Confirmed",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "document",
+                      "type": "Activity",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Birth",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "ChildOf",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Childhood",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Commendation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Confirmation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Coronation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "CreationOfArtwork",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "CreationOfPainting",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "CreationOfPhysicalObject",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Death",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Gendering",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Grant",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "HoldingOffice",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Illness",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Inference",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "MemberOf",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Naming",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Order",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Partition",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "PresenceAt",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Sibling",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Transfer",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "attribution": {
+            "by": {
+              "name": "confirmed_by",
+              "key": "confirmedBy"
+            },
+            "to": null
+          },
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [
+        "Dateable"
+      ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
+      "interfaceMeta": null
+    },
+    "Confirmed": {
+      "name": "Confirmed",
+      "kind": "SemanticSpace",
+      "abstract": false,
+      "description": "What a confirmation confirms: done before, and now made fast",
+      "parent": null,
+      "concreteTypes": [
+        "Confirmed"
+      ],
+      "typeParameters": [
+        "T"
+      ],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": false,
+      "labelTemplate": {
+        "alternatives": [
+          "{contents|join(\"; \")}"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "veridical": 0,
+      "fit": "prescribes",
+      "logical": {
+        "force": "necessity",
+        "flavour": "confirmation",
+        "ofNot": false
+      },
+      "unary": false,
+      "degree": null,
+      "fields": [
+        {
+          "name": "contents",
+          "key": "contents",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "contents_reverse",
+          "options": [
+            {
+              "kind": "typeVar",
+              "name": "T",
+              "edgeModel": null
+            }
+          ],
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 1
+            }
+          ],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": "teal",
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": null
+      }
+    },
+    "Coronation": {
+      "name": "Coronation",
+      "kind": "Document",
+      "abstract": false,
+      "description": "Someone was crowned, by someone or not said: also a `PresenceAt`, of who was crowned where it was done (when a\nplace is given, the node is found as a presence too)",
+      "parent": "Statement",
+      "concreteTypes": [
+        "Coronation"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": false,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "labelTemplate": {
+        "alternatives": [
+          "{crowned} crowned {title|lower} by {crowned_by}",
+          "{crowned} crowned {title|lower}"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "date",
+          "key": "date",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "embedded",
+          "model": "Date",
+          "types": [
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ],
+          "markers": [],
+          "readOnly": false
+        },
+        {
+          "name": "date_sort_day",
+          "key": "dateSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_end_sort_day",
+          "key": "dateEndSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_text",
+          "key": "dateText",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "text",
+          "key": "text",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 5
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "places",
+          "key": "places",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "places_reverse",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "markers": [
+            {
+              "name": "RDFField"
+            }
+          ],
+          "readOnly": false
+        },
+        {
+          "name": "at",
+          "key": "at",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "presence_in",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "crowned",
+          "key": "crowned",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "crowned_in",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [
+            "involves",
+            "present"
+          ],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "crowned_by",
+          "key": "crownedBy",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "performed_coronation",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "title",
+          "key": "title",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [
+        "Dateable"
+      ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
+      "interfaceMeta": null
+    },
+    "CreationOfArtwork": {
+      "name": "CreationOfArtwork",
+      "kind": "Document",
+      "abstract": false,
+      "description": null,
+      "parent": "CreationOfPhysicalObject",
+      "concreteTypes": [
+        "CreationOfArtwork",
+        "CreationOfPainting"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": false,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "labelTemplate": {
+        "alternatives": [
+          "{created_by} made {artwork_created}[, {date}]"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "date",
+          "key": "date",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "embedded",
+          "model": "Date",
+          "types": [
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ],
+          "markers": [],
+          "readOnly": false
+        },
+        {
+          "name": "date_sort_day",
+          "key": "dateSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_end_sort_day",
+          "key": "dateEndSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_text",
+          "key": "dateText",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "text",
+          "key": "text",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 5
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "places",
+          "key": "places",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "places_reverse",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
               "type": "Place",
               "edgeModel": null
             }
@@ -1380,8 +3108,14 @@ export const definitions: ModelDefinitions = {
               "type": "Unreconciled",
               "edgeModel": null,
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
             },
             {
               "kind": "entity",
@@ -1396,6 +3130,11 @@ export const definitions: ModelDefinitions = {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -1450,6 +3189,13 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "Dateable"
       ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
       "interfaceMeta": null
     },
     "CreationOfPainting": {
@@ -1473,6 +3219,13 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "date",
@@ -1583,6 +3336,11 @@ export const definitions: ModelDefinitions = {
           "options": [
             {
               "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
               "type": "Place",
               "edgeModel": null
             }
@@ -1615,8 +3373,14 @@ export const definitions: ModelDefinitions = {
               "type": "Unreconciled",
               "edgeModel": null,
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
             },
             {
               "kind": "entity",
@@ -1631,6 +3395,11 @@ export const definitions: ModelDefinitions = {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -1681,6 +3450,13 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "Dateable"
       ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
       "interfaceMeta": null
     },
     "CreationOfPhysicalObject": {
@@ -1706,6 +3482,13 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "date",
@@ -1816,6 +3599,11 @@ export const definitions: ModelDefinitions = {
           "options": [
             {
               "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
               "type": "Place",
               "edgeModel": null
             }
@@ -1848,8 +3636,14 @@ export const definitions: ModelDefinitions = {
               "type": "Unreconciled",
               "edgeModel": null,
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
             },
             {
               "kind": "entity",
@@ -1864,6 +3658,11 @@ export const definitions: ModelDefinitions = {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -1926,6 +3725,13 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "Dateable"
       ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
       "interfaceMeta": null
     },
     "Date": {
@@ -2130,6 +3936,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -2145,6 +3952,7 @@ export const definitions: ModelDefinitions = {
         },
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
@@ -2165,6 +3973,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": true,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
       "fields": [
         {
           "name": "when",
@@ -2190,6 +4005,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "DateRange": {
@@ -2422,6 +4238,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -2437,9 +4254,244 @@ export const definitions: ModelDefinitions = {
         },
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
+    },
+    "Death": {
+      "name": "Death",
+      "kind": "Document",
+      "abstract": false,
+      "description": "Someone died. Nothing of them can be after it: a denied statement of them that is later is suggested to be\nimpossible (\"How expected was it?\")",
+      "parent": "Statement",
+      "concreteTypes": [
+        "Death"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": false,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "labelTemplate": {
+        "alternatives": [
+          "{died} died[, {date}]"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "date",
+          "key": "date",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "embedded",
+          "model": "Date",
+          "types": [
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ],
+          "markers": [],
+          "readOnly": false
+        },
+        {
+          "name": "date_sort_day",
+          "key": "dateSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_end_sort_day",
+          "key": "dateEndSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_text",
+          "key": "dateText",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "text",
+          "key": "text",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 5
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "places",
+          "key": "places",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "places_reverse",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "markers": [
+            {
+              "name": "RDFField"
+            }
+          ],
+          "readOnly": false
+        },
+        {
+          "name": "died",
+          "key": "died",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "death_in",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [
+            "involves"
+          ],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [
+        "Dateable",
+        "SingleDateable"
+      ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ]
+      },
+      "interfaceMeta": null
     },
     "DerivedFactoid": {
       "name": "DerivedFactoid",
@@ -2463,6 +4515,13 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "derived_by",
@@ -2545,7 +4604,32 @@ export const definitions: ModelDefinitions = {
             },
             {
               "kind": "document",
+              "type": "Birth",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
               "type": "ChildOf",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "Childhood",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "Commendation",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "Confirmation",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "Coronation",
               "edgeModel": null
             },
             {
@@ -2565,7 +4649,27 @@ export const definitions: ModelDefinitions = {
             },
             {
               "kind": "document",
+              "type": "Death",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
               "type": "Gendering",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "Grant",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "HoldingOffice",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "Illness",
               "edgeModel": null
             },
             {
@@ -2590,6 +4694,16 @@ export const definitions: ModelDefinitions = {
             },
             {
               "kind": "document",
+              "type": "Partition",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "PresenceAt",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
               "type": "Sibling",
               "edgeModel": null
             },
@@ -2610,6 +4724,7 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "DerivedDocument"
       ],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": "amber",
         "navSection": null,
@@ -2619,6 +4734,7 @@ export const definitions: ModelDefinitions = {
         "editCard": null,
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
@@ -2639,6 +4755,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": false,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "criteria",
@@ -2661,6 +4784,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -2673,6 +4797,7 @@ export const definitions: ModelDefinitions = {
         "editCard": null,
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": [
           "criteria"
         ],
@@ -2892,6 +5017,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -2907,9 +5033,105 @@ export const definitions: ModelDefinitions = {
         },
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
+    },
+    "EventJudgement": {
+      "name": "EventJudgement",
+      "kind": "Document",
+      "abstract": true,
+      "description": "What a person says of two statements (a pair the comparison found). The project's class below it cites the\ntwo (`statement` and `other`: the module's docstring)",
+      "parent": null,
+      "concreteTypes": [
+        "StatementJudgement"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "verdict",
+          "key": "verdict",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "literal",
+            "values": [
+              "agree",
+              "disagree",
+              "two_events",
+              "carried_out",
+              "carried_out_otherwise",
+              "not_carried_out",
+              "breach",
+              "complied",
+              "permission_used",
+              "done_not_carried_out"
+            ]
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "fields",
+          "key": "fields",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "list",
+          "item": {
+            "type": "str",
+            "format": "field-name"
+          },
+          "validators": [],
+          "itemValidators": [],
+          "default": [],
+          "readOnly": false
+        },
+        {
+          "name": "note",
+          "key": "note",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": "",
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
+      "updatable": false,
+      "interfaceMeta": null
     },
     "ExactDate": {
       "name": "ExactDate",
@@ -3158,6 +5380,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -3173,7 +5396,157 @@ export const definitions: ModelDefinitions = {
         },
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
+        "listUsedOnly": null
+      }
+    },
+    "Expectation": {
+      "name": "Expectation",
+      "kind": "Document",
+      "abstract": true,
+      "description": "A person's judgement of how much a statement that is denied was to be expected otherwise (or, of one that is\nordered or forbidden, how likely it was carried out): \"Grimoald was never among the Franks\", when another source\nhas him in the Frankish army, was against what was expected. Five steps, from impossible to expected; what it\nrests on (`grounds`), and how the expectation failed, if the source says (`how_defeated`).\n\nAbstract, and naming no statement class (the package does not know the project's). The project declares the two\nciting fields, with these names:\n\n    class NegativeExpectation(Expectation):\n        statement: Cites[Statement]\n        grounds: list[Cites[Statement]]\n\n(A base with a type parameter, `Expectation[T]`, cannot be a top-level document: the plan's \"Phase 0 as found\",\n0.5.) Each class below it that is not abstract is checked at `initialise()` (`expectations.check_expectation_classes`).\nWhen one is written (created or updated: an expectation may be edited, and `pangloss-history` keeps each version)\nthe statement it cites must be denied or prescribed by its path, and none of its grounds the statement itself; and\nwhat the proposers give of the statement (`expectations.proposers`) is kept in `computed_how_expected` and\n`computed_grounds`, whatever was sent, so that a reader can be told when what they give now differs (\"new\nevidence since this was judged\").",
+      "parent": null,
+      "concreteTypes": [
+        "NegativeExpectation"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "how_expected",
+          "key": "howExpected",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "literal",
+            "values": [
+              "impossible",
+              "unlikely",
+              "possible",
+              "likely",
+              "expected"
+            ]
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "how_defeated",
+          "key": "howDefeated",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "literal",
+            "values": [
+              "ground_failed",
+              "exception",
+              "not_said"
+            ]
+          },
+          "validators": [],
+          "markers": [],
+          "default": "not_said",
+          "readOnly": false
+        },
+        {
+          "name": "note",
+          "key": "note",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": "",
+          "readOnly": false
+        },
+        {
+          "name": "computed_how_expected",
+          "key": "computedHowExpected",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "literal",
+            "values": [
+              "impossible",
+              "unlikely",
+              "possible",
+              "likely",
+              "expected"
+            ]
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "computed_grounds",
+          "key": "computedGrounds",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "list",
+          "item": {
+            "type": "str"
+          },
+          "validators": [],
+          "itemValidators": [],
+          "default": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
+        "hideOnForms": [
+          "computedHowExpected",
+          "computedGrounds"
+        ],
         "listUsedOnly": null
       }
     },
@@ -3198,7 +5571,34 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": {
+          "name": "source",
+          "key": "source"
+        },
+        "standing": "claim"
+      },
       "fields": [
+        {
+          "name": "editorial_note",
+          "key": "editorialNote",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
         {
           "name": "source",
           "key": "source",
@@ -3222,6 +5622,16 @@ export const definitions: ModelDefinitions = {
                     {
                       "kind": "entity",
                       "type": "Book",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Letter",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Source",
                       "edgeModel": null
                     },
                     {
@@ -3267,7 +5677,32 @@ export const definitions: ModelDefinitions = {
                     },
                     {
                       "kind": "document",
+                      "type": "Birth",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
                       "type": "ChildOf",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Childhood",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Commendation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Confirmation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Coronation",
                       "edgeModel": null
                     },
                     {
@@ -3287,7 +5722,27 @@ export const definitions: ModelDefinitions = {
                     },
                     {
                       "kind": "document",
+                      "type": "Death",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
                       "type": "Gendering",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Grant",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "HoldingOffice",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Illness",
                       "edgeModel": null
                     },
                     {
@@ -3308,6 +5763,16 @@ export const definitions: ModelDefinitions = {
                     {
                       "kind": "document",
                       "type": "Order",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Partition",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "PresenceAt",
                       "edgeModel": null
                     },
                     {
@@ -3332,7 +5797,32 @@ export const definitions: ModelDefinitions = {
                     },
                     {
                       "kind": "document",
+                      "type": "Birth",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
                       "type": "ChildOf",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Childhood",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Commendation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Confirmation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Coronation",
                       "edgeModel": null
                     },
                     {
@@ -3352,7 +5842,27 @@ export const definitions: ModelDefinitions = {
                     },
                     {
                       "kind": "document",
+                      "type": "Death",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
                       "type": "Gendering",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Grant",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "HoldingOffice",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Illness",
                       "edgeModel": null
                     },
                     {
@@ -3377,6 +5887,16 @@ export const definitions: ModelDefinitions = {
                     },
                     {
                       "kind": "document",
+                      "type": "Partition",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "PresenceAt",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
                       "type": "Sibling",
                       "edgeModel": null
                     },
@@ -3396,7 +5916,32 @@ export const definitions: ModelDefinitions = {
             },
             {
               "kind": "document",
+              "type": "Birth",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
               "type": "ChildOf",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "Childhood",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "Commendation",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "Confirmation",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "Coronation",
               "edgeModel": null
             },
             {
@@ -3416,7 +5961,27 @@ export const definitions: ModelDefinitions = {
             },
             {
               "kind": "document",
+              "type": "Death",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
               "type": "Gendering",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "Grant",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "HoldingOffice",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "Illness",
               "edgeModel": null
             },
             {
@@ -3437,6 +6002,16 @@ export const definitions: ModelDefinitions = {
             {
               "kind": "document",
               "type": "Order",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "Partition",
+              "edgeModel": null
+            },
+            {
+              "kind": "document",
+              "type": "PresenceAt",
               "edgeModel": null
             },
             {
@@ -3467,8 +6042,14 @@ export const definitions: ModelDefinitions = {
                       "type": "Unreconciled",
                       "edgeModel": null,
                       "standsInFor": [
+                        "LegendaryFigure",
                         "Person"
                       ]
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
                     },
                     {
                       "kind": "entity",
@@ -3483,6 +6064,11 @@ export const definitions: ModelDefinitions = {
                         "T": {
                           "typeVar": "T",
                           "options": [
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
                             {
                               "kind": "entity",
                               "type": "Person",
@@ -3511,7 +6097,32 @@ export const definitions: ModelDefinitions = {
                     },
                     {
                       "kind": "document",
+                      "type": "Birth",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
                       "type": "ChildOf",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Childhood",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Commendation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Confirmation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Coronation",
                       "edgeModel": null
                     },
                     {
@@ -3531,7 +6142,27 @@ export const definitions: ModelDefinitions = {
                     },
                     {
                       "kind": "document",
+                      "type": "Death",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
                       "type": "Gendering",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Grant",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "HoldingOffice",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Illness",
                       "edgeModel": null
                     },
                     {
@@ -3552,6 +6183,16 @@ export const definitions: ModelDefinitions = {
                     {
                       "kind": "document",
                       "type": "Order",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Partition",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "PresenceAt",
                       "edgeModel": null
                     },
                     {
@@ -3582,8 +6223,14 @@ export const definitions: ModelDefinitions = {
                               "type": "Unreconciled",
                               "edgeModel": null,
                               "standsInFor": [
+                                "LegendaryFigure",
                                 "Person"
                               ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
                             },
                             {
                               "kind": "entity",
@@ -3598,6 +6245,196 @@ export const definitions: ModelDefinitions = {
                                 "T": {
                                   "typeVar": "T",
                                   "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "semanticSpace",
+              "type": "Known",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "document",
+                      "type": "Activity",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Birth",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "ChildOf",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Childhood",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Commendation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Confirmation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Coronation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "CreationOfArtwork",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "CreationOfPainting",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "CreationOfPhysicalObject",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Death",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Gendering",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Grant",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "HoldingOffice",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Illness",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Inference",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "MemberOf",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Naming",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Order",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Partition",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "PresenceAt",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "SamePerson",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Sibling",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Transfer",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "reifiedRelationDocument",
+                      "type": "SameEntity",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
                                     {
                                       "kind": "entity",
                                       "type": "Person",
@@ -3630,7 +6467,32 @@ export const definitions: ModelDefinitions = {
                     },
                     {
                       "kind": "document",
+                      "type": "Birth",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
                       "type": "ChildOf",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Childhood",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Commendation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Confirmation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Coronation",
                       "edgeModel": null
                     },
                     {
@@ -3650,7 +6512,27 @@ export const definitions: ModelDefinitions = {
                     },
                     {
                       "kind": "document",
+                      "type": "Death",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
                       "type": "Gendering",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Grant",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "HoldingOffice",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Illness",
                       "edgeModel": null
                     },
                     {
@@ -3671,6 +6553,16 @@ export const definitions: ModelDefinitions = {
                     {
                       "kind": "document",
                       "type": "Order",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Partition",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "PresenceAt",
                       "edgeModel": null
                     },
                     {
@@ -3701,8 +6593,14 @@ export const definitions: ModelDefinitions = {
                               "type": "Unreconciled",
                               "edgeModel": null,
                               "standsInFor": [
+                                "LegendaryFigure",
                                 "Person"
                               ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
                             },
                             {
                               "kind": "entity",
@@ -3719,6 +6617,11 @@ export const definitions: ModelDefinitions = {
                                   "options": [
                                     {
                                       "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
                                       "type": "Person",
                                       "edgeModel": null
                                     }
@@ -3733,6 +6636,133 @@ export const definitions: ModelDefinitions = {
                   ]
                 }
               }
+            },
+            {
+              "kind": "semanticSpace",
+              "type": "Vision",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "document",
+                      "type": "Activity",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Birth",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "ChildOf",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Childhood",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Commendation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Confirmation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Coronation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "CreationOfArtwork",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "CreationOfPainting",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "CreationOfPhysicalObject",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Death",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Gendering",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Grant",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "HoldingOffice",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Illness",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Inference",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "MemberOf",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Naming",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Order",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Partition",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "PresenceAt",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Sibling",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Transfer",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
             }
           ],
           "validators": [],
@@ -3743,7 +6773,10 @@ export const definitions: ModelDefinitions = {
         }
       ],
       "incoming": [],
-      "traits": [],
+      "traits": [
+        "HasNote"
+      ],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": "orange",
         "navSection": null,
@@ -3753,6 +6786,7 @@ export const definitions: ModelDefinitions = {
         "editCard": null,
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
@@ -3770,9 +6804,16 @@ export const definitions: ModelDefinitions = {
       "createWithId": false,
       "createDirectly": true,
       "acceptUrlAsId": true,
-      "globalSearch": true,
+      "globalSearch": false,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
       "fields": [
         {
           "name": "when",
@@ -3832,6 +6873,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "Gendering": {
@@ -3855,6 +6897,13 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "date",
@@ -3965,6 +7014,11 @@ export const definitions: ModelDefinitions = {
           "options": [
             {
               "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
               "type": "Place",
               "edgeModel": null
             }
@@ -3997,8 +7051,14 @@ export const definitions: ModelDefinitions = {
               "type": "Unreconciled",
               "edgeModel": null,
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
             },
             {
               "kind": "entity",
@@ -4013,6 +7073,11 @@ export const definitions: ModelDefinitions = {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -4054,6 +7119,1007 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "Dateable"
       ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
+      "interfaceMeta": null
+    },
+    "Grant": {
+      "name": "Grant",
+      "kind": "Document",
+      "abstract": false,
+      "description": "A gift made by charter, before witnesses",
+      "parent": "Transfer",
+      "concreteTypes": [
+        "Grant"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": false,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "labelTemplate": {
+        "alternatives": [
+          "{given_by} granted {item} to {given_to}, witnessed by {witnesses|each(\"{target}\")|join(\", \", \" and \")}",
+          "{given_by} granted {item} to {given_to}"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "date",
+          "key": "date",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "embedded",
+          "model": "Date",
+          "types": [
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ],
+          "markers": [],
+          "readOnly": false
+        },
+        {
+          "name": "date_sort_day",
+          "key": "dateSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_end_sort_day",
+          "key": "dateEndSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_text",
+          "key": "dateText",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "text",
+          "key": "text",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 5
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "places",
+          "key": "places",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "places_reverse",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "markers": [
+            {
+              "name": "RDFField"
+            }
+          ],
+          "readOnly": false
+        },
+        {
+          "name": "item",
+          "key": "item",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "quantity",
+          "key": "quantity",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "decimal"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "given_by",
+          "key": "givenBy",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "gave",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "Group",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "MonasticCommunity",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "Identification",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationByToolchain",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationByToolchainFromText",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationFromText",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [
+            "involves"
+          ],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "given_to",
+          "key": "givenTo",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "received",
+          "options": [
+            {
+              "kind": "conjunction",
+              "type": "OneOf",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "document",
+                      "type": "Unreconciled",
+                      "edgeModel": null,
+                      "standsInFor": [
+                        "LegendaryFigure",
+                        "Person"
+                      ]
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "reifiedRelation",
+                      "type": "MatchesCriteria",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "Group",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "MonasticCommunity",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "Identification",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationByToolchain",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationByToolchainFromText",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationFromText",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "witnesses",
+          "key": "witnesses",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "witnesses_reverse",
+          "options": [
+            {
+              "kind": "reifiedRelation",
+              "type": "Witness",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "document",
+                      "type": "Unreconciled",
+                      "edgeModel": null,
+                      "standsInFor": [
+                        "LegendaryFigure",
+                        "Person"
+                      ]
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "reifiedRelation",
+                      "type": "MatchesCriteria",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [
+        "Dateable"
+      ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
       "interfaceMeta": null
     },
     "Group": {
@@ -4063,7 +8129,8 @@ export const definitions: ModelDefinitions = {
       "description": "A family, an order, an army...",
       "parent": null,
       "concreteTypes": [
-        "Group"
+        "Group",
+        "MonasticCommunity"
       ],
       "typeParameters": [],
       "createWithId": false,
@@ -4072,6 +8139,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": true,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
       "fields": [
         {
           "name": "name",
@@ -4102,6 +8176,17 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [
         {
+          "name": "about_reverse",
+          "key": "aboutReverse",
+          "sources": [
+            {
+              "model": "ResearchNote",
+              "field": "about",
+              "viaReified": false
+            }
+          ]
+        },
+        {
           "name": "carried_out",
           "key": "carriedOut",
           "sources": [
@@ -4113,9 +8198,25 @@ export const definitions: ModelDefinitions = {
           ]
         },
         {
+          "name": "confirmed",
+          "key": "confirmed",
+          "sources": [
+            {
+              "model": "Confirmation",
+              "field": "confirmed_by",
+              "viaReified": false
+            }
+          ]
+        },
+        {
           "name": "gave",
           "key": "gave",
           "sources": [
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": false
+            },
             {
               "model": "Transfer",
               "field": "given_by",
@@ -4188,6 +8289,11 @@ export const definitions: ModelDefinitions = {
           "key": "received",
           "sources": [
             {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": false
+            },
+            {
               "model": "Transfer",
               "field": "given_to",
               "viaReified": false
@@ -4209,6 +8315,285 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "Agent"
       ],
+      "semanticTraits": [
+        "Agent"
+      ],
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": true
+      }
+    },
+    "HoldingOffice": {
+      "name": "HoldingOffice",
+      "kind": "Document",
+      "abstract": false,
+      "description": "Someone held an office, from a start to an end",
+      "parent": "Statement",
+      "concreteTypes": [
+        "HoldingOffice"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": false,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "labelTemplate": {
+        "alternatives": [
+          "{holder}, {office}[, {date}]"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "date",
+          "key": "date",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "embedded",
+          "model": "Date",
+          "types": [
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ],
+          "markers": [],
+          "readOnly": false
+        },
+        {
+          "name": "date_sort_day",
+          "key": "dateSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_end_sort_day",
+          "key": "dateEndSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_text",
+          "key": "dateText",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "text",
+          "key": "text",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 5
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "places",
+          "key": "places",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "places_reverse",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "markers": [
+            {
+              "name": "RDFField"
+            }
+          ],
+          "readOnly": false
+        },
+        {
+          "name": "holder",
+          "key": "holder",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "held_office",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [
+            "involves"
+          ],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "office",
+          "key": "office",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "held_by",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Office",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "OfficeType",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [
+        "Dateable",
+        "PeriodDateable"
+      ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
       "interfaceMeta": null
     },
     "Hypothetical": {
@@ -4234,6 +8619,15 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "veridical": 0,
+      "fit": "describes",
+      "logical": {
+        "force": "possibility",
+        "flavour": "epistemic",
+        "ofNot": false
+      },
+      "unary": false,
+      "degree": "possible",
       "fields": [
         {
           "name": "contents",
@@ -4253,15 +8647,49 @@ export const definitions: ModelDefinitions = {
               "edgeModel": null
             }
           ],
-          "validators": [],
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 1
+            }
+          ],
           "subclasses": [],
           "defaultReifiedType": null,
           "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "how_likely",
+          "key": "howLikely",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "literal",
+            "values": [
+              "impossible",
+              "unlikely",
+              "possible",
+              "likely",
+              "expected"
+            ]
+          },
+          "validators": [],
+          "markers": [
+            {
+              "name": "Degree"
+            }
+          ],
+          "default": null,
           "readOnly": false
         }
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": "yellow",
         "navSection": null,
@@ -4271,6 +8699,7 @@ export const definitions: ModelDefinitions = {
         "editCard": null,
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
@@ -4363,6 +8792,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -4372,6 +8802,7 @@ export const definitions: ModelDefinitions = {
         "editCard": null,
         "collapse": true,
         "headless": null,
+        "band": null,
         "hideOnForms": [
           "identifiedBy",
           "uris"
@@ -4484,6 +8915,8 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
+      "unconfirmed": true,
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -4493,6 +8926,7 @@ export const definitions: ModelDefinitions = {
         "editCard": null,
         "collapse": true,
         "headless": null,
+        "band": null,
         "hideOnForms": [
           "identifiedBy",
           "toolchainVersion",
@@ -4500,6 +8934,525 @@ export const definitions: ModelDefinitions = {
         ],
         "listUsedOnly": null
       }
+    },
+    "IdentificationByToolchainFromText": {
+      "name": "IdentificationByToolchainFromText",
+      "kind": "ReifiedRelation",
+      "abstract": false,
+      "description": "A toolchain's suggestion of who a name in the source is, which keeps what the source wrote (`text`, as the\ntoolchain read it: not changed in a form). Confirmed, it becomes an `IdentificationFromText` with the same text",
+      "parent": "IdentificationByToolchain",
+      "concreteTypes": [],
+      "typeParameters": [
+        "T"
+      ],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": false,
+      "labelTemplate": {
+        "alternatives": [
+          "{text}"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "fields": [
+        {
+          "name": "target",
+          "key": "target",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "target_reverse",
+          "options": [
+            {
+              "kind": "typeVar",
+              "name": "T",
+              "edgeModel": null
+            }
+          ],
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 1
+            },
+            {
+              "name": "MaxLen",
+              "max_length": 1
+            }
+          ],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "identified_by",
+          "key": "identifiedBy",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "uris",
+          "key": "uris",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "list",
+          "item": {
+            "type": "str",
+            "format": "url"
+          },
+          "validators": [],
+          "itemValidators": [],
+          "default": [],
+          "readOnly": false
+        },
+        {
+          "name": "toolchain_version",
+          "key": "toolchainVersion",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "text",
+          "key": "text",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
+      "unconfirmed": true,
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": true,
+        "headless": null,
+        "band": null,
+        "hideOnForms": [
+          "identifiedBy",
+          "toolchainVersion",
+          "uris",
+          "text"
+        ],
+        "listUsedOnly": null
+      }
+    },
+    "IdentificationFromText": {
+      "name": "IdentificationFromText",
+      "kind": "ReifiedRelation",
+      "abstract": false,
+      "description": "An identification that keeps what the source wrote: the source says \"Smith\" (`text`), and this says who that\nis. A person may make one in a form; a confirmed `IdentificationByToolchainFromText` becomes one",
+      "parent": "Identification",
+      "concreteTypes": [],
+      "typeParameters": [
+        "T"
+      ],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": false,
+      "useInSemanticSpaceLabel": true,
+      "fields": [
+        {
+          "name": "target",
+          "key": "target",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "target_reverse",
+          "options": [
+            {
+              "kind": "typeVar",
+              "name": "T",
+              "edgeModel": null
+            }
+          ],
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 1
+            },
+            {
+              "name": "MaxLen",
+              "max_length": 1
+            }
+          ],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "identified_by",
+          "key": "identifiedBy",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "uris",
+          "key": "uris",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "list",
+          "item": {
+            "type": "str",
+            "format": "url"
+          },
+          "validators": [],
+          "itemValidators": [],
+          "default": [],
+          "readOnly": false
+        },
+        {
+          "name": "text",
+          "key": "text",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": true,
+        "headless": null,
+        "band": null,
+        "hideOnForms": [
+          "identifiedBy",
+          "uris"
+        ],
+        "listUsedOnly": null
+      }
+    },
+    "Illness": {
+      "name": "Illness",
+      "kind": "Document",
+      "abstract": false,
+      "description": "Someone was ill: what a member of a group was expected to do and did not is then excused",
+      "parent": "Statement",
+      "concreteTypes": [
+        "Illness"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": false,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "labelTemplate": {
+        "alternatives": [
+          "{ill} ill[, {date}]"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "date",
+          "key": "date",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "embedded",
+          "model": "Date",
+          "types": [
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ],
+          "markers": [],
+          "readOnly": false
+        },
+        {
+          "name": "date_sort_day",
+          "key": "dateSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_end_sort_day",
+          "key": "dateEndSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_text",
+          "key": "dateText",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "text",
+          "key": "text",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 5
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "places",
+          "key": "places",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "places_reverse",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "markers": [
+            {
+              "name": "RDFField"
+            }
+          ],
+          "readOnly": false
+        },
+        {
+          "name": "ill",
+          "key": "ill",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "illness_in",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [
+            "involves"
+          ],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "diagnosis",
+          "key": "diagnosis",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "annotatedValue",
+          "model": "WithCertainty",
+          "valueType": {
+            "type": "str"
+          },
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [
+        "Dateable"
+      ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ]
+      },
+      "interfaceMeta": null
     },
     "InRole": {
       "name": "InRole",
@@ -4568,7 +9521,28 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
-      "interfaceMeta": null
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": {
+          "blocking": [],
+          "hidden": [],
+          "when": {
+            "role": [
+              "participant"
+            ]
+          }
+        },
+        "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": null
+      }
     },
     "Inference": {
       "name": "Inference",
@@ -4586,6 +9560,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": true,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "date",
@@ -4699,12 +9680,23 @@ export const definitions: ModelDefinitions = {
               "type": "Unreconciled",
               "edgeModel": null,
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
             },
             {
               "kind": "entity",
               "type": "Group",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "MonasticCommunity",
               "edgeModel": null
             },
             {
@@ -4720,6 +9712,11 @@ export const definitions: ModelDefinitions = {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -4748,6 +9745,11 @@ export const definitions: ModelDefinitions = {
           "many": true,
           "reverseName": "places_reverse",
           "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
             {
               "kind": "entity",
               "type": "Place",
@@ -4802,7 +9804,1523 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "Dateable"
       ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ]
+      },
       "interfaceMeta": null
+    },
+    "Known": {
+      "name": "Known",
+      "kind": "SemanticSpace",
+      "abstract": false,
+      "description": "It is known (the source says it as known to all): asserted, and said so",
+      "parent": null,
+      "concreteTypes": [
+        "Known"
+      ],
+      "typeParameters": [
+        "T"
+      ],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": false,
+      "labelTemplate": {
+        "alternatives": [
+          "known: {contents|join(\"; \")}"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "veridical": 1,
+      "fit": "describes",
+      "logical": null,
+      "unary": false,
+      "degree": null,
+      "fields": [
+        {
+          "name": "contents",
+          "key": "contents",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "contents_reverse",
+          "options": [
+            {
+              "kind": "typeVar",
+              "name": "T",
+              "edgeModel": null
+            }
+          ],
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 1
+            }
+          ],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": "sky",
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": "dots",
+        "hideOnForms": null,
+        "listUsedOnly": null
+      }
+    },
+    "LegendaryFigure": {
+      "name": "LegendaryFigure",
+      "kind": "Entity",
+      "abstract": false,
+      "description": "Someone of legend, not of history (Ganelon, of the Song of Roland): a statement that names one cannot have\nhappened, and \"impossible\" is suggested of it (\"How expected was it?\")",
+      "parent": "Person",
+      "concreteTypes": [
+        "LegendaryFigure"
+      ],
+      "typeParameters": [],
+      "createWithId": true,
+      "createDirectly": true,
+      "acceptUrlAsId": true,
+      "globalSearch": true,
+      "requireLabel": true,
+      "companions": [
+        {
+          "name": "naming_and_gender",
+          "document": "Factoid",
+          "field": {
+            "name": "statements",
+            "key": "statements"
+          },
+          "parts": [
+            {
+              "type": "Naming",
+              "entityField": {
+                "name": "named",
+                "key": "named"
+              }
+            },
+            {
+              "type": "Gendering",
+              "entityField": {
+                "name": "gendered",
+                "key": "gendered"
+              }
+            }
+          ],
+          "entityField": null,
+          "copies": [
+            {
+              "field": {
+                "name": "source",
+                "key": "source"
+              },
+              "to": {
+                "name": "source",
+                "key": "source"
+              }
+            }
+          ],
+          "offered": [
+            {
+              "kind": "within",
+              "heads": [
+                "Factoid"
+              ],
+              "fields": [],
+              "holders": []
+            },
+            {
+              "kind": "standalone"
+            }
+          ]
+        }
+      ],
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
+      "fields": [
+        {
+          "name": "aliases",
+          "key": "aliases",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "list",
+          "item": {
+            "type": "str"
+          },
+          "validators": [],
+          "itemValidators": [],
+          "default": [],
+          "readOnly": false
+        },
+        {
+          "name": "epithets",
+          "key": "epithets",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "annotatedValue",
+          "model": "WithCertainty",
+          "valueType": {
+            "type": "str"
+          },
+          "many": true,
+          "readOnly": false
+        },
+        {
+          "name": "has_type",
+          "key": "hasType",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "type_of",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "OccupationType",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [
+        {
+          "name": "about_reverse",
+          "key": "aboutReverse",
+          "sources": [
+            {
+              "model": "ResearchNote",
+              "field": "about",
+              "viaReified": false
+            },
+            {
+              "model": "ResearchNote",
+              "field": "about",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "birth_in",
+          "key": "birthIn",
+          "sources": [
+            {
+              "model": "Birth",
+              "field": "born",
+              "viaReified": true
+            },
+            {
+              "model": "Birth",
+              "field": "born",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "carried_out",
+          "key": "carriedOut",
+          "sources": [
+            {
+              "model": "Activity",
+              "field": "carried_out_by",
+              "viaReified": true
+            },
+            {
+              "model": "Activity",
+              "field": "carried_out_by",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "child_in",
+          "key": "childIn",
+          "sources": [
+            {
+              "model": "ChildOf",
+              "field": "child",
+              "viaReified": true
+            },
+            {
+              "model": "ChildOf",
+              "field": "child",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "childhood_in",
+          "key": "childhoodIn",
+          "sources": [
+            {
+              "model": "Childhood",
+              "field": "child",
+              "viaReified": true
+            },
+            {
+              "model": "Childhood",
+              "field": "child",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "commended_self",
+          "key": "commendedSelf",
+          "sources": [
+            {
+              "model": "Commendation",
+              "field": "vassal",
+              "viaReified": true
+            },
+            {
+              "model": "Commendation",
+              "field": "vassal",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "confirmed",
+          "key": "confirmed",
+          "sources": [
+            {
+              "model": "Confirmation",
+              "field": "confirmed_by",
+              "viaReified": false
+            },
+            {
+              "model": "Confirmation",
+              "field": "confirmed_by",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "created_by_reverse",
+          "key": "createdByReverse",
+          "sources": [
+            {
+              "model": "CreationOfArtwork",
+              "field": "created_by",
+              "viaReified": true
+            },
+            {
+              "model": "CreationOfArtwork",
+              "field": "created_by",
+              "viaReified": false
+            },
+            {
+              "model": "CreationOfPainting",
+              "field": "created_by",
+              "viaReified": true
+            },
+            {
+              "model": "CreationOfPainting",
+              "field": "created_by",
+              "viaReified": false
+            },
+            {
+              "model": "CreationOfPhysicalObject",
+              "field": "created_by",
+              "viaReified": true
+            },
+            {
+              "model": "CreationOfPhysicalObject",
+              "field": "created_by",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "crowned_in",
+          "key": "crownedIn",
+          "sources": [
+            {
+              "model": "Coronation",
+              "field": "crowned",
+              "viaReified": true
+            },
+            {
+              "model": "Coronation",
+              "field": "crowned",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "death_in",
+          "key": "deathIn",
+          "sources": [
+            {
+              "model": "Death",
+              "field": "died",
+              "viaReified": true
+            },
+            {
+              "model": "Death",
+              "field": "died",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "divided",
+          "key": "divided",
+          "sources": [
+            {
+              "model": "Partition",
+              "field": "divided_by",
+              "viaReified": true
+            },
+            {
+              "model": "Partition",
+              "field": "divided_by",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "gave",
+          "key": "gave",
+          "sources": [
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": false
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": false
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "gendered_in",
+          "key": "genderedIn",
+          "sources": [
+            {
+              "model": "Gendering",
+              "field": "gendered",
+              "viaReified": true
+            },
+            {
+              "model": "Gendering",
+              "field": "gendered",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "heir_in",
+          "key": "heirIn",
+          "sources": [
+            {
+              "model": "Partition",
+              "field": "heirs",
+              "viaReified": true
+            },
+            {
+              "model": "Partition",
+              "field": "heirs",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "held_office",
+          "key": "heldOffice",
+          "sources": [
+            {
+              "model": "HoldingOffice",
+              "field": "holder",
+              "viaReified": true
+            },
+            {
+              "model": "HoldingOffice",
+              "field": "holder",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "illness_in",
+          "key": "illnessIn",
+          "sources": [
+            {
+              "model": "Illness",
+              "field": "ill",
+              "viaReified": true
+            },
+            {
+              "model": "Illness",
+              "field": "ill",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "involves_reverse",
+          "key": "involvesReverse",
+          "sources": [
+            {
+              "model": "Inference",
+              "field": "involves",
+              "viaReified": false
+            },
+            {
+              "model": "Inference",
+              "field": "involves",
+              "viaReified": true
+            },
+            {
+              "model": "Statement",
+              "field": "involves",
+              "viaReified": false
+            },
+            {
+              "model": "Statement",
+              "field": "involves",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "member_of",
+          "key": "memberOf",
+          "sources": [
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": false
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "named_in",
+          "key": "namedIn",
+          "sources": [
+            {
+              "model": "Naming",
+              "field": "named",
+              "viaReified": true
+            },
+            {
+              "model": "Naming",
+              "field": "named",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "ordered",
+          "key": "ordered",
+          "sources": [
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": false
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "parent_in",
+          "key": "parentIn",
+          "sources": [
+            {
+              "model": "ChildOf",
+              "field": "parent",
+              "viaReified": true
+            },
+            {
+              "model": "ChildOf",
+              "field": "parent",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "participants_reverse",
+          "key": "participantsReverse",
+          "sources": [
+            {
+              "model": "Activity",
+              "field": "participants",
+              "viaReified": true
+            },
+            {
+              "model": "Activity",
+              "field": "participants",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "people_reverse",
+          "key": "peopleReverse",
+          "sources": [
+            {
+              "model": "SamePerson",
+              "field": "people",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "performed_coronation",
+          "key": "performedCoronation",
+          "sources": [
+            {
+              "model": "Coronation",
+              "field": "crowned_by",
+              "viaReified": true
+            },
+            {
+              "model": "Coronation",
+              "field": "crowned_by",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "present_in",
+          "key": "presentIn",
+          "sources": [
+            {
+              "model": "PresenceAt",
+              "field": "present",
+              "viaReified": true
+            },
+            {
+              "model": "PresenceAt",
+              "field": "present",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "received",
+          "key": "received",
+          "sources": [
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": false
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": false
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "received_commendation",
+          "key": "receivedCommendation",
+          "sources": [
+            {
+              "model": "Commendation",
+              "field": "lord",
+              "viaReified": true
+            },
+            {
+              "model": "Commendation",
+              "field": "lord",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "received_order",
+          "key": "receivedOrder",
+          "sources": [
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": false
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "sibling_in",
+          "key": "siblingIn",
+          "sources": [
+            {
+              "model": "Sibling",
+              "field": "people",
+              "viaReified": true
+            },
+            {
+              "model": "Sibling",
+              "field": "people",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "statements_reverse",
+          "key": "statementsReverse",
+          "sources": [
+            {
+              "model": "Factoid",
+              "field": "statements",
+              "viaReified": true
+            },
+            {
+              "model": "Factoid",
+              "field": "statements",
+              "viaReified": true
+            },
+            {
+              "model": "Factoid",
+              "field": "statements",
+              "viaReified": true
+            },
+            {
+              "model": "Factoid",
+              "field": "statements",
+              "viaReified": true
+            },
+            {
+              "model": "Factoid",
+              "field": "statements",
+              "viaReified": true
+            },
+            {
+              "model": "Factoid",
+              "field": "statements",
+              "viaReified": true
+            },
+            {
+              "model": "Factoid",
+              "field": "statements",
+              "viaReified": true
+            },
+            {
+              "model": "Factoid",
+              "field": "statements",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "target_reverse",
+          "key": "targetReverse",
+          "sources": [
+            {
+              "model": "SameEntity[Person]",
+              "field": "target",
+              "viaReified": true
+            },
+            {
+              "model": "SameEntity[Person]",
+              "field": "target",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "witnesses_reverse",
+          "key": "witnessesReverse",
+          "sources": [
+            {
+              "model": "Grant",
+              "field": "witnesses",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "witnesses",
+              "viaReified": true
+            }
+          ]
+        }
+      ],
+      "traits": [
+        "Agent"
+      ],
+      "semanticTraits": [
+        "Agent"
+      ],
+      "interfaceMeta": {
+        "colour": "purple",
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": null
+      }
+    },
+    "Letter": {
+      "name": "Letter",
+      "kind": "Entity",
+      "abstract": false,
+      "description": "A letter (Alcuin's, Einhard's). Zotero items of the type \"letter\" come in as these",
+      "parent": "ZoteroBacked",
+      "concreteTypes": [
+        "Letter"
+      ],
+      "typeParameters": [],
+      "createWithId": true,
+      "createDirectly": true,
+      "acceptUrlAsId": true,
+      "globalSearch": true,
+      "requireLabel": true,
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
+      "fields": [
+        {
+          "name": "zotero_url",
+          "key": "zoteroUrl",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "zotero_library",
+          "key": "zoteroLibrary",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "zotero_key",
+          "key": "zoteroKey",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "zotero_version",
+          "key": "zoteroVersion",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "zotero_synced_entity_version",
+          "key": "zoteroSyncedEntityVersion",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "item_type",
+          "key": "itemType",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "title",
+          "key": "title",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "short_title",
+          "key": "shortTitle",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "creators",
+          "key": "creators",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "date",
+          "key": "date",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "language",
+          "key": "language",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "abstract",
+          "key": "abstract",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "zotero_data",
+          "key": "zoteroData",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "citation",
+          "key": "citation",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "bibliography",
+          "key": "bibliography",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "csl_json",
+          "key": "cslJson",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "removed_from_zotero",
+          "key": "removedFromZotero",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "bool"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "synced_when",
+          "key": "syncedWhen",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "datetime"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "item_type_override",
+          "key": "itemTypeOverride",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        }
+      ],
+      "incoming": [
+        {
+          "name": "cites_reverse",
+          "key": "citesReverse",
+          "sources": [
+            {
+              "model": "ResearchNote",
+              "field": "cites",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "source_reverse",
+          "key": "sourceReverse",
+          "sources": [
+            {
+              "model": "Factoid",
+              "field": "source",
+              "viaReified": true
+            }
+          ]
+        }
+      ],
+      "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": null,
+        "listPage": null,
+        "itemPage": {
+          "module": "pangloss_zotero",
+          "name": "ZoteroItemPage"
+        },
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": true
+      }
     },
     "Likelihood": {
       "name": "Likelihood",
@@ -4853,6 +11371,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "MatchesCriteria": {
@@ -4870,6 +11389,11 @@ export const definitions: ModelDefinitions = {
       "acceptUrlAsId": false,
       "globalSearch": true,
       "requireLabel": false,
+      "labelTemplate": {
+        "alternatives": [
+          "{wording}"
+        ]
+      },
       "useInSemanticSpaceLabel": true,
       "fields": [
         {
@@ -5214,6 +11738,8 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
+      "standIn": true,
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -5229,6 +11755,7 @@ export const definitions: ModelDefinitions = {
         },
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
@@ -5254,6 +11781,13 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "date",
@@ -5364,6 +11898,11 @@ export const definitions: ModelDefinitions = {
           "options": [
             {
               "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
               "type": "Place",
               "edgeModel": null
             }
@@ -5396,12 +11935,23 @@ export const definitions: ModelDefinitions = {
               "type": "Unreconciled",
               "edgeModel": null,
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
             },
             {
               "kind": "entity",
               "type": "Group",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "MonasticCommunity",
               "edgeModel": null
             },
             {
@@ -5430,8 +11980,14 @@ export const definitions: ModelDefinitions = {
                               "type": "Unreconciled",
                               "edgeModel": null,
                               "standsInFor": [
+                                "LegendaryFigure",
                                 "Person"
                               ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
                             },
                             {
                               "kind": "entity",
@@ -5446,6 +12002,11 @@ export const definitions: ModelDefinitions = {
                                 "T": {
                                   "typeVar": "T",
                                   "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
                                     {
                                       "kind": "entity",
                                       "type": "Person",
@@ -5484,8 +12045,14 @@ export const definitions: ModelDefinitions = {
                               "type": "Unreconciled",
                               "edgeModel": null,
                               "standsInFor": [
+                                "LegendaryFigure",
                                 "Person"
                               ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
                             },
                             {
                               "kind": "entity",
@@ -5500,6 +12067,141 @@ export const definitions: ModelDefinitions = {
                                 "T": {
                                   "typeVar": "T",
                                   "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationByToolchainFromText",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationFromText",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
                                     {
                                       "kind": "entity",
                                       "type": "Person",
@@ -5525,6 +12227,11 @@ export const definitions: ModelDefinitions = {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -5559,6 +12266,11 @@ export const definitions: ModelDefinitions = {
               "kind": "entity",
               "type": "Group",
               "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "MonasticCommunity",
+              "edgeModel": null
             }
           ],
           "validators": [],
@@ -5572,7 +12284,508 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "Dateable"
       ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
       "interfaceMeta": null
+    },
+    "Monastery": {
+      "name": "Monastery",
+      "kind": "Entity",
+      "abstract": false,
+      "description": "A monastery, as a place",
+      "parent": "Place",
+      "concreteTypes": [
+        "Monastery"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": true,
+      "globalSearch": true,
+      "requireLabel": true,
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
+      "fields": [
+        {
+          "name": "dedicated_to",
+          "key": "dedicatedTo",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "coordinates",
+          "key": "coordinates",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "typedDict",
+            "fields": {
+              "latitude": {
+                "type": "float"
+              },
+              "longitude": {
+                "type": "float"
+              }
+            }
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        }
+      ],
+      "incoming": [
+        {
+          "name": "about_reverse",
+          "key": "aboutReverse",
+          "sources": [
+            {
+              "model": "ResearchNote",
+              "field": "about",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "holds",
+          "key": "holds",
+          "sources": [
+            {
+              "model": "Source",
+              "field": "held_at",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "places_reverse",
+          "key": "placesReverse",
+          "sources": [
+            {
+              "model": "Activity",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Birth",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "ChildOf",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Childhood",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Commendation",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Confirmation",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Coronation",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "CreationOfArtwork",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "CreationOfPainting",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "CreationOfPhysicalObject",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Death",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Gendering",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Grant",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "HoldingOffice",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Illness",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Inference",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "MemberOf",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Naming",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Order",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Partition",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "PresenceAt",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Sibling",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Statement",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Transfer",
+              "field": "places",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "presence_in",
+          "key": "presenceIn",
+          "sources": [
+            {
+              "model": "Coronation",
+              "field": "at",
+              "viaReified": false
+            },
+            {
+              "model": "PresenceAt",
+              "field": "at",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "seat_of",
+          "key": "seatOf",
+          "sources": [
+            {
+              "model": "Office",
+              "field": "seat",
+              "viaReified": false
+            },
+            {
+              "model": "OfficeType",
+              "field": "seat",
+              "viaReified": false
+            }
+          ]
+        }
+      ],
+      "traits": [
+        "Dedicated"
+      ],
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": true
+      }
+    },
+    "MonasticCommunity": {
+      "name": "MonasticCommunity",
+      "kind": "Entity",
+      "abstract": false,
+      "description": "The monks or nuns of a monastery",
+      "parent": "Group",
+      "concreteTypes": [
+        "MonasticCommunity"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": true,
+      "globalSearch": true,
+      "requireLabel": true,
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
+      "fields": [
+        {
+          "name": "dedicated_to",
+          "key": "dedicatedTo",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "name",
+          "key": "name",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 2
+            },
+            {
+              "name": "MaxLen",
+              "max_length": 100
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        }
+      ],
+      "incoming": [
+        {
+          "name": "about_reverse",
+          "key": "aboutReverse",
+          "sources": [
+            {
+              "model": "ResearchNote",
+              "field": "about",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "carried_out",
+          "key": "carriedOut",
+          "sources": [
+            {
+              "model": "Activity",
+              "field": "carried_out_by",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "confirmed",
+          "key": "confirmed",
+          "sources": [
+            {
+              "model": "Confirmation",
+              "field": "confirmed_by",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "gave",
+          "key": "gave",
+          "sources": [
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": false
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "has_member",
+          "key": "hasMember",
+          "sources": [
+            {
+              "model": "MemberOf",
+              "field": "group",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "involves_reverse",
+          "key": "involvesReverse",
+          "sources": [
+            {
+              "model": "Inference",
+              "field": "involves",
+              "viaReified": false
+            },
+            {
+              "model": "Statement",
+              "field": "involves",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "member_of",
+          "key": "memberOf",
+          "sources": [
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "ordered",
+          "key": "ordered",
+          "sources": [
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "participants_reverse",
+          "key": "participantsReverse",
+          "sources": [
+            {
+              "model": "Activity",
+              "field": "participants",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "received",
+          "key": "received",
+          "sources": [
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": false
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "received_order",
+          "key": "receivedOrder",
+          "sources": [
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": false
+            }
+          ]
+        }
+      ],
+      "traits": [
+        "Agent",
+        "Dedicated"
+      ],
+      "semanticTraits": [
+        "Agent"
+      ],
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": true
+      }
     },
     "Naming": {
       "name": "Naming",
@@ -5595,6 +12808,13 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "date",
@@ -5705,6 +12925,11 @@ export const definitions: ModelDefinitions = {
           "options": [
             {
               "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
               "type": "Place",
               "edgeModel": null
             }
@@ -5737,8 +12962,14 @@ export const definitions: ModelDefinitions = {
               "type": "Unreconciled",
               "edgeModel": null,
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
             },
             {
               "kind": "entity",
@@ -5753,6 +12984,11 @@ export const definitions: ModelDefinitions = {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -5827,6 +13063,12 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "Dateable"
       ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ]
+      },
       "interfaceMeta": null
     },
     "Negative": {
@@ -5852,6 +13094,13 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "veridical": -1,
+      "fit": "describes",
+      "logical": {
+        "not": true
+      },
+      "unary": true,
+      "degree": null,
       "fields": [
         {
           "name": "contents",
@@ -5871,7 +13120,16 @@ export const definitions: ModelDefinitions = {
               "edgeModel": null
             }
           ],
-          "validators": [],
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 1
+            },
+            {
+              "name": "MaxLen",
+              "max_length": 1
+            }
+          ],
           "subclasses": [],
           "defaultReifiedType": null,
           "bindings": [],
@@ -5880,6 +13138,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": "rose",
         "navSection": null,
@@ -5889,7 +13148,224 @@ export const definitions: ModelDefinitions = {
         "editCard": null,
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
+        "listUsedOnly": null
+      }
+    },
+    "NegativeExpectation": {
+      "name": "NegativeExpectation",
+      "kind": "Document",
+      "abstract": false,
+      "description": "How much a statement that a source denies was to be expected otherwise (or how likely one that was ordered was\ncarried out), as a person judges it: \"Grimoald was never among the Franks\", when the Lorsch annals have him in\ntheir army",
+      "parent": "Expectation",
+      "concreteTypes": [
+        "NegativeExpectation"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "how_expected",
+          "key": "howExpected",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "literal",
+            "values": [
+              "impossible",
+              "unlikely",
+              "possible",
+              "likely",
+              "expected"
+            ]
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "how_defeated",
+          "key": "howDefeated",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "literal",
+            "values": [
+              "ground_failed",
+              "exception",
+              "not_said"
+            ]
+          },
+          "validators": [],
+          "markers": [],
+          "default": "not_said",
+          "readOnly": false
+        },
+        {
+          "name": "note",
+          "key": "note",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": "",
+          "readOnly": false
+        },
+        {
+          "name": "computed_how_expected",
+          "key": "computedHowExpected",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "literal",
+            "values": [
+              "impossible",
+              "unlikely",
+              "possible",
+              "likely",
+              "expected"
+            ]
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "computed_grounds",
+          "key": "computedGrounds",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "list",
+          "item": {
+            "type": "str"
+          },
+          "validators": [],
+          "itemValidators": [],
+          "default": [],
+          "readOnly": false
+        },
+        {
+          "name": "statement",
+          "key": "statement",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "statement_reverse",
+          "options": [
+            {
+              "kind": "document",
+              "type": "PGCitation",
+              "edgeModel": null,
+              "cites": [
+                "Statement"
+              ]
+            },
+            {
+              "kind": "document",
+              "type": "PGCitedBasis",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "grounds",
+          "key": "grounds",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "grounds_reverse",
+          "options": [
+            {
+              "kind": "document",
+              "type": "PGCitation",
+              "edgeModel": null,
+              "cites": [
+                "Statement"
+              ]
+            },
+            {
+              "kind": "document",
+              "type": "PGCitedBasis",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
+      "extras": {
+        "expectation": true
+      },
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
+        "hideOnForms": [
+          "computedHowExpected",
+          "computedGrounds"
+        ],
         "listUsedOnly": null
       }
     },
@@ -5916,6 +13392,15 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "veridical": 0,
+      "fit": "prescribes",
+      "logical": {
+        "force": "necessity",
+        "flavour": "command",
+        "ofNot": true
+      },
+      "unary": true,
+      "degree": null,
       "fields": [
         {
           "name": "contents",
@@ -5935,7 +13420,16 @@ export const definitions: ModelDefinitions = {
               "edgeModel": null
             }
           ],
-          "validators": [],
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 1
+            },
+            {
+              "name": "MaxLen",
+              "max_length": 1
+            }
+          ],
           "subclasses": [],
           "defaultReifiedType": null,
           "bindings": [],
@@ -5944,6 +13438,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": "orange",
         "navSection": null,
@@ -5953,6 +13448,7 @@ export const definitions: ModelDefinitions = {
         "editCard": null,
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
@@ -5976,6 +13472,7 @@ export const definitions: ModelDefinitions = {
       "fields": [],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "OccupationType": {
@@ -5994,6 +13491,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": true,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
       "fields": [
         {
           "name": "description",
@@ -6087,9 +13591,26 @@ export const definitions: ModelDefinitions = {
               "viaReified": false
             }
           ]
+        },
+        {
+          "name": "type_of",
+          "key": "typeOf",
+          "sources": [
+            {
+              "model": "LegendaryFigure",
+              "field": "has_type",
+              "viaReified": false
+            },
+            {
+              "model": "Person",
+              "field": "has_type",
+              "viaReified": false
+            }
+          ]
         }
       ],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": "Typologies",
@@ -6108,9 +13629,476 @@ export const definitions: ModelDefinitions = {
         "editCard": null,
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
+    },
+    "Office": {
+      "name": "Office",
+      "kind": "Entity",
+      "abstract": false,
+      "description": "An office one person holds at a time (Count of Paris, Bishop of Orléans), or a type of office (Count): the\ntypes are a typology (`OfficeTypology`), each also an office",
+      "parent": null,
+      "concreteTypes": [
+        "Office",
+        "OfficeType"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": true,
+      "globalSearch": true,
+      "requireLabel": true,
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
+      "fields": [
+        {
+          "name": "kind",
+          "key": "kind",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "literal",
+            "values": [
+              "secular",
+              "ecclesiastical"
+            ]
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "seat",
+          "key": "seat",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "seat_of",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "has_type",
+          "key": "hasType",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "type_of",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "OfficeType",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [
+        {
+          "name": "held_by",
+          "key": "heldBy",
+          "sources": [
+            {
+              "model": "HoldingOffice",
+              "field": "office",
+              "viaReified": false
+            }
+          ]
+        }
+      ],
+      "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": "Offices",
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": null
+      }
+    },
+    "OfficeType": {
+      "name": "OfficeType",
+      "kind": "Entity",
+      "abstract": false,
+      "description": "A type of OfficeTypology",
+      "parent": "Office",
+      "concreteTypes": [
+        "OfficeType"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": true,
+      "globalSearch": true,
+      "requireLabel": true,
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
+      "fields": [
+        {
+          "name": "kind",
+          "key": "kind",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "literal",
+            "values": [
+              "secular",
+              "ecclesiastical"
+            ]
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "seat",
+          "key": "seat",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "seat_of",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "has_type",
+          "key": "hasType",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "type_of",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "OfficeType",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "description",
+          "key": "description",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "is_subtype_of",
+          "key": "isSubtypeOf",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "is_supertype_of",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "OfficeType",
+              "edgeModel": null
+            }
+          ],
+          "validators": [
+            {
+              "name": "MaxLen",
+              "max_length": 1
+            }
+          ],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": true
+        },
+        {
+          "name": "is_concrete",
+          "key": "isConcrete",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "bool"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
+        {
+          "name": "label_de",
+          "key": "labelDe",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "label_fr",
+          "key": "labelFr",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        }
+      ],
+      "incoming": [
+        {
+          "name": "held_by",
+          "key": "heldBy",
+          "sources": [
+            {
+              "model": "HoldingOffice",
+              "field": "office",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "is_supertype_of",
+          "key": "isSupertypeOf",
+          "sources": [
+            {
+              "model": "OfficeType",
+              "field": "is_subtype_of",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "type_of",
+          "key": "typeOf",
+          "sources": [
+            {
+              "model": "Office",
+              "field": "has_type",
+              "viaReified": false
+            },
+            {
+              "model": "OfficeType",
+              "field": "has_type",
+              "viaReified": false
+            }
+          ]
+        }
+      ],
+      "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": "Typologies",
+        "listPage": {
+          "module": "pangloss_typology",
+          "name": "TypeTree"
+        },
+        "itemPage": {
+          "module": "pangloss_typology",
+          "name": "TypeItem"
+        },
+        "viewCard": {
+          "module": "pangloss_typology",
+          "name": "TypeCard"
+        },
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": null
+      }
+    },
+    "OneOf": {
+      "name": "OneOf",
+      "kind": "Conjunction",
+      "abstract": false,
+      "description": "One of these, not known which, with no likelihoods. Two places of one document with the same `mention` are one\nunknown person (\"a count ... the same count\"), so a rule takes one member of all of them together",
+      "parent": null,
+      "concreteTypes": [
+        "OneOf"
+      ],
+      "typeParameters": [
+        "T"
+      ],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": false,
+      "labelTemplate": {
+        "alternatives": [
+          "{alternatives|join(\" or \")}"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "fields": [
+        {
+          "name": "mention",
+          "key": "mention",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "alternatives",
+          "key": "alternatives",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "alternatives_reverse",
+          "options": [
+            {
+              "kind": "typeVar",
+              "name": "T",
+              "edgeModel": null
+            }
+          ],
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 2
+            }
+          ],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": null
     },
     "OngoingDate": {
       "name": "OngoingDate",
@@ -6308,6 +14296,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -6323,6 +14312,7 @@ export const definitions: ModelDefinitions = {
         },
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
@@ -6331,7 +14321,7 @@ export const definitions: ModelDefinitions = {
       "name": "Order",
       "kind": "Document",
       "abstract": false,
-      "description": "Someone ordered something to be done: *something else*, which is a statement of\nits own, said in a subjunctive space, because it was wished, and not necessarily done",
+      "description": "Someone ordered something to be done (or forbade it, or allowed it): *something else*, which is a statement\nof its own, said in a subjunctive space, because it was wished, and not necessarily done",
       "parent": "Statement",
       "concreteTypes": [
         "Order"
@@ -6347,7 +14337,14 @@ export const definitions: ModelDefinitions = {
           "Order from {ordered_by} to {ordered_to}[, {date}][: {thing_ordered}]"
         ]
       },
-      "useInSemanticSpaceLabel": true,
+      "useInSemanticSpaceLabel": false,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "date",
@@ -6458,6 +14455,11 @@ export const definitions: ModelDefinitions = {
           "options": [
             {
               "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
               "type": "Place",
               "edgeModel": null
             }
@@ -6490,12 +14492,23 @@ export const definitions: ModelDefinitions = {
               "type": "Unreconciled",
               "edgeModel": null,
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
             },
             {
               "kind": "entity",
               "type": "Group",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "MonasticCommunity",
               "edgeModel": null
             },
             {
@@ -6524,8 +14537,14 @@ export const definitions: ModelDefinitions = {
                               "type": "Unreconciled",
                               "edgeModel": null,
                               "standsInFor": [
+                                "LegendaryFigure",
                                 "Person"
                               ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
                             },
                             {
                               "kind": "entity",
@@ -6540,6 +14559,11 @@ export const definitions: ModelDefinitions = {
                                 "T": {
                                   "typeVar": "T",
                                   "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
                                     {
                                       "kind": "entity",
                                       "type": "Person",
@@ -6578,8 +14602,14 @@ export const definitions: ModelDefinitions = {
                               "type": "Unreconciled",
                               "edgeModel": null,
                               "standsInFor": [
+                                "LegendaryFigure",
                                 "Person"
                               ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
                             },
                             {
                               "kind": "entity",
@@ -6594,6 +14624,141 @@ export const definitions: ModelDefinitions = {
                                 "T": {
                                   "typeVar": "T",
                                   "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationByToolchainFromText",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationFromText",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
                                     {
                                       "kind": "entity",
                                       "type": "Person",
@@ -6619,6 +14784,11 @@ export const definitions: ModelDefinitions = {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -6654,12 +14824,23 @@ export const definitions: ModelDefinitions = {
               "type": "Unreconciled",
               "edgeModel": null,
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
             },
             {
               "kind": "entity",
               "type": "Group",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "MonasticCommunity",
               "edgeModel": null
             },
             {
@@ -6688,8 +14869,14 @@ export const definitions: ModelDefinitions = {
                               "type": "Unreconciled",
                               "edgeModel": null,
                               "standsInFor": [
+                                "LegendaryFigure",
                                 "Person"
                               ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
                             },
                             {
                               "kind": "entity",
@@ -6704,6 +14891,11 @@ export const definitions: ModelDefinitions = {
                                 "T": {
                                   "typeVar": "T",
                                   "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
                                     {
                                       "kind": "entity",
                                       "type": "Person",
@@ -6742,8 +14934,14 @@ export const definitions: ModelDefinitions = {
                               "type": "Unreconciled",
                               "edgeModel": null,
                               "standsInFor": [
+                                "LegendaryFigure",
                                 "Person"
                               ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
                             },
                             {
                               "kind": "entity",
@@ -6758,6 +14956,141 @@ export const definitions: ModelDefinitions = {
                                 "T": {
                                   "typeVar": "T",
                                   "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationByToolchainFromText",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationFromText",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
                                     {
                                       "kind": "entity",
                                       "type": "Person",
@@ -6783,6 +15116,11 @@ export const definitions: ModelDefinitions = {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -6826,7 +15164,32 @@ export const definitions: ModelDefinitions = {
                     },
                     {
                       "kind": "document",
+                      "type": "Birth",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
                       "type": "ChildOf",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Childhood",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Commendation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Confirmation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Coronation",
                       "edgeModel": null
                     },
                     {
@@ -6846,7 +15209,27 @@ export const definitions: ModelDefinitions = {
                     },
                     {
                       "kind": "document",
+                      "type": "Death",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
                       "type": "Gendering",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Grant",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "HoldingOffice",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Illness",
                       "edgeModel": null
                     },
                     {
@@ -6867,6 +15250,143 @@ export const definitions: ModelDefinitions = {
                     {
                       "kind": "document",
                       "type": "Order",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Partition",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "PresenceAt",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Sibling",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Transfer",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "semanticSpace",
+              "type": "Permitted",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "document",
+                      "type": "Activity",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Birth",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "ChildOf",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Childhood",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Commendation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Confirmation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Coronation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "CreationOfArtwork",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "CreationOfPainting",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "CreationOfPhysicalObject",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Death",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Gendering",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Grant",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "HoldingOffice",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Illness",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Inference",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "MemberOf",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Naming",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Order",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Partition",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "PresenceAt",
                       "edgeModel": null
                     },
                     {
@@ -6898,7 +15418,32 @@ export const definitions: ModelDefinitions = {
                     },
                     {
                       "kind": "document",
+                      "type": "Birth",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
                       "type": "ChildOf",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Childhood",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Commendation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Confirmation",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Coronation",
                       "edgeModel": null
                     },
                     {
@@ -6918,7 +15463,27 @@ export const definitions: ModelDefinitions = {
                     },
                     {
                       "kind": "document",
+                      "type": "Death",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
                       "type": "Gendering",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Grant",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "HoldingOffice",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Illness",
                       "edgeModel": null
                     },
                     {
@@ -6939,6 +15504,16 @@ export const definitions: ModelDefinitions = {
                     {
                       "kind": "document",
                       "type": "Order",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "Partition",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "document",
+                      "type": "PresenceAt",
                       "edgeModel": null
                     },
                     {
@@ -6971,6 +15546,16 @@ export const definitions: ModelDefinitions = {
               "converted": false
             }
           ],
+          "attribution": {
+            "by": {
+              "name": "ordered_by",
+              "key": "orderedBy"
+            },
+            "to": {
+              "name": "ordered_to",
+              "key": "orderedTo"
+            }
+          },
           "readOnly": false
         }
       ],
@@ -6978,6 +15563,13 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "Dateable"
       ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
       "interfaceMeta": null
     },
     "PGCitation": {
@@ -6996,6 +15588,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": false,
       "requireLabel": false,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "target_id",
@@ -7206,6 +15805,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "PGCitedBasis": {
@@ -7224,6 +15824,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": false,
       "requireLabel": false,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "via_id",
@@ -7389,6 +15996,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "PGUnprotectedCitation": {
@@ -7407,6 +16015,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": false,
       "requireLabel": false,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "target_id",
@@ -7566,6 +16181,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "Painting": {
@@ -7584,6 +16200,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": true,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
       "fields": [],
       "incoming": [
         {
@@ -7621,6 +16244,328 @@ export const definitions: ModelDefinitions = {
         }
       ],
       "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": null
+    },
+    "Partition": {
+      "name": "Partition",
+      "kind": "Document",
+      "abstract": false,
+      "description": "A ruler divided a realm among heirs, each with a share: the shares add up to 100 (`Divisio regnorum`, 806)",
+      "parent": "Statement",
+      "concreteTypes": [
+        "Partition"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": false,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "labelTemplate": {
+        "alternatives": [
+          "{divided_by} divided {realm|default(\"the realm\")} among {heirs|count} heirs[, from {heirs|first} to {heirs|last}]"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "date",
+          "key": "date",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "embedded",
+          "model": "Date",
+          "types": [
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ],
+          "markers": [],
+          "readOnly": false
+        },
+        {
+          "name": "date_sort_day",
+          "key": "dateSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_end_sort_day",
+          "key": "dateEndSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_text",
+          "key": "dateText",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "text",
+          "key": "text",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 5
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "places",
+          "key": "places",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "places_reverse",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "markers": [
+            {
+              "name": "RDFField"
+            }
+          ],
+          "readOnly": false
+        },
+        {
+          "name": "divided_by",
+          "key": "dividedBy",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "divided",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [
+            "involves"
+          ],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "realm",
+          "key": "realm",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "heirs",
+          "key": "heirs",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "heir_in",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": "Share",
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": "Share"
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": "Share"
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": "Share",
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 1
+            },
+            {
+              "name": "SumsTo",
+              "field": "percent",
+              "total": 100
+            }
+          ],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [
+        "Dateable"
+      ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
       "interfaceMeta": null
     },
     "Period": {
@@ -7858,6 +16803,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -7873,6 +16819,87 @@ export const definitions: ModelDefinitions = {
         },
         "collapse": null,
         "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": null
+      }
+    },
+    "Permitted": {
+      "name": "Permitted",
+      "kind": "SemanticSpace",
+      "abstract": false,
+      "description": "It was allowed: it may be done (and was not necessarily)",
+      "parent": null,
+      "concreteTypes": [
+        "Permitted"
+      ],
+      "typeParameters": [
+        "T"
+      ],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": false,
+      "labelTemplate": {
+        "alternatives": [
+          "may: {contents|join(\"; \")}"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "veridical": 0,
+      "fit": "prescribes",
+      "logical": {
+        "force": "possibility",
+        "flavour": "command",
+        "ofNot": false
+      },
+      "unary": false,
+      "degree": null,
+      "fields": [
+        {
+          "name": "contents",
+          "key": "contents",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "contents_reverse",
+          "options": [
+            {
+              "kind": "typeVar",
+              "name": "T",
+              "edgeModel": null
+            }
+          ],
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 1
+            }
+          ],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": "lime",
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
@@ -7884,6 +16911,7 @@ export const definitions: ModelDefinitions = {
       "description": "A person",
       "parent": null,
       "concreteTypes": [
+        "LegendaryFigure",
         "Person"
       ],
       "typeParameters": [],
@@ -7945,8 +16973,105 @@ export const definitions: ModelDefinitions = {
         }
       ],
       "useInSemanticSpaceLabel": true,
-      "fields": [],
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
+      "fields": [
+        {
+          "name": "aliases",
+          "key": "aliases",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "list",
+          "item": {
+            "type": "str"
+          },
+          "validators": [],
+          "itemValidators": [],
+          "default": [],
+          "readOnly": false
+        },
+        {
+          "name": "epithets",
+          "key": "epithets",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "annotatedValue",
+          "model": "WithCertainty",
+          "valueType": {
+            "type": "str"
+          },
+          "many": true,
+          "readOnly": false
+        },
+        {
+          "name": "has_type",
+          "key": "hasType",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "type_of",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "OccupationType",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
       "incoming": [
+        {
+          "name": "about_reverse",
+          "key": "aboutReverse",
+          "sources": [
+            {
+              "model": "ResearchNote",
+              "field": "about",
+              "viaReified": false
+            },
+            {
+              "model": "ResearchNote",
+              "field": "about",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "birth_in",
+          "key": "birthIn",
+          "sources": [
+            {
+              "model": "Birth",
+              "field": "born",
+              "viaReified": false
+            },
+            {
+              "model": "Birth",
+              "field": "born",
+              "viaReified": true
+            }
+          ]
+        },
         {
           "name": "carried_out",
           "key": "carriedOut",
@@ -7975,6 +17100,54 @@ export const definitions: ModelDefinitions = {
             {
               "model": "ChildOf",
               "field": "child",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "childhood_in",
+          "key": "childhoodIn",
+          "sources": [
+            {
+              "model": "Childhood",
+              "field": "child",
+              "viaReified": false
+            },
+            {
+              "model": "Childhood",
+              "field": "child",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "commended_self",
+          "key": "commendedSelf",
+          "sources": [
+            {
+              "model": "Commendation",
+              "field": "vassal",
+              "viaReified": false
+            },
+            {
+              "model": "Commendation",
+              "field": "vassal",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "confirmed",
+          "key": "confirmed",
+          "sources": [
+            {
+              "model": "Confirmation",
+              "field": "confirmed_by",
+              "viaReified": false
+            },
+            {
+              "model": "Confirmation",
+              "field": "confirmed_by",
               "viaReified": true
             }
           ]
@@ -8016,13 +17189,131 @@ export const definitions: ModelDefinitions = {
           ]
         },
         {
+          "name": "crowned_in",
+          "key": "crownedIn",
+          "sources": [
+            {
+              "model": "Coronation",
+              "field": "crowned",
+              "viaReified": false
+            },
+            {
+              "model": "Coronation",
+              "field": "crowned",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "death_in",
+          "key": "deathIn",
+          "sources": [
+            {
+              "model": "Death",
+              "field": "died",
+              "viaReified": false
+            },
+            {
+              "model": "Death",
+              "field": "died",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "divided",
+          "key": "divided",
+          "sources": [
+            {
+              "model": "Partition",
+              "field": "divided_by",
+              "viaReified": false
+            },
+            {
+              "model": "Partition",
+              "field": "divided_by",
+              "viaReified": true
+            }
+          ]
+        },
+        {
           "name": "gave",
           "key": "gave",
           "sources": [
             {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": false
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
               "model": "Transfer",
               "field": "given_by",
               "viaReified": false
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
             },
             {
               "model": "Transfer",
@@ -8068,6 +17359,54 @@ export const definitions: ModelDefinitions = {
           ]
         },
         {
+          "name": "heir_in",
+          "key": "heirIn",
+          "sources": [
+            {
+              "model": "Partition",
+              "field": "heirs",
+              "viaReified": true
+            },
+            {
+              "model": "Partition",
+              "field": "heirs",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "held_office",
+          "key": "heldOffice",
+          "sources": [
+            {
+              "model": "HoldingOffice",
+              "field": "holder",
+              "viaReified": false
+            },
+            {
+              "model": "HoldingOffice",
+              "field": "holder",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "illness_in",
+          "key": "illnessIn",
+          "sources": [
+            {
+              "model": "Illness",
+              "field": "ill",
+              "viaReified": false
+            },
+            {
+              "model": "Illness",
+              "field": "ill",
+              "viaReified": true
+            }
+          ]
+        },
+        {
           "name": "involves_reverse",
           "key": "involvesReverse",
           "sources": [
@@ -8100,7 +17439,27 @@ export const definitions: ModelDefinitions = {
             {
               "model": "MemberOf",
               "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
               "viaReified": false
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
             },
             {
               "model": "MemberOf",
@@ -8152,7 +17511,27 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Order",
               "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
               "viaReified": false
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
             },
             {
               "model": "Order",
@@ -8225,13 +17604,135 @@ export const definitions: ModelDefinitions = {
           ]
         },
         {
+          "name": "performed_coronation",
+          "key": "performedCoronation",
+          "sources": [
+            {
+              "model": "Coronation",
+              "field": "crowned_by",
+              "viaReified": false
+            },
+            {
+              "model": "Coronation",
+              "field": "crowned_by",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "present_in",
+          "key": "presentIn",
+          "sources": [
+            {
+              "model": "PresenceAt",
+              "field": "present",
+              "viaReified": false
+            },
+            {
+              "model": "PresenceAt",
+              "field": "present",
+              "viaReified": true
+            }
+          ]
+        },
+        {
           "name": "received",
           "key": "received",
           "sources": [
             {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": false
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
               "model": "Transfer",
               "field": "given_to",
               "viaReified": false
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
             },
             {
               "model": "Transfer",
@@ -8261,13 +17762,49 @@ export const definitions: ModelDefinitions = {
           ]
         },
         {
+          "name": "received_commendation",
+          "key": "receivedCommendation",
+          "sources": [
+            {
+              "model": "Commendation",
+              "field": "lord",
+              "viaReified": false
+            },
+            {
+              "model": "Commendation",
+              "field": "lord",
+              "viaReified": true
+            }
+          ]
+        },
+        {
           "name": "received_order",
           "key": "receivedOrder",
           "sources": [
             {
               "model": "Order",
               "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
               "viaReified": false
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
             },
             {
               "model": "Order",
@@ -8303,12 +17840,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Sibling",
               "field": "people",
-              "viaReified": false
+              "viaReified": true
             },
             {
               "model": "Sibling",
               "field": "people",
-              "viaReified": true
+              "viaReified": false
             }
           ]
         },
@@ -8316,6 +17853,16 @@ export const definitions: ModelDefinitions = {
           "name": "statements_reverse",
           "key": "statementsReverse",
           "sources": [
+            {
+              "model": "Factoid",
+              "field": "statements",
+              "viaReified": true
+            },
+            {
+              "model": "Factoid",
+              "field": "statements",
+              "viaReified": true
+            },
             {
               "model": "Factoid",
               "field": "statements",
@@ -8363,9 +17910,28 @@ export const definitions: ModelDefinitions = {
               "viaReified": true
             }
           ]
+        },
+        {
+          "name": "witnesses_reverse",
+          "key": "witnessesReverse",
+          "sources": [
+            {
+              "model": "Grant",
+              "field": "witnesses",
+              "viaReified": true
+            },
+            {
+              "model": "Grant",
+              "field": "witnesses",
+              "viaReified": true
+            }
+          ]
         }
       ],
       "traits": [
+        "Agent"
+      ],
+      "semanticTraits": [
         "Agent"
       ],
       "interfaceMeta": null
@@ -8389,6 +17955,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": true,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
       "fields": [],
       "incoming": [
         {
@@ -8404,15 +17977,17 @@ export const definitions: ModelDefinitions = {
         }
       ],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "Place": {
       "name": "Place",
       "kind": "Entity",
       "abstract": false,
-      "description": null,
+      "description": "A place: a palace, a city, a river crossing",
       "parent": null,
       "concreteTypes": [
+        "Monastery",
         "Place"
       ],
       "typeParameters": [],
@@ -8422,6 +17997,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": true,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
       "fields": [
         {
           "name": "coordinates",
@@ -8451,6 +18033,28 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [
         {
+          "name": "about_reverse",
+          "key": "aboutReverse",
+          "sources": [
+            {
+              "model": "ResearchNote",
+              "field": "about",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "holds",
+          "key": "holds",
+          "sources": [
+            {
+              "model": "Source",
+              "field": "held_at",
+              "viaReified": false
+            }
+          ]
+        },
+        {
           "name": "places_reverse",
           "key": "placesReverse",
           "sources": [
@@ -8460,7 +18064,32 @@ export const definitions: ModelDefinitions = {
               "viaReified": false
             },
             {
+              "model": "Birth",
+              "field": "places",
+              "viaReified": false
+            },
+            {
               "model": "ChildOf",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Childhood",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Commendation",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Confirmation",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Coronation",
               "field": "places",
               "viaReified": false
             },
@@ -8480,7 +18109,27 @@ export const definitions: ModelDefinitions = {
               "viaReified": false
             },
             {
+              "model": "Death",
+              "field": "places",
+              "viaReified": false
+            },
+            {
               "model": "Gendering",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Grant",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "HoldingOffice",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "Illness",
               "field": "places",
               "viaReified": false
             },
@@ -8505,6 +18154,16 @@ export const definitions: ModelDefinitions = {
               "viaReified": false
             },
             {
+              "model": "Partition",
+              "field": "places",
+              "viaReified": false
+            },
+            {
+              "model": "PresenceAt",
+              "field": "places",
+              "viaReified": false
+            },
+            {
               "model": "Sibling",
               "field": "places",
               "viaReified": false
@@ -8520,10 +18179,55 @@ export const definitions: ModelDefinitions = {
               "viaReified": false
             }
           ]
+        },
+        {
+          "name": "presence_in",
+          "key": "presenceIn",
+          "sources": [
+            {
+              "model": "Coronation",
+              "field": "at",
+              "viaReified": false
+            },
+            {
+              "model": "PresenceAt",
+              "field": "at",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "seat_of",
+          "key": "seatOf",
+          "sources": [
+            {
+              "model": "Office",
+              "field": "seat",
+              "viaReified": false
+            },
+            {
+              "model": "OfficeType",
+              "field": "seat",
+              "viaReified": false
+            }
+          ]
         }
       ],
       "traits": [],
-      "interfaceMeta": null
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": true
+      }
     },
     "PositiveSubjunctive": {
       "name": "PositiveSubjunctive",
@@ -8543,6 +18247,15 @@ export const definitions: ModelDefinitions = {
       "globalSearch": true,
       "requireLabel": false,
       "useInSemanticSpaceLabel": true,
+      "veridical": 0,
+      "fit": "prescribes",
+      "logical": {
+        "force": "necessity",
+        "flavour": "command",
+        "ofNot": false
+      },
+      "unary": false,
+      "degree": null,
       "fields": [
         {
           "name": "contents",
@@ -8562,7 +18275,12 @@ export const definitions: ModelDefinitions = {
               "edgeModel": null
             }
           ],
-          "validators": [],
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 1
+            }
+          ],
           "subclasses": [],
           "defaultReifiedType": null,
           "bindings": [],
@@ -8571,6 +18289,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": "green",
         "navSection": null,
@@ -8580,9 +18299,272 @@ export const definitions: ModelDefinitions = {
         "editCard": null,
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
+    },
+    "PresenceAt": {
+      "name": "PresenceAt",
+      "kind": "Document",
+      "abstract": false,
+      "description": "Someone was at a place",
+      "parent": "Statement",
+      "concreteTypes": [
+        "PresenceAt"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": false,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "labelTemplate": {
+        "alternatives": [
+          "{present} at {at}[, {date}]"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "date",
+          "key": "date",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "embedded",
+          "model": "Date",
+          "types": [
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ],
+          "markers": [],
+          "readOnly": false
+        },
+        {
+          "name": "date_sort_day",
+          "key": "dateSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_end_sort_day",
+          "key": "dateEndSortDay",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "date_text",
+          "key": "dateText",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "text",
+          "key": "text",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 5
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "places",
+          "key": "places",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "places_reverse",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "markers": [
+            {
+              "name": "RDFField"
+            }
+          ],
+          "readOnly": false
+        },
+        {
+          "name": "present",
+          "key": "present",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "present_in",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [
+            "involves"
+          ],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "at",
+          "key": "at",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "presence_in",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [
+        "Dateable"
+      ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ]
+      },
+      "interfaceMeta": null
     },
     "Recurrence": {
       "name": "Recurrence",
@@ -9007,6 +18989,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -9022,6 +19005,219 @@ export const definitions: ModelDefinitions = {
         },
         "collapse": null,
         "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": null
+      }
+    },
+    "ResearchNote": {
+      "name": "ResearchNote",
+      "kind": "Document",
+      "abstract": false,
+      "description": "A note of the editors' about anything in the database, and the sources it rests on: not a claim of a source,\nso not reviewed, not exported, with no label needed",
+      "parent": null,
+      "concreteTypes": [
+        "ResearchNote"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": false,
+      "requireLabel": false,
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "text",
+          "key": "text",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 1
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "about",
+          "key": "about",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "about_reverse",
+          "options": [
+            {
+              "kind": "document",
+              "type": "Unreconciled",
+              "edgeModel": null,
+              "standsInFor": [
+                "LegendaryFigure",
+                "Person"
+              ]
+            },
+            {
+              "kind": "entity",
+              "type": "Group",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "MonasticCommunity",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Person",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Source",
+              "edgeModel": null
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "MatchesCriteria",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "markers": [
+            {
+              "name": "KeepOnMerge",
+              "keepOnMerge": true
+            }
+          ],
+          "readOnly": false
+        },
+        {
+          "name": "cites",
+          "key": "cites",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "cites_reverse",
+          "options": [
+            {
+              "kind": "reifiedRelation",
+              "type": "AtPage",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "entity",
+                      "type": "Book",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Letter",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Source",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "ZoteroObject",
+                      "edgeModel": null
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": "Research",
+        "listPage": {
+          "module": "demo_app",
+          "name": "NoteList"
+        },
+        "itemPage": {
+          "module": "demo_app",
+          "name": "NotePage"
+        },
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
@@ -9103,6 +19299,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "SamePerson": {
@@ -9126,6 +19323,13 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "people",
@@ -9140,12 +19344,9 @@ export const definitions: ModelDefinitions = {
           "reverseName": "people_reverse",
           "options": [
             {
-              "kind": "document",
-              "type": "Unreconciled",
-              "edgeModel": null,
-              "standsInFor": [
-                "Person"
-              ]
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
             },
             {
               "kind": "entity",
@@ -9174,6 +19375,9 @@ export const definitions: ModelDefinitions = {
             },
             {
               "name": "NoCriteria"
+            },
+            {
+              "name": "NoUnreconciled"
             }
           ],
           "readOnly": false
@@ -9240,13 +19444,196 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": null
+    },
+    "Seal": {
+      "name": "Seal",
+      "kind": "Embedded",
+      "abstract": false,
+      "description": "The seal of a charter: what it is made of, its legend, and whether it is whole (\"wax seal, +KAROLUS (broken)\")",
+      "parent": null,
+      "concreteTypes": [
+        "Seal"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": false,
+      "labelTemplate": {
+        "formatter": "demo_app:seal"
+      },
+      "useInSemanticSpaceLabel": true,
+      "fields": [
+        {
+          "name": "material",
+          "key": "material",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "literal",
+            "values": [
+              "wax",
+              "lead",
+              "gold"
+            ]
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "intact",
+          "key": "intact",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "bool"
+          },
+          "validators": [],
+          "markers": [],
+          "default": true,
+          "readOnly": false
+        },
+        {
+          "name": "diameter_mm",
+          "key": "diameterMm",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [
+            {
+              "name": "Ge",
+              "ge": 5
+            },
+            {
+              "name": "Le",
+              "le": 150
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "legend",
+          "key": "legend",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "AfterValidator"
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": {
+          "module": "demo_app",
+          "name": "SealCard"
+        },
+        "editCard": {
+          "module": "demo_app",
+          "name": "SealEditor"
+        },
+        "collapse": null,
+        "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": null
+      }
+    },
+    "Share": {
+      "name": "Share",
+      "kind": "EdgeModel",
+      "abstract": false,
+      "description": "The share of the whole that one heir was given, in per cent: the shares of a division add up to 100",
+      "parent": null,
+      "concreteTypes": [],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "useInSemanticSpaceLabel": true,
+      "fields": [
+        {
+          "name": "percent",
+          "key": "percent",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [
+            {
+              "name": "Ge",
+              "ge": 1
+            },
+            {
+              "name": "Le",
+              "le": 100
+            }
+          ],
+          "markers": [
+            {
+              "name": "Slider",
+              "unit": "%"
+            }
+          ],
+          "default": null,
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "Sibling": {
       "name": "Sibling",
       "kind": "Document",
       "abstract": false,
-      "description": "Two people were siblings: said by a source, or derived from what sources say of their parents",
+      "description": "Two people were siblings: said by a source, or derived from what sources say of their parents (and then less\ncertain: see `derived.py`)",
       "parent": "Statement",
       "concreteTypes": [
         "Sibling"
@@ -9263,6 +19650,13 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "date",
@@ -9373,6 +19767,11 @@ export const definitions: ModelDefinitions = {
           "options": [
             {
               "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
               "type": "Place",
               "edgeModel": null
             }
@@ -9403,24 +19802,35 @@ export const definitions: ModelDefinitions = {
             {
               "kind": "document",
               "type": "Unreconciled",
-              "edgeModel": null,
+              "edgeModel": "Certainty",
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
             },
             {
               "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": "Certainty"
+            },
+            {
+              "kind": "entity",
               "type": "Person",
-              "edgeModel": null
+              "edgeModel": "Certainty"
             },
             {
               "kind": "reifiedRelation",
               "type": "MatchesCriteria",
-              "edgeModel": null,
+              "edgeModel": "Certainty",
               "params": {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -9453,13 +19863,20 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "Dateable"
       ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
       "interfaceMeta": null
     },
     "Source": {
       "name": "Source",
       "kind": "Entity",
       "abstract": false,
-      "description": "A text that makes claims: a chronicle, a letter, a charter",
+      "description": "A text that makes claims: annals, a chronicle, a charter, a letter, a capitulary",
       "parent": null,
       "concreteTypes": [
         "Source"
@@ -9471,7 +19888,78 @@ export const definitions: ModelDefinitions = {
       "globalSearch": true,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
       "fields": [
+        {
+          "name": "editorial_note",
+          "key": "editorialNote",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "kind",
+          "key": "kind",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "literal",
+            "values": [
+              "annals",
+              "chronicle",
+              "charter",
+              "letter",
+              "capitulary",
+              "life"
+            ]
+          },
+          "validators": [],
+          "markers": [],
+          "default": "chronicle",
+          "readOnly": false
+        },
+        {
+          "name": "siglum",
+          "key": "siglum",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "Constraints",
+              "pattern": "^[A-Z][A-Za-z0-9.]*$"
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": true
+        },
         {
           "name": "author",
           "key": "author",
@@ -9492,6 +19980,33 @@ export const definitions: ModelDefinitions = {
         {
           "name": "written",
           "key": "written",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "embedded",
+          "model": "Date",
+          "types": [
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ],
+          "markers": [
+            {
+              "name": "SortDefault",
+              "sortBy": "earliest_fuzzy"
+            }
+          ],
+          "readOnly": false
+        },
+        {
+          "name": "catalogued",
+          "key": "catalogued",
           "description": null,
           "dbField": false,
           "computed": false,
@@ -9522,29 +20037,313 @@ export const definitions: ModelDefinitions = {
           "markers": [],
           "default": null,
           "readOnly": false
+        },
+        {
+          "name": "folios",
+          "key": "folios",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [
+            {
+              "name": "Ge",
+              "ge": 1
+            }
+          ],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "digitised",
+          "key": "digitised",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "bool"
+          },
+          "validators": [],
+          "markers": [],
+          "default": false,
+          "readOnly": false
+        },
+        {
+          "name": "edition_url",
+          "key": "editionUrl",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str",
+            "format": "url"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "editor_email",
+          "key": "editorEmail",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str",
+            "format": "email"
+          },
+          "validators": [],
+          "markers": [
+            {
+              "name": "RDFField"
+            }
+          ],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "shelfmarks",
+          "key": "shelfmarks",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "list",
+          "item": {
+            "type": "str"
+          },
+          "validators": [],
+          "itemValidators": [],
+          "default": [],
+          "readOnly": false
+        },
+        {
+          "name": "incipit",
+          "key": "incipit",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [
+            {
+              "name": "AfterValidator"
+            }
+          ],
+          "markers": [
+            {
+              "name": "RDFField"
+            }
+          ],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "held_at",
+          "key": "heldAt",
+          "description": "The archive or library that holds the manuscript",
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "holds",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "seal",
+          "key": "seal",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "embedded",
+          "model": "Seal",
+          "types": [
+            "Seal"
+          ],
+          "markers": [],
+          "readOnly": false
+        },
+        {
+          "name": "withdrawn",
+          "key": "withdrawn",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "bool"
+          },
+          "validators": [],
+          "markers": [],
+          "default": false,
+          "readOnly": false
+        },
+        {
+          "name": "title_key",
+          "key": "titleKey",
+          "description": null,
+          "dbField": true,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "factoid_count",
+          "key": "factoidCount",
+          "description": null,
+          "dbField": false,
+          "computed": true,
+          "required": false,
+          "nullable": true,
+          "kind": "literal",
+          "type": {
+            "type": "int"
+          },
+          "validators": [],
+          "markers": [
+            {
+              "name": "Computed",
+              "computed": true
+            }
+          ],
+          "default": null,
+          "readOnly": true
         }
       ],
-      "incoming": [],
-      "traits": [],
-      "interfaceMeta": null
+      "incoming": [
+        {
+          "name": "about_reverse",
+          "key": "aboutReverse",
+          "sources": [
+            {
+              "model": "ResearchNote",
+              "field": "about",
+              "viaReified": false
+            }
+          ]
+        },
+        {
+          "name": "cites_reverse",
+          "key": "citesReverse",
+          "sources": [
+            {
+              "model": "ResearchNote",
+              "field": "cites",
+              "viaReified": true
+            }
+          ]
+        },
+        {
+          "name": "source_reverse",
+          "key": "sourceReverse",
+          "sources": [
+            {
+              "model": "Factoid",
+              "field": "source",
+              "viaReified": true
+            }
+          ]
+        }
+      ],
+      "traits": [
+        "HasNote"
+      ],
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": "Sources",
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
+        "hideOnForms": [
+          "shelfmarks"
+        ],
+        "listUsedOnly": null
+      }
     },
     "Statement": {
       "name": "Statement",
       "kind": "Document",
       "abstract": true,
-      "description": "Something that happened between agents and in places (abstract: a kind of\nstatement is one of the classes below). Dateable: it has a `date`, and says when in\nlists and on the pages of the people and places it involves",
+      "description": "Something that happened between agents and in places (abstract: a kind of statement is one of the classes\nbelow). Dateable: it has a `date`, and says when in lists and on the pages of the people and places it involves",
       "parent": null,
       "concreteTypes": [
         "Activity",
+        "Birth",
         "ChildOf",
+        "Childhood",
+        "Commendation",
+        "Confirmation",
+        "Coronation",
         "CreationOfArtwork",
         "CreationOfPainting",
         "CreationOfPhysicalObject",
+        "Death",
         "Gendering",
+        "Grant",
+        "HoldingOffice",
+        "Illness",
         "Inference",
         "MemberOf",
         "Naming",
         "Order",
+        "Partition",
+        "PresenceAt",
         "Sibling",
         "Transfer"
       ],
@@ -9555,6 +20354,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": true,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "date",
@@ -9668,12 +20474,23 @@ export const definitions: ModelDefinitions = {
               "type": "Unreconciled",
               "edgeModel": null,
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
             },
             {
               "kind": "entity",
               "type": "Group",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "MonasticCommunity",
               "edgeModel": null
             },
             {
@@ -9689,6 +20506,11 @@ export const definitions: ModelDefinitions = {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -9719,6 +20541,11 @@ export const definitions: ModelDefinitions = {
           "options": [
             {
               "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
               "type": "Place",
               "edgeModel": null
             }
@@ -9739,6 +20566,174 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "Dateable"
       ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ]
+      },
+      "interfaceMeta": null
+    },
+    "StatementJudgement": {
+      "name": "StatementJudgement",
+      "kind": "Document",
+      "abstract": false,
+      "description": "What a person says of two statements: one event told alike or otherwise, two events, or what came of an order",
+      "parent": "EventJudgement",
+      "concreteTypes": [
+        "StatementJudgement"
+      ],
+      "typeParameters": [],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": true,
+      "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
+      "fields": [
+        {
+          "name": "verdict",
+          "key": "verdict",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "literal",
+            "values": [
+              "agree",
+              "disagree",
+              "two_events",
+              "carried_out",
+              "carried_out_otherwise",
+              "not_carried_out",
+              "breach",
+              "complied",
+              "permission_used",
+              "done_not_carried_out"
+            ]
+          },
+          "validators": [],
+          "markers": [],
+          "default": null,
+          "readOnly": false
+        },
+        {
+          "name": "fields",
+          "key": "fields",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "list",
+          "item": {
+            "type": "str",
+            "format": "field-name"
+          },
+          "validators": [],
+          "itemValidators": [],
+          "default": [],
+          "readOnly": false
+        },
+        {
+          "name": "note",
+          "key": "note",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "str"
+          },
+          "validators": [],
+          "markers": [],
+          "default": "",
+          "readOnly": false
+        },
+        {
+          "name": "statement",
+          "key": "statement",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "statement_reverse",
+          "options": [
+            {
+              "kind": "document",
+              "type": "PGCitation",
+              "edgeModel": null,
+              "cites": [
+                "Statement"
+              ]
+            },
+            {
+              "kind": "document",
+              "type": "PGCitedBasis",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "other",
+          "key": "other",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "other_reverse",
+          "options": [
+            {
+              "kind": "document",
+              "type": "PGCitation",
+              "edgeModel": null,
+              "cites": [
+                "Statement"
+              ]
+            },
+            {
+              "kind": "document",
+              "type": "PGCitedBasis",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
+      "extras": {
+        "judgement": true
+      },
+      "updatable": false,
       "interfaceMeta": null
     },
     "Transfer": {
@@ -9748,6 +20743,7 @@ export const definitions: ModelDefinitions = {
       "description": "Something passed from one agent to another",
       "parent": "Statement",
       "concreteTypes": [
+        "Grant",
         "Transfer"
       ],
       "typeParameters": [],
@@ -9762,6 +20758,13 @@ export const definitions: ModelDefinitions = {
         ]
       },
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "date",
@@ -9872,6 +20875,11 @@ export const definitions: ModelDefinitions = {
           "options": [
             {
               "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
               "type": "Place",
               "edgeModel": null
             }
@@ -9938,12 +20946,23 @@ export const definitions: ModelDefinitions = {
               "type": "Unreconciled",
               "edgeModel": null,
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
             },
             {
               "kind": "entity",
               "type": "Group",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "MonasticCommunity",
               "edgeModel": null
             },
             {
@@ -9972,8 +20991,14 @@ export const definitions: ModelDefinitions = {
                               "type": "Unreconciled",
                               "edgeModel": null,
                               "standsInFor": [
+                                "LegendaryFigure",
                                 "Person"
                               ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
                             },
                             {
                               "kind": "entity",
@@ -9988,6 +21013,11 @@ export const definitions: ModelDefinitions = {
                                 "T": {
                                   "typeVar": "T",
                                   "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
                                     {
                                       "kind": "entity",
                                       "type": "Person",
@@ -10026,8 +21056,14 @@ export const definitions: ModelDefinitions = {
                               "type": "Unreconciled",
                               "edgeModel": null,
                               "standsInFor": [
+                                "LegendaryFigure",
                                 "Person"
                               ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
                             },
                             {
                               "kind": "entity",
@@ -10042,6 +21078,141 @@ export const definitions: ModelDefinitions = {
                                 "T": {
                                   "typeVar": "T",
                                   "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationByToolchainFromText",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationFromText",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
                                     {
                                       "kind": "entity",
                                       "type": "Person",
@@ -10067,6 +21238,11 @@ export const definitions: ModelDefinitions = {
                 "T": {
                   "typeVar": "T",
                   "options": [
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
                     {
                       "kind": "entity",
                       "type": "Person",
@@ -10098,16 +21274,80 @@ export const definitions: ModelDefinitions = {
           "reverseName": "received",
           "options": [
             {
+              "kind": "conjunction",
+              "type": "OneOf",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "document",
+                      "type": "Unreconciled",
+                      "edgeModel": null,
+                      "standsInFor": [
+                        "LegendaryFigure",
+                        "Person"
+                      ]
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
+                      "type": "Person",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "reifiedRelation",
+                      "type": "MatchesCriteria",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
               "kind": "document",
               "type": "Unreconciled",
               "edgeModel": null,
               "standsInFor": [
+                "LegendaryFigure",
                 "Person"
               ]
             },
             {
               "kind": "entity",
               "type": "Group",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "LegendaryFigure",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "MonasticCommunity",
               "edgeModel": null
             },
             {
@@ -10136,8 +21376,14 @@ export const definitions: ModelDefinitions = {
                               "type": "Unreconciled",
                               "edgeModel": null,
                               "standsInFor": [
+                                "LegendaryFigure",
                                 "Person"
                               ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
                             },
                             {
                               "kind": "entity",
@@ -10152,6 +21398,11 @@ export const definitions: ModelDefinitions = {
                                 "T": {
                                   "typeVar": "T",
                                   "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
                                     {
                                       "kind": "entity",
                                       "type": "Person",
@@ -10190,8 +21441,14 @@ export const definitions: ModelDefinitions = {
                               "type": "Unreconciled",
                               "edgeModel": null,
                               "standsInFor": [
+                                "LegendaryFigure",
                                 "Person"
                               ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
                             },
                             {
                               "kind": "entity",
@@ -10206,6 +21463,141 @@ export const definitions: ModelDefinitions = {
                                 "T": {
                                   "typeVar": "T",
                                   "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationByToolchainFromText",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
+                                    {
+                                      "kind": "entity",
+                                      "type": "Person",
+                                      "edgeModel": null
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "kind": "reifiedRelation",
+              "type": "IdentificationFromText",
+              "edgeModel": null,
+              "params": {
+                "T": {
+                  "typeVar": "T",
+                  "options": [
+                    {
+                      "kind": "conjunction",
+                      "type": "WeightedAlternative",
+                      "edgeModel": null,
+                      "params": {
+                        "T": {
+                          "typeVar": "T",
+                          "options": [
+                            {
+                              "kind": "document",
+                              "type": "Unreconciled",
+                              "edgeModel": null,
+                              "standsInFor": [
+                                "LegendaryFigure",
+                                "Person"
+                              ]
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "LegendaryFigure",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "entity",
+                              "type": "Person",
+                              "edgeModel": null
+                            },
+                            {
+                              "kind": "reifiedRelation",
+                              "type": "MatchesCriteria",
+                              "edgeModel": null,
+                              "params": {
+                                "T": {
+                                  "typeVar": "T",
+                                  "options": [
+                                    {
+                                      "kind": "entity",
+                                      "type": "LegendaryFigure",
+                                      "edgeModel": null
+                                    },
                                     {
                                       "kind": "entity",
                                       "type": "Person",
@@ -10233,6 +21625,11 @@ export const definitions: ModelDefinitions = {
                   "options": [
                     {
                       "kind": "entity",
+                      "type": "LegendaryFigure",
+                      "edgeModel": null
+                    },
+                    {
+                      "kind": "entity",
                       "type": "Person",
                       "edgeModel": null
                     }
@@ -10252,6 +21649,13 @@ export const definitions: ModelDefinitions = {
       "traits": [
         "Dateable"
       ],
+      "semanticTraits": [],
+      "extras": {
+        "expectedBy": [
+          "NegativeExpectation"
+        ],
+        "compared": true
+      },
       "interfaceMeta": null
     },
     "UnknownDate": {
@@ -10450,6 +21854,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -10465,6 +21870,7 @@ export const definitions: ModelDefinitions = {
         },
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
@@ -10485,6 +21891,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": false,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "claim"
+      },
       "fields": [
         {
           "name": "unreconciled_type",
@@ -10541,6 +21954,8 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
+      "standIn": true,
       "interfaceMeta": {
         "colour": "rose",
         "navSection": null,
@@ -10556,6 +21971,83 @@ export const definitions: ModelDefinitions = {
         },
         "collapse": null,
         "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": null
+      }
+    },
+    "Vision": {
+      "name": "Vision",
+      "kind": "SemanticSpace",
+      "abstract": false,
+      "description": "What someone saw in a vision or a dream (Wetti's vision of Charlemagne in torment): told, neither asserted nor\ndenied, and of another world",
+      "parent": null,
+      "concreteTypes": [
+        "Vision"
+      ],
+      "typeParameters": [
+        "T"
+      ],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": false,
+      "labelTemplate": {
+        "alternatives": [
+          "in a vision: {contents|join(\"; \")}"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "veridical": 0,
+      "fit": "describes",
+      "logical": null,
+      "unary": false,
+      "degree": null,
+      "fields": [
+        {
+          "name": "contents",
+          "key": "contents",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "contents_reverse",
+          "options": [
+            {
+              "kind": "typeVar",
+              "name": "T",
+              "edgeModel": null
+            }
+          ],
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 1
+            }
+          ],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": "violet",
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": null,
+        "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
@@ -10616,6 +22108,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -10628,6 +22121,7 @@ export const definitions: ModelDefinitions = {
         "editCard": null,
         "collapse": true,
         "headless": null,
+        "band": null,
         "hideOnForms": null,
         "listUsedOnly": null
       }
@@ -10681,7 +22175,127 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
+    },
+    "Witness": {
+      "name": "Witness",
+      "kind": "ReifiedRelation",
+      "abstract": false,
+      "description": "Someone who witnessed a charter: whether they made their mark, and where, if not where it was given",
+      "parent": null,
+      "concreteTypes": [],
+      "typeParameters": [
+        "T"
+      ],
+      "createWithId": false,
+      "createDirectly": true,
+      "acceptUrlAsId": false,
+      "globalSearch": true,
+      "requireLabel": false,
+      "labelTemplate": {
+        "alternatives": [
+          "{target}[ at {witnessed_at}]"
+        ]
+      },
+      "useInSemanticSpaceLabel": true,
+      "fields": [
+        {
+          "name": "target",
+          "key": "target",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": true,
+          "nullable": false,
+          "kind": "relation",
+          "many": true,
+          "reverseName": "target_reverse",
+          "options": [
+            {
+              "kind": "typeVar",
+              "name": "T",
+              "edgeModel": null
+            }
+          ],
+          "validators": [
+            {
+              "name": "MinLen",
+              "min_length": 1
+            },
+            {
+              "name": "MaxLen",
+              "max_length": 1
+            }
+          ],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        },
+        {
+          "name": "signum",
+          "key": "signum",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": false,
+          "kind": "literal",
+          "type": {
+            "type": "bool"
+          },
+          "validators": [],
+          "markers": [],
+          "default": false,
+          "readOnly": false
+        },
+        {
+          "name": "witnessed_at",
+          "key": "witnessedAt",
+          "description": null,
+          "dbField": false,
+          "computed": false,
+          "required": false,
+          "nullable": true,
+          "kind": "relation",
+          "many": false,
+          "reverseName": "witnessed_there",
+          "options": [
+            {
+              "kind": "entity",
+              "type": "Monastery",
+              "edgeModel": null
+            },
+            {
+              "kind": "entity",
+              "type": "Place",
+              "edgeModel": null
+            }
+          ],
+          "validators": [],
+          "subclasses": [],
+          "defaultReifiedType": null,
+          "bindings": [],
+          "readOnly": false
+        }
+      ],
+      "incoming": [],
+      "traits": [],
+      "semanticTraits": [],
+      "interfaceMeta": {
+        "colour": null,
+        "navSection": null,
+        "listPage": null,
+        "itemPage": null,
+        "viewCard": null,
+        "editCard": null,
+        "collapse": true,
+        "headless": null,
+        "band": null,
+        "hideOnForms": null,
+        "listUsedOnly": null
+      }
     },
     "ZoteroBacked": {
       "name": "ZoteroBacked",
@@ -10691,6 +22305,7 @@ export const definitions: ModelDefinitions = {
       "parent": null,
       "concreteTypes": [
         "Book",
+        "Letter",
         "ZoteroObject"
       ],
       "typeParameters": [],
@@ -10700,6 +22315,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": true,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
       "fields": [
         {
           "name": "zotero_url",
@@ -11027,6 +22649,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -11039,6 +22662,7 @@ export const definitions: ModelDefinitions = {
         "editCard": null,
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": [
           "itemTypeOverride"
         ],
@@ -11061,6 +22685,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": false,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
       "fields": [
         {
           "name": "library",
@@ -11133,6 +22764,7 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": null
     },
     "ZoteroObject": {
@@ -11151,6 +22783,13 @@ export const definitions: ModelDefinitions = {
       "globalSearch": false,
       "requireLabel": true,
       "useInSemanticSpaceLabel": true,
+      "ground": {
+        "veridical": 1,
+        "fit": "describes",
+        "degree": null,
+        "by": null,
+        "standing": "record"
+      },
       "fields": [
         {
           "name": "zotero_url",
@@ -11478,6 +23117,17 @@ export const definitions: ModelDefinitions = {
       ],
       "incoming": [
         {
+          "name": "cites_reverse",
+          "key": "citesReverse",
+          "sources": [
+            {
+              "model": "ResearchNote",
+              "field": "cites",
+              "viaReified": true
+            }
+          ]
+        },
+        {
           "name": "source_reverse",
           "key": "sourceReverse",
           "sources": [
@@ -11490,6 +23140,7 @@ export const definitions: ModelDefinitions = {
         }
       ],
       "traits": [],
+      "semanticTraits": [],
       "interfaceMeta": {
         "colour": null,
         "navSection": null,
@@ -11502,6 +23153,7 @@ export const definitions: ModelDefinitions = {
         "editCard": null,
         "collapse": null,
         "headless": null,
+        "band": null,
         "hideOnForms": [
           "itemTypeOverride"
         ],
@@ -11666,7 +23318,10 @@ export const definitions: ModelDefinitions = {
   "nav": {
     "sections": [
       "Documents",
-      "Entities"
+      "Entities",
+      "Research",
+      "Sources",
+      "Offices"
     ],
     "models": {
       "PGCitation": {
@@ -11696,6 +23351,55 @@ export const definitions: ModelDefinitions = {
         "section": null,
         "order": null,
         "hidden": true
+      },
+      "Factoid": {
+        "label": "Factoids",
+        "labelSlot": "nav_demo_app_factoids",
+        "section": "Research",
+        "order": 1,
+        "hidden": false
+      },
+      "DerivedFactoid": {
+        "label": "Derived factoids",
+        "labelSlot": "nav_demo_app_derived_factoids",
+        "section": "Research",
+        "order": 2,
+        "hidden": false
+      },
+      "ResearchNote": {
+        "label": "Notes",
+        "labelSlot": "nav_demo_app_notes",
+        "section": "Research",
+        "order": 3,
+        "hidden": false
+      },
+      "Source": {
+        "label": "Sources",
+        "labelSlot": "nav_demo_app_sources",
+        "section": "Sources",
+        "order": 1,
+        "hidden": false
+      },
+      "Letter": {
+        "label": "Letters",
+        "labelSlot": "nav_demo_app_letters",
+        "section": "Sources",
+        "order": 2,
+        "hidden": false
+      },
+      "Book": {
+        "label": "Books",
+        "labelSlot": "nav_demo_app_books",
+        "section": "Sources",
+        "order": 3,
+        "hidden": false
+      },
+      "Office": {
+        "label": "Offices",
+        "labelSlot": "nav_demo_app_offices",
+        "section": "Offices",
+        "order": 1,
+        "hidden": false
       },
       "ZoteroObject": {
         "label": null,
@@ -11742,6 +23446,24 @@ export const definitions: ModelDefinitions = {
       },
       {
         "label": "Merges",
+        "labelSlot": "nav_demo_app_merges",
+        "href": "/merges",
+        "section": "Research",
+        "order": 10,
+        "external": false,
+        "requiresLogin": true
+      },
+      {
+        "label": "Regesta Imperii",
+        "labelSlot": "nav_demo_app_regesta_imperii",
+        "href": "https://www.regesta-imperii.de/",
+        "section": "Sources",
+        "order": 20,
+        "external": true,
+        "requiresLogin": false
+      },
+      {
+        "label": "Merges",
         "labelSlot": "nav_pangloss_interface_merges",
         "href": "/merges",
         "section": null,
@@ -11752,6 +23474,9 @@ export const definitions: ModelDefinitions = {
     ]
   },
   "disabled": [],
+  "spaceBands": {
+    "denies": "cross"
+  },
   "searchPatterns": {
     "AbstractFactoid": {
       "kind": "document",
@@ -11806,6 +23531,7 @@ export const definitions: ModelDefinitions = {
         "places": {
           "operators": "relation",
           "targets": [
+            "Monastery",
             "Place"
           ]
         },
@@ -11820,6 +23546,8 @@ export const definitions: ModelDefinitions = {
           "operators": "relation",
           "targets": [
             "Group",
+            "LegendaryFigure",
+            "MonasticCommunity",
             "Person",
             "Unreconciled"
           ]
@@ -11828,6 +23556,8 @@ export const definitions: ModelDefinitions = {
           "operators": "relation",
           "targets": [
             "Group",
+            "LegendaryFigure",
+            "MonasticCommunity",
             "Person",
             "Unreconciled"
           ]
@@ -11853,6 +23583,77 @@ export const definitions: ModelDefinitions = {
       "fields": {},
       "orderBy": [
         "label"
+      ]
+    },
+    "Birth": {
+      "kind": "document",
+      "fields": {
+        "date": {
+          "operators": "relation",
+          "targets": [
+            "Date",
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ]
+        },
+        "date_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_end_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "places": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "born": {
+          "operators": "relation",
+          "targets": [
+            "LegendaryFigure",
+            "Person",
+            "Unreconciled"
+          ]
+        }
+      },
+      "orderBy": [
+        "label",
+        "date.source_text",
+        "date.earliest_fuzzy",
+        "date.earliest_strict",
+        "date.latest_strict",
+        "date.latest_fuzzy",
+        "date.sort_day",
+        "date.end_sort_day",
+        "date_sort_day",
+        "date_end_sort_day",
+        "date_text",
+        "text"
       ]
     },
     "Book": {
@@ -12038,12 +23839,14 @@ export const definitions: ModelDefinitions = {
         "places": {
           "operators": "relation",
           "targets": [
+            "Monastery",
             "Place"
           ]
         },
         "child": {
           "operators": "relation",
           "targets": [
+            "LegendaryFigure",
             "Person",
             "Unreconciled"
           ]
@@ -12051,6 +23854,7 @@ export const definitions: ModelDefinitions = {
         "parent": {
           "operators": "relation",
           "targets": [
+            "LegendaryFigure",
             "Person",
             "Unreconciled"
           ]
@@ -12069,6 +23873,350 @@ export const definitions: ModelDefinitions = {
         "date_end_sort_day",
         "date_text",
         "text"
+      ]
+    },
+    "Childhood": {
+      "kind": "document",
+      "fields": {
+        "date": {
+          "operators": "relation",
+          "targets": [
+            "Date",
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ]
+        },
+        "date_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_end_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "places": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "child": {
+          "operators": "relation",
+          "targets": [
+            "LegendaryFigure",
+            "Person",
+            "Unreconciled"
+          ]
+        }
+      },
+      "orderBy": [
+        "label",
+        "date.source_text",
+        "date.earliest_fuzzy",
+        "date.earliest_strict",
+        "date.latest_strict",
+        "date.latest_fuzzy",
+        "date.sort_day",
+        "date.end_sort_day",
+        "date_sort_day",
+        "date_end_sort_day",
+        "date_text",
+        "text"
+      ]
+    },
+    "Commendation": {
+      "kind": "document",
+      "fields": {
+        "date": {
+          "operators": "relation",
+          "targets": [
+            "Date",
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ]
+        },
+        "date_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_end_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "places": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "vassal": {
+          "operators": "relation",
+          "targets": [
+            "LegendaryFigure",
+            "Person",
+            "Unreconciled"
+          ]
+        },
+        "lord": {
+          "operators": "relation",
+          "targets": [
+            "LegendaryFigure",
+            "Person",
+            "Unreconciled"
+          ]
+        }
+      },
+      "orderBy": [
+        "label",
+        "date.source_text",
+        "date.earliest_fuzzy",
+        "date.earliest_strict",
+        "date.latest_strict",
+        "date.latest_fuzzy",
+        "date.sort_day",
+        "date.end_sort_day",
+        "date_sort_day",
+        "date_end_sort_day",
+        "date_text",
+        "text"
+      ]
+    },
+    "Confirmation": {
+      "kind": "document",
+      "fields": {
+        "date": {
+          "operators": "relation",
+          "targets": [
+            "Date",
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ]
+        },
+        "date_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_end_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "places": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "confirmed_by": {
+          "operators": "relation",
+          "targets": [
+            "Group",
+            "LegendaryFigure",
+            "MonasticCommunity",
+            "Person",
+            "Unreconciled"
+          ]
+        },
+        "thing_confirmed": {
+          "operators": "relation",
+          "targets": [
+            "Activity",
+            "Birth",
+            "ChildOf",
+            "Childhood",
+            "Commendation",
+            "Confirmation",
+            "Coronation",
+            "CreationOfArtwork",
+            "CreationOfPainting",
+            "CreationOfPhysicalObject",
+            "Death",
+            "Gendering",
+            "Grant",
+            "HoldingOffice",
+            "Illness",
+            "Inference",
+            "MemberOf",
+            "Naming",
+            "Order",
+            "Partition",
+            "PresenceAt",
+            "Sibling",
+            "Transfer"
+          ]
+        }
+      },
+      "orderBy": [
+        "label",
+        "date.source_text",
+        "date.earliest_fuzzy",
+        "date.earliest_strict",
+        "date.latest_strict",
+        "date.latest_fuzzy",
+        "date.sort_day",
+        "date.end_sort_day",
+        "date_sort_day",
+        "date_end_sort_day",
+        "date_text",
+        "text"
+      ]
+    },
+    "Coronation": {
+      "kind": "document",
+      "fields": {
+        "date": {
+          "operators": "relation",
+          "targets": [
+            "Date",
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ]
+        },
+        "date_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_end_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "places": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "at": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "crowned": {
+          "operators": "relation",
+          "targets": [
+            "LegendaryFigure",
+            "Person",
+            "Unreconciled"
+          ]
+        },
+        "crowned_by": {
+          "operators": "relation",
+          "targets": [
+            "LegendaryFigure",
+            "Person",
+            "Unreconciled"
+          ]
+        },
+        "title": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        }
+      },
+      "orderBy": [
+        "label",
+        "date.source_text",
+        "date.earliest_fuzzy",
+        "date.earliest_strict",
+        "date.latest_strict",
+        "date.latest_fuzzy",
+        "date.sort_day",
+        "date.end_sort_day",
+        "date_sort_day",
+        "date_end_sort_day",
+        "date_text",
+        "text",
+        "title"
       ]
     },
     "CreationOfArtwork": {
@@ -12114,12 +24262,14 @@ export const definitions: ModelDefinitions = {
         "places": {
           "operators": "relation",
           "targets": [
+            "Monastery",
             "Place"
           ]
         },
         "created_by": {
           "operators": "relation",
           "targets": [
+            "LegendaryFigure",
             "Person",
             "Unreconciled"
           ]
@@ -12190,12 +24340,14 @@ export const definitions: ModelDefinitions = {
         "places": {
           "operators": "relation",
           "targets": [
+            "Monastery",
             "Place"
           ]
         },
         "created_by": {
           "operators": "relation",
           "targets": [
+            "LegendaryFigure",
             "Person",
             "Unreconciled"
           ]
@@ -12265,12 +24417,14 @@ export const definitions: ModelDefinitions = {
         "places": {
           "operators": "relation",
           "targets": [
+            "Monastery",
             "Place"
           ]
         },
         "created_by": {
           "operators": "relation",
           "targets": [
+            "LegendaryFigure",
             "Person",
             "Unreconciled"
           ]
@@ -12471,6 +24625,77 @@ export const definitions: ModelDefinitions = {
       },
       "orderBy": []
     },
+    "Death": {
+      "kind": "document",
+      "fields": {
+        "date": {
+          "operators": "relation",
+          "targets": [
+            "Date",
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ]
+        },
+        "date_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_end_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "places": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "died": {
+          "operators": "relation",
+          "targets": [
+            "LegendaryFigure",
+            "Person",
+            "Unreconciled"
+          ]
+        }
+      },
+      "orderBy": [
+        "label",
+        "date.source_text",
+        "date.earliest_fuzzy",
+        "date.earliest_strict",
+        "date.latest_strict",
+        "date.latest_fuzzy",
+        "date.sort_day",
+        "date.end_sort_day",
+        "date_sort_day",
+        "date_end_sort_day",
+        "date_text",
+        "text"
+      ]
+    },
     "DerivedFactoid": {
       "kind": "document",
       "fields": {
@@ -12496,15 +24721,26 @@ export const definitions: ModelDefinitions = {
           "operators": "relation",
           "targets": [
             "Activity",
+            "Birth",
             "ChildOf",
+            "Childhood",
+            "Commendation",
+            "Confirmation",
+            "Coronation",
             "CreationOfArtwork",
             "CreationOfPainting",
             "CreationOfPhysicalObject",
+            "Death",
             "Gendering",
+            "Grant",
+            "HoldingOffice",
+            "Illness",
             "Inference",
             "MemberOf",
             "Naming",
             "Order",
+            "Partition",
+            "PresenceAt",
             "Sibling",
             "Transfer"
           ]
@@ -12597,6 +24833,46 @@ export const definitions: ModelDefinitions = {
       },
       "orderBy": []
     },
+    "EventJudgement": {
+      "kind": "document",
+      "fields": {
+        "verdict": {
+          "operators": "choice",
+          "value": {
+            "type": "literal",
+            "values": [
+              "agree",
+              "disagree",
+              "two_events",
+              "carried_out",
+              "carried_out_otherwise",
+              "not_carried_out",
+              "breach",
+              "complied",
+              "permission_used",
+              "done_not_carried_out"
+            ]
+          }
+        },
+        "fields": {
+          "operators": "items",
+          "value": {
+            "type": "str",
+            "format": "field-name"
+          }
+        },
+        "note": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        }
+      },
+      "orderBy": [
+        "label",
+        "note"
+      ]
+    },
     "ExactDate": {
       "kind": "embedded",
       "fields": {
@@ -12684,13 +24960,79 @@ export const definitions: ModelDefinitions = {
       },
       "orderBy": []
     },
+    "Expectation": {
+      "kind": "document",
+      "fields": {
+        "how_expected": {
+          "operators": "choice",
+          "value": {
+            "type": "literal",
+            "values": [
+              "impossible",
+              "unlikely",
+              "possible",
+              "likely",
+              "expected"
+            ]
+          }
+        },
+        "how_defeated": {
+          "operators": "choice",
+          "value": {
+            "type": "literal",
+            "values": [
+              "ground_failed",
+              "exception",
+              "not_said"
+            ]
+          }
+        },
+        "note": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "computed_how_expected": {
+          "operators": "choice",
+          "value": {
+            "type": "literal",
+            "values": [
+              "impossible",
+              "unlikely",
+              "possible",
+              "likely",
+              "expected"
+            ]
+          }
+        },
+        "computed_grounds": {
+          "operators": "items",
+          "value": {
+            "type": "str"
+          }
+        }
+      },
+      "orderBy": [
+        "label",
+        "note"
+      ]
+    },
     "Factoid": {
       "kind": "document",
       "fields": {
+        "editorial_note": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
         "source": {
           "operators": "relation",
           "targets": [
             "Book",
+            "Letter",
+            "Source",
             "ZoteroObject"
           ]
         },
@@ -12698,16 +25040,28 @@ export const definitions: ModelDefinitions = {
           "operators": "relation",
           "targets": [
             "Activity",
+            "Birth",
             "ChildOf",
+            "Childhood",
+            "Commendation",
+            "Confirmation",
+            "Coronation",
             "CreationOfArtwork",
             "CreationOfPainting",
             "CreationOfPhysicalObject",
+            "Death",
             "Gendering",
+            "Grant",
+            "HoldingOffice",
+            "Illness",
             "Inference",
+            "LegendaryFigure",
             "MemberOf",
             "Naming",
             "Order",
+            "Partition",
             "Person",
+            "PresenceAt",
             "SamePerson",
             "Sibling",
             "Transfer",
@@ -12716,7 +25070,8 @@ export const definitions: ModelDefinitions = {
         }
       },
       "orderBy": [
-        "label"
+        "label",
+        "editorial_note"
       ]
     },
     "Feast": {
@@ -12795,12 +25150,14 @@ export const definitions: ModelDefinitions = {
         "places": {
           "operators": "relation",
           "targets": [
+            "Monastery",
             "Place"
           ]
         },
         "gendered": {
           "operators": "relation",
           "targets": [
+            "LegendaryFigure",
             "Person",
             "Unreconciled"
           ]
@@ -12828,6 +25185,111 @@ export const definitions: ModelDefinitions = {
         "text"
       ]
     },
+    "Grant": {
+      "kind": "document",
+      "fields": {
+        "date": {
+          "operators": "relation",
+          "targets": [
+            "Date",
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ]
+        },
+        "date_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_end_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "places": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "item": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "quantity": {
+          "operators": "compare",
+          "value": {
+            "type": "decimal"
+          }
+        },
+        "given_by": {
+          "operators": "relation",
+          "targets": [
+            "Group",
+            "LegendaryFigure",
+            "MonasticCommunity",
+            "Person",
+            "Unreconciled"
+          ]
+        },
+        "given_to": {
+          "operators": "relation",
+          "targets": [
+            "Group",
+            "LegendaryFigure",
+            "MonasticCommunity",
+            "Person",
+            "Unreconciled"
+          ]
+        },
+        "witnesses": {
+          "operators": "relation",
+          "targets": [
+            "LegendaryFigure",
+            "Person",
+            "Unreconciled"
+          ]
+        }
+      },
+      "orderBy": [
+        "label",
+        "date.source_text",
+        "date.earliest_fuzzy",
+        "date.earliest_strict",
+        "date.latest_strict",
+        "date.latest_fuzzy",
+        "date.sort_day",
+        "date.end_sort_day",
+        "date_sort_day",
+        "date_end_sort_day",
+        "date_text",
+        "text",
+        "item",
+        "quantity"
+      ]
+    },
     "Group": {
       "kind": "entity",
       "fields": {
@@ -12841,6 +25303,155 @@ export const definitions: ModelDefinitions = {
       "orderBy": [
         "label",
         "name"
+      ]
+    },
+    "HoldingOffice": {
+      "kind": "document",
+      "fields": {
+        "date": {
+          "operators": "relation",
+          "targets": [
+            "Date",
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ]
+        },
+        "date_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_end_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "places": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "holder": {
+          "operators": "relation",
+          "targets": [
+            "LegendaryFigure",
+            "Person",
+            "Unreconciled"
+          ]
+        },
+        "office": {
+          "operators": "relation",
+          "targets": [
+            "Office",
+            "OfficeType"
+          ]
+        }
+      },
+      "orderBy": [
+        "label",
+        "date.source_text",
+        "date.earliest_fuzzy",
+        "date.earliest_strict",
+        "date.latest_strict",
+        "date.latest_fuzzy",
+        "date.sort_day",
+        "date.end_sort_day",
+        "date_sort_day",
+        "date_end_sort_day",
+        "date_text",
+        "text"
+      ]
+    },
+    "Illness": {
+      "kind": "document",
+      "fields": {
+        "date": {
+          "operators": "relation",
+          "targets": [
+            "Date",
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ]
+        },
+        "date_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_end_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "places": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "ill": {
+          "operators": "relation",
+          "targets": [
+            "LegendaryFigure",
+            "Person",
+            "Unreconciled"
+          ]
+        }
+      },
+      "orderBy": [
+        "label",
+        "date.source_text",
+        "date.earliest_fuzzy",
+        "date.earliest_strict",
+        "date.latest_strict",
+        "date.latest_fuzzy",
+        "date.sort_day",
+        "date.end_sort_day",
+        "date_sort_day",
+        "date_end_sort_day",
+        "date_text",
+        "text"
       ]
     },
     "Inference": {
@@ -12887,6 +25498,8 @@ export const definitions: ModelDefinitions = {
           "operators": "relation",
           "targets": [
             "Group",
+            "LegendaryFigure",
+            "MonasticCommunity",
             "Person",
             "Unreconciled"
           ]
@@ -12894,6 +25507,7 @@ export const definitions: ModelDefinitions = {
         "places": {
           "operators": "relation",
           "targets": [
+            "Monastery",
             "Place"
           ]
         },
@@ -12918,6 +25532,166 @@ export const definitions: ModelDefinitions = {
         "date_end_sort_day",
         "date_text",
         "text"
+      ]
+    },
+    "LegendaryFigure": {
+      "kind": "entity",
+      "fields": {
+        "aliases": {
+          "operators": "items",
+          "value": {
+            "type": "str"
+          }
+        },
+        "has_type": {
+          "operators": "relation",
+          "targets": [
+            "OccupationType"
+          ]
+        }
+      },
+      "orderBy": [
+        "label"
+      ]
+    },
+    "Letter": {
+      "kind": "entity",
+      "fields": {
+        "zotero_url": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "zotero_library": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "zotero_key": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "zotero_version": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "zotero_synced_entity_version": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "item_type": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "title": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "short_title": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "creators": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "date": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "language": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "abstract": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "zotero_data": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "citation": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "bibliography": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "csl_json": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "removed_from_zotero": {
+          "operators": "choice",
+          "value": {
+            "type": "bool"
+          }
+        },
+        "synced_when": {
+          "operators": "compare",
+          "value": {
+            "type": "datetime"
+          }
+        },
+        "item_type_override": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        }
+      },
+      "orderBy": [
+        "label",
+        "zotero_url",
+        "zotero_library",
+        "zotero_key",
+        "zotero_version",
+        "zotero_synced_entity_version",
+        "item_type",
+        "title",
+        "short_title",
+        "creators",
+        "date",
+        "language",
+        "abstract",
+        "zotero_data",
+        "citation",
+        "bibliography",
+        "csl_json",
+        "synced_when",
+        "item_type_override"
       ]
     },
     "MemberOf": {
@@ -12963,6 +25737,7 @@ export const definitions: ModelDefinitions = {
         "places": {
           "operators": "relation",
           "targets": [
+            "Monastery",
             "Place"
           ]
         },
@@ -12970,6 +25745,8 @@ export const definitions: ModelDefinitions = {
           "operators": "relation",
           "targets": [
             "Group",
+            "LegendaryFigure",
+            "MonasticCommunity",
             "Person",
             "Unreconciled"
           ]
@@ -12977,7 +25754,8 @@ export const definitions: ModelDefinitions = {
         "group": {
           "operators": "relation",
           "targets": [
-            "Group"
+            "Group",
+            "MonasticCommunity"
           ]
         }
       },
@@ -12994,6 +25772,43 @@ export const definitions: ModelDefinitions = {
         "date_end_sort_day",
         "date_text",
         "text"
+      ]
+    },
+    "Monastery": {
+      "kind": "entity",
+      "fields": {
+        "dedicated_to": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        }
+      },
+      "orderBy": [
+        "label",
+        "dedicated_to"
+      ]
+    },
+    "MonasticCommunity": {
+      "kind": "entity",
+      "fields": {
+        "dedicated_to": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "name": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        }
+      },
+      "orderBy": [
+        "label",
+        "dedicated_to",
+        "name"
       ]
     },
     "Naming": {
@@ -13039,12 +25854,14 @@ export const definitions: ModelDefinitions = {
         "places": {
           "operators": "relation",
           "targets": [
+            "Monastery",
             "Place"
           ]
         },
         "named": {
           "operators": "relation",
           "targets": [
+            "LegendaryFigure",
             "Person",
             "Unreconciled"
           ]
@@ -13086,6 +25903,78 @@ export const definitions: ModelDefinitions = {
         "title"
       ]
     },
+    "NegativeExpectation": {
+      "kind": "document",
+      "fields": {
+        "how_expected": {
+          "operators": "choice",
+          "value": {
+            "type": "literal",
+            "values": [
+              "impossible",
+              "unlikely",
+              "possible",
+              "likely",
+              "expected"
+            ]
+          }
+        },
+        "how_defeated": {
+          "operators": "choice",
+          "value": {
+            "type": "literal",
+            "values": [
+              "ground_failed",
+              "exception",
+              "not_said"
+            ]
+          }
+        },
+        "note": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "computed_how_expected": {
+          "operators": "choice",
+          "value": {
+            "type": "literal",
+            "values": [
+              "impossible",
+              "unlikely",
+              "possible",
+              "likely",
+              "expected"
+            ]
+          }
+        },
+        "computed_grounds": {
+          "operators": "items",
+          "value": {
+            "type": "str"
+          }
+        },
+        "statement": {
+          "operators": "relation",
+          "targets": [
+            "PGCitation",
+            "PGCitedBasis"
+          ]
+        },
+        "grounds": {
+          "operators": "relation",
+          "targets": [
+            "PGCitation",
+            "PGCitedBasis"
+          ]
+        }
+      },
+      "orderBy": [
+        "label",
+        "note"
+      ]
+    },
     "NoRule": {
       "kind": "embedded",
       "fields": {},
@@ -13105,6 +25994,101 @@ export const definitions: ModelDefinitions = {
           "targets": [
             "OccupationType"
           ]
+        },
+        "label_de": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "label_fr": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        }
+      },
+      "orderBy": [
+        "label",
+        "description",
+        "label_de",
+        "label_fr"
+      ]
+    },
+    "Office": {
+      "kind": "entity",
+      "fields": {
+        "kind": {
+          "operators": "choice",
+          "value": {
+            "type": "literal",
+            "values": [
+              "secular",
+              "ecclesiastical"
+            ]
+          }
+        },
+        "seat": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "has_type": {
+          "operators": "relation",
+          "targets": [
+            "OfficeType"
+          ]
+        }
+      },
+      "orderBy": [
+        "label"
+      ]
+    },
+    "OfficeType": {
+      "kind": "entity",
+      "fields": {
+        "kind": {
+          "operators": "choice",
+          "value": {
+            "type": "literal",
+            "values": [
+              "secular",
+              "ecclesiastical"
+            ]
+          }
+        },
+        "seat": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "has_type": {
+          "operators": "relation",
+          "targets": [
+            "OfficeType"
+          ]
+        },
+        "description": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "is_subtype_of": {
+          "operators": "relation",
+          "targets": [
+            "OfficeType"
+          ]
+        },
+        "is_concrete": {
+          "operators": "choice",
+          "value": {
+            "type": "bool"
+          }
         },
         "label_de": {
           "operators": "text",
@@ -13238,6 +26222,7 @@ export const definitions: ModelDefinitions = {
         "places": {
           "operators": "relation",
           "targets": [
+            "Monastery",
             "Place"
           ]
         },
@@ -13245,6 +26230,8 @@ export const definitions: ModelDefinitions = {
           "operators": "relation",
           "targets": [
             "Group",
+            "LegendaryFigure",
+            "MonasticCommunity",
             "Person",
             "Unreconciled"
           ]
@@ -13253,6 +26240,8 @@ export const definitions: ModelDefinitions = {
           "operators": "relation",
           "targets": [
             "Group",
+            "LegendaryFigure",
+            "MonasticCommunity",
             "Person",
             "Unreconciled"
           ]
@@ -13261,15 +26250,26 @@ export const definitions: ModelDefinitions = {
           "operators": "relation",
           "targets": [
             "Activity",
+            "Birth",
             "ChildOf",
+            "Childhood",
+            "Commendation",
+            "Confirmation",
+            "Coronation",
             "CreationOfArtwork",
             "CreationOfPainting",
             "CreationOfPhysicalObject",
+            "Death",
             "Gendering",
+            "Grant",
+            "HoldingOffice",
+            "Illness",
             "Inference",
             "MemberOf",
             "Naming",
             "Order",
+            "Partition",
+            "PresenceAt",
             "Sibling",
             "Transfer"
           ]
@@ -13532,6 +26532,92 @@ export const definitions: ModelDefinitions = {
         "label"
       ]
     },
+    "Partition": {
+      "kind": "document",
+      "fields": {
+        "date": {
+          "operators": "relation",
+          "targets": [
+            "Date",
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ]
+        },
+        "date_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_end_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "places": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "divided_by": {
+          "operators": "relation",
+          "targets": [
+            "LegendaryFigure",
+            "Person",
+            "Unreconciled"
+          ]
+        },
+        "realm": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "heirs": {
+          "operators": "relation",
+          "targets": [
+            "LegendaryFigure",
+            "Person",
+            "Unreconciled"
+          ]
+        }
+      },
+      "orderBy": [
+        "label",
+        "date.source_text",
+        "date.earliest_fuzzy",
+        "date.earliest_strict",
+        "date.latest_strict",
+        "date.latest_fuzzy",
+        "date.sort_day",
+        "date.end_sort_day",
+        "date_sort_day",
+        "date_end_sort_day",
+        "date_text",
+        "text",
+        "realm"
+      ]
+    },
     "Period": {
       "kind": "embedded",
       "fields": {
@@ -13622,7 +26708,20 @@ export const definitions: ModelDefinitions = {
     },
     "Person": {
       "kind": "entity",
-      "fields": {},
+      "fields": {
+        "aliases": {
+          "operators": "items",
+          "value": {
+            "type": "str"
+          }
+        },
+        "has_type": {
+          "operators": "relation",
+          "targets": [
+            "OccupationType"
+          ]
+        }
+      },
       "orderBy": [
         "label"
       ]
@@ -13639,6 +26738,84 @@ export const definitions: ModelDefinitions = {
       "fields": {},
       "orderBy": [
         "label"
+      ]
+    },
+    "PresenceAt": {
+      "kind": "document",
+      "fields": {
+        "date": {
+          "operators": "relation",
+          "targets": [
+            "Date",
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ]
+        },
+        "date_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_end_sort_day": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "date_text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "places": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "present": {
+          "operators": "relation",
+          "targets": [
+            "LegendaryFigure",
+            "Person",
+            "Unreconciled"
+          ]
+        },
+        "at": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        }
+      },
+      "orderBy": [
+        "label",
+        "date.source_text",
+        "date.earliest_fuzzy",
+        "date.earliest_strict",
+        "date.latest_strict",
+        "date.latest_fuzzy",
+        "date.sort_day",
+        "date.end_sort_day",
+        "date_sort_day",
+        "date_end_sort_day",
+        "date_text",
+        "text"
       ]
     },
     "Recurrence": {
@@ -13796,14 +26973,51 @@ export const definitions: ModelDefinitions = {
       },
       "orderBy": []
     },
+    "ResearchNote": {
+      "kind": "document",
+      "fields": {
+        "text": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "about": {
+          "operators": "relation",
+          "targets": [
+            "Group",
+            "LegendaryFigure",
+            "Monastery",
+            "MonasticCommunity",
+            "Person",
+            "Place",
+            "Source",
+            "Unreconciled"
+          ]
+        },
+        "cites": {
+          "operators": "relation",
+          "targets": [
+            "Book",
+            "Letter",
+            "Source",
+            "ZoteroObject"
+          ]
+        }
+      },
+      "orderBy": [
+        "label",
+        "text"
+      ]
+    },
     "SamePerson": {
       "kind": "document",
       "fields": {
         "people": {
           "operators": "relation",
           "targets": [
-            "Person",
-            "Unreconciled"
+            "LegendaryFigure",
+            "Person"
           ]
         },
         "argument": {
@@ -13824,6 +27038,41 @@ export const definitions: ModelDefinitions = {
         "label",
         "argument"
       ]
+    },
+    "Seal": {
+      "kind": "embedded",
+      "fields": {
+        "material": {
+          "operators": "choice",
+          "value": {
+            "type": "literal",
+            "values": [
+              "wax",
+              "lead",
+              "gold"
+            ]
+          }
+        },
+        "intact": {
+          "operators": "choice",
+          "value": {
+            "type": "bool"
+          }
+        },
+        "diameter_mm": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "legend": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        }
+      },
+      "orderBy": []
     },
     "Sibling": {
       "kind": "document",
@@ -13868,12 +27117,14 @@ export const definitions: ModelDefinitions = {
         "places": {
           "operators": "relation",
           "targets": [
+            "Monastery",
             "Place"
           ]
         },
         "people": {
           "operators": "relation",
           "targets": [
+            "LegendaryFigure",
             "Person",
             "Unreconciled"
           ]
@@ -13897,6 +27148,32 @@ export const definitions: ModelDefinitions = {
     "Source": {
       "kind": "entity",
       "fields": {
+        "editorial_note": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "kind": {
+          "operators": "choice",
+          "value": {
+            "type": "literal",
+            "values": [
+              "annals",
+              "chronicle",
+              "charter",
+              "letter",
+              "capitulary",
+              "life"
+            ]
+          }
+        },
+        "siglum": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
         "author": {
           "operators": "text",
           "value": {
@@ -13904,6 +27181,19 @@ export const definitions: ModelDefinitions = {
           }
         },
         "written": {
+          "operators": "relation",
+          "targets": [
+            "Date",
+            "DateRange",
+            "EDTFDate",
+            "ExactDate",
+            "OngoingDate",
+            "Period",
+            "Recurrence",
+            "UnknownDate"
+          ]
+        },
+        "catalogued": {
           "operators": "compare",
           "value": {
             "type": "date"
@@ -13914,13 +27204,99 @@ export const definitions: ModelDefinitions = {
           "value": {
             "type": "decimal"
           }
+        },
+        "folios": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
+        },
+        "digitised": {
+          "operators": "choice",
+          "value": {
+            "type": "bool"
+          }
+        },
+        "edition_url": {
+          "operators": "text",
+          "value": {
+            "type": "str",
+            "format": "url"
+          }
+        },
+        "editor_email": {
+          "operators": "text",
+          "value": {
+            "type": "str",
+            "format": "email"
+          }
+        },
+        "shelfmarks": {
+          "operators": "items",
+          "value": {
+            "type": "str"
+          }
+        },
+        "incipit": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "held_at": {
+          "operators": "relation",
+          "targets": [
+            "Monastery",
+            "Place"
+          ]
+        },
+        "seal": {
+          "operators": "relation",
+          "targets": [
+            "Seal"
+          ]
+        },
+        "withdrawn": {
+          "operators": "choice",
+          "value": {
+            "type": "bool"
+          }
+        },
+        "title_key": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "factoid_count": {
+          "operators": "compare",
+          "value": {
+            "type": "int"
+          }
         }
       },
       "orderBy": [
         "label",
+        "editorial_note",
+        "siglum",
         "author",
-        "written",
-        "edition_price"
+        "written.source_text",
+        "written.earliest_fuzzy",
+        "written.earliest_strict",
+        "written.latest_strict",
+        "written.latest_fuzzy",
+        "written.sort_day",
+        "written.end_sort_day",
+        "catalogued",
+        "edition_price",
+        "folios",
+        "edition_url",
+        "editor_email",
+        "incipit",
+        "seal.diameter_mm",
+        "seal.legend",
+        "title_key",
+        "factoid_count"
       ]
     },
     "Statement": {
@@ -13967,6 +27343,8 @@ export const definitions: ModelDefinitions = {
           "operators": "relation",
           "targets": [
             "Group",
+            "LegendaryFigure",
+            "MonasticCommunity",
             "Person",
             "Unreconciled"
           ]
@@ -13974,6 +27352,7 @@ export const definitions: ModelDefinitions = {
         "places": {
           "operators": "relation",
           "targets": [
+            "Monastery",
             "Place"
           ]
         }
@@ -13991,6 +27370,60 @@ export const definitions: ModelDefinitions = {
         "date_end_sort_day",
         "date_text",
         "text"
+      ]
+    },
+    "StatementJudgement": {
+      "kind": "document",
+      "fields": {
+        "verdict": {
+          "operators": "choice",
+          "value": {
+            "type": "literal",
+            "values": [
+              "agree",
+              "disagree",
+              "two_events",
+              "carried_out",
+              "carried_out_otherwise",
+              "not_carried_out",
+              "breach",
+              "complied",
+              "permission_used",
+              "done_not_carried_out"
+            ]
+          }
+        },
+        "fields": {
+          "operators": "items",
+          "value": {
+            "type": "str",
+            "format": "field-name"
+          }
+        },
+        "note": {
+          "operators": "text",
+          "value": {
+            "type": "str"
+          }
+        },
+        "statement": {
+          "operators": "relation",
+          "targets": [
+            "PGCitation",
+            "PGCitedBasis"
+          ]
+        },
+        "other": {
+          "operators": "relation",
+          "targets": [
+            "PGCitation",
+            "PGCitedBasis"
+          ]
+        }
+      },
+      "orderBy": [
+        "label",
+        "note"
       ]
     },
     "Transfer": {
@@ -14036,6 +27469,7 @@ export const definitions: ModelDefinitions = {
         "places": {
           "operators": "relation",
           "targets": [
+            "Monastery",
             "Place"
           ]
         },
@@ -14055,6 +27489,8 @@ export const definitions: ModelDefinitions = {
           "operators": "relation",
           "targets": [
             "Group",
+            "LegendaryFigure",
+            "MonasticCommunity",
             "Person",
             "Unreconciled"
           ]
@@ -14063,6 +27499,8 @@ export const definitions: ModelDefinitions = {
           "operators": "relation",
           "targets": [
             "Group",
+            "LegendaryFigure",
+            "MonasticCommunity",
             "Person",
             "Unreconciled"
           ]
@@ -14525,10 +27963,10 @@ export type ActivityWhere = {
   date_end_sort_day?: CompareCondition<number>;
   date_text?: TextCondition;
   text?: TextCondition;
-  places?: RelationCondition | (RelationCondition & (PlacePattern));
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
   activity_type?: ChoiceCondition<"meeting" | "journey" | "battle" | "ceremony" | "correspondence">;
-  carried_out_by?: RelationCondition | (RelationCondition & (GroupPattern | PersonPattern | UnreconciledPattern));
-  participants?: RelationCondition | (RelationCondition & (GroupPattern | PersonPattern | UnreconciledPattern));
+  carried_out_by?: RelationCondition | (RelationCondition & (GroupPattern | LegendaryFigurePattern | MonasticCommunityPattern | PersonPattern | UnreconciledPattern));
+  participants?: RelationCondition | (RelationCondition & (GroupPattern | LegendaryFigurePattern | MonasticCommunityPattern | PersonPattern | UnreconciledPattern));
   $all?: ActivityWhere[];
   $any_of?: ActivityWhere[];
   $not?: ActivityWhere;
@@ -14553,6 +27991,28 @@ export type ArtworkWhere = {
 };
 
 export type ArtworkPattern = { type: "Artwork"; where?: ArtworkWhere };
+
+export type BirthWhere = {
+  date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
+  date_sort_day?: CompareCondition<number>;
+  date_end_sort_day?: CompareCondition<number>;
+  date_text?: TextCondition;
+  text?: TextCondition;
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  born?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
+  $all?: BirthWhere[];
+  $any_of?: BirthWhere[];
+  $not?: BirthWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type BirthPattern = { type: "Birth"; where?: BirthWhere };
 
 export type BookWhere = {
   zotero_url?: TextCondition;
@@ -14590,9 +28050,9 @@ export type ChildOfWhere = {
   date_end_sort_day?: CompareCondition<number>;
   date_text?: TextCondition;
   text?: TextCondition;
-  places?: RelationCondition | (RelationCondition & (PlacePattern));
-  child?: RelationCondition | (RelationCondition & (PersonPattern | UnreconciledPattern));
-  parent?: RelationCondition | (RelationCondition & (PersonPattern | UnreconciledPattern));
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  child?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
+  parent?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
   $all?: ChildOfWhere[];
   $any_of?: ChildOfWhere[];
   $not?: ChildOfWhere;
@@ -14607,14 +28067,107 @@ export type ChildOfWhere = {
 
 export type ChildOfPattern = { type: "ChildOf"; where?: ChildOfWhere };
 
+export type ChildhoodWhere = {
+  date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
+  date_sort_day?: CompareCondition<number>;
+  date_end_sort_day?: CompareCondition<number>;
+  date_text?: TextCondition;
+  text?: TextCondition;
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  child?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
+  $all?: ChildhoodWhere[];
+  $any_of?: ChildhoodWhere[];
+  $not?: ChildhoodWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type ChildhoodPattern = { type: "Childhood"; where?: ChildhoodWhere };
+
+export type CommendationWhere = {
+  date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
+  date_sort_day?: CompareCondition<number>;
+  date_end_sort_day?: CompareCondition<number>;
+  date_text?: TextCondition;
+  text?: TextCondition;
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  vassal?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
+  lord?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
+  $all?: CommendationWhere[];
+  $any_of?: CommendationWhere[];
+  $not?: CommendationWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type CommendationPattern = { type: "Commendation"; where?: CommendationWhere };
+
+export type ConfirmationWhere = {
+  date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
+  date_sort_day?: CompareCondition<number>;
+  date_end_sort_day?: CompareCondition<number>;
+  date_text?: TextCondition;
+  text?: TextCondition;
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  confirmed_by?: RelationCondition | (RelationCondition & (GroupPattern | LegendaryFigurePattern | MonasticCommunityPattern | PersonPattern | UnreconciledPattern));
+  thing_confirmed?: RelationCondition | (RelationCondition & (ActivityPattern | BirthPattern | ChildOfPattern | ChildhoodPattern | CommendationPattern | ConfirmationPattern | CoronationPattern | CreationOfArtworkPattern | CreationOfPaintingPattern | CreationOfPhysicalObjectPattern | DeathPattern | GenderingPattern | GrantPattern | HoldingOfficePattern | IllnessPattern | InferencePattern | MemberOfPattern | NamingPattern | OrderPattern | PartitionPattern | PresenceAtPattern | SiblingPattern | TransferPattern));
+  $all?: ConfirmationWhere[];
+  $any_of?: ConfirmationWhere[];
+  $not?: ConfirmationWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type ConfirmationPattern = { type: "Confirmation"; where?: ConfirmationWhere };
+
+export type CoronationWhere = {
+  date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
+  date_sort_day?: CompareCondition<number>;
+  date_end_sort_day?: CompareCondition<number>;
+  date_text?: TextCondition;
+  text?: TextCondition;
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  at?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  crowned?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
+  crowned_by?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
+  title?: TextCondition;
+  $all?: CoronationWhere[];
+  $any_of?: CoronationWhere[];
+  $not?: CoronationWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type CoronationPattern = { type: "Coronation"; where?: CoronationWhere };
+
 export type CreationOfArtworkWhere = {
   date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
   date_sort_day?: CompareCondition<number>;
   date_end_sort_day?: CompareCondition<number>;
   date_text?: TextCondition;
   text?: TextCondition;
-  places?: RelationCondition | (RelationCondition & (PlacePattern));
-  created_by?: RelationCondition | (RelationCondition & (PersonPattern | UnreconciledPattern));
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  created_by?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
   artwork_created?: RelationCondition | (RelationCondition & (ArtworkPattern | PaintingPattern));
   $all?: CreationOfArtworkWhere[];
   $any_of?: CreationOfArtworkWhere[];
@@ -14636,8 +28189,8 @@ export type CreationOfPaintingWhere = {
   date_end_sort_day?: CompareCondition<number>;
   date_text?: TextCondition;
   text?: TextCondition;
-  places?: RelationCondition | (RelationCondition & (PlacePattern));
-  created_by?: RelationCondition | (RelationCondition & (PersonPattern | UnreconciledPattern));
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  created_by?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
   painting_created?: RelationCondition | (RelationCondition & (PaintingPattern));
   $all?: CreationOfPaintingWhere[];
   $any_of?: CreationOfPaintingWhere[];
@@ -14659,8 +28212,8 @@ export type CreationOfPhysicalObjectWhere = {
   date_end_sort_day?: CompareCondition<number>;
   date_text?: TextCondition;
   text?: TextCondition;
-  places?: RelationCondition | (RelationCondition & (PlacePattern));
-  created_by?: RelationCondition | (RelationCondition & (PersonPattern | UnreconciledPattern));
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  created_by?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
   object_created?: RelationCondition | (RelationCondition & (ArtworkPattern | BookPattern | PaintingPattern | PhysicalObjectPattern));
   $all?: CreationOfPhysicalObjectWhere[];
   $any_of?: CreationOfPhysicalObjectWhere[];
@@ -14728,11 +28281,33 @@ export type DateRangeWhere = {
 
 export type DateRangePattern = { type: "DateRange"; where?: DateRangeWhere };
 
+export type DeathWhere = {
+  date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
+  date_sort_day?: CompareCondition<number>;
+  date_end_sort_day?: CompareCondition<number>;
+  date_text?: TextCondition;
+  text?: TextCondition;
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  died?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
+  $all?: DeathWhere[];
+  $any_of?: DeathWhere[];
+  $not?: DeathWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type DeathPattern = { type: "Death"; where?: DeathWhere };
+
 export type DerivedFactoidWhere = {
   derived_by?: TextCondition;
   derived_context?: ItemsCondition<string>;
   sources?: RelationCondition | (RelationCondition & (PGUnprotectedCitationPattern));
-  statements?: RelationCondition | (RelationCondition & (ActivityPattern | ChildOfPattern | CreationOfArtworkPattern | CreationOfPaintingPattern | CreationOfPhysicalObjectPattern | GenderingPattern | InferencePattern | MemberOfPattern | NamingPattern | OrderPattern | SiblingPattern | TransferPattern));
+  statements?: RelationCondition | (RelationCondition & (ActivityPattern | BirthPattern | ChildOfPattern | ChildhoodPattern | CommendationPattern | ConfirmationPattern | CoronationPattern | CreationOfArtworkPattern | CreationOfPaintingPattern | CreationOfPhysicalObjectPattern | DeathPattern | GenderingPattern | GrantPattern | HoldingOfficePattern | IllnessPattern | InferencePattern | MemberOfPattern | NamingPattern | OrderPattern | PartitionPattern | PresenceAtPattern | SiblingPattern | TransferPattern));
   $all?: DerivedFactoidWhere[];
   $any_of?: DerivedFactoidWhere[];
   $not?: DerivedFactoidWhere;
@@ -14782,6 +28357,24 @@ export type EDTFDateWhere = {
 
 export type EDTFDatePattern = { type: "EDTFDate"; where?: EDTFDateWhere };
 
+export type EventJudgementWhere = {
+  verdict?: ChoiceCondition<unknown>;
+  fields?: ItemsCondition<string>;
+  note?: TextCondition;
+  $all?: EventJudgementWhere[];
+  $any_of?: EventJudgementWhere[];
+  $not?: EventJudgementWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type EventJudgementPattern = { type: "EventJudgement"; where?: EventJudgementWhere };
+
 export type ExactDateWhere = {
   calendar?: ChoiceCondition<"julian" | "gregorian">;
   source_text?: TextCondition;
@@ -14804,9 +28397,30 @@ export type ExactDateWhere = {
 
 export type ExactDatePattern = { type: "ExactDate"; where?: ExactDateWhere };
 
+export type ExpectationWhere = {
+  how_expected?: ChoiceCondition<unknown>;
+  how_defeated?: ChoiceCondition<unknown>;
+  note?: TextCondition;
+  computed_how_expected?: ChoiceCondition<unknown>;
+  computed_grounds?: ItemsCondition<string>;
+  $all?: ExpectationWhere[];
+  $any_of?: ExpectationWhere[];
+  $not?: ExpectationWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type ExpectationPattern = { type: "Expectation"; where?: ExpectationWhere };
+
 export type FactoidWhere = {
-  source?: RelationCondition | (RelationCondition & (BookPattern | ZoteroObjectPattern));
-  statements?: RelationCondition | (RelationCondition & (ActivityPattern | ChildOfPattern | CreationOfArtworkPattern | CreationOfPaintingPattern | CreationOfPhysicalObjectPattern | GenderingPattern | InferencePattern | MemberOfPattern | NamingPattern | OrderPattern | PersonPattern | SamePersonPattern | SiblingPattern | TransferPattern | UnreconciledPattern));
+  editorial_note?: TextCondition;
+  source?: RelationCondition | (RelationCondition & (BookPattern | LetterPattern | SourcePattern | ZoteroObjectPattern));
+  statements?: RelationCondition | (RelationCondition & (ActivityPattern | BirthPattern | ChildOfPattern | ChildhoodPattern | CommendationPattern | ConfirmationPattern | CoronationPattern | CreationOfArtworkPattern | CreationOfPaintingPattern | CreationOfPhysicalObjectPattern | DeathPattern | GenderingPattern | GrantPattern | HoldingOfficePattern | IllnessPattern | InferencePattern | LegendaryFigurePattern | MemberOfPattern | NamingPattern | OrderPattern | PartitionPattern | PersonPattern | PresenceAtPattern | SamePersonPattern | SiblingPattern | TransferPattern | UnreconciledPattern));
   $all?: FactoidWhere[];
   $any_of?: FactoidWhere[];
   $not?: FactoidWhere;
@@ -14841,8 +28455,8 @@ export type GenderingWhere = {
   date_end_sort_day?: CompareCondition<number>;
   date_text?: TextCondition;
   text?: TextCondition;
-  places?: RelationCondition | (RelationCondition & (PlacePattern));
-  gendered?: RelationCondition | (RelationCondition & (PersonPattern | UnreconciledPattern));
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  gendered?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
   gender?: ChoiceCondition<"female" | "male" | "other">;
   $all?: GenderingWhere[];
   $any_of?: GenderingWhere[];
@@ -14858,6 +28472,32 @@ export type GenderingWhere = {
 
 export type GenderingPattern = { type: "Gendering"; where?: GenderingWhere };
 
+export type GrantWhere = {
+  date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
+  date_sort_day?: CompareCondition<number>;
+  date_end_sort_day?: CompareCondition<number>;
+  date_text?: TextCondition;
+  text?: TextCondition;
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  item?: TextCondition;
+  quantity?: CompareCondition<number | string>;
+  given_by?: RelationCondition | (RelationCondition & (GroupPattern | LegendaryFigurePattern | MonasticCommunityPattern | PersonPattern | UnreconciledPattern));
+  given_to?: RelationCondition | (RelationCondition & (GroupPattern | LegendaryFigurePattern | MonasticCommunityPattern | PersonPattern | UnreconciledPattern));
+  witnesses?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
+  $all?: GrantWhere[];
+  $any_of?: GrantWhere[];
+  $not?: GrantWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type GrantPattern = { type: "Grant"; where?: GrantWhere };
+
 export type GroupWhere = {
   name?: TextCondition;
   $all?: GroupWhere[];
@@ -14870,14 +28510,59 @@ export type GroupWhere = {
 
 export type GroupPattern = { type: "Group"; where?: GroupWhere };
 
+export type HoldingOfficeWhere = {
+  date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
+  date_sort_day?: CompareCondition<number>;
+  date_end_sort_day?: CompareCondition<number>;
+  date_text?: TextCondition;
+  text?: TextCondition;
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  holder?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
+  office?: RelationCondition | (RelationCondition & (OfficePattern | OfficeTypePattern));
+  $all?: HoldingOfficeWhere[];
+  $any_of?: HoldingOfficeWhere[];
+  $not?: HoldingOfficeWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type HoldingOfficePattern = { type: "HoldingOffice"; where?: HoldingOfficeWhere };
+
+export type IllnessWhere = {
+  date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
+  date_sort_day?: CompareCondition<number>;
+  date_end_sort_day?: CompareCondition<number>;
+  date_text?: TextCondition;
+  text?: TextCondition;
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  ill?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
+  $all?: IllnessWhere[];
+  $any_of?: IllnessWhere[];
+  $not?: IllnessWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type IllnessPattern = { type: "Illness"; where?: IllnessWhere };
+
 export type InferenceWhere = {
   date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
   date_sort_day?: CompareCondition<number>;
   date_end_sort_day?: CompareCondition<number>;
   date_text?: TextCondition;
   text?: TextCondition;
-  involves?: RelationCondition | (RelationCondition & (GroupPattern | PersonPattern | UnreconciledPattern));
-  places?: RelationCondition | (RelationCondition & (PlacePattern));
+  involves?: RelationCondition | (RelationCondition & (GroupPattern | LegendaryFigurePattern | MonasticCommunityPattern | PersonPattern | UnreconciledPattern));
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
   evidence?: RelationCondition | (RelationCondition & (PGCitationPattern | PGCitedBasisPattern));
   $all?: InferenceWhere[];
   $any_of?: InferenceWhere[];
@@ -14893,15 +28578,58 @@ export type InferenceWhere = {
 
 export type InferencePattern = { type: "Inference"; where?: InferenceWhere };
 
+export type LegendaryFigureWhere = {
+  aliases?: ItemsCondition<string>;
+  has_type?: RelationCondition | (RelationCondition & (OccupationTypePattern));
+  $all?: LegendaryFigureWhere[];
+  $any_of?: LegendaryFigureWhere[];
+  $not?: LegendaryFigureWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  $incoming?: NodePattern | NodePattern[];
+};
+
+export type LegendaryFigurePattern = { type: "LegendaryFigure"; where?: LegendaryFigureWhere };
+
+export type LetterWhere = {
+  zotero_url?: TextCondition;
+  zotero_library?: TextCondition;
+  zotero_key?: TextCondition;
+  zotero_version?: CompareCondition<number>;
+  zotero_synced_entity_version?: CompareCondition<number>;
+  item_type?: TextCondition;
+  title?: TextCondition;
+  short_title?: TextCondition;
+  creators?: TextCondition;
+  date?: TextCondition;
+  language?: TextCondition;
+  abstract?: TextCondition;
+  zotero_data?: TextCondition;
+  citation?: TextCondition;
+  bibliography?: TextCondition;
+  csl_json?: TextCondition;
+  removed_from_zotero?: ChoiceCondition<boolean>;
+  synced_when?: CompareCondition<string>;
+  item_type_override?: TextCondition;
+  $all?: LetterWhere[];
+  $any_of?: LetterWhere[];
+  $not?: LetterWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  $incoming?: NodePattern | NodePattern[];
+};
+
+export type LetterPattern = { type: "Letter"; where?: LetterWhere };
+
 export type MemberOfWhere = {
   date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
   date_sort_day?: CompareCondition<number>;
   date_end_sort_day?: CompareCondition<number>;
   date_text?: TextCondition;
   text?: TextCondition;
-  places?: RelationCondition | (RelationCondition & (PlacePattern));
-  member?: RelationCondition | (RelationCondition & (GroupPattern | PersonPattern | UnreconciledPattern));
-  group?: RelationCondition | (RelationCondition & (GroupPattern));
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  member?: RelationCondition | (RelationCondition & (GroupPattern | LegendaryFigurePattern | MonasticCommunityPattern | PersonPattern | UnreconciledPattern));
+  group?: RelationCondition | (RelationCondition & (GroupPattern | MonasticCommunityPattern));
   $all?: MemberOfWhere[];
   $any_of?: MemberOfWhere[];
   $not?: MemberOfWhere;
@@ -14916,14 +28644,39 @@ export type MemberOfWhere = {
 
 export type MemberOfPattern = { type: "MemberOf"; where?: MemberOfWhere };
 
+export type MonasteryWhere = {
+  dedicated_to?: TextCondition;
+  $all?: MonasteryWhere[];
+  $any_of?: MonasteryWhere[];
+  $not?: MonasteryWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  $incoming?: NodePattern | NodePattern[];
+};
+
+export type MonasteryPattern = { type: "Monastery"; where?: MonasteryWhere };
+
+export type MonasticCommunityWhere = {
+  dedicated_to?: TextCondition;
+  name?: TextCondition;
+  $all?: MonasticCommunityWhere[];
+  $any_of?: MonasticCommunityWhere[];
+  $not?: MonasticCommunityWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  $incoming?: NodePattern | NodePattern[];
+};
+
+export type MonasticCommunityPattern = { type: "MonasticCommunity"; where?: MonasticCommunityWhere };
+
 export type NamingWhere = {
   date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
   date_sort_day?: CompareCondition<number>;
   date_end_sort_day?: CompareCondition<number>;
   date_text?: TextCondition;
   text?: TextCondition;
-  places?: RelationCondition | (RelationCondition & (PlacePattern));
-  named?: RelationCondition | (RelationCondition & (PersonPattern | UnreconciledPattern));
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  named?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
   first_name?: TextCondition;
   family_name?: TextCondition;
   title?: TextCondition;
@@ -14940,6 +28693,28 @@ export type NamingWhere = {
 };
 
 export type NamingPattern = { type: "Naming"; where?: NamingWhere };
+
+export type NegativeExpectationWhere = {
+  how_expected?: ChoiceCondition<unknown>;
+  how_defeated?: ChoiceCondition<unknown>;
+  note?: TextCondition;
+  computed_how_expected?: ChoiceCondition<unknown>;
+  computed_grounds?: ItemsCondition<string>;
+  statement?: RelationCondition | (RelationCondition & (PGCitationPattern | PGCitedBasisPattern));
+  grounds?: RelationCondition | (RelationCondition & (PGCitationPattern | PGCitedBasisPattern));
+  $all?: NegativeExpectationWhere[];
+  $any_of?: NegativeExpectationWhere[];
+  $not?: NegativeExpectationWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type NegativeExpectationPattern = { type: "NegativeExpectation"; where?: NegativeExpectationWhere };
 
 export type NoRuleWhere = {
   $all?: NoRuleWhere[];
@@ -14964,6 +28739,39 @@ export type OccupationTypeWhere = {
 };
 
 export type OccupationTypePattern = { type: "OccupationType"; where?: OccupationTypeWhere };
+
+export type OfficeWhere = {
+  kind?: ChoiceCondition<unknown>;
+  seat?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  has_type?: RelationCondition | (RelationCondition & (OfficeTypePattern));
+  $all?: OfficeWhere[];
+  $any_of?: OfficeWhere[];
+  $not?: OfficeWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  $incoming?: NodePattern | NodePattern[];
+};
+
+export type OfficePattern = { type: "Office"; where?: OfficeWhere };
+
+export type OfficeTypeWhere = {
+  kind?: ChoiceCondition<unknown>;
+  seat?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  has_type?: RelationCondition | (RelationCondition & (OfficeTypePattern));
+  description?: TextCondition;
+  is_subtype_of?: RelationCondition | (RelationCondition & (OfficeTypePattern));
+  is_concrete?: ChoiceCondition<boolean>;
+  label_de?: TextCondition;
+  label_fr?: TextCondition;
+  $all?: OfficeTypeWhere[];
+  $any_of?: OfficeTypeWhere[];
+  $not?: OfficeTypeWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  $incoming?: NodePattern | NodePattern[];
+};
+
+export type OfficeTypePattern = { type: "OfficeType"; where?: OfficeTypeWhere };
 
 export type OngoingDateWhere = {
   calendar?: ChoiceCondition<"julian" | "gregorian">;
@@ -14990,10 +28798,10 @@ export type OrderWhere = {
   date_end_sort_day?: CompareCondition<number>;
   date_text?: TextCondition;
   text?: TextCondition;
-  places?: RelationCondition | (RelationCondition & (PlacePattern));
-  ordered_by?: RelationCondition | (RelationCondition & (GroupPattern | PersonPattern | UnreconciledPattern));
-  ordered_to?: RelationCondition | (RelationCondition & (GroupPattern | PersonPattern | UnreconciledPattern));
-  thing_ordered?: RelationCondition | (RelationCondition & (ActivityPattern | ChildOfPattern | CreationOfArtworkPattern | CreationOfPaintingPattern | CreationOfPhysicalObjectPattern | GenderingPattern | InferencePattern | MemberOfPattern | NamingPattern | OrderPattern | SiblingPattern | TransferPattern));
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  ordered_by?: RelationCondition | (RelationCondition & (GroupPattern | LegendaryFigurePattern | MonasticCommunityPattern | PersonPattern | UnreconciledPattern));
+  ordered_to?: RelationCondition | (RelationCondition & (GroupPattern | LegendaryFigurePattern | MonasticCommunityPattern | PersonPattern | UnreconciledPattern));
+  thing_ordered?: RelationCondition | (RelationCondition & (ActivityPattern | BirthPattern | ChildOfPattern | ChildhoodPattern | CommendationPattern | ConfirmationPattern | CoronationPattern | CreationOfArtworkPattern | CreationOfPaintingPattern | CreationOfPhysicalObjectPattern | DeathPattern | GenderingPattern | GrantPattern | HoldingOfficePattern | IllnessPattern | InferencePattern | MemberOfPattern | NamingPattern | OrderPattern | PartitionPattern | PresenceAtPattern | SiblingPattern | TransferPattern));
   $all?: OrderWhere[];
   $any_of?: OrderWhere[];
   $not?: OrderWhere;
@@ -15094,6 +28902,30 @@ export type PaintingWhere = {
 
 export type PaintingPattern = { type: "Painting"; where?: PaintingWhere };
 
+export type PartitionWhere = {
+  date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
+  date_sort_day?: CompareCondition<number>;
+  date_end_sort_day?: CompareCondition<number>;
+  date_text?: TextCondition;
+  text?: TextCondition;
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  divided_by?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
+  realm?: TextCondition;
+  heirs?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
+  $all?: PartitionWhere[];
+  $any_of?: PartitionWhere[];
+  $not?: PartitionWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type PartitionPattern = { type: "Partition"; where?: PartitionWhere };
+
 export type PeriodWhere = {
   calendar?: ChoiceCondition<"julian" | "gregorian">;
   source_text?: TextCondition;
@@ -15116,6 +28948,8 @@ export type PeriodWhere = {
 export type PeriodPattern = { type: "Period"; where?: PeriodWhere };
 
 export type PersonWhere = {
+  aliases?: ItemsCondition<string>;
+  has_type?: RelationCondition | (RelationCondition & (OccupationTypePattern));
   $all?: PersonWhere[];
   $any_of?: PersonWhere[];
   $not?: PersonWhere;
@@ -15147,6 +28981,29 @@ export type PlaceWhere = {
 };
 
 export type PlacePattern = { type: "Place"; where?: PlaceWhere };
+
+export type PresenceAtWhere = {
+  date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
+  date_sort_day?: CompareCondition<number>;
+  date_end_sort_day?: CompareCondition<number>;
+  date_text?: TextCondition;
+  text?: TextCondition;
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  present?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
+  at?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  $all?: PresenceAtWhere[];
+  $any_of?: PresenceAtWhere[];
+  $not?: PresenceAtWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type PresenceAtPattern = { type: "PresenceAt"; where?: PresenceAtWhere };
 
 export type RecurrenceWhere = {
   calendar?: ChoiceCondition<"julian" | "gregorian">;
@@ -15180,8 +29037,26 @@ export type RecurrenceWhere = {
 
 export type RecurrencePattern = { type: "Recurrence"; where?: RecurrenceWhere };
 
+export type ResearchNoteWhere = {
+  text?: TextCondition;
+  about?: RelationCondition | (RelationCondition & (GroupPattern | LegendaryFigurePattern | MonasteryPattern | MonasticCommunityPattern | PersonPattern | PlacePattern | SourcePattern | UnreconciledPattern));
+  cites?: RelationCondition | (RelationCondition & (BookPattern | LetterPattern | SourcePattern | ZoteroObjectPattern));
+  $all?: ResearchNoteWhere[];
+  $any_of?: ResearchNoteWhere[];
+  $not?: ResearchNoteWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type ResearchNotePattern = { type: "ResearchNote"; where?: ResearchNoteWhere };
+
 export type SamePersonWhere = {
-  people?: RelationCondition | (RelationCondition & (PersonPattern | UnreconciledPattern));
+  people?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern));
   argument?: TextCondition;
   evidence?: RelationCondition | (RelationCondition & (PGCitationPattern | PGCitedBasisPattern));
   $all?: SamePersonWhere[];
@@ -15198,14 +29073,27 @@ export type SamePersonWhere = {
 
 export type SamePersonPattern = { type: "SamePerson"; where?: SamePersonWhere };
 
+export type SealWhere = {
+  material?: ChoiceCondition<unknown>;
+  intact?: ChoiceCondition<boolean>;
+  diameter_mm?: CompareCondition<number>;
+  legend?: TextCondition;
+  $all?: SealWhere[];
+  $any_of?: SealWhere[];
+  $not?: SealWhere;
+  $any?: AnyRelationCondition;
+};
+
+export type SealPattern = { type: "Seal"; where?: SealWhere };
+
 export type SiblingWhere = {
   date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
   date_sort_day?: CompareCondition<number>;
   date_end_sort_day?: CompareCondition<number>;
   date_text?: TextCondition;
   text?: TextCondition;
-  places?: RelationCondition | (RelationCondition & (PlacePattern));
-  people?: RelationCondition | (RelationCondition & (PersonPattern | UnreconciledPattern));
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  people?: RelationCondition | (RelationCondition & (LegendaryFigurePattern | PersonPattern | UnreconciledPattern));
   $all?: SiblingWhere[];
   $any_of?: SiblingWhere[];
   $not?: SiblingWhere;
@@ -15221,9 +29109,24 @@ export type SiblingWhere = {
 export type SiblingPattern = { type: "Sibling"; where?: SiblingWhere };
 
 export type SourceWhere = {
+  editorial_note?: TextCondition;
+  kind?: ChoiceCondition<unknown>;
+  siglum?: TextCondition;
   author?: TextCondition;
-  written?: CompareCondition<string>;
+  written?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
+  catalogued?: CompareCondition<string>;
   edition_price?: CompareCondition<number | string>;
+  folios?: CompareCondition<number>;
+  digitised?: ChoiceCondition<boolean>;
+  edition_url?: TextCondition;
+  editor_email?: TextCondition;
+  shelfmarks?: ItemsCondition<string>;
+  incipit?: TextCondition;
+  held_at?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
+  seal?: RelationCondition | (RelationCondition & (SealPattern));
+  withdrawn?: ChoiceCondition<boolean>;
+  title_key?: TextCondition;
+  factoid_count?: CompareCondition<number>;
   $all?: SourceWhere[];
   $any_of?: SourceWhere[];
   $not?: SourceWhere;
@@ -15240,8 +29143,8 @@ export type StatementWhere = {
   date_end_sort_day?: CompareCondition<number>;
   date_text?: TextCondition;
   text?: TextCondition;
-  involves?: RelationCondition | (RelationCondition & (GroupPattern | PersonPattern | UnreconciledPattern));
-  places?: RelationCondition | (RelationCondition & (PlacePattern));
+  involves?: RelationCondition | (RelationCondition & (GroupPattern | LegendaryFigurePattern | MonasticCommunityPattern | PersonPattern | UnreconciledPattern));
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
   $all?: StatementWhere[];
   $any_of?: StatementWhere[];
   $not?: StatementWhere;
@@ -15256,17 +29159,37 @@ export type StatementWhere = {
 
 export type StatementPattern = { type: "Statement"; where?: StatementWhere };
 
+export type StatementJudgementWhere = {
+  verdict?: ChoiceCondition<unknown>;
+  fields?: ItemsCondition<string>;
+  note?: TextCondition;
+  statement?: RelationCondition | (RelationCondition & (PGCitationPattern | PGCitedBasisPattern));
+  other?: RelationCondition | (RelationCondition & (PGCitationPattern | PGCitedBasisPattern));
+  $all?: StatementJudgementWhere[];
+  $any_of?: StatementJudgementWhere[];
+  $not?: StatementJudgementWhere;
+  $any?: AnyRelationCondition;
+  label?: TextCondition;
+  published?: ChoiceCondition<boolean>;
+  review_status?: TextCondition;
+  $mentions?: AnyRelationCondition;
+  $somewhere?: NodePattern[];
+  $spaces?: string[];
+};
+
+export type StatementJudgementPattern = { type: "StatementJudgement"; where?: StatementJudgementWhere };
+
 export type TransferWhere = {
   date?: RelationCondition | (RelationCondition & (DatePattern | DateRangePattern | EDTFDatePattern | ExactDatePattern | OngoingDatePattern | PeriodPattern | RecurrencePattern | UnknownDatePattern));
   date_sort_day?: CompareCondition<number>;
   date_end_sort_day?: CompareCondition<number>;
   date_text?: TextCondition;
   text?: TextCondition;
-  places?: RelationCondition | (RelationCondition & (PlacePattern));
+  places?: RelationCondition | (RelationCondition & (MonasteryPattern | PlacePattern));
   item?: TextCondition;
   quantity?: CompareCondition<number | string>;
-  given_by?: RelationCondition | (RelationCondition & (GroupPattern | PersonPattern | UnreconciledPattern));
-  given_to?: RelationCondition | (RelationCondition & (GroupPattern | PersonPattern | UnreconciledPattern));
+  given_by?: RelationCondition | (RelationCondition & (GroupPattern | LegendaryFigurePattern | MonasticCommunityPattern | PersonPattern | UnreconciledPattern));
+  given_to?: RelationCondition | (RelationCondition & (GroupPattern | LegendaryFigurePattern | MonasticCommunityPattern | PersonPattern | UnreconciledPattern));
   $all?: TransferWhere[];
   $any_of?: TransferWhere[];
   $not?: TransferWhere;
@@ -15397,34 +29320,56 @@ export interface Wheres {
   AbstractFactoid: AbstractFactoidWhere;
   Activity: ActivityWhere;
   Artwork: ArtworkWhere;
+  Birth: BirthWhere;
   Book: BookWhere;
   ChildOf: ChildOfWhere;
+  Childhood: ChildhoodWhere;
+  Commendation: CommendationWhere;
+  Confirmation: ConfirmationWhere;
+  Coronation: CoronationWhere;
   CreationOfArtwork: CreationOfArtworkWhere;
   CreationOfPainting: CreationOfPaintingWhere;
   CreationOfPhysicalObject: CreationOfPhysicalObjectWhere;
   DateCharacterisation: DateCharacterisationWhere;
+  Death: DeathWhere;
   DerivedFactoid: DerivedFactoidWhere;
   Description: DescriptionWhere;
+  EventJudgement: EventJudgementWhere;
+  Expectation: ExpectationWhere;
   Factoid: FactoidWhere;
   Feast: FeastWhere;
   Gendering: GenderingWhere;
+  Grant: GrantWhere;
   Group: GroupWhere;
+  HoldingOffice: HoldingOfficeWhere;
+  Illness: IllnessWhere;
   Inference: InferenceWhere;
+  LegendaryFigure: LegendaryFigureWhere;
+  Letter: LetterWhere;
   MemberOf: MemberOfWhere;
+  Monastery: MonasteryWhere;
+  MonasticCommunity: MonasticCommunityWhere;
   Naming: NamingWhere;
+  NegativeExpectation: NegativeExpectationWhere;
   OccupationType: OccupationTypeWhere;
+  Office: OfficeWhere;
+  OfficeType: OfficeTypeWhere;
   Order: OrderWhere;
   PGCitation: PGCitationWhere;
   PGCitedBasis: PGCitedBasisWhere;
   PGUnprotectedCitation: PGUnprotectedCitationWhere;
   Painting: PaintingWhere;
+  Partition: PartitionWhere;
   Person: PersonWhere;
   PhysicalObject: PhysicalObjectWhere;
   Place: PlaceWhere;
+  PresenceAt: PresenceAtWhere;
+  ResearchNote: ResearchNoteWhere;
   SamePerson: SamePersonWhere;
   Sibling: SiblingWhere;
   Source: SourceWhere;
   Statement: StatementWhere;
+  StatementJudgement: StatementJudgementWhere;
   Transfer: TransferWhere;
   Unreconciled: UnreconciledWhere;
   ZoteroBacked: ZoteroBackedWhere;
@@ -15436,34 +29381,56 @@ export interface OrderFields {
   AbstractFactoid: "label";
   Activity: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
   Artwork: "label";
+  Birth: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
   Book: "label" | "zotero_url" | "zotero_library" | "zotero_key" | "zotero_version" | "zotero_synced_entity_version" | "item_type" | "title" | "short_title" | "creators" | "date" | "language" | "abstract" | "zotero_data" | "citation" | "bibliography" | "csl_json" | "synced_when" | "item_type_override";
   ChildOf: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
+  Childhood: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
+  Commendation: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
+  Confirmation: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
+  Coronation: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text" | "title";
   CreationOfArtwork: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
   CreationOfPainting: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
   CreationOfPhysicalObject: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
   DateCharacterisation: "label";
+  Death: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
   DerivedFactoid: "label" | "derived_by";
   Description: "label";
-  Factoid: "label";
+  EventJudgement: "label" | "note";
+  Expectation: "label" | "note";
+  Factoid: "label" | "editorial_note";
   Feast: "label" | "use" | "rank";
   Gendering: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
+  Grant: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text" | "item" | "quantity";
   Group: "label" | "name";
+  HoldingOffice: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
+  Illness: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
   Inference: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
+  LegendaryFigure: "label";
+  Letter: "label" | "zotero_url" | "zotero_library" | "zotero_key" | "zotero_version" | "zotero_synced_entity_version" | "item_type" | "title" | "short_title" | "creators" | "date" | "language" | "abstract" | "zotero_data" | "citation" | "bibliography" | "csl_json" | "synced_when" | "item_type_override";
   MemberOf: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
+  Monastery: "label" | "dedicated_to";
+  MonasticCommunity: "label" | "dedicated_to" | "name";
   Naming: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text" | "first_name" | "family_name" | "title";
+  NegativeExpectation: "label" | "note";
   OccupationType: "label" | "description" | "label_de" | "label_fr";
+  Office: "label";
+  OfficeType: "label" | "description" | "label_de" | "label_fr";
   Order: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
   PGCitation: "label" | "target_id" | "target_type" | "target_head_id" | "cited_version" | "cited_hash" | "cited_label" | "target_label" | "target_head_type" | "target_head_label" | "target_state";
   PGCitedBasis: "label" | "via_id" | "via_type" | "via_rule" | "via_key" | "via_label" | "derivation_state" | "via_state" | "via_label_now";
   PGUnprotectedCitation: "label" | "target_id" | "target_type" | "target_head_id" | "cited_label" | "target_label" | "target_head_type" | "target_head_label" | "target_state";
   Painting: "label";
+  Partition: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text" | "realm";
   Person: "label";
   PhysicalObject: "label";
   Place: "label";
+  PresenceAt: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
+  ResearchNote: "label" | "text";
   SamePerson: "label" | "argument";
   Sibling: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
-  Source: "label" | "author" | "written" | "edition_price";
+  Source: "label" | "editorial_note" | "siglum" | "author" | "written.source_text" | "written.earliest_fuzzy" | "written.earliest_strict" | "written.latest_strict" | "written.latest_fuzzy" | "written.sort_day" | "written.end_sort_day" | "catalogued" | "edition_price" | "folios" | "edition_url" | "editor_email" | "incipit" | "seal.diameter_mm" | "seal.legend" | "title_key" | "factoid_count";
   Statement: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text";
+  StatementJudgement: "label" | "note";
   Transfer: "label" | "date.source_text" | "date.earliest_fuzzy" | "date.earliest_strict" | "date.latest_strict" | "date.latest_fuzzy" | "date.sort_day" | "date.end_sort_day" | "date_sort_day" | "date_end_sort_day" | "date_text" | "text" | "item" | "quantity";
   Unreconciled: "label" | "unreconciled_type" | "label_key";
   ZoteroBacked: "label" | "zotero_url" | "zotero_library" | "zotero_key" | "zotero_version" | "zotero_synced_entity_version" | "item_type" | "title" | "short_title" | "creators" | "date" | "language" | "abstract" | "zotero_data" | "citation" | "bibliography" | "csl_json" | "synced_when" | "item_type_override";

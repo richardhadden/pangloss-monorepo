@@ -361,8 +361,8 @@ async def add_people() -> None:
             id=url(number),
             create_new=True,
             label=name,
-            known_as={"value": name, "certainty": rng.randint(1, 5)},
-            born={"type": "ExactDate", "year": rng.randint(700, 1950)},
+            # (what they are called, with how sure: the demo's `epithets`, a list of `WithCertainty[str]`)
+            epithets=[{"value": name.split()[-1], "certainty": rng.randint(1, 5)}],
             aliases=[],
             has_type=[],
         ).save()

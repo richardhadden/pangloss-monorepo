@@ -1,0 +1,45 @@
+// The occupations of the demo's people, as a hierarchy, with German and French labels. Loaded by
+//   ../.venv/bin/pangloss typology load OccupationType demo_app/typologies/occupations.jsonc --user demo
+// (from pangloss-demo/). A type already there (the same label under the same supertype) is left alone, so it can be
+// loaded again.
+[
+  {
+    "label": "Cleric",
+    "label_de": "Kleriker",
+    "label_fr": "Clerc",
+    "children": [
+      {
+        "label": "Cleric at court",
+        "label_de": "Hofkleriker",
+        "label_fr": "Clerc de cour",
+        "children": [
+          { "label": "Chaplain", "label_de": "Kaplan", "label_fr": "Chapelain" },
+          { "label": "Chancellor", "label_de": "Kanzler", "label_fr": "Chancelier" },
+          { "label": "Notary", "label_de": "Notar", "label_fr": "Notaire" }
+        ]
+      },
+      { "label": "Abbot", "label_de": "Abt", "label_fr": "Abbé" },
+      { "label": "Monk", "label_de": "Mönch", "label_fr": "Moine" },
+      { "label": "Scholar", "label_de": "Gelehrter", "label_fr": "Lettré" }
+    ]
+  },
+  {
+    "label": "Layman",
+    "label_de": "Laie",
+    "label_fr": "Laïc",
+    "children": [
+      {
+        "label": "Official",
+        "label_de": "Amtsträger",
+        "label_fr": "Officier",
+        "children": [
+          { "label": "Seneschal", "label_de": "Seneschall", "label_fr": "Sénéchal" },
+          { "label": "Count of the palace", "label_de": "Pfalzgraf", "label_fr": "Comte du palais" },
+          { "label": "Royal envoy", "label_de": "Königsbote", "label_fr": "Envoyé royal" }
+        ]
+      },
+      { "label": "Warrior", "label_de": "Krieger", "label_fr": "Guerrier" },
+      { "label": "Poet", "label_de": "Dichter", "label_fr": "Poète" }
+    ]
+  }
+]

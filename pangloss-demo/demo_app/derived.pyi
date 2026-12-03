@@ -8,9 +8,11 @@ import pangloss_models.search
 import typing
 
 from typing import Annotated
-from pangloss_derived import DerivedEdge, Object, Subject, SymmetricLabel, Var, rule, unordered
+from pangloss_dates import Date, before, overlaps
+from pangloss_derived import DerivedEdge, Object, PerJustification, Subject, SymmetricLabel, Var, Via, distinct, rule, same, same_document, unordered
 from pangloss_library import ExpectationMeta
-from demo_app.models import ChildOf, DerivedFactoid, Group, MemberOf, Person, Sibling, family, social
+from pangloss_models import Rel
+from demo_app.models import Certainty, ChildOf, Commendation, DerivedFactoid, Group, HoldingOffice, MemberOf, Naming, Office, Partition, Person, Share, Sibling, Transfer, Vision, exchange, family, office, social
 
 class SameGroup(DerivedEdge):
     _meta = ...
@@ -90,6 +92,193 @@ class ExpectedWith(DerivedEdge):
 
 @rule(types=[social])
 def expected_with(a: Var[Person], group: Var[Group]):
+    ...
+
+class LordOf(DerivedEdge):
+    _meta = ...
+    _expectation_meta = ...
+    lord: Annotated[Person, Subject()]
+    man: Annotated[Person, Object(reverse_name='man_of')]
+    class Derive(pangloss_derived.check.DeriveBase):  # type: ignore
+        lord: pangloss_models.search.Var[demo_app.models.Person]
+        man: pangloss_models.search.Var[demo_app.models.Person]
+        def __init__(self, *, lord: pangloss_models.search.Var[demo_app.models.Person], man: pangloss_models.search.Var[demo_app.models.Person]) -> None: ...  # type: ignore
+
+    class Qualifiers(pangloss_derived.views.Qualifiers):  # type: ignore
+        ...
+
+    class View(pangloss_derived.views.DerivedView):  # type: ignore
+        type: typing.Literal['LordOf'] = ...  # type: ignore
+        qualifiers: LordOf.Qualifiers
+        lord: pangloss_derived.views.Ref
+        man: pangloss_derived.views.Ref
+
+    class Where(pangloss_derived.views.DerivedWhere):  # type: ignore
+        lord: typing.Any = ...
+        man: typing.Any = ...
+
+@rule(types=[office, social])
+def lord_of(lord: Var[Person], man: Var[Person]):
+    ...
+
+class Colleagues(DerivedEdge):
+    _meta = ...
+    first: Annotated[Person, SymmetricLabel('colleague')]
+    second: Annotated[Person, SymmetricLabel('colleague')]
+    office: Office
+    class Derive(pangloss_derived.check.DeriveBase):  # type: ignore
+        first: pangloss_models.search.Var[demo_app.models.Person]
+        second: pangloss_models.search.Var[demo_app.models.Person]
+        office: pangloss_models.search.Var[demo_app.models.Office]
+        def __init__(self, *, first: pangloss_models.search.Var[demo_app.models.Person], second: pangloss_models.search.Var[demo_app.models.Person], office: pangloss_models.search.Var[demo_app.models.Office]) -> None: ...  # type: ignore
+
+    class Qualifiers(pangloss_derived.views.Qualifiers):  # type: ignore
+        office: pangloss_derived.views.Ref
+
+    class View(pangloss_derived.views.DerivedView):  # type: ignore
+        type: typing.Literal['Colleagues'] = ...  # type: ignore
+        qualifiers: Colleagues.Qualifiers
+        first: pangloss_derived.views.Ref
+        second: pangloss_derived.views.Ref
+
+    class Where(pangloss_derived.views.DerivedWhere):  # type: ignore
+        first: typing.Any = ...
+        second: typing.Any = ...
+        office: typing.Any = ...
+
+@rule(types=[office])
+def colleagues(a: Var[Person], b: Var[Person], o: Var[Office], d1: Var[Date], d2: Var[Date]):
+    ...
+
+class Succeeded(DerivedEdge):
+    successor: Annotated[Person, Subject()]
+    predecessor: Annotated[Person, Object(reverse_name='succeeded_by')]
+    office: Office
+    class Derive(pangloss_derived.check.DeriveBase):  # type: ignore
+        successor: pangloss_models.search.Var[demo_app.models.Person]
+        predecessor: pangloss_models.search.Var[demo_app.models.Person]
+        office: pangloss_models.search.Var[demo_app.models.Office]
+        def __init__(self, *, successor: pangloss_models.search.Var[demo_app.models.Person], predecessor: pangloss_models.search.Var[demo_app.models.Person], office: pangloss_models.search.Var[demo_app.models.Office]) -> None: ...  # type: ignore
+
+    class Qualifiers(pangloss_derived.views.Qualifiers):  # type: ignore
+        office: pangloss_derived.views.Ref
+
+    class View(pangloss_derived.views.DerivedView):  # type: ignore
+        type: typing.Literal['Succeeded'] = ...  # type: ignore
+        qualifiers: Succeeded.Qualifiers
+        successor: pangloss_derived.views.Ref
+        predecessor: pangloss_derived.views.Ref
+
+    class Where(pangloss_derived.views.DerivedWhere):  # type: ignore
+        successor: typing.Any = ...
+        predecessor: typing.Any = ...
+        office: typing.Any = ...
+
+@rule(types=[office])
+def succeeded(a: Var[Person], b: Var[Person], o1: Var[Office], o2: Var[Office], d1: Var[Date], d2: Var[Date]):
+    ...
+
+class NamedTogether(DerivedEdge):
+    _meta = ...
+    first: Annotated[Person, SymmetricLabel('named_with')]
+    second: Annotated[Person, SymmetricLabel('named_with')]
+    class Derive(pangloss_derived.check.DeriveBase):  # type: ignore
+        first: pangloss_models.search.Var[demo_app.models.Person]
+        second: pangloss_models.search.Var[demo_app.models.Person]
+        def __init__(self, *, first: pangloss_models.search.Var[demo_app.models.Person], second: pangloss_models.search.Var[demo_app.models.Person]) -> None: ...  # type: ignore
+
+    class Qualifiers(pangloss_derived.views.Qualifiers):  # type: ignore
+        ...
+
+    class View(pangloss_derived.views.DerivedView):  # type: ignore
+        type: typing.Literal['NamedTogether'] = ...  # type: ignore
+        qualifiers: NamedTogether.Qualifiers
+        first: pangloss_derived.views.Ref
+        second: pangloss_derived.views.Ref
+
+    class Where(pangloss_derived.views.DerivedWhere):  # type: ignore
+        first: typing.Any = ...
+        second: typing.Any = ...
+
+@rule(types=[social])
+def named_together(a: Var[Person], b: Var[Person], s1: Var[Naming], s2: Var[Naming]):
+    ...
+
+class PossiblyMemberOf(DerivedEdge):
+    member: Annotated[Person, Subject()]
+    group: Annotated[Group, Object(reverse_name='possible_members')]
+    class Derive(pangloss_derived.check.DeriveBase):  # type: ignore
+        member: pangloss_models.search.Var[demo_app.models.Person]
+        group: pangloss_models.search.Var[demo_app.models.Group]
+        def __init__(self, *, member: pangloss_models.search.Var[demo_app.models.Person], group: pangloss_models.search.Var[demo_app.models.Group]) -> None: ...  # type: ignore
+
+    class Qualifiers(pangloss_derived.views.Qualifiers):  # type: ignore
+        ...
+
+    class View(pangloss_derived.views.DerivedView):  # type: ignore
+        type: typing.Literal['PossiblyMemberOf'] = ...  # type: ignore
+        qualifiers: PossiblyMemberOf.Qualifiers
+        member: pangloss_derived.views.Ref
+        group: pangloss_derived.views.Ref
+
+    class Where(pangloss_derived.views.DerivedWhere):  # type: ignore
+        member: typing.Any = ...
+        group: typing.Any = ...
+
+@rule(types=[family])
+def possibly_member_of(a: Var[Person], group: Var[Group]):
+    ...
+
+class OrderedToGive(DerivedEdge):
+    giver: Annotated[Person, Subject()]
+    receiver: Annotated[Person, Object(reverse_name='to_be_given_by')]
+    class Derive(pangloss_derived.check.DeriveBase):  # type: ignore
+        giver: pangloss_models.search.Var[demo_app.models.Person]
+        receiver: pangloss_models.search.Var[demo_app.models.Person]
+        def __init__(self, *, giver: pangloss_models.search.Var[demo_app.models.Person], receiver: pangloss_models.search.Var[demo_app.models.Person]) -> None: ...  # type: ignore
+
+    class Qualifiers(pangloss_derived.views.Qualifiers):  # type: ignore
+        ...
+
+    class View(pangloss_derived.views.DerivedView):  # type: ignore
+        type: typing.Literal['OrderedToGive'] = ...  # type: ignore
+        qualifiers: OrderedToGive.Qualifiers
+        giver: pangloss_derived.views.Ref
+        receiver: pangloss_derived.views.Ref
+
+    class Where(pangloss_derived.views.DerivedWhere):  # type: ignore
+        giver: typing.Any = ...
+        receiver: typing.Any = ...
+
+@rule(types=[exchange])
+def ordered_to_give(a: Var[Person], b: Var[Person]):
+    ...
+
+class ReceivedShare(DerivedEdge):
+    heir: Annotated[Person, Subject()]
+    divider: Annotated[Person, Object(reverse_name='divided_among')]
+    percent: Annotated[int, PerJustification()]
+    class Derive(pangloss_derived.check.DeriveBase):  # type: ignore
+        heir: pangloss_models.search.Var[demo_app.models.Person]
+        divider: pangloss_models.search.Var[demo_app.models.Person]
+        percent: int | pangloss_models.search.Var[int]
+        def __init__(self, *, heir: pangloss_models.search.Var[demo_app.models.Person], divider: pangloss_models.search.Var[demo_app.models.Person], percent: int | pangloss_models.search.Var[int]) -> None: ...  # type: ignore
+
+    class Qualifiers(pangloss_derived.views.Qualifiers):  # type: ignore
+        ...
+
+    class View(pangloss_derived.views.DerivedView):  # type: ignore
+        type: typing.Literal['ReceivedShare'] = ...  # type: ignore
+        qualifiers: ReceivedShare.Qualifiers
+        heir: pangloss_derived.views.Ref
+        divider: pangloss_derived.views.Ref
+
+    class Where(pangloss_derived.views.DerivedWhere):  # type: ignore
+        heir: typing.Any = ...
+        divider: typing.Any = ...
+
+@rule(types=[family])
+def received_share(heir: Var[Person], ruler: Var[Person], p: Var[int]):
     ...
 
 @rule(types=[family])

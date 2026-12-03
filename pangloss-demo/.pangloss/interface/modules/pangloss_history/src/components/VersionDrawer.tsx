@@ -4,7 +4,7 @@ import { barIconButtonClass, buttonClass, useComponent, useTranslations, CloseIc
 import { Portal } from "@solidjs/web";
 import { For, Match, Show, Switch } from "solid-js";
 import type { Version, VersionRecord } from "../api";
-import { when } from "../format";
+import { madeBy, when } from "../format";
 import { useProblemLines } from "../problems";
 import { OpIcon, useOpWords } from "./OpIcon";
 
@@ -17,6 +17,9 @@ export interface VersionDrawerProps {
   error?: unknown;
   /** It is the version the item is at now: nothing to restore */
   current: boolean;
+  /** Why no version of the item is restored (a class never updated, or written by something else): said in place of
+   *  the restore, which is not offered */
+  notRestored?: string;
   onRestore: () => void;
   onClose: () => void;
 }
@@ -58,7 +61,7 @@ export function VersionDrawer(props: VersionDrawerProps) {
                 <OpIcon op={record().op} class="size-3" />
                 <span class="truncate font-semibold uppercase">{opWords(record())}</span>
                 <span class="truncate">
-                  · {record().who} · {when(record().at, language())}
+                  · {madeBy(record(), t)} · {when(record().at, language())}
                 </span>
               </span>
             )}
@@ -136,9 +139,11 @@ export function VersionDrawer(props: VersionDrawerProps) {
         </div>
         <footer class="flex h-14 shrink-0 items-center justify-between gap-3 border-t-[0.5px] border-slate-400/70 bg-slate-50 px-4">
           <Show
-            when={!props.current}
+            when={!props.current && !props.notRestored}
             fallback={
-              <span class="text-xs text-slate-500">{t("history_is_current", "This is the version the item is at now.")}</span>
+              <span class="text-xs text-slate-500" data-testid="history-not-restored">
+                {props.notRestored ?? t("history_is_current", "This is the version the item is at now.")}
+              </span>
             }
           >
             <span class="text-xs text-slate-500">

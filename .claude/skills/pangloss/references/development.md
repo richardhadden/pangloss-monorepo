@@ -146,7 +146,9 @@ cd pangloss-demo
 ```
 
 A change to the demo's models needs a migration (`makemigrations`), and the user decides when the demo's database is
-migrated. `implementation_docs/demo-setup.md` describes the demo; `populate.py` fills it.
+migrated. `implementation_docs/demo-setup.md` describes the demo; `reset.sh` makes its database afresh (removing the
+container and the history file: only when asked; `--port` for a scratch one), `populate.py` fills it, `check_demo.py`
+checks that every feature shows.
 
 ## How the docs are written
 

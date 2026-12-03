@@ -4,14 +4,14 @@
 
 ## Method
 
-`pangloss-demo/compare_api.py <backend> core|extras --profile` calls each of the 75 requests of the comparison, and for one of them keeps every statement the transactions are given (`neo4j.AsyncManagedTransaction.run` is wrapped). It then runs each statement as `PROFILE` and, for the reads, times it five times by itself with the driver:
+`pangloss-demo/benchmarks/compare_api.py <backend> core|extras --profile` calls each of the 75 requests of the comparison, and for one of them keeps every statement the transactions are given (`neo4j.AsyncManagedTransaction.run` is wrapped). It then runs each statement as `PROFILE` and, for the reads, times it five times by itself with the driver:
 
 - **`api_ms`** is the request through the application (median of 5); **`db_ms`** is the sum of the reads' own times, fetching all the rows; what is left (a median of **5.4 ms** on Memgraph and 4.9 on Neo4j for a read, 6.5 and 6.1 for the extras) is what Pangloss and httpx cost: it is the same on both and small.
 - **Memgraph** gives the rows pulled and the time of each operator, but will not profile inside a transaction, so its reads are profiled as they are and **its writes are timed and not profiled** (the PROFILE would write).
 - **Neo4j Community** gives the database hits and rows of each operator (not their time). Its PROFILEs are run in a transaction that is rolled back.
 
 ```
-PANGLOSS_TEST_BACKEND=neo4j PYTHONPATH=pangloss-demo uv run python pangloss-demo/compare_api.py neo4j core --profile --out FILE
+PANGLOSS_TEST_BACKEND=neo4j PYTHONPATH=pangloss-demo uv run python pangloss-demo/benchmarks/compare_api.py neo4j core --profile --out FILE
 ```
 
 ## Findings: Memgraph

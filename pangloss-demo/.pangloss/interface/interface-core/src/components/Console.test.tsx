@@ -72,6 +72,7 @@ function show(
       uploadedBy?: string | null;
       createdWhen?: string | null;
       updatedBy?: string | null;
+      updatedWith?: string[] | null;
       updatedWhen?: string | null;
     };
     count?: number;
@@ -250,6 +251,23 @@ test("an item says who made it and who changed it last, in two rows", async () =
   ]);
   const words = document.body.querySelectorAll('[data-testid="console-meta"] .sr-only');
   expect([...words].map((word) => word.textContent?.trim())).toEqual(["Created", "Modified"]);
+});
+
+test("a version that one person saved of several people's changes names the others after them", async () => {
+  show(() => demo, {
+    type: "Place",
+    label: "Rome",
+    meta: {
+      createdBy: [{ username: "alice", kind: "user" }],
+      createdWhen: "2026-01-02T10:00:00Z",
+      updatedBy: "bob",
+      updatedWith: ["cy", "dee"],
+      updatedWhen: "2026-03-04T11:30:00Z",
+    },
+  });
+  await settle();
+  expect(metaRows()[1]).toMatch(/^Modified bob with cy, dee · .*2026/);
+  expect(document.body.querySelector('[data-testid="console-with"]')?.textContent).toBe("with cy, dee ");
 });
 
 const metaLinks = () =>

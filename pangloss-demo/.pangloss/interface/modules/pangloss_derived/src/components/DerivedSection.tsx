@@ -11,6 +11,25 @@ interface DerivedRef {
 
 type Value = DerivedRef | string | number | boolean | null;
 
+/** How a justification holds, by the walk over what it passed through (`pangloss_derived.status.STATUSES`) */
+type JustificationStatus =
+  | "asserted"
+  | "reported"
+  | "prescribed"
+  | "denied"
+  | "reported_not"
+  | "prescribed_not"
+  | "nothing";
+
+/** What a fact's justifications say, summed up (`pangloss_derived.status.summed`) */
+type FactStatus = "asserted" | "contested" | "reported" | "prescribed" | "denied" | "nothing";
+
+/**
+ * Whose a fact or a justification is, by the grounds of what it rests on (`pangloss_derived.status.STANDINGS`): a
+ * claim (what a source says), or the record (what claims are held against: of a fact, where every justification is)
+ */
+type Standing = "claim" | "record";
+
 /**
  * One edge of `_derived` (pangloss-derived): a row of the first page, as the view of an item has it (the other end,
  * and the qualifiers), or of a later page, which is the edge's own view (its two ends by the names of their fields,
@@ -36,6 +55,15 @@ interface DerivedItem {
   [field: string]: unknown;
   contextLabels: string[];
   qualifiedOnly: boolean;
+  status: FactStatus;
+  /** The statuses of its justifications, each once */
+  statuses: JustificationStatus[];
+  /**
+   * How many of its justifications have each status, in the order of `statuses` (`pangloss_derived.status.counted`);
+   * none in a row of an older shape
+   */
+  statusCounts?: Partial<Record<JustificationStatus, number>>;
+  standing: Standing;
   justifications?: number;
   justificationCount?: number;
 }
@@ -79,6 +107,8 @@ interface Justification {
   values?: Record<string, string | number | boolean | null>;
   evidence: (DerivedRef & { published: boolean })[];
   contextLabels: string[];
+  status: JustificationStatus;
+  standing: Standing;
 }
 
 const isRef = (value: unknown): value is DerivedRef =>
@@ -112,6 +142,106 @@ function shownFields(item: DerivedItem, itemId: string, own: string[]): [string,
     ...(Object.entries(item.qualifiers ?? {}) as [string, FieldValue][]),
   ];
   return fields.filter(([name, value]) => !(own.includes(name) && isRef(value) && value.id === itemId));
+}
+
+/**
+ * How a fact or a justification holds, in words: nothing for what is asserted, a small mark for the rest (what
+ * speaks against it in rose)
+ */
+function StatusMark(props: { status: FactStatus | JustificationStatus }) {
+  const { t } = useTranslations();
+  const words = (): string => {
+    switch (props.status) {
+      case "contested":
+        return t("derived_status_contested", "Contested");
+      case "reported":
+        return t("derived_status_reported", "Reported");
+      case "prescribed":
+        return t("derived_status_prescribed", "Prescribed");
+      case "denied":
+        return t("derived_status_denied", "Denied");
+      case "reported_not":
+        return t("derived_status_reported_not", "Reported not");
+      case "prescribed_not":
+        return t("derived_status_prescribed_not", "Forbidden");
+      case "nothing":
+        return t("derived_status_nothing", "Not said either way");
+      default:
+        return "";
+    }
+  };
+  const against = () => ["contested", "denied", "reported_not", "prescribed_not"].includes(props.status);
+  return (
+    <Show when={props.status !== "asserted"}>
+      <span
+        data-status={props.status}
+        class={[
+          "rounded-xs px-1.5 text-xs",
+          against() ? "bg-rose-50 text-rose-800" : "bg-amber-50 text-amber-800",
+        ]}
+      >
+        {words()}
+      </span>
+    </Show>
+  );
+}
+
+/**
+ * How many justifications say what, in words ("Asserted by 2, denied by 1"), where they do not all say one thing: after
+ * the fact's mark. Nothing where there is one status, or no counts (a row of an older shape)
+ */
+function StatusCounts(props: { statuses: JustificationStatus[]; counts?: Partial<Record<JustificationStatus, number>> }) {
+  const { t } = useTranslations();
+  const words = (status: JustificationStatus, count: number): string => {
+    switch (status) {
+      case "asserted":
+        return t("derived_status_count_asserted", "asserted by {count}", { count });
+      case "reported":
+        return t("derived_status_count_reported", "reported by {count}", { count });
+      case "prescribed":
+        return t("derived_status_count_prescribed", "prescribed by {count}", { count });
+      case "denied":
+        return t("derived_status_count_denied", "denied by {count}", { count });
+      case "reported_not":
+        return t("derived_status_count_reported_not", "reported not by {count}", { count });
+      case "prescribed_not":
+        return t("derived_status_count_prescribed_not", "forbidden by {count}", { count });
+      case "nothing":
+        return t("derived_status_count_nothing", "not said either way by {count}", { count });
+      default:
+        return "";
+    }
+  };
+  const text = () => {
+    const counts = props.counts;
+    if (props.statuses.length < 2 || !counts) return "";
+    const parts = props.statuses.flatMap((status) => {
+      const count = counts[status];
+      return count === undefined ? [] : [words(status, count)];
+    });
+    if (parts.length < props.statuses.length) return "";
+    const joined = parts.join(", ");
+    return joined.charAt(0).toLocaleUpperCase() + joined.slice(1);
+  };
+  return (
+    <Show when={text()}>
+      <span data-status-counts class="text-xs text-slate-600">
+        {text()}
+      </span>
+    </Show>
+  );
+}
+
+/** A fact of the record, beside its status: told apart from one a source says, which has no mark */
+function StandingMark(props: { standing: Standing }) {
+  const { t } = useTranslations();
+  return (
+    <Show when={props.standing === "record"}>
+      <span data-standing="record" class="rounded-xs bg-slate-100 px-1.5 text-xs text-slate-700">
+        {t("derived_standing_record", "Of the record")}
+      </span>
+    </Show>
+  );
 }
 
 /** The rules and documents a fact rests on: read when it is asked for */
@@ -153,6 +283,7 @@ function Why(props: { type: string; id: string }) {
                     </span>
                   )}
                 </For>
+                <StatusMark status={justification.status} />
                 <Show when={justification.contextLabels.length > 0}>
                   <span class="text-xs text-amber-700">
                     {justification.contextLabels.join(", ")}
@@ -193,6 +324,9 @@ function Fact(props: { item: DerivedItem; itemId: string; own: string[]; symmetr
             </span>
           )}
         </For>
+        <StatusMark status={props.item.status} />
+        <StatusCounts statuses={props.item.statuses ?? []} counts={props.item.statusCounts} />
+        <StandingMark standing={props.item.standing} />
         <Show when={props.item.qualifiedOnly}>
           <span
             class="rounded-xs bg-amber-50 px-1.5 text-xs text-amber-800"

@@ -11,6 +11,9 @@ from pangloss_core.settings import get_settings
 from pangloss_models import ModelRegistry
 from pangloss_models.exceptions import PanglossMetaError
 from pangloss_models.field_definitions import RelationFieldDefinition
+from pangloss_models.initialise_models.initialise_field_definitions import (
+    fulfilled_types_in_order,
+)
 from pydantic.alias_generators import to_camel
 
 from pangloss_rdf.fields import rdf_field
@@ -81,11 +84,18 @@ def _registered() -> tuple[type, ...]:
 
 
 def property_owner(model: type, field_name: str) -> type:
-    """The class a field belongs to: the top-most that has it, so that a subclass uses its parent's property"""
+    """The class a field belongs to: the top-most that has it, so that a subclass uses its parent's property. A field
+    a class has only by fulfilling another (`Fulfils[X]`) is the fulfilled class's: a node holds it only while it is
+    an `X` too"""
     _refresh_registered()
-    for parent in reversed(declared_class(model).__mro__):
+    declared = declared_class(model)
+    for parent in reversed(declared.__mro__):
         if parent in _class_set and field_name in parent.model_fields:  # ty: ignore[unresolved-attribute]
             return parent
+    # (in the order `initialise()` takes the field's definition from: the first fulfilled class that has it)
+    for fulfilled in fulfilled_types_in_order(declared):  # ty: ignore[invalid-argument-type]
+        if field_name in fulfilled.model_fields:
+            return property_owner(fulfilled, field_name)
     raise PanglossMetaError(f"{model.__name__} has no field {field_name!r}")
 
 

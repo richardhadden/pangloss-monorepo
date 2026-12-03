@@ -389,7 +389,7 @@ but part of search, for anyone: "the activities this person is named in, not tho
 
 ## Step 5: measured
 
-Measured on 2026-10-27 on the data of [large data](large-data.md) (642,549 nodes, 1,649,526 edges: 100,000 entities, 30,000 factoids with 2 or 3 statements, some wrapped in `Negative`, `Hypothetical` or `Causes`), Memgraph 3.13.1 in Docker on a laptop, one search at a time. The script is `pangloss-demo/search_benchmark.py` (see the end of this section). Times are the shortest of two runs, through the models, for a page of 25 and the count of everything found.
+Measured on 2026-10-27 on the data of [large data](large-data.md) (642,549 nodes, 1,649,526 edges: 100,000 entities, 30,000 factoids with 2 or 3 statements, some wrapped in `Negative`, `Hypothetical` or `Causes`), Memgraph 3.13.1 in Docker on a laptop, one search at a time. The script is `pangloss-demo/benchmarks/search_benchmark.py` (see the end of this section). Times are the shortest of two runs, through the models, for a page of 25 and the count of everything found.
 
 ### What was wrong, and what it was
 
@@ -460,7 +460,7 @@ What an index costs to write, bare nodes in one transaction each: 3,975 a second
 On a scratch Memgraph (not one to keep: it makes and drops indexes), with the data of `bulk_load.py` ([large data](large-data.md#repeating-it)):
 
 ```bash
-cp pangloss-demo/search_benchmark.py /tmp/smoke/ && cd /tmp/smoke
+cp pangloss-demo/benchmarks/search_benchmark.py /tmp/smoke/ && cd /tmp/smoke
 PYTHONPATH=. python search_benchmark.py --repeat 2 --timeout 40            # all the searches
 PYTHONPATH=. python search_benchmark.py --indexes label property --profile  # with indexes, and the plan of each
 PYTHONPATH=. python search_benchmark.py --explain --only mentions           # a plan, without running it

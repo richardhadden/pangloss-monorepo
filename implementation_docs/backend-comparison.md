@@ -4,10 +4,10 @@
 
 ## What was run
 
-`pangloss-demo/compare_backends.py` drives the **demo's models** (`Person`, `Group`, `Place`, `Source`, and `Factoid` with 2-3 nested statements, edges, semantic spaces) through each backend's own exposed functions, so it times Pangloss, not bare Cypher. For each backend it starts a fresh Docker container, loads the data (four writes at a time), times the operations, and removes the container.
+`pangloss-demo/benchmarks/compare_backends.py` drives the **demo's models** (`Person`, `Group`, `Place`, `Source`, and `Factoid` with 2-3 nested statements, edges, semantic spaces) through each backend's own exposed functions, so it times Pangloss, not bare Cypher. For each backend it starts a fresh Docker container, loads the data (four writes at a time), times the operations, and removes the container.
 
 ```
-PYTHONPATH=pangloss-demo uv run python pangloss-demo/compare_backends.py memgraph|neo4j \
+PYTHONPATH=pangloss-demo uv run python pangloss-demo/benchmarks/compare_backends.py memgraph|neo4j \
     [--entities 6000] [--factoids 2000] [--repeat 5] [--memory 4g] [--out FILE]
 ```
 
@@ -75,10 +75,10 @@ Containers: Memgraph `memgraph-mage:3.14.0`, 4 CPUs, 4 GB (the flags of the test
 
 ## Through the API: 75 kinds of request (20,000 entities, 6,000 factoids)
 
-`pangloss-demo/compare_api.py` calls the real application (`create_app()` and its lifespan: middleware, authentication, the history recorder; httpx in the same process) and times each route. The installed apps are the demo's models, users, history and review in one run (`core`), and dates, calendar and typology in another (`extras`: the demo's own `Date` clashes with `pangloss_dates`'). Both containers had 4 CPUs and 6 GB (Neo4j: heap 2 GB, page cache 1 GB). The data are about 26,000 nodes of the demo, 300 reviewed memos, a typology of 600 types with 1,500 posts, 21 feasts and a Julian calendar of 80 years. Each request is run 7 times after a warm-up (3 for the slow ones), one at a time. **Medians in ms; the p95 is in the JSON the script writes.**
+`pangloss-demo/benchmarks/compare_api.py` calls the real application (`create_app()` and its lifespan: middleware, authentication, the history recorder; httpx in the same process) and times each route. The installed apps are the demo's models, users, history and review in one run (`core`), and dates, calendar and typology in another (`extras`: the demo's own `Date` clashes with `pangloss_dates`'). Both containers had 4 CPUs and 6 GB (Neo4j: heap 2 GB, page cache 1 GB). The data are about 26,000 nodes of the demo, 300 reviewed memos, a typology of 600 types with 1,500 posts, 21 feasts and a Julian calendar of 80 years. Each request is run 7 times after a warm-up (3 for the slow ones), one at a time. **Medians in ms; the p95 is in the JSON the script writes.**
 
 ```
-PYTHONPATH=pangloss-demo uv run python pangloss-demo/compare_api.py memgraph|neo4j core|extras
+PYTHONPATH=pangloss-demo uv run python pangloss-demo/benchmarks/compare_api.py memgraph|neo4j core|extras
 # (for Neo4j set PANGLOSS_TEST_BACKEND=neo4j as well: the calendar's migration is applied by pangloss-testing)
 ```
 

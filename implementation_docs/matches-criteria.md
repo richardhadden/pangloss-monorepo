@@ -511,7 +511,7 @@ connection, so every time includes a round trip from Python (1 to 1.5 ms). Media
 
 Nothing is built, so these are **prototypes**: patterns compiled by today's search compiler, that compiler's query
 with its first `MATCH` restricted to the seeds by hand, and hand-written Cypher for evaluating from the anchor. The
-script is `pangloss-demo/criteria_benchmark.py`, to be run from a copy of the demo whose settings point at a scratch
+script is `pangloss-demo/benchmarks/criteria_benchmark.py`, to be run from a copy of the demo whose settings point at a scratch
 database (its header says how).
 
 (2026-11-19: that database has since been migrated to the demo's `0022` and holds about 1.03 million nodes, 33,000
@@ -1203,7 +1203,7 @@ backends), seven more in the conformance suite's `test_search_wrappers_live.py`,
   node for each of them. `search_ids` returns rows.
 
 **Measured: `edge_visible`** (2026-11-19, the scratch Memgraph on :7690, 1,026,342 nodes, the demo's models; medians
-of 5 to 9 runs after one to warm up; `pangloss-demo/edge_visible_benchmark.py`). Each read with the test in its
+of 5 to 9 runs after one to warm up; `pangloss-demo/benchmarks/edge_visible_benchmark.py`). Each read with the test in its
 query, against the query as it was:
 
 | | Logged in | Not logged in |
@@ -1357,7 +1357,7 @@ The core pieces and the measurement by the main session; the tests (with the chu
 | `idle(timeout)`: no work of any kind is pending | `pangloss_criteria.worker`, exported from the root |
 
 **Measured: the head condition** (2026-11-19, the scratch Memgraph on :7690, 1,026,342 nodes, 36,285 derived
-documents; medians, the better of two rounds; `pangloss-demo/head_condition_benchmark.py`). Each of the criteria is
+documents; medians, the better of two rounds; `pangloss-demo/benchmarks/head_condition_benchmark.py`). Each of the criteria is
 evaluated as the worker does, without the condition and with it:
 
 | | Logged in | Everyone |
@@ -1514,7 +1514,7 @@ around the anchor (`MAX_HEADS`, `MAX_AMONG`: 5,000).
 | A linked candidate could not change class | The computed edge counted in `check_class_change` | The edges go first |
 
 **Measured** (2026-11-19, the scratch Memgraph on :7690, 1,026,342 nodes; medians of 3 to 7 runs after one to warm
-up; each evaluation is two results, as everyone and as a logged-in reader; `pangloss-demo/criteria_anchor_benchmark.py`,
+up; each evaluation is two results, as everyone and as a logged-in reader; `pangloss-demo/benchmarks/criteria_anchor_benchmark.py`,
 which also asserts that each result from an anchor is the root-first one):
 
 | One description, in full | Root first | As built |

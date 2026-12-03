@@ -1,5 +1,6 @@
 import { createSignal, onCleanup, onSettled } from "solid-js";
 import type { Accessor } from "solid-js";
+import { apiStatusOf } from "../api";
 import type { ApiClient, LiveSource } from "../api";
 
 /**
@@ -14,17 +15,6 @@ export function createInBrowser(): Accessor<boolean> {
     setInBrowser(true);
   });
   return inBrowser;
-}
-
-/** The status the API gave, of an error that may have crossed from the feed's server to the browser (where it is a
- * plain `Error` with its name and, if it kept it, its status; its message starts with the status either way) */
-function statusOf(error: unknown): number | undefined {
-  if (typeof error !== "object" || error === null) return undefined;
-  const { name, status, message } = error as { name?: unknown; status?: unknown; message?: unknown };
-  if (name !== "ApiError") return undefined;
-  if (typeof status === "number") return status;
-  const said = typeof message === "string" ? /^(\d{3})\b/.exec(message) : null;
-  return said ? Number(said[1]) : undefined;
 }
 
 /**
@@ -66,7 +56,7 @@ export function createFeedReader<T>(
         return;
       } catch (error) {
         if (abort.signal.aborted) return;
-        if (statusOf(error) !== 401 || renewed) throw error;
+        if (apiStatusOf(error) !== 401 || renewed) throw error;
         renewed = true;
         try {
           await api.post("/users/session/refresh");

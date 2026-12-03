@@ -13,7 +13,7 @@
 const core = "^interface-core/src";
 
 // From the bottom: each layer may import only from itself and those before it
-const layers = ["types", "schema", "api", "context", "primitives", "components"];
+const layers = ["types", "schema", "api", "room", "context", "primitives", "components"];
 
 function layerRules() {
   return layers.map((layer, index) => ({

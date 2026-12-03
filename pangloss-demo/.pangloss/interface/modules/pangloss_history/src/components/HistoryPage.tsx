@@ -6,7 +6,7 @@ import { align } from "../align";
 import type { AlignedRow } from "../align";
 import { getContents } from "../api";
 import type { Content, Contents, VersionRecord } from "../api";
-import { when } from "../format";
+import { madeBy, when } from "../format";
 import { useFieldName } from "../names";
 import { CELL_TONE, ChangedValue } from "./AlignedCell";
 import { OpIcon, useOpWords } from "./OpIcon";
@@ -79,7 +79,7 @@ function Header(props: { column: Column }) {
       <Show when={props.column.record}>
         {(record) => (
           <span class="truncate">
-            <span class="font-semibold">{record().who}</span> · {when(record().at, language())}
+            <span class="font-semibold">{madeBy(record(), t)}</span> · {when(record().at, language())}
           </span>
         )}
       </Show>

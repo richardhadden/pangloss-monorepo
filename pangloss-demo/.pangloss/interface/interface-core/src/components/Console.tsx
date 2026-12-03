@@ -9,7 +9,7 @@ import {
   userIsLoggedIn,
 } from "../context";
 import { DeleteButton } from "./form/DeleteButton";
-import { ConsoleButton, kindRule, kindTint, spaceTint } from "../primitives";
+import { ConsoleButton, dataBand, kindRule, kindTint, spaceBand } from "../primitives";
 import { ConsoleSearch } from "./ConsoleSearch";
 import { canCreate, getModel, pluralNameOf, readableTime } from "../schema";
 import { dialogIsOpen, isEditShortcut, isNewItemShortcut } from "./keys";
@@ -25,16 +25,18 @@ import type { ConsoleProps, Creator } from "../types";
 function Wrapped(props: ParentProps<{ spaces: string[]; depth: number }>) {
   const definitions = useModels();
   const { modelName } = useTranslations();
+  const band = () => spaceBand(definitions, props.spaces[0] ?? "", props.depth);
   return (
     <Show when={props.spaces.length > 0} fallback={props.children}>
       <div
+        data-band={dataBand(band().pattern)}
         class={[
           "relative isolate flex shrink-0 items-stretch self-stretch",
           // (quieter than the type: a veil over the tint, under what is in it)
           "before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-white/30",
           // (the outermost is at the left end of the bar; the others are in the one before)
           { "rounded-l-xs border-l-[0.5px] border-slate-400/70 before:rounded-l-xs": props.depth > 0 },
-          spaceTint(getModel(definitions, props.spaces[0] ?? "")?.interfaceMeta?.colour, props.depth),
+          band().class,
         ]}
       >
         <span class="flex items-center px-2.5 font-medium select-none">
@@ -56,9 +58,16 @@ function Wrapped(props: ParentProps<{ spaces: string[]; depth: number }>) {
  * the tooltip, in words.
  */
 function HistoryRow(
-  props: ParentProps<{ what: string; who?: Creator[] | string | null; when: string; note?: string }>,
+  props: ParentProps<{
+    what: string;
+    who?: Creator[] | string | null;
+    when: string;
+    note?: string;
+    /** The others whose changes a version wrote, after who saved it: "ann with bob, cy" */
+    others?: string[] | null;
+  }>,
 ) {
-  const { language } = useTranslations();
+  const { t, language } = useTranslations();
   // (those who made it are several; who changed it last is one name)
   const people = (): Creator[] =>
     typeof props.who === "string" ? [{ username: props.who, kind: "user" }] : (props.who ?? []);
@@ -87,6 +96,19 @@ function HistoryRow(
           </span>
         )}
       </For>
+      <Show when={props.others?.length}>
+        <span data-testid="console-with">
+          {t("modified_with", "with")}{" "}
+          <For each={props.others ?? []}>
+            {(name, index) => (
+              <>
+                <PersonName username={name} />
+                {index() < (props.others?.length ?? 0) - 1 ? ", " : " "}
+              </>
+            )}
+          </For>
+        </span>
+      </Show>
       <span>· {readableTime(props.when, language())}</span>
     </span>
   );
@@ -265,7 +287,12 @@ export function Console(props: ConsoleProps) {
                   </Show>
                   <Show when={props.meta?.updatedWhen}>
                     {(updated) => (
-                      <HistoryRow what={t("modified", "Modified")} who={props.meta?.updatedBy} when={updated()}>
+                      <HistoryRow
+                        what={t("modified", "Modified")}
+                        who={props.meta?.updatedBy}
+                        others={props.meta?.updatedWith}
+                        when={updated()}
+                      >
                         {/* (a pen) */}
                         <path d="M4 20h4L19 9l-4-4L4 16v4z" />
                       </HistoryRow>

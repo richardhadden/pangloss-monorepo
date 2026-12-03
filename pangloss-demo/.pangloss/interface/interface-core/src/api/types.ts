@@ -2,6 +2,7 @@
  * The shapes the API answers with. The JSON is `camelCase`.
  */
 import type { Creator } from "../types";
+import type { DegreeStep } from "../types/models";
 
 /** A page of a list of things, as every list of the API is */
 export interface Page<T> {
@@ -17,16 +18,21 @@ export interface Page<T> {
   useCounts?: Record<string, number> | null;
 }
 
-/** A Document or Entity in a list: enough to show and link to it */
 /**
- * Where an item is, in the semantic spaces of its document: one entry for each space it is
- * in, outermost first (`Negative`, then `Subjunctive`), and `#rootcontext` for a run of
- * documents that are not in a space. `contents` are the documents on the path.
+ * A node that another is nested in (`meta.path`: `pangloss_models.context`). A path runs from the head of the
+ * document down to what holds the node, so its first entry is the head; the node itself is never in it.
  */
-export interface ContextLabel {
+export interface PathEntry {
+  kind: "document" | "entity" | "space" | "reified" | "conjunction" | "embedded";
   type: string;
-  id?: string;
-  contents?: ContextLabel[];
+  id: string;
+  /** The relation of this node through which the next of the path, or the node itself, is held (its Python name) */
+  field: string;
+  /**
+   * (of a space, and only where one was entered on it: its field marked `Degree()`) how far what it holds is taken
+   * to be so. Absent otherwise: the class's default (`ModelDefinition.degree`) is not written here
+   */
+  degree?: DegreeStep;
 }
 
 /** Whether an item can be deleted (`checkDeletable`), and if not why */
@@ -39,14 +45,17 @@ export interface Deletable {
   referenceCount: number;
 }
 
+/** A Document or Entity in a list: enough to show and link to it */
 export interface Summary {
   id: string;
   type: string;
   label: string;
   /** (the list has only these parts of the meta of an item) */
   meta?: {
+    /** The types of the semantic spaces it is in, outermost first (those of its path) */
     semanticSpaces?: string[];
-    contextLabels?: ContextLabel[] | null;
+    /** (of an item that is inside another document: the nodes it is nested in, from the head down) */
+    path?: PathEntry[] | null;
     isHeadNode?: boolean;
     /** (of an item that is inside another document: the document it is in) */
     headNodeType?: string | null;
@@ -66,9 +75,15 @@ export interface ItemMeta {
   uploadedBy?: string | null;
   createdWhen: string;
   updatedBy: string | null;
+  /** The others whose changes the latest update wrote (a draft several people edited together, saved by `updatedBy`) */
+  updatedWith?: string[];
   updatedWhen: string | null;
   /** The label of the head node (a head node's is its own) */
   headNodeLabel?: string | null;
+  /** The types of the semantic spaces it is in, outermost first (those of its path) */
+  semanticSpaces?: string[];
+  /** The nodes it is nested in, from the head down (empty for a head; absent in data stored before the path) */
+  path?: PathEntry[] | null;
   [key: string]: unknown;
 }
 
@@ -203,14 +218,22 @@ export interface ThroughStep {
   edge?: EdgeCondition;
 }
 
+/** A place of the way of a relation: an edge model (`where`: its properties) or a wrapper (`where`: its own values and relations) */
+export interface ViaItem {
+  type: string;
+  where?: Record<string, unknown>;
+}
+
 /** A relation, or an embedded object: by id, whether it has any, the wrappers it passes through (by name, or with
- * what is asked of one), and what the edge that reaches what it points at has to be */
+ * what is asked of one), what the edge that reaches what it points at has to be, and the edges and wrappers its way
+ * meets, in order (`via`) */
 export interface RelationCondition {
   is?: string;
   is_any?: string[];
   exists?: boolean;
   through?: (string | ThroughStep)[];
   edge?: EdgeCondition;
+  via?: ViaItem[];
 }
 
 /** `$any` and `$mentions`: any relation (`contains` and `starts_with` are of the label), and a pattern */
@@ -221,12 +244,14 @@ export interface AnyRelationCondition extends RelationCondition {
   where?: Record<string, unknown>;
 }
 
-/** A pattern for a node of another type: in `$somewhere`, and (with `field`) in `$incoming` */
+/** A pattern for a node of another type: in `$somewhere`, and (with `field`, `through` and `via`, the way from it to
+ * the entity) in `$incoming` */
 export interface NodePattern {
   type: string;
   where?: Record<string, unknown>;
   field?: string;
   through?: string[];
+  via?: ViaItem[];
 }
 
 export interface SearchOrder<F extends string = string> {

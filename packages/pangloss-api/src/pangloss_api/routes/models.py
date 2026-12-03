@@ -72,7 +72,7 @@ from pangloss_models.creators import (
 )
 from pangloss_models.model_bases.base_models import _ListItems
 from pangloss_models.protection import changed_fields
-from pangloss_models.utils import get_concrete_types
+from pangloss_models.utils import get_concrete_types, get_listed_types
 from pangloss_core import storage_of
 from pangloss_users import User, current_request_is_admin
 from pydantic import (
@@ -440,7 +440,8 @@ def named_creators(
 
 
 def list_response_model(model: type[Document | Entity]) -> Any:
-    reference_views = [t.ReferenceView for t in get_concrete_types(model)]  # type: ignore[attr-defined]
+    # (with the classes that fulfil it, `Fulfils`: a list finds them by its label, and gives them as their own type)
+    reference_views = [t.ReferenceView for t in get_listed_types(model)]  # type: ignore[attr-defined]
     return _ListItems[Union[*reference_views]]  # type: ignore[valid-type]
 
 

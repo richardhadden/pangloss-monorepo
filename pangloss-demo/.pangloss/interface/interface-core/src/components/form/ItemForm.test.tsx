@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { render } from "@solidjs/web";
+import { createSignal } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "../../api";
 import type { ApiClient } from "../../api";
@@ -30,6 +31,7 @@ import { Modal } from "../../primitives";
 import { ReferenceChip } from "../ReferenceChip";
 import { Toasts } from "../Toasts";
 import { ItemForm } from "./ItemForm";
+import { both, EitherWay, inRoom, roomWait } from "./roomOfOne.testing";
 
 const model = (name: string, extra: Partial<ModelDefinition> = {}) =>
   ({
@@ -163,6 +165,10 @@ const definitions = {
         } as FieldDefinition,
       ],
     }),
+    // (a relation with properties on its edge that takes a document in the place of an entity)
+    Vouched: model("Vouched", {
+      fields: [relation("by", [{ kind: "entity", type: "Person", edgeModel: "Probability" }, { kind: "document", type: "Chain", edgeModel: "Probability" }], false)],
+    }),
     // (a chain of documents, each holding the next: nested as deep as one likes)
     Chain: model("Chain", {
       requireLabel: false,
@@ -228,7 +234,8 @@ function fakeClient(answer: (sent: Sent) => unknown, gone: string[] = []) {
   return { client, sent, fetched };
 }
 
-const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+// (a test of an edit form is run both ways, `both`: on its own, and over the item's room with one person in it)
+const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms + roomWait()));
 let dispose: (() => void) | undefined;
 afterEach(() => {
   dispose?.();
@@ -240,6 +247,15 @@ function show(client: ApiClient, props: Partial<Parameters<typeof ItemForm>[0]> 
   const saved: unknown[] = [];
   const container = document.createElement("div");
   document.body.append(container);
+  const form = () => (
+    <EitherWay
+      type="Factoid"
+      initial={{ type: "Factoid" }}
+      onSaved={(summary) => saved.push(summary)}
+      onCancel={() => {}}
+      {...props}
+    />
+  );
   dispose = render(
     () => (
       <ComponentsProvider components={{ Console, ReferenceChip, Modal } as unknown as ComponentMap}>
@@ -251,13 +267,7 @@ function show(client: ApiClient, props: Partial<Parameters<typeof ItemForm>[0]> 
                   <ClipboardProvider>
                     <ToastsProvider>
                       <ConsoleBar />
-                      <ItemForm
-                        type="Factoid"
-                        initial={{ type: "Factoid" }}
-                        onSaved={(summary) => saved.push(summary)}
-                        onCancel={() => {}}
-                        {...props}
-                      />
+                      {form()}
                       <ClipboardBar />
                       <Toasts />
                     </ToastsProvider>
@@ -617,7 +627,7 @@ test("the type of an embedded value can be changed: its menu is not clipped by t
   expect(button("Span")).toBeTruthy();
 });
 
-test("an edit sends the whole item back with the version it was loaded at; what the API reads only is left out", async () => {
+both("an edit sends the whole item back with the version it was loaded at; what the API reads only is left out", async () => {
   const { client, sent } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "Fall of Rome" }));
   show(client, {
     initial: { id: "f1", type: "Factoid", label: "Fall of Rome", year: 476, meta: { version: 3 }, statements: [] },
@@ -778,7 +788,159 @@ test("an item saved by someone else meanwhile is not overwritten: the form says 
   expect(reloaded).toBe(1);
 });
 
-test("Delete asks first, then deletes; a new item has no Delete, nor one without onDeleted", async () => {
+test("a version saved underneath the form is taken in: theirs where we changed nothing, ours kept, and Save is based on it", async () => {
+  const { client, sent } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "G" }));
+  const version = (n: number, extra: object = {}) => ({
+    id: "f1",
+    type: "Factoid",
+    label: "F",
+    year: 476,
+    statements: [{ type: "Activity", id: "a1", text: "one" }],
+    meta: { version: n },
+    ...extra,
+  });
+  const [latest, setLatest] = createSignal<Record<string, unknown>>();
+  show(client, {
+    initial: version(3),
+    version: 3,
+    get latest() {
+      return latest();
+    },
+  });
+  await settle();
+  // nothing of ours changed: the form becomes the new version, and there is still nothing to save
+  setLatest(version(4, { label: "G" }));
+  await settle();
+  expect(byLabel<HTMLInputElement>("Label").value).toBe("G");
+  expect(button("Save")).toHaveProperty("disabled", true);
+
+  // while a box is being typed in, another version: the box is the same one, with what was typed and the focus
+  const year = byLabel<HTMLInputElement>("year");
+  year.focus();
+  type("year", "477");
+  await settle();
+  setLatest(version(5, { label: "H", statements: [{ type: "Activity", id: "a1", text: "two" }] }));
+  await settle();
+  expect(byLabel<HTMLInputElement>("year")).toBe(year);
+  expect(year.value).toBe("477");
+  expect(document.activeElement).toBe(year);
+  expect(byLabel<HTMLInputElement>("Label").value).toBe("H");
+
+  click(button("Save"));
+  await settle();
+  expect(sent[0]).toMatchObject({
+    method: "PUT",
+    path: "/Factoid/f1",
+    headers: { "If-Match": '"5"' },
+    body: { id: "f1", label: "H", year: 477, statements: [{ type: "Activity", id: "a1", text: "two" }] },
+  });
+});
+
+test("a version saved underneath is told in a toast, what both changed is marked with theirs to take or not, and what is gone is listed", async () => {
+  const { client, sent } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "G" }));
+  const version = (n: number, extra: object = {}) => ({
+    id: "f1",
+    type: "Factoid",
+    label: "F",
+    year: 476,
+    statements: [{ type: "Activity", id: "a1", label: "A meeting", text: "one" }],
+    meta: { version: n, updatedBy: "ada" },
+    ...extra,
+  });
+  const [latest, setLatest] = createSignal<Record<string, unknown>>();
+  show(client, {
+    initial: version(3),
+    version: 3,
+    get latest() {
+      return latest();
+    },
+  });
+  await settle();
+  type("year", "477");
+  type("Label", "Ours");
+  type("text", "ours");
+  await settle();
+  setLatest(version(4, { label: "Theirs", year: 500, statements: [] }));
+  await settle();
+  expect(toastText()).toContain("Factoid “Theirs” saved by ada");
+
+  // both changed: ours stays in the boxes, theirs is said at each row, and the rows are not red
+  expect(byLabel<HTMLInputElement>("year").value).toBe("477");
+  const marks = () => [...document.body.querySelectorAll("[data-conflict]")];
+  expect(marks().map((mark) => mark.querySelector("[data-saved-value]")?.textContent).sort()).toEqual(["500", "Theirs"]);
+  expect(marks()[0]!.textContent).toContain("the version ada saved");
+  expect(document.body.querySelector("[data-problem]")).toBeNull();
+
+  // the statement we were writing in is gone from their version: not in the form, and said with what we had written
+  const notice = document.body.querySelector("[data-set-aside]")!;
+  expect(notice.textContent).toContain("statements");
+  expect(notice.textContent).toContain("A meeting");
+  expect(notice.textContent).toContain("ours");
+  expect(document.body.querySelector('[aria-label="text"]')).toBeNull();
+
+  // one is taken, the other kept: both marks go, and Save sends what was chosen, based on the new version
+  const markOf = (value: string) => marks().find((mark) => mark.querySelector("[data-saved-value]")?.textContent === value)!;
+  click([...markOf("500").querySelectorAll("button")].find((b) => b.textContent === "Take theirs"));
+  click([...markOf("Theirs").querySelectorAll("button")].find((b) => b.textContent === "Keep mine"));
+  await settle();
+  expect(marks()).toEqual([]);
+  expect(byLabel<HTMLInputElement>("year").value).toBe("500");
+  click(button("Close this notice"));
+  await settle();
+  expect(document.body.querySelector("[data-set-aside]")).toBeNull();
+  click(button("Save"));
+  await settle();
+  expect(sent[0]).toMatchObject({
+    method: "PUT",
+    headers: { "If-Match": '"4"' },
+    body: { id: "f1", label: "Ours", year: 500, statements: [] },
+  });
+});
+
+test("what a worker writes into a part we have not touched appears in the form, with no mark, while our own change stays", async () => {
+  const { client, sent } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "F" }));
+  const version = (n: number, statements: object[]) => ({
+    id: "f1",
+    type: "Factoid",
+    label: "F",
+    year: 476,
+    statements,
+    meta: { version: n, updatedBy: "worker" },
+  });
+  const [latest, setLatest] = createSignal<Record<string, unknown>>();
+  show(client, {
+    initial: version(3, [{ type: "Activity", id: "a1", text: "one" }]),
+    version: 3,
+    get latest() {
+      return latest();
+    },
+  });
+  await settle();
+  type("year", "477");
+  await settle();
+  // (the node is replaced by another, and one is added)
+  setLatest(
+    version(4, [
+      { type: "Activity", id: "a9", text: "suggested" },
+      { type: "Activity", id: "a10", text: "added" },
+    ]),
+  );
+  await settle();
+  const texts = [...document.body.querySelectorAll<HTMLInputElement>('[aria-label="text"]')].map((box) => box.value);
+  expect(texts).toEqual(["suggested", "added"]);
+  expect(byLabel<HTMLInputElement>("year").value).toBe("477");
+  expect(document.body.querySelector("[data-conflict]")).toBeNull();
+  expect(document.body.querySelector("[data-set-aside]")).toBeNull();
+  expect(toastText()).toContain("saved by worker");
+  click(button("Save"));
+  await settle();
+  expect(sent[0]).toMatchObject({
+    headers: { "If-Match": '"4"' },
+    body: { year: 477, statements: [{ id: "a9", text: "suggested" }, { id: "a10", text: "added" }] },
+  });
+});
+
+both("Delete asks first, then deletes; a new item has no Delete, nor one without onDeleted", async () => {
   const { client } = fakeClient(() => ({}));
   const deleted: string[] = [];
   const asking = {
@@ -818,7 +980,7 @@ test("Delete asks first, then deletes; a new item has no Delete, nor one without
   expect(button("Delete")).toBeUndefined();
 });
 
-test("what cannot be deleted says why, with what refers to it, and only Close", async () => {
+both("what cannot be deleted says why, with what refers to it, and only Close", async () => {
   const { client } = fakeClient(() => ({}));
   const deleted: string[] = [];
   const asking = {
@@ -909,7 +1071,7 @@ test("a refused entity keeps the dialog open and says why, at its field; Cancel 
   expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 });
 
-test("with several types of entity, + opens the dialog on the types; the one chosen has its form, and Back goes to the types", async () => {
+both("with several types of entity, + opens the dialog on the types; the one chosen has its form, and Back goes to the types", async () => {
   const { client, sent } = fakeClient((call) =>
     call.path === "/Group" ? { id: "g9", type: "Group", label: "Monks" } : { id: "m1", type: "Meeting", label: "M" },
   );
@@ -954,7 +1116,7 @@ const clipboardCards = () =>
 
 const meeting = { id: "a1", type: "Activity", label: "Meeting", text: "met", meta: { version: 1 } };
 
-test("a statement cut and pasted back into its document keeps its id; a copy pasted twice is new the second time", async () => {
+both("a statement cut and pasted back into its document keeps its id; a copy pasted twice is new the second time", async () => {
   const { client, sent } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "F" }));
   show(client, {
     initial: { id: "f1", type: "Factoid", label: "F", year: 476, statements: [meeting] },
@@ -987,13 +1149,15 @@ test("a statement cut and pasted back into its document keeps its id; a copy pas
   expect(clipboardCards()).toHaveLength(1);
   click(button("Save"));
   await settle();
-  expect(sent[0]!.body.statements).toEqual([
-    { type: "Activity", id: "a1", label: "Meeting", text: "met" },
-    { type: "Activity", label: "Meeting", text: "met" },
-  ]);
+  // (the copy is new: sent with no id; in a room, where every new part has one from the start, with one of its own)
+  const [kept, pasted] = sent[0]!.body.statements as Record<string, unknown>[];
+  expect(kept).toEqual({ type: "Activity", id: "a1", label: "Meeting", text: "met" });
+  expect(pasted).toMatchObject({ type: "Activity", label: "Meeting", text: "met" });
+  if (inRoom()) expect(pasted!.id).toMatch(/^[0-9a-f-]{36}$/);
+  else expect(pasted).not.toHaveProperty("id");
 });
 
-test("pasted into another document, a statement is new; what is inside it fits or it is not offered", async () => {
+both("pasted into another document, a statement is new; what is inside it fits or it is not offered", async () => {
   localStorage.setItem(
     "pangloss.clipboard",
     JSON.stringify([
@@ -1020,10 +1184,13 @@ test("pasted into another document, a statement is new; what is inside it fits o
     author: { type: "Person", id: "p1" },
     statements: [{ type: "Negative", contents: [{ type: "Transfer", item: "a horse" }] }],
   });
-  expect(JSON.stringify(sent[0]!.body.statements)).not.toContain('"id"');
+  // (none of the ids it had in the other document; in a room, new ones of its own)
+  const pasted = JSON.stringify(sent[0]!.body.statements);
+  expect(pasted).not.toMatch(/"id":"(n1|t1)"/);
+  if (!inRoom()) expect(pasted).not.toContain('"id"');
 });
 
-test("under a semantic space's types in the box, what fits is pasted in a new space of that kind, sent without ids", async () => {
+both("under a semantic space's types in the box, what fits is pasted in a new space of that kind, sent without ids", async () => {
   const { client, sent } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "F" }));
   show(client, {
     initial: { id: "f1", type: "Factoid", label: "F", year: 476, statements: [meeting] },
@@ -1045,10 +1212,17 @@ test("under a semantic space's types in the box, what fits is pasted in a new sp
   click(button("Save"));
   await settle();
   // (it kept its id in the form, being of this document, but a new space is new, and so is all in it)
-  expect(sent[0]!.body.statements).toEqual([{ type: "Negative", contents: [{ type: "Activity", label: "Meeting", text: "met" }] }]);
+  if (!inRoom()) {
+    expect(sent[0]!.body.statements).toEqual([{ type: "Negative", contents: [{ type: "Activity", label: "Meeting", text: "met" }] }]);
+    return;
+  }
+  // (in a room the new space has an id from the start, so what is put in it stays the part it was)
+  expect(sent[0]!.body.statements).toEqual([
+    { type: "Negative", id: expect.stringMatching(/^[0-9a-f-]{36}$/), contents: [{ type: "Activity", id: "a1", label: "Meeting", text: "met" }] },
+  ]);
 });
 
-test("the head bar of a block folds it, and its buttons are cut, copy, remove; the clipboard folds to its head line, and stays folded", async () => {
+both("the head bar of a block folds it, and its buttons are cut, copy, remove; the clipboard folds to its head line, and stays folded", async () => {
   const { client } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "F" }));
   show(client, { initial: { id: "f1", type: "Factoid", label: "F", year: 476, statements: [meeting] }, version: 3 });
   await settle();
@@ -1249,7 +1423,7 @@ const chain = (depth: number): Record<string, unknown> => {
 const chainTexts = () =>
   [...document.body.querySelectorAll<HTMLInputElement>("input")].map((input) => input.value).filter((value) => value.startsWith("chain "));
 
-test("a block nested five deep starts folded, and its fields are not made until it is unfolded", async () => {
+both("a block nested five deep starts folded, and its fields are not made until it is unfolded", async () => {
   const { client } = fakeClient(() => ({ id: "c0", type: "Chain", label: "C" }));
   show(client, { type: "Chain", initial: chain(12), version: 1 });
   await settle();
@@ -1266,7 +1440,7 @@ test("a block nested five deep starts folded, and its fields are not made until 
   expect(heads()[10]!.getAttribute("aria-expanded")).toBe("false");
 });
 
-test("the console folds every block and unfolds them again; while all are folded, a block opened by hand has its own folded", async () => {
+both("the console folds every block and unfolds them again; while all are folded, a block opened by hand has its own folded", async () => {
   const { client } = fakeClient(() => ({ id: "c0", type: "Chain", label: "C" }));
   show(client, { type: "Chain", initial: chain(3), version: 1 });
   await settle();
@@ -1288,7 +1462,7 @@ test("the console folds every block and unfolds them again; while all are folded
   expect(button("Fold all")).toBeTruthy();
 });
 
-test("a block with no label of its own shows what it holds as chips while it is folded", async () => {
+both("a block with no label of its own shows what it holds as chips while it is folded", async () => {
   const { client } = fakeClient(() => ({ id: "m", type: "Meeting", label: "M" }));
   const held = (label: string) => ({ type: "Person", id: label, label });
   const attendee = {
@@ -1306,14 +1480,14 @@ test("a block with no label of its own shows what it holds as chips while it is 
   expect(shown()!.textContent).toContain("Jones");
 });
 
-test("a form with no blocks has no button to fold them", async () => {
+both("a form with no blocks has no button to fold them", async () => {
   const { client } = fakeClient(() => ({ id: "c0", type: "Chain", label: "C" }));
   show(client, { type: "Chain", initial: { id: "c0", type: "Chain", label: "C", text: "chain 0" }, version: 1 });
   await settle();
   expect(document.body.querySelector("button[aria-label='Fold all']")).toBeNull();
 });
 
-test("a block that holds the part the page is to show (`?show=`) starts open, however deep", async () => {
+both("a block that holds the part the page is to show (`?show=`) starts open, however deep", async () => {
   const { client } = fakeClient(() => ({ id: "c0", type: "Chain", label: "C" }));
   show(client, { type: "Chain", initial: chain(12), version: 1, show: "c8" });
   await settle();
@@ -1343,7 +1517,7 @@ test("an entity made with an id has no field for it, and one that can have URIs 
   expect(sent[0]!.body).not.toHaveProperty("id");
 });
 
-test("the URIs an entity has are in its form, and something that is not a URI is refused", async () => {
+both("the URIs an entity has are in its form, and something that is not a URI is refused", async () => {
   const { client, sent } = fakeClient(() => ({ id: "l1", type: "Landmark", label: "Tower" }));
   show(client, {
     type: "Landmark",
@@ -1370,3 +1544,19 @@ test("an entity that does not take URLs, and a document, have no list of URIs", 
   await settle();
   expect(byLabel("Add to URIs")).toBeNull();
 });
+
+test("the properties of an edge are edited under a document that is at its end, as under an entity", async () => {
+  const { client, sent } = fakeClient(() => ({ id: "v1", type: "Vouched", label: "V" }));
+  show(client, {
+    type: "Vouched",
+    initial: { type: "Vouched", label: "Who", by: { type: "Chain", text: "someone", edgeProperties: { percent: 40 } } },
+  });
+  await settle();
+  const edge = document.body.querySelector<HTMLElement>('[data-edge-of="Chain"]');
+  expect(edge).not.toBeNull();
+  // (the document's own field, and under it the edge's)
+  expect(edge!.textContent).toContain("text");
+  expect(edge!.textContent?.toLowerCase()).toContain("percent");
+  expect(sent).toHaveLength(0);
+});
+

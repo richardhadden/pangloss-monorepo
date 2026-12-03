@@ -1,8 +1,10 @@
 import { Show } from "solid-js";
 import type { ParentProps } from "solid-js";
 import { useModels, useTranslations } from "../context";
-import { spaceTint } from "../primitives";
-import { getModel } from "../schema";
+import { dataBand, spaceBand } from "../primitives";
+import { groundFacts, markOf, signatureOf, spaceFacts } from "../schema";
+import type { AssertionStatus } from "../schema";
+import type { DegreeStep, WalkEntry } from "../types";
 import { spacePaddingClass } from "./form/styles";
 
 /**
@@ -60,6 +62,7 @@ const tabLinesClass =
 function SpaceTabs(props: ParentProps<{ spaces: string[]; depth: number; fill?: boolean }>) {
   const definitions = useModels();
   const { modelName } = useTranslations();
+  const band = () => spaceBand(definitions, props.spaces[0] ?? "", props.depth);
   return (
     <Show
       when={props.spaces.length > 0}
@@ -67,12 +70,13 @@ function SpaceTabs(props: ParentProps<{ spaces: string[]; depth: number; fill?: 
     >
       <div class={[opaqueClass, { "flex-1": props.fill }]}>
         <div
+          data-band={dataBand(band().pattern)}
           class={[
             "relative isolate flex min-w-0 flex-1 items-stretch rounded-xs",
             tabLinesClass,
             // (quieter than the chip: a veil over the tint, under what is in it)
             "before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-xs before:bg-white/30",
-            spaceTint(getModel(definitions, props.spaces[0] ?? "")?.interfaceMeta?.colour, props.depth),
+            band().class,
           ]}
         >
           <span class="flex shrink-0 items-center px-2 text-xs font-medium uppercase select-none">
@@ -91,14 +95,10 @@ function SpaceTabs(props: ParentProps<{ spaces: string[]; depth: number; fill?: 
 function StackedBands(props: ParentProps<{ spaces: string[]; depth: number }>) {
   const definitions = useModels();
   const { modelName } = useTranslations();
+  const band = () => spaceBand(definitions, props.spaces[0] ?? "", props.depth);
   return (
     <Show when={props.spaces.length > 0} fallback={props.children}>
-      <div
-        class={[
-          "flex w-full min-w-0 flex-col rounded-xs",
-          spaceTint(getModel(definitions, props.spaces[0] ?? "")?.interfaceMeta?.colour, props.depth),
-        ]}
-      >
+      <div data-band={dataBand(band().pattern)} class={["flex w-full min-w-0 flex-col rounded-xs", band().class]}>
         <span data-type-info={props.spaces[0]} class="flex shrink-0 items-center px-3 pt-2 text-xs font-semibold uppercase opacity-70 select-none @max-md:px-1.5 @max-sm:px-1">
           {modelName(props.spaces[0] ?? "")}
         </span>
@@ -108,6 +108,107 @@ function StackedBands(props: ParentProps<{ spaces: string[]; depth: number }>) {
           </StackedBands>
         </div>
       </div>
+    </Show>
+  );
+}
+
+/** The name of a step of a degree in the language of the page (`degree_likely`, ...); what is no step, as it is */
+export function useDegreeName(): (step: string) => string {
+  const { t } = useTranslations();
+  return (step) => {
+    switch (step as DegreeStep) {
+      case "impossible":
+        return t("degree_impossible", "impossible");
+      case "unlikely":
+        return t("degree_unlikely", "unlikely");
+      case "possible":
+        return t("degree_possible", "possible");
+      case "likely":
+        return t("degree_likely", "likely");
+      case "expected":
+        return t("degree_expected", "expected");
+      default:
+        return step;
+    }
+  };
+}
+
+// (what speaks against it is rose, as derived's marks are; the rest amber)
+const AGAINST: readonly AssertionStatus[] = ["denied", "reported_not", "prescribed_not"];
+
+/**
+ * What an item's path says of it, where it is shown as a reference or a row without its bands round it: a small mark
+ * ("Denied", "Reported", "Forbidden", "Not said either way"...), with the degree in its title where the walk gives one.
+ * Nothing for what is asserted, nor for what a plain space gives (`markOf`): there the spaces' tabs say it. `class` is
+ * a frame drawn round it only when there is a mark (a part of a chip or a row). `head`: of a head itself, whose path
+ * is empty, its class (a document or an entity): the mark its ground gives it (a rumour, `Ground(veridical=0, ...)`).
+ * `status`: the mark of that name itself, with no path to walk (an interface module that is told what something is,
+ * as comparison is told that a pair is only reported: `path` is then not read).
+ */
+export function AssertionMark(props: {
+  path?: readonly WalkEntry[] | null | undefined;
+  head?: string;
+  status?: Exclude<AssertionStatus, "asserted">;
+  class?: string;
+}) {
+  const definitions = useModels();
+  const { t } = useTranslations();
+  const degreeName = useDegreeName();
+  const mark = () => {
+    if (props.status) return { status: props.status, degree: null };
+    if (props.path?.length) return markOf(signatureOf(props.path, spaceFacts(definitions), groundFacts(definitions)));
+    const head = props.head;
+    // (a class the models do not know, or of no ground: no mark)
+    if (!head || !Object.hasOwn(groundFacts(definitions), head)) return undefined;
+    return markOf(signatureOf([], spaceFacts(definitions), groundFacts(definitions), head));
+  };
+  const words = (status: AssertionStatus): string => {
+    switch (status) {
+      case "reported":
+        return t("assertion_reported", "Reported");
+      case "prescribed":
+        return t("assertion_prescribed", "Prescribed");
+      case "denied":
+        return t("assertion_denied", "Denied");
+      case "reported_not":
+        return t("assertion_reported_not", "Reported not");
+      case "prescribed_not":
+        return t("assertion_prescribed_not", "Forbidden");
+      case "nothing":
+        return t("assertion_nothing", "Not said either way");
+      default:
+        return "";
+    }
+  };
+  return (
+    <Show when={mark()}>
+      {(found) => (
+        <span class={props.class}>
+          <span
+            data-assertion={found().status}
+            data-degree={found().degree ?? undefined}
+            title={
+              found().degree
+                ? t("assertion_with_degree", "{status}: {degree}", {
+                    status: words(found().status),
+                    degree: degreeName(found().degree!),
+                  })
+                : words(found().status)
+            }
+            class={[
+              "shrink-0 rounded-xs px-1.5 text-xs whitespace-nowrap select-none",
+              {
+                "bg-rose-50": AGAINST.includes(found().status),
+                "text-rose-800": AGAINST.includes(found().status),
+                "bg-amber-50": !AGAINST.includes(found().status),
+                "text-amber-800": !AGAINST.includes(found().status),
+              },
+            ]}
+          >
+            {words(found().status)}
+          </span>
+        </span>
+      )}
     </Show>
   );
 }

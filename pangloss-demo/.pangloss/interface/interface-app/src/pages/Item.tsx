@@ -1,13 +1,21 @@
 import {
   PageTitle,
+  accordingTo,
+  accordingToField,
   ApiError,
+  AssertionMark,
   canEdit,
+  canUpdate,
   contextPath,
   Customised,
   CitedByNotice,
   preload,
   getModel,
+  groundFacts,
   ItemSections,
+  markOf,
+  signatureOf,
+  spaceFacts,
   ContextFrames,
   Spinner,
   useComponent,
@@ -19,7 +27,6 @@ import {
   PageFrame,
 } from "@pangloss/interface-core";
 import type {
-  ContextLabel,
   ItemMeta,
   ModelDefinitions,
 } from "@pangloss/interface-core";
@@ -30,6 +37,7 @@ import {
   createMemo,
   createSignal,
   Errored,
+  For,
   Loading,
   onCleanup,
   onSettled,
@@ -64,7 +72,6 @@ interface Shown {
   id: string;
   type: string;
   label: string;
-  spaces: ContextLabel[] | null | undefined;
   meta: ItemMeta;
 }
 
@@ -81,7 +88,6 @@ function Track(props: {
         id: item.id,
         type: item.type,
         label: item.label ?? item.id,
-        spaces: item.meta.contextLabels as ContextLabel[] | null | undefined,
         meta: item.meta,
       });
     },
@@ -94,6 +100,16 @@ function Track(props: {
 // An entity that was merged into another is read as the one it was merged into (`meta.mergedFrom` has the id asked
 // for): the address becomes the survivor's, with `?merged=<the id asked for>`, so that the page can say how the
 // reader came to it. (In the browser: the server sends the survivor's page under the address asked for.)
+//
+// Not before the page the server sent has all come: the new address reads the item again, and a part of the page that
+// was still on its way (what refers to the item, a module's section) was then taken over with nothing read, failed,
+// and was gone, its nodes left unclaimed, about one time in two. (`_$HY.done`: Solid's own mark that the page's
+// stream has ended; a page reached by a link in the browser has it already.)
+const pageStillArriving = () => {
+  const stream = (globalThis as { _$HY?: { done?: boolean } })._$HY;
+  return stream !== undefined && !stream.done;
+};
+
 function ToSurvivor(props: { item: Accessor<Awaited<ReturnType<typeof itemQuery>>>; asked: string }) {
   const navigate = useNavigate();
   createEffect(
@@ -105,7 +121,19 @@ function ToSurvivor(props: { item: Accessor<Awaited<ReturnType<typeof itemQuery>
         : undefined;
     },
     (href) => {
-      if (href) navigate(href, { replace: true });
+      if (!href) return;
+      let left = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const go = () => {
+        if (left) return;
+        if (pageStillArriving()) timer = setTimeout(go, 50);
+        else navigate(href, { replace: true });
+      };
+      go();
+      return () => {
+        left = true;
+        clearTimeout(timer);
+      };
     },
   );
   return null;
@@ -129,8 +157,14 @@ function editHref(shown: Shown | undefined, definitions: ModelDefinitions): stri
 }
 
 // Whether people change the item: not one of a class that something else writes (a derived document), nor a
-// document inside one
+// document inside one, nor one of a class never changed once made (a judgement)
 function written(shown: Shown, definitions: ModelDefinitions): boolean {
+  return canUpdate(definitions, headOf(shown)?.type ?? shown.type);
+}
+
+// Whether people delete the item: not one of a class that something else writes (a derived document). One never
+// changed once made is still deleted
+function deleted(shown: Shown, definitions: ModelDefinitions): boolean {
   return canEdit(definitions, headOf(shown)?.type ?? shown.type);
 }
 
@@ -139,12 +173,47 @@ function consoleItem(shown: Shown | undefined): { type: string; id: string } | u
   return shown && { type: shown.type, id: shown.id };
 }
 
+// Under a head's title: what its ground says of what it holds, in one small line. The mark of a ground that does not
+// assert it (a rumour), and whose claim it is where the ground names someone ("According to" and each as a chip, of
+// the field its `by` names); nothing for what is asserted by no one, as an entity's own relations are
+function HeadGround(props: { item: Record<string, unknown> }) {
+  const definitions = useModels();
+  const ReferenceChip = useComponent("ReferenceChip");
+  const { t } = useTranslations();
+  const type = () => String(props.item.type ?? "");
+  const sources = () => accordingTo(definitions, props.item);
+  const marked = () =>
+    Object.hasOwn(groundFacts(definitions), type()) &&
+    markOf(signatureOf([], spaceFacts(definitions), groundFacts(definitions), type())) !== undefined;
+  return (
+    <Show when={marked() || sources().length > 0}>
+      <div class="-mt-3 mb-6 flex flex-wrap items-center gap-3" data-testid="head-ground">
+        <AssertionMark path={[]} head={type()} />
+        <Show when={sources().length > 0}>
+          <span class="shrink-0 text-xs font-semibold text-slate-500 uppercase select-none" data-testid="according-to">
+            {t("according_to", "According to")}
+          </span>
+          <For each={sources()}>
+            {(source) => (
+              <ReferenceChip
+                type={source.type}
+                label={source.label ?? source.id}
+                href={`/${source.type}/${encodeURIComponent(source.id)}`}
+              />
+            )}
+          </For>
+        </Show>
+      </div>
+    </Show>
+  );
+}
+
 // One Document or Entity: /Person/<id>
 export default function EntityPage(props: RouteProps<"/:type/:id">) {
   const Console = useComponent("Console");
   const ItemContents = useComponent("ItemContents");
   const ErrorMessage = useComponent("ErrorMessage");
-  const { t } = useTranslations();
+  const { t, fieldName } = useTranslations();
   const navigate = useNavigate();
   const [search] = useSearchParams();
   // (`?show=<id>`: a document inside this one, to scroll to)
@@ -164,15 +233,21 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
     id: string;
     type: string;
     label: string;
-    spaces: ContextLabel[] | null | undefined;
     meta: ItemMeta;
   }>();
   const definitions = useModels();
   const model = () => getModel(definitions, item().type);
   const ReferenceChip = useComponent("ReferenceChip");
   const head = () => headOf(item());
-  // (what the item is inside, round the whole of it)
-  const path = () => contextPath(item().meta.contextLabels as ContextLabel[] | null | undefined, item().id);
+  // (what the item is inside after its head, round the whole of it; and the field of the head that holds it, or what
+  // it is inside)
+  const path = () => contextPath(item().meta.path, definitions);
+  const headEntry = () => item().meta.path?.[0];
+  const shownAbove = () => {
+    if (head()) return [];
+    const key = accordingToField(definitions, item());
+    return key ? [key] : [];
+  };
   return (
     <PageFrame>
       {/* (the type is the item's own, which can be a subtype of the one in the address) */}
@@ -180,13 +255,13 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
       <Console
         type={shown()?.type ?? props.params.type}
         label={shown()?.label}
-        spaces={wrappingSpaces(shown()?.spaces)}
+        spaces={wrappingSpaces(shown()?.meta)}
         meta={shown()?.meta}
         editHref={editHref(shown(), definitions)}
         item={consoleItem(shown())}
         // (a document inside another is deleted only by taking it out of the one it is in)
         onDeleted={
-          shown() && !headOf(shown()!) && written(shown()!, definitions)
+          shown() && !headOf(shown()!) && deleted(shown()!, definitions)
             ? () => {
                 const type = shown()!.type;
                 void revalidateAll();
@@ -240,6 +315,17 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
                         label={item().meta.headNodeLabel ?? inside().id}
                         href={`/${inside().type}/${encodeURIComponent(inside().id)}?show=${encodeURIComponent(item().id)}`}
                       />
+                      {/* (in which of its fields: named as a row of the head's own page names it) */}
+                      <Show when={headEntry()}>
+                        {(entry) => (
+                          <span class="min-w-0 text-xs font-semibold text-slate-500 uppercase" data-context-field={entry().field}>
+                            {fieldName(entry().type, entry().field)}
+                          </span>
+                        )}
+                      </Show>
+                      {/* (what its path says of it, once for the page, where that is not simply that it is so: the
+                          bands round the page say in which spaces) */}
+                      <AssertionMark path={item().meta.path} />
                     </div>
                   )}
                 </Show>
@@ -247,6 +333,10 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
                 <h1 class="mb-6 border-b-[0.5px] border-slate-400/70 pt-1 pb-2 text-2xl font-semibold">
                   {item().label ?? item().id}
                 </h1>
+                {/* (a head's ground: the page of a nested item has its one mark in "Contained in" above) */}
+                <Show when={!head()}>
+                  <HeadGround item={item()} />
+                </Show>
                 {/* (what refers to the item, and the modules' sections after it, each read apart from the item
                     in a boundary of its own: in the order they are on the page, so that a section does not show
                     before what is above it has, and then move down) */}
@@ -257,7 +347,8 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
                   <Show when={model() !== undefined && model()?.kind !== "Entity"}>
                     <CitedByNotice type={item().type} id={item().id} class="mb-6" />
                   </Show>
-                  <ItemContents item={item()} show={show()} />
+                  {/* (a head's field that "According to" says all of, under the title, is not drawn again) */}
+                  <ItemContents item={item()} show={show()} exclude={shownAbove()} />
                   <ItemSections item={item()} />
                 </Reveal>
                 </ContextFrames>

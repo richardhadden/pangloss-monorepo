@@ -106,6 +106,34 @@ def get_concrete_types[T](
     return set(concrete_types)
 
 
+def get_listed_types[T](model: type[T]) -> set[type[T]]:
+    """The classes whose nodes a read of `model` by its label can find, each read as its own type: its concrete types
+    (`get_concrete_types`) and the concrete classes that fulfil it (`Fulfils`), whose nodes have its label while they
+    hold what it requires. For what reads a class's nodes (list, search, a read by id); not for what a relation may
+    point at, which is the class and its subclasses only"""
+    from pangloss_models.initialise_models.initialise_field_definitions import (
+        fulfilled_types_in_order,
+    )
+    from pangloss_models.model_bases.labels import labels_for_model
+    from pangloss_models.model_registry import ModelRegistry
+
+    listed = get_concrete_types(model)
+    name = getattr(model, "__name__", None)
+    for candidate in ModelRegistry.all_models().values():
+        if (
+            candidate in listed
+            or not issubclass(candidate, (Document, Entity))
+            or candidate._meta.abstract
+        ):
+            continue
+        if any(
+            name in labels_for_model(fulfilled, fulfilled.__metatype__)
+            for fulfilled in fulfilled_types_in_order(candidate)
+        ):
+            listed.add(candidate)  # ty: ignore[invalid-argument-type]
+    return listed
+
+
 def generic_get_subclasses[
     T: Document | Entity | Embedded | SemanticSpace | Conjunction
 ](model: type[T], include_abstract: bool = False) -> set[type[T]]:

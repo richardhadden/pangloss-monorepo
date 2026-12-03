@@ -1,8 +1,8 @@
 import { createEffect, flush, For, Show } from "solid-js";
 import { ApiError } from "../../api";
-import { useClipboard, useItemForm, useModels, useToasts, useTranslations } from "../../context";
+import { useClipboard, useComponent, useItemForm, useModels, useToasts, useTranslations } from "../../context";
 import type { ItemFormState } from "../../context";
-import { useErrorText } from "../../primitives";
+import { buttonClass, useErrorText } from "../../primitives";
 import { ItemSchemas, serverProblems, setValidationMessages, validateItem } from "../../schema";
 import type { FieldProblem, FormData, Path, SayProblem } from "../../schema";
 import { forgetEntities, missingIds } from "./recent";
@@ -70,6 +70,10 @@ export function useSayProblem(): SayProblem {
         return t("invalid_type_not_allowed", "This type is not allowed here");
       case "bound_not_held":
         return t("invalid_bound_not_held", "{value} is given to this from above, but cannot go here: choose one that can", params);
+      case "saved_differently":
+        return params.user === undefined
+          ? t("conflict_saved", "You changed this, and so does a version saved meanwhile. Yours is kept. Saved:")
+          : t("conflict_saved_by", "You changed this, and so does the version {user} saved. Yours is kept. Saved:", params);
       case "server":
         // (the API's own words: it is English)
         return String(params.message ?? "");
@@ -116,13 +120,93 @@ export function useRowProblems(path: () => Path | undefined): () => FieldProblem
   };
 }
 
-/** What is wrong at a row, in red under its name */
+/** Whether a notice at a row says something is wrong (red, and not saved), and not only that a saved version differs */
+export const isWrong = (problem: FieldProblem) => problem.code !== "saved_differently";
+
+/**
+ * A value of an item, said in a line: a text or number as it is, a node or a reference as a chip, a list as its
+ * items, nothing as the word. What a version saved meanwhile has where we changed too, and what was set aside
+ */
+export function SavedValue(props: { value: unknown }) {
+  const ReferenceChip = useComponent("ReferenceChip");
+  const { t } = useTranslations();
+  const node = () => {
+    const value = props.value;
+    return typeof value === "object" && value !== null && !Array.isArray(value) && typeof (value as FormData).type === "string"
+      ? (value as FormData)
+      : undefined;
+  };
+  // (an annotated value is said by its value)
+  const plain = () => {
+    const value = props.value;
+    if (typeof value === "object" && value !== null && !Array.isArray(value) && "value" in value) return (value as FormData).value;
+    return value;
+  };
+  return (
+    <Show
+      when={!(props.value === undefined || props.value === null || props.value === "" || (Array.isArray(props.value) && props.value.length === 0))}
+      fallback={<span class="italic">{t("nothing_there", "nothing")}</span>}
+    >
+      <Show
+        when={Array.isArray(props.value)}
+        fallback={
+          <Show
+            when={node()}
+            fallback={
+              <span class="font-medium break-words" data-saved-value>
+                {typeof plain() === "object" ? JSON.stringify(plain()) : String(plain())}
+              </span>
+            }
+          >
+            {(found) => (
+              <ReferenceChip
+                type={found().type as string}
+                label={typeof found().label === "string" && found().label !== "" ? (found().label as string) : String(found().id ?? "")}
+              />
+            )}
+          </Show>
+        }
+      >
+        <span class="inline-flex flex-wrap items-center gap-1">
+          <For each={props.value as unknown[]}>{(item) => <SavedValue value={item} />}</For>
+        </span>
+      </Show>
+    </Show>
+  );
+}
+
+/**
+ * What is said at a row, under its name: what is wrong, in red; and what a version saved meanwhile changed that we
+ * changed too, with its value and the two ways to settle it (`ItemFormState.settleConflict`)
+ */
 export function FieldProblems(props: { problems: FieldProblem[]; path: Path }) {
   const text = useProblemText();
+  const form = useItemForm();
+  const { t } = useTranslations();
   return (
     <Show when={props.problems.length > 0}>
-      <ul class="mt-0.5 flex flex-col text-xs font-normal text-red-700 normal-case">
-        <For each={props.problems}>{(problem) => <li>{text(problem, props.path)}</li>}</For>
+      <ul class="mt-0.5 flex flex-col text-xs font-normal normal-case">
+        <For each={props.problems}>
+          {(problem) => (
+            <Show when={!isWrong(problem)} fallback={<li class="text-red-700">{text(problem, props.path)}</li>}>
+              <li
+                data-conflict=""
+                class="my-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xs border-[0.5px] border-amber-700/60 bg-amber-100/70 p-1.5 text-slate-800"
+              >
+                <span>{text(problem, props.path)}</span>
+                <SavedValue value={problem.theirs} />
+                <span class="flex flex-wrap gap-1">
+                  <button type="button" class={buttonClass("ordinary")} onClick={() => form.settleConflict(problem.path, true)}>
+                    {t("conflict_take", "Take theirs")}
+                  </button>
+                  <button type="button" class={buttonClass("ordinary")} onClick={() => form.settleConflict(problem.path, false)}>
+                    {t("conflict_keep", "Keep mine")}
+                  </button>
+                </span>
+              </li>
+            </Show>
+          )}
+        </For>
       </ul>
     </Show>
   );

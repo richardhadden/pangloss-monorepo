@@ -858,7 +858,7 @@ Python through the models, one process, a laptop.
 On the scratch Memgraph of [entity-identity.md](entity-identity.md) (3.14.0, `pangloss-memgraph-identity`: 751,346
 nodes before, 60,000 people, 61,538 factoids), with the demo's rule `siblings` (two `ChildOf` of one parent give a
 `DerivedFactoid` of one `Sibling`, six nodes). From Python through the models, one process, a laptop; the script is
-`pangloss-demo/derived_documents_benchmark.py`. One run of each.
+`pangloss-demo/benchmarks/derived_documents_benchmark.py`. One run of each.
 
 | What | Result |
 |---|---|
@@ -905,7 +905,7 @@ What measuring found and changed (traps for anyone writing such queries):
 ### Shortcut edges (2026-11-18)
 
 On the same scratch Memgraph (about 1.03 million nodes, 67,000 people), with the demo's two declared edges
-(`CoParticipants` 17,677 edges, `GaveTo` 22,307). The script is `pangloss-demo/shortcut_edges_benchmark.py`; each
+(`CoParticipants` 17,677 edges, `GaveTo` 22,307). The script is `pangloss-demo/benchmarks/shortcut_edges_benchmark.py`; each
 figure is a median of 5 to 60 calls of one run.
 
 | What | Result |

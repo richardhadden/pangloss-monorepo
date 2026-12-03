@@ -122,7 +122,8 @@ pangloss makemigrations
 pangloss migrate
 ```
 
-For the demo, `makemigrations` wrote:
+For the demo, when the profile was added, `makemigrations` wrote (its migrations have since been made
+again as one, `0001_initial`, which holds these indexes; the dimensions follow the models of the day):
 
 ```
 demo_app.0024_addindex_addindex_addindex

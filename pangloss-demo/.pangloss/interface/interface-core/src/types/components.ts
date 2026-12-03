@@ -5,6 +5,7 @@
  */
 import type { JSX } from "@solidjs/web";
 import type { Component } from "solid-js";
+import type { WalkEntry } from "./models";
 
 /** One of those who made an item: a person, or a toolchain at a version and on a date */
 export interface Creator {
@@ -163,6 +164,7 @@ export interface ConsoleProps extends ConsoleSearchProps {
     uploadedBy?: string | null;
     createdWhen?: string | null;
     updatedBy?: string | null;
+    updatedWith?: string[] | null;
     updatedWhen?: string | null;
   };
   /** Where the item can be edited: an Edit button, for someone who is logged in */
@@ -197,6 +199,12 @@ export interface ItemFormProps {
   onDeleted?: () => void;
   /** Called to load the item again, after it was found to have been changed by someone else */
   onReload?: () => void;
+  /**
+   * The edit view of a version of the item saved since the form was opened, when there is one (the page follows the
+   * item and reads it: implementation_docs/live-editing-plan.md, stage 1). The form takes it in under its own changes
+   * (`ItemFormState.takeIn`), and a save is then based on that version
+   */
+  latest?: Record<string, unknown>;
   /** The id of a document inside the item that the page is to show: a block nested deep enough to start folded opens if it is inside */
   show?: string;
   /**
@@ -261,6 +269,8 @@ export interface ResultButtonProps {
   label: string;
   /** The semantic spaces the item is in, outermost first: each wraps it in a band of its own */
   spaces?: string[];
+  /** The item's path (`meta.path`): what it says of the item is marked, where it is not simply asserted (`AssertionMark`) */
+  path?: readonly WalkEntry[] | null;
   /** The head node of an item that is inside another document: a button to it at the far right */
   head?: { type: string; id: string };
   /** Chosen with the keyboard: drawn as when the mouse is over it */
@@ -283,6 +293,8 @@ export interface ReferenceChipProps {
   edgeModel?: string | null;
   /** The semantic spaces what is referred to is in, outermost first: the chip is wrapped in a band for each */
   spaces?: string[];
+  /** Its path (`meta.path`): what it says of what is referred to is marked, where it is not simply asserted (`AssertionMark`) */
+  path?: readonly WalkEntry[] | null;
   /** Gives the chip a remove button at its end (a form's): the chip is then always the default one */
   onRemove?: () => void;
   /** The name of that button for a screen reader */
@@ -291,6 +303,13 @@ export interface ReferenceChipProps {
   onCopy?: () => void;
   /** Gives the chip a cut button, in a form */
   onCut?: () => void;
+  /**
+   * Why the chip is not to be removed or cut for now, in a form several people edit (someone else is writing in what
+   * it holds): those buttons are off, with this as their title
+   */
+  held?: string;
+  /** Buttons of a form, drawn as parts of the chip before its copy, cut and remove buttons (the "not" toggle) */
+  actions?: JSX.Element;
 }
 
 export interface ItemContentsProps {
@@ -298,6 +317,9 @@ export interface ItemContentsProps {
   item: Record<string, unknown>;
   /** The id of a part of the item that is to be on show: a block that starts folded but has it inside starts open */
   show?: string;
+  /** The keys of fields of the item that the page shows some other way (whose claim it holds, under the title): their
+   * rows are not drawn */
+  exclude?: readonly string[];
 }
 
 export interface NavBarProps {

@@ -1,4 +1,5 @@
-import { useTranslations } from "@pangloss/interface-core";
+import { useClaim, useTranslations } from "@pangloss/interface-core";
+import type { Path } from "@pangloss/interface-core";
 import { createSignal, lazy, Loading, Show } from "solid-js";
 import type { Ref } from "../api";
 import type { DoneHere, StillThere } from "./ReconcilePanel";
@@ -17,6 +18,8 @@ export function ReconcileButton(props: {
   id: string;
   label: string;
   class: string;
+  /** Where the mention is in the form */
+  path: Path;
   /** The entity chosen, and what else of this document was ticked to be done with it */
   onReconciled: (entity: Ref, here: DoneHere) => void;
   stillThere: StillThere;
@@ -24,13 +27,20 @@ export function ReconcileButton(props: {
   const { t } = useTranslations();
   const [open, setOpen] = createSignal(false);
   const name = () => t("review_reconcile_named", "Reconcile {label}", { label: props.label });
+  // (in a form several people edit the mention is this person's while the dialog is open, and the dialog is not
+  // opened on one someone else is writing in)
+  const held = useClaim(
+    () => (open() ? props.path : undefined),
+    () => props.path,
+  );
   return (
     <>
       <button
         type="button"
         class={props.class}
         aria-label={name()}
-        title={name()}
+        title={held()?.says ?? name()}
+        disabled={!!held()}
         aria-haspopup="dialog"
         data-testid="reconcile-button"
         onClick={() => setOpen(true)}

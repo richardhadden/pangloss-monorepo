@@ -16,7 +16,7 @@ from pangloss_models.creators import ToolchainRun, creators_asked
 from pangloss_models.autocomplete import AutocompleteItem, AutocompleteResults
 from pangloss_models.model_bases.base_models import _ListItems
 from pangloss_models.search import check_match
-from pangloss_models.utils import get_concrete_types
+from pangloss_models.utils import get_listed_types
 from pydantic import TypeAdapter
 from pydantic.alias_generators import to_snake
 
@@ -178,13 +178,15 @@ def get(cls: type, id: Any) -> Call:
 
 
 def class_of_answer(cls: type, payload: Any) -> type:
-    """The class the server says an item is (its `type`), if that is a subclass of `cls`: a read by a
-    class gives an item of a subclass as that subclass"""
+    """The class the server says an item is (its `type`), if that is a subclass of `cls` or a class that fulfils it
+    (`Fulfils`): a read by a class gives an item of a subclass as that subclass"""
     from pangloss_models import ModelRegistry
 
     named = payload.get("type") if isinstance(payload, dict) else None
     found = ModelRegistry._model_dict.get(named) if named else None
-    return found if found is not None and issubclass(found, cls) else cls
+    if found is not None and (issubclass(found, cls) or found in get_listed_types(cls)):
+        return found
+    return cls
 
 
 def got(cls: type, response: Any) -> Any:
@@ -261,7 +263,7 @@ def list_items(
 def listed(cls: type, response: Any) -> Any:
     check(response)
     data = response.json()
-    reference_views = [t.ReferenceView for t in get_concrete_types(cls)]  # type: ignore[attr-defined]
+    reference_views = [t.ReferenceView for t in get_listed_types(cls)]  # type: ignore[attr-defined]
     adapter = TypeAdapter(list[Union[*reference_views]])  # type: ignore[valid-type]
     results = adapter.validate_python(data["results"])
     return _ListItems.model_validate({**data, "results": results})

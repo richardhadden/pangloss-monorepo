@@ -59,6 +59,17 @@ export class ApiError extends Error {
   }
 }
 
+/** The status the API gave, of an error that may have crossed from the interface's server to the browser (a feed, a server function) (where it is a
+ * plain `Error` with its name and, if it kept it, its status; its message starts with the status either way) */
+export function apiStatusOf(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  const { name, status, message } = error as { name?: unknown; status?: unknown; message?: unknown };
+  if (name !== "ApiError") return undefined;
+  if (typeof status === "number") return status;
+  const said = typeof message === "string" ? /^(\d{3})\b/.exec(message) : null;
+  return said ? Number(said[1]) : undefined;
+}
+
 export function queryString(query: QueryParams = {}): string {
   const parameters = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {

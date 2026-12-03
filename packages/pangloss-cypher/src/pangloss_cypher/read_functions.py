@@ -38,7 +38,7 @@ from pangloss_models.search import (
     check_order,
     search_match,
 )
-from pangloss_models.utils import get_concrete_types
+from pangloss_models.utils import get_concrete_types, get_listed_types
 from pydantic import AnyHttpUrl, TypeAdapter
 from pydantic.alias_generators import to_camel
 
@@ -154,8 +154,8 @@ async def list_items(
         used_only=used_only,
     )
 
-    concrete_types = get_concrete_types(cls)
-    concrete_ref_types = [t.ReferenceView for t in concrete_types]
+    # (with the classes that fulfil it: their nodes have its label, and are given as their own type)
+    concrete_ref_types = [t.ReferenceView for t in get_listed_types(cls)]
 
     type_adapter = TypeAdapter(list[Union[*concrete_ref_types]])  # type: ignore
 
@@ -240,7 +240,7 @@ async def search(
     if use_counts:
         found["use_counts"] = await count_uses(tx, found["results"])
 
-    concrete_ref_types = [t.ReferenceView for t in get_concrete_types(cls)]
+    concrete_ref_types = [t.ReferenceView for t in get_listed_types(cls)]
     adapter = TypeAdapter(list[Union[*concrete_ref_types]])  # type: ignore
     found["results"] = adapter.validate_python(found["results"])
     return _ListItems(**found)
@@ -520,8 +520,10 @@ async def class_of_node[T: (Document, Entity)](
 
     A read by a class finds the nodes of its subclasses too (it matches the label), but must read them as
     the subclass, whose fields are its own: so the node's `type` is looked up first. Not looked up for a
-    class that has no subclass."""
-    if get_concrete_types(cls, include_abstract=True) <= {cls}:
+    class that has no subclass. A node of a class that fulfils `cls` (`Fulfils`) has its label too, and is read as
+    the class it was made as in the same way."""
+    listed = get_listed_types(cls)
+    if (get_concrete_types(cls, include_abstract=True) | listed) <= {cls}:
         return cls
     result = await tx.run(
         "MATCH (node:PGIndexableNode {id: $id}) WHERE $type IN labels(node) RETURN node.type AS type",
@@ -530,8 +532,9 @@ async def class_of_node[T: (Document, Entity)](
     )
     found = await result.value()
     made_as = ModelRegistry._model_dict.get(found[0]) if found else None
-    if made_as is not None and issubclass(made_as, cls):
-        return made_as
+    if made_as is not None and (issubclass(made_as, cls) or made_as in listed):
+        # (a class that fulfils `cls` is not below it, but its views are read in the same places)
+        return cast(type[T], made_as)
     return cls
 
 

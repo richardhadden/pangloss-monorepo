@@ -1,8 +1,9 @@
 import { isSafeError } from "@solidjs/web";
 import { expect, test } from "vitest";
-import { contextPath, contextTrail, headOf, wrappingSpaces } from "./context";
+import { headOf } from "./context";
 import { ApiError, createApiClient, problemsOf, queryString } from "./client";
 import {
+  getContribution,
   autocomplete,
   createItem,
   updateItem,
@@ -14,6 +15,7 @@ import {
   references,
   searchItems,
   withCurrentReferences,
+  headEnding,
 } from "./fetch";
 import type { ModelDefinitions } from "../types";
 
@@ -185,19 +187,6 @@ test("logging out deletes the session", async () => {
   expect(calls[0]!.url).toBe("http://api.test/api/users/session");
 });
 
-test("an item is wrapped in the spaces of its context labels, outermost first, not in documents", () => {
-  expect(wrappingSpaces(undefined)).toEqual([]);
-  expect(wrappingSpaces(null)).toEqual([]);
-  expect(wrappingSpaces([{ type: "#rootcontext", contents: [{ type: "Order", id: "1" }] }])).toEqual([]);
-  expect(
-    wrappingSpaces([
-      { type: "#rootcontext", contents: [{ type: "Order", id: "1" }] },
-      { type: "Negative", contents: [] },
-      { type: "Subjunctive", contents: [{ type: "Action", id: "2" }] },
-    ]),
-  ).toEqual(["Negative", "Subjunctive"]);
-});
-
 test("only an item inside another has a head node to go to", () => {
   const item = (meta?: object) => ({ id: "2", type: "Activity", label: "x", meta });
   expect(headOf(item())).toBeUndefined();
@@ -215,26 +204,6 @@ test("the head of an item from its whole meta, which has no isHeadNode: a head n
   expect(headOf({ id: "2", meta: meta("Factoid", "1") })).toEqual({ type: "Factoid", id: "1" });
 });
 
-test("the trail has the spaces and the documents between them, but not the item itself", () => {
-  expect(contextTrail(undefined)).toEqual([]);
-  expect(
-    contextTrail(
-      [
-        { type: "Negative", contents: [{ type: "Order", id: "1" }, { type: "Action", id: "2" }] },
-        { type: "Hypothetical" },
-      ],
-      "2",
-    ),
-  ).toEqual(["Negative", "Order", "Hypothetical"]);
-  expect(contextTrail([{ type: "#rootcontext", contents: [{ type: "Order", id: "1" }] }])).toEqual(["Order"]);
-});
-
-test("the path round an item gives the id of each document, and of a space none", () => {
-  expect(
-    contextPath([{ type: "Negative", contents: [{ type: "Order", id: "1" }, { type: "Action", id: "2" }] }], "2"),
-  ).toEqual([{ type: "Negative" }, { type: "Order", id: "1" }]);
-});
-
 test("an item is created by a POST of the body, and updated by a PUT that says which version it is based on", async () => {
   const { client, calls } = clientAnswering(() => json({ id: "n1", type: "Place", label: "Rome" }, 201));
   await createItem(client, "Place", { label: "Rome" });
@@ -244,6 +213,18 @@ test("an item is created by a POST of the body, and updated by a PUT that says w
   expect(calls[1]!.url).toBe("http://api.test/api/Place/n1");
   expect(calls[1]!.init.method).toBe("PUT");
   expect(calls[1]!.init.headers).toMatchObject({ "If-Match": '"3"', "Content-Type": "application/json" });
+  expect(calls[1]!.init.headers).not.toHaveProperty("Pangloss-Contributors");
+});
+
+test("an update of several people's changes is sent with the notes of the others; a note is asked by a POST as its own person", async () => {
+  const { client, calls } = clientAnswering(() => json({ note: "abc", version: 3, expires: "2026-12-04T00:00:00Z" }));
+  expect(await getContribution(client, "Place", "n1")).toEqual({ note: "abc", version: 3, expires: "2026-12-04T00:00:00Z" });
+  expect(calls[0]!.url).toBe("http://api.test/api/Place/n1/contribution");
+  expect(calls[0]!.init.method).toBe("POST");
+  await updateItem(client, "Place", "n1", { id: "n1", label: "Roma" }, 3, undefined, ["abc", "def"]);
+  expect(calls[1]!.init.headers).toMatchObject({ "If-Match": '"3"', "Pangloss-Contributors": "abc, def" });
+  await updateItem(client, "Place", "n1", { id: "n1", label: "Roma" }, 3, undefined, []);
+  expect(calls[2]!.init.headers).not.toHaveProperty("Pangloss-Contributors");
 });
 
 test("a 412 keeps what else the API said, and a 422 is read as a line for each problem", async () => {
@@ -284,4 +265,14 @@ test("a stashed item is brought up to date with what the API says of its entitie
   });
   expect(refreshed.value.people).toEqual([{ type: "Person", id: "p1", label: "Alice Smith" }]);
   expect(refreshed.gone).toEqual([{ type: "Person", id: "p2", label: "Bob" }]);
+});
+
+test("an item a form has open has ended when it is deleted, merged into another or of another class; not when it is only saved", () => {
+  const state = { type: "Person", version: 4, updatedBy: "ada", updatedWhen: null, deleted: false, mergedInto: null };
+  expect(headEnding("Person", state)).toBeUndefined();
+  expect(headEnding("Person", { ...state, deleted: true })).toEqual({ kind: "deleted" });
+  expect(headEnding("Person", { ...state, mergedInto: "p2" })).toEqual({ kind: "merged", into: "p2" });
+  expect(headEnding("Draft", state)).toEqual({ kind: "reclassed", type: "Person" });
+  // (one merged away and then deleted is deleted)
+  expect(headEnding("Person", { ...state, deleted: true, mergedInto: "p2" })).toEqual({ kind: "deleted" });
 });

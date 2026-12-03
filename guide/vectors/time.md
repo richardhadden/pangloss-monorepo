@@ -65,7 +65,8 @@ pangloss vectors rebuild       # (or only the time part and the profiles that we
 pangloss vectors status
 ```
 
-For the demo, `makemigrations` wrote:
+For the demo, when the profile was added, `makemigrations` wrote (its migrations have since been made
+again as one, `0001_initial`, which holds these indexes; the dimensions follow the models of the day):
 
 ```
 demo_app.0026_addindex_addindex_addindex
@@ -93,8 +94,8 @@ found = await pangloss_vectors.nearest(statement_id, profile="when", group="Stat
 found.hits          # [Hit(id, type, score), ...], nearest first
 ```
 
-In the demo, the statements nearest "Leo crowns Charlemagne" (25 December 800) by `when` were the two other reports of
-that day first, then "Charlemagne goes to Rome" (24 November 800), then the two activities of July 799; by `default`
+In the demo (as it was on 2026-11-28, before it was made again), the statements nearest "Leo crowns Charlemagne" (25
+December 800) by `when` were the two other reports of that day first, then "Charlemagne goes to Rome" (24 November 800), then the two activities of July 799; by `default`
 all five were equally near.
 
 ## 5. Which dates count, and for what

@@ -1,233 +1,144 @@
 # The demo project
 
-`pangloss-demo/` (in the root of the repository, not one of the packages) is a project made with the
-installer, with one app, `demo_app`, which has a small model of **factoids**: what a source says,
-at a page of it, as a list of statements about people, groups and places. `populate.py` puts some data in it
-(twenty-one factoids of four sources, about the years 796 to 803: [what it shows](#what-the-data-shows)).
+`pangloss-demo/` (in the root of the repository, not one of the packages) is a project made with the installer, with
+one app, `demo_app`: a factoid database of Carolingian sources, about 770 to 830. A **factoid** is what a source says,
+at a page of it, as a list of statements about people, groups, places and offices. Between them the models use every
+feature a project can use from every package, and `populate.py` writes data that shows each one (the table at the end
+says where to see it). (Python names cannot have hyphens, so the directory is `pangloss-demo`, the project
+`pangloss_demo`, the app `demo_app`.)
 
-This is every command a person runs to make it, in order. (Python names cannot have hyphens, so the
-directory is `pangloss-demo`, the project `pangloss_demo`, and the app `demo_app`.)
-
-## 0. Before: the environment and the database
-
-```bash
-# In the root of the repository: install every package of the workspace
-uv sync --all-packages --all-groups --all-extras
-
-# The Memgraph for the demo. It is a container of its own, `pangloss-memgraph-demo`, with the
-# user `test` (password `test`) and the database `memgraph`, on bolt://localhost:7688.
-docker ps --format '{{.Names}} {{.Ports}}'
-```
-
-> **Port 7688, not 7687.** `7687` is the container that the tests of the packages use
-> (`pangloss-memgraph-test`), and the tests **empty it** after each test. The demo's Memgraph is
-> the one published on host port `7688` (to `7687` in the container). Use `7687` for the demo only if
-> there is nothing else on it.
-
-## 1. Make the project and the app
-
-```bash
-mkdir pangloss-demo && cd pangloss-demo
-
-# the `pangloss` command is in the repository's environment
-source ../.venv/bin/activate
-
-pangloss new-project pangloss_demo     # settings.py, pyproject.toml, .env, .gitignore
-pangloss new-app demo_app              # demo_app/models.py; adds "demo_app" to INSTALLED_APPS
-```
-
-## 2. Point it at the database, and declare the models
-
-These are edits, not commands:
-
-- `pangloss_demo/settings.py`: `DATABASE` is `MemgraphDatabaseSettings(DB_URL="bolt://localhost:7688",
-  DB_USERNAME="test", DB_PASSWORD="test", DATABASE_NAME="memgraph")`.
-- `demo_app/models.py`: the models (a table at the top of the file says which feature each shows).
-
-Then, optionally, type stubs, so that an editor can complete `Factoid.Create(...)` and the like:
-
-```bash
-pangloss make-stubs                    # writes demo_app/models.pyi (commit it)
-```
-
-## 3. Set up the database, and a user
-
-```bash
-pangloss setup-database                # indexes, constraints, the text index and the enums
-pangloss users create --username demo --email demo@example.org \
-    --password demo-password --full-name "Demo User" --admin
-```
-
-What the script writes is recorded as written by the user `demo`.
-
-## 3b. Migrations (optional, and from now on)
-
-The database was set up without migrations, so the first migration is recorded as already applied:
-
-```bash
-pangloss makemigrations                # writes demo_app/migrations/0001_initial.py
-pangloss migrate --fake                # the database is as it says: record it (the library's migrations too), do not run it
-pangloss showmigrations                # [X] 0001_initial (faked)
-```
-
-After that, when `demo_app/models.py` changes: `pangloss makemigrations` (it asks about renames and about values for what exists), then `pangloss migrate`. See [Database migrations](migrations.md).
-
-## 4. Put data in it
-
-```bash
-pangloss migrate --no-backup           # (answer y: the database is empty of demo data)
-pangloss calendar seed                 # the days of 730 to 830 (seconds)
-python populate.py                     # run in pangloss-demo/; refuses to run twice
-pangloss vectors rebuild               # the vectors of similarity, for the section "Similar" and a search by a name
-pangloss names search "Guido of Spoleto" --type Person     # (Wido of Spoleto, by the table of variants)
-```
-
-The rebuild is needed once, after `populate.py`: the worker that keeps the vectors current after a save skips a
-part that has never been built, so the first vectors come from a rebuild ([the guide](../guide/vectors/README.md)).
-After that the server keeps them. (`Factoid` is reviewed, so what `populate.py` writes is unpublished, and with
-`VECTORS_GRAPH_SEES` at its default, `"everyone"`, it adds nothing to the graph part until it is published: until
-then the demo's "Similar" is by class. The demo does not set `"logged_in"`.)
-
-The derived relations and documents (`demo_app/derived.py`) are written by the worker in the server, once it is
-started (step 5); `pangloss derive rebuild` writes them without it. Comparison needs nothing built: the section
-"Compared" and the page of two are worked out when they are asked for. (`pangloss compare learn` fits the verdicts to
-people's judgements, and does nothing under 100 of them: the demo has one.)
-
-### Making the demo database afresh
-
-A change of what is stored is not carried over to an older database (the plan of semantic spaces, D18): when the
-models change that way, the demo database is made again, from an empty Memgraph. This removes everything in the
-demo's database, users included, and is not undoable. From `pangloss-demo/`, with the repository's environment
-(`source ../.venv/bin/activate`, or `../.venv/bin/pangloss` for `pangloss` and `../.venv/bin/python` for `python`):
-
-```bash
-# 1. An empty Memgraph on 7688: the container made again, as it was
-docker rm -f pangloss-memgraph-demo
-docker run -d --name pangloss-memgraph-demo -p 7688:7687 -p 7445:7444 \
-    -e MEMGRAPH_USER=test -e MEMGRAPH_PASSWORD=test \
-    memgraph/memgraph-mage:3.14.0 --query-execution-timeout-sec=15 --experimental-enabled=commit-lock-narrowing
-
-# 2. What the database needs, and every migration (the demo's and the packages')
-pangloss setup-database
-pangloss migrate --no-backup           # it asks "Some of these lose data. Go on?": y (there is nothing to lose)
-
-# 3. The user the data is written as, and the data
-pangloss users create --username demo --email demo@example.org \
-    --password demo-password --full-name "Demo User" --admin
-pangloss calendar seed
-python populate.py
-pangloss vectors rebuild
-
-# 4. The server (its workers derive what derived.py says, and keep the vectors current)
-pangloss dev
-```
-
-`populate.py` run a second time says "The database already has the demo data: nothing was written". These steps
-were run as written (2026-11-28) against a scratch container of the same image on another port, the database's
-address given by the environment (`DATABASE='{"DB_URL": "bolt://localhost:7696", "DB_USERNAME": "test",
-"DB_PASSWORD": "test", "DATABASE_NAME": "memgraph"}'`, which `settings.py`'s `DATABASE` is read from before its
-default), not against the demo's own.
-
-## 5. Use it (optional)
-
-```bash
-pangloss dev                           # the REST API on http://127.0.0.1:8000, restarting on changes
-curl http://127.0.0.1:8000/api/Factoid
-curl http://127.0.0.1:8000/api/Person/https://example.org/demo/person/charlemagne   # an entity, by its URL
-```
-
-## 6. The packages installed
-
-`INSTALLED_APPS` has every package but `pangloss-zotero` (and `pangloss-neo4j`, the other database: the demo
-runs on Memgraph): `pangloss_users`, `pangloss_api`, `pangloss_dates` and `pangloss_calendar` (Julian, 730 to 830),
-`pangloss_typology` (`OccupationTypology`), `pangloss_review` (`Factoid` is reviewable), `pangloss_history`,
-`pangloss_sdk_server` and `pangloss_interface`, and `pangloss_vectors` with `pangloss_fastrp` (similarity: the
-section "Similar"; [vectors](vectors.md), [FastRP](fastrp.md)) and `pangloss_names` (the name part, in the profile
-`who`, and `pangloss names search`; [names](names.md)) and `pangloss_dates_vectors` (the time part, in the profile
-`when`; [the time part](dates-vectors.md)), and `pangloss_compare` (comparison of statements: the section "Compared",
-the page of two side by side; [comparison](compare.md)). Dates use the calendar-neutral `Date` of `pangloss_dates.models`, in the Julian calendar by
-the setting `DATES_DEFAULT_CALENDAR`: the Julian family classes (`JulianDate`) are models of `pangloss_dates`, and a project that
-used them would have `makemigrations` write their migration into the package.
-
-## 7. The web interface (optional)
-
-`pangloss-interface` is installed by adding it to `INSTALLED_APPS` (an edit, in `pangloss_demo/settings.py`):
-
-```python
-INSTALLED_APPS: list[str] = [
-    "pangloss_memgraph",
-    "demo_app",
-    "pangloss_interface",
-]
-```
-
-It adds `pangloss interface …` and the endpoints under `/api/interface`. Then (Node 22.12 or later is needed;
-see [The interface](interface.md)):
-
-```bash
-pangloss interface build               # copies the interface to .pangloss/interface, exports the
-                                       # models of the demo as TypeScript, installs its packages, builds
-pangloss interface serve               # the built, server-rendered interface on http://127.0.0.1:3000
-
-# or, for development, in two terminals (the interface passes /api on to the API):
-pangloss dev                           # the API, port 8000
-pangloss interface dev                 # the interface, port 3000, restarting on changes
-```
-
-To work on the interface itself, with the demo's models and your edits to the package showing at once:
-
-```bash
-pangloss dev                           # the API, port 8000
-pangloss interface dev --link          # runs from packages/pangloss-interface/.../js, not the copy
-```
-
-The home page lists the models of the demo (`Factoid`, `Person`, ...) from the exported definitions, and
-`/Factoid` and the like list the fields of a model. `.pangloss/interface/` can be committed or ignored (its
-own `.gitignore` leaves out `node_modules` and `dist`).
-
-## What the data shows
-
-`Factoid` is reviewed, so everything `populate.py` writes is unpublished: **log in as `demo`** (`demo-password`) to
-see it in the interface (`pangloss interface serve`, or the dev server). A statement's page is reached from its
-factoid's page (each statement is a chip there), or from a person's.
-
-| To see | Where |
+| File | What |
 |---|---|
-| Two sources that **agree** | The factoid "Charlemagne is crowned emperor" (the Frankish annals): the page of its statement "Leo crowns Charlemagne". Its section **Compared** has "Agrees" with "Leo crowns Charlemagne at St Peter's" (the Liber pontificalis) |
-| Two that **disagree**, and a person's **judgement** | The same section: "Disagrees, on Places" with "Leo crowns Charlemagne in the Lateran" (the Lorsch annals), "Judged" by Demo User. The link of the row is the page of the two side by side (`/compare/Activity/{a}/{b}`), with the judgement and its note below, and "Your judgement" to record another |
-| **Two events** | "Leo crowns Charlemagne on St Stephen's day" (Lorsch, a day later): a ceremony recurs (`recurs=True`), so another day is another event, and it is not listed (the route has it as `two`) |
-| A **contradiction** | "Charlemagne comes to be crowned" (Lorsch) and Einhard's "Charlemagne knew of the coronation", in a `Negative` (the factoid "Charlemagne did not expect to be crowned"); and "Grimoald in the Frankish army", said by Lorsch and denied by the Liber pontificalis (whose denial is also a derived relation, "Said not member of", on Grimoald's page) |
-| **Support** ("might have") | "A coronation at Paderborn" (in a `Hypothetical` of the annals) and "Leo meets Charlemagne at Paderborn" (the Liber pontificalis) |
-| An order **carried out**, **carried out otherwise**, **done by another**, **not carried out** | The factoid "Charlemagne's orders and prohibitions" (the annals): the pages of what is ordered ("The Avar treasure for the pope", "Horses for the pope", "Grimoald's tribute"), whose section is headed **Carried out?**: Angilbert brought the treasure; Arn gave the horses a month late ("When: late"), and Hildebald gave horses when they were to be given, which is not Arn's doing it; the Lorsch annals deny the tribute was paid |
-| A prohibition **breached**, and one **complied with** | The same factoid: "Gifts for Irene" (Grimoald sent gifts all the same) and "Help for Grimoald" (Pippin sent none) |
-| One thing made, two makers (**once per**) | "Leo has the triclinium mosaic made" and "Charlemagne has the triclinium mosaic made": one making of the mosaic (`once_per="object_created"`), "Disagrees, on Created by" |
-| One person, two genders (a **value** compared) | "Irene: female" (the Lorsch annals) and "Irene: male" (the Liber pontificalis): one gendering of Irene (`once_per="gendered"`), "Disagrees, on Gender" (`CompareMeta(values=["gender"])`; `Transfer` compares its `item` and `quantity` too). Written by `add_comparisons` only on a database that has none of its sources yet |
-| "Similar", labelled | The section "Similar" of any of these statements labels each statement it lists with how it stands to this one, with two filters |
+| `demo_app/models.py` | The models; the table at its top says where each feature is declared |
+| `demo_app/derived.py` | The rules of `pangloss-derived` that join two documents |
+| `demo_app/judges.py` | The project's judge of the reconcile worker's suggestions (`RECONCILE_SUGGEST_WITH`) |
+| `demo_app/admin.py` | The project's job on `/admin`, `demo_counts` |
+| `demo_app/interface_config.py`, `demo_app/interface/`, `pages/` | What the demo tells the interface; its interface module; its pages |
+| `demo_app/typologies/occupations.jsonc` | The typology of occupations, loaded by `pangloss typology load` |
+| `demo_app/migrations/0001_initial.py` | One migration: the database is made afresh, nothing is carried over |
+| `pangloss_demo/settings.py`, `pangloss_demo/name_variants.csv` | The settings; the table of given-name variants of the name part |
+| `reset.sh`, `populate.py`, `check_demo.py` | Make the database afresh and fill it; check that every feature shows |
+| `add_people.py` | 2000 made-up people, so that a list is long enough to scroll (optional) |
+| `benchmarks/` | Scripts written against the old models, kept for reference, not maintained |
 
-## What is in it
+## Making it
 
-| | |
-|---|---|
-| Entities | `Person` and `Group` (both an `Agent`), `Place`, `Source`: with URLs as ids, and created from the payload of the factoid that mentions them (by their URL, if they do not exist yet; they are still separate entities) |
-| Documents | `Factoid` contains `Statement`s (abstract), which are `Activity`, `Transfer` or `Order` |
-| Relations | `AtPage[Source]` and `InRole[Agent]` (reified: a relation with fields), `ViaEdge[Agent, Certainty]` (fields on the edge), a field narrowed by a subclass (`carried_out_by` narrows `involves`) |
-| Wrappers | `Negative`, `Hypothetical`, `PositiveSubjunctive` and `NegativeSubjunctive` (semantic spaces), `Causes` (a conjunction), and the library's `WeightedAlternative` (`pangloss-library`) |
-| Orders | `Order` is a `Statement` whose `thing_ordered` is any other statement, in a `PositiveSubjunctive` or `NegativeSubjunctive` space: wished to happen (or not to), not necessarily done |
-| Identifications | `Identification[WeightedAlternative[Person]]` where a statement points to a person (`Order.ordered_by`, `Transfer.given_by` and `given_to`): the source says "Wido" (`identified_by`), and the one `WeightedAlternative` holds the men it could be, each with a `Likelihood` (percent, a slider; they add up to 100) |
-| Descriptions | `Person` says `CriteriaMeta(allowed=True)` (`pangloss-criteria`): wherever a person goes, a `MatchesCriteria` may stand, someone described and not named, linked to everyone the description fits. `SamePerson.people` refuses it (`NoCriteria()`). The interface has no editor for the criteria yet |
-| Dates, types, review | `Date` (Julian by setting) for `Statement.date` and `Person.born`; `OccupationTypology` for `Person.has_type`; `Factoid` is reviewable |
-| Similarity | `Person` and `Statement` are groups (`VectorsMeta(searchable=True)`: "people like this one", "statements like this one"); `Agent` is a `SemanticTrait`, a dimension of the class part; `Negative` says `FastRPMeta(stop=True)`, so the graph part's chain from a factoid ends at it (the denied statement keeps its own joins to the people in it: [FastRP](fastrp.md)). Migration `0024` makes the three vector indexes of `default`. A second profile, `who` (`VECTORS_PROFILES = {"who": {"name": 1, "graph": 0.25}}`, the name part of `pangloss_names` with a little graph), for a search by a name (`pangloss names search "Guido" --type Person`), with a table of given-name variants, `pangloss_demo/name_variants.csv` (`NAMES_VARIANTS`); `default` is not given, so it is as before. Every entity has names by its label (no class says `NamesMeta`). Migration `0025` makes the three vector indexes of `who`. A third profile, `when` (`{"graph": 1, "class": 0.1, "time": 0.5}`: the default's parts and the time part of `pangloss_dates_vectors`), for the other reports of an event; `DATES_VECTOR_WIDTH` and `DATES_VECTOR_DIMENSION` are the defaults. Every kind of `Statement`, `Factoid`, `DerivedFactoid` and `Feast` have dates. Migration `0026` makes the three vector indexes of `when` |
-| Values | an embedded `Date`, an annotated `WithCertainty[str]`, enums, a `TypedDict`, `Decimal`, lists, validators |
-| Spaces | `Negative` is a "not" (`logical="not"`), `Hypothetical` a possibility (`Modal("possibility", "epistemic")`, degree `"possible"`), `PositiveSubjunctive` a command and `NegativeSubjunctive` a prohibition (`Modal("necessity", "command")`, `of_not=True`; both `fit="prescribes"`); `Order.thing_ordered` says whose order it is and to whom (`Attribution(by="ordered_by", to="ordered_to")`); a `Factoid` is its source's claim (`Ground(by="source")`) ([semantic spaces](semantic-spaces.md)) |
-| Comparison | `pangloss_compare` is installed: `CompareMeta` on `Activity`, `Transfer`, `Order` (recurring; `Transfer`'s `item` and `quantity` values compared), `Gendering` (once per person, its `gender` a value compared), `MemberOf` (recurring), `ChildOf`, `Sibling` and `CreationOfPhysicalObject` (once per thing made, and the classes below it); `Naming` and `Inference` are not compared. `StatementJudgement` is the project's judgement (migration `0028`). `COMPARE_PROFILE = "who"`: the demo has no `pangloss_reconcile`, whose profile is the default ([comparison](compare.md)) |
+From `pangloss-demo/`, with the repository's environment installed (`uv sync --all-packages --all-groups
+--all-extras` in the root) and Docker running:
+
+```bash
+./reset.sh            # asks first; --yes does not
+../.venv/bin/python check_demo.py
+```
+
+`reset.sh` **removes the container `pangloss-memgraph-demo` and everything in it (users too) and
+`.pangloss/history.sqlite3`**, and makes them again. It took about five minutes on 2026-12-03. It runs, in order:
+
+| Step | Command | Why |
+|---|---|---|
+| 1 | `docker rm -f pangloss-memgraph-demo`; `docker run -d --name pangloss-memgraph-demo -p 7688:7687 -p 7445:7444 -e MEMGRAPH_USER=test -e MEMGRAPH_PASSWORD=test memgraph/memgraph-mage:3.14.0 --query-execution-timeout-sec=15 --experimental-enabled=commit-lock-narrowing` | An empty Memgraph on 7688 (port 7687 is the tests', which they empty) |
+| 2 | `rm -f .pangloss/history.sqlite3` | History is kept apart from the database, and is not cleared with it |
+| 3 | `pangloss setup-database`, `pangloss migrate --no-backup --yes` | Indexes and constraints; every migration, the demo's and the packages' |
+| 4 | `pangloss users create` for `demo` (admin, `demo-password`) and `reviewer` (not admin, `reviewer-password`), with `--admin`/`--no-admin` and `< /dev/null`; `pangloss users create-toolchain pangloss-reconcile` | Who the data is written by, who reviews it, and the toolchain the reconcile worker writes as |
+| 5 | `pangloss calendar seed`; `pangloss typology load OccupationType demo_app/typologies/occupations.jsonc --user demo` | The days of 730 to 830; the occupations, with German and French labels |
+| 6 | `python populate.py` | The data (its sections are listed in its docstring). It brings derived facts and descriptions' candidates up to date itself, before the expectations and the description it resolves. Run again, it says "already has the demo data: nothing written" |
+| 7 | `pangloss calendar link`; `pangloss derive rebuild`; `pangloss criteria rebuild`; `pangloss derive rebuild` | Feasts on their days; derived facts; the candidates of descriptions; derived again, as rules read candidates |
+| 8 | `pangloss vectors rebuild`; `python populate.py --vectors-pending`; `pangloss reconcile suggest`; `pangloss reconcile worker --once`; `pangloss compare learn` | Similarity; the vectors of what was written (the reconcile worker waits for them); the worker's suggestions for the mentions not identified; a fit of the judgements |
+| 9 | `pangloss history baseline`; `pangloss rdf check`; `pangloss sdk build` | History of what has none; the RDF names checked; the SDK. A failure of the last two is reported at the end, after the rest is made |
+
+To try it without touching the demo's database, copy the directory and give a port: `./reset.sh --yes --port 7696`
+makes and fills `pangloss-memgraph-scratch-7696` instead (the settings' `DATABASE` is given by the environment,
+`DATABASE='{"DB_URL": "bolt://localhost:7696", ...}'`, which `check_demo.py` and every command then need too). The
+history file is the directory's own, so try it in a copy (`rsync` without `.pangloss`, and a link `../.venv` to the
+repository's environment): that is how it was tried before the demo's own was made (2026-12-03).
+
+Then the server and the interface:
+
+```bash
+../.venv/bin/pangloss dev                  # the API on http://127.0.0.1:8000, with its workers
+../.venv/bin/pangloss interface dev        # the interface on http://127.0.0.1:3000
+```
+
+Log in as `demo` (`demo-password`) to see what is not published, or as `reviewer` to review. **`.env` holds the
+user's own Zotero key**: with it the server syncs a real library. Nothing here writes to it.
+
+## The packages installed
+
+`INSTALLED_APPS` (in `pangloss_demo/settings.py`) has every app of the repository but `pangloss-neo4j` (the demo runs
+on Memgraph; [Neo4j](neo4j.md) says how to run a project on it) and the libraries that are no app (`pangloss-learn`):
+`pangloss_memgraph`, `pangloss_users`, `pangloss_api`, `pangloss_dates` and `pangloss_calendar` (Julian, 730 to 830,
+`DATES_OPEN_END_YEAR` 900), `pangloss_typology`, `pangloss_review`, `pangloss_derived` (`DERIVED_USER = "demo-derived"`),
+`pangloss_library`, `pangloss_criteria`, `pangloss_vectors`, `pangloss_fastrp`, `pangloss_names`, `pangloss_reconcile`
+(`RECONCILE_PROFILE = "who"`, the judge `demo_app.judges:judge`), `pangloss_dates_vectors`, `pangloss_compare`
+(`COMPARE_PROFILE = "who"`, `COMPARE_LEARN_FROM = 10`), `demo_app`, `pangloss_interface` (English, German, French),
+`pangloss_history`, `pangloss_sdk_server`, `pangloss_zotero`, `pangloss_rdf` (`RDF_HTML_URL`, `RDF_LICENSE`,
+`RDF_PREFIX = "carol"`) and `pangloss_admin`. The profiles of similarity are `default`, `who` (name 1, graph 0.25),
+`when` (graph 1, class 0.1, time 0.5) and `what_happened` (actual 1, class 0.1). The language server and live editing
+need nothing declared: [the language server](language-server.md), [live editing](live-editing-plan.md).
+
+Dates use the calendar-neutral `Date` of `pangloss_dates`, Julian by `DATES_DEFAULT_CALENDAR`: the Julian family
+classes (`JulianDate`) are models of `pangloss_dates`, and a project that used them would have `makemigrations` write
+their migration into the package.
+
+## Every feature, and where to see it
+
+Most factoids are published (by `reviewer`); those that wait for the reconcile worker, and a few others, are not: log
+in as `demo` to see everything. "A person's page" is reached from `/Person`; a statement's page from its factoid's
+page, where each statement is a chip. `check_demo.py` asks for the data of each row and prints ✓ or ✗.
+
+| Feature | Class or setting | Where to see it | The data that shows it |
+|---|---|---|---|
+| **Core modelling** | | | |
+| Documents nested; entities referred to | `Factoid` → `Statement`s; `Person`, `Group`, `Place`, `Source`, `Office` | `/Factoid`, `/Person`, ... | About 55 factoids of 13 sources |
+| Ids that are URLs; entities made in the write that names them | `Person`, `Source` (`create_with_id`, `create_inline`) | `/Person/https://example.org/demo/person/charlemagne` | Every named person; the Annales Sancti Amandi and Sturmi, made by the factoid that names them |
+| Subclasses, an abstract base, a field narrowed | `Statement` → `Activity`, `Transfer` → `Grant`; `carried_out_by` narrows `involves` | A person's page: each statement under its most exact field | Every kind of statement has one |
+| A semantic trait; a plain trait; a non-heritable trait | `Agent`; `Dedicated`; `HasNote` | A search of `Dedicated` finds the monastery and the monks | Saint-Denis, Fulda, the monks of Saint-Denis; the annals' editorial note |
+| A class that is also another (`Fulfils`) | `Coronation` is a `PresenceAt` | `/PresenceAt` lists the coronations | Charlemagne's and Louis's coronations |
+| Reified relations; the type a form puts a found entity in | `AtPage`, `InRole` (`label_index`), `Witness`; `Activity.participants` | A factoid's source; an activity's participants; a grant's witnesses | Every factoid; the coronation; the grant to Fulda |
+| The project's embedded object, labelled by a formatter | `Seal` (`demo_app:seal`) | The charter for Fulda | A wax seal, broken |
+| Edge models; annotated values | `Certainty`, `Share`; `WithCertainty[str]` | Activities' `carried_out_by`; the Divisio; a person's epithets, an illness | Every activity; shares 40/30/30; Charlemagne's epithets; Pippin the Hunchback's fever |
+| Every kind of literal, constraints, validators, a database field, a computed field | `Source` | The Annales regni Francorum | Every field filled; `title_key` worked out on write; `factoid_count` by the admin job |
+| Write checks that refuse; protection | `Source` (`@before_create`, `Protection`) | Editing a source: the siglum is read-only | A forged charter, withdrawn and so deleted |
+| An optional relation; a relation's description and reverse name | `Source.held_at`, `Coronation.crowned_by` | The annals: held at St Gall | Louis's coronation has no one who crowned him |
+| Merge rules; a relation kept on merge | `Person` (`label_into="aliases"`); `ResearchNote.about` | `/merges`; Charlemagne's aliases | "Carolus Magnus" merged into Charlemagne; "Alchuine" merged into Alcuin and undone |
+| Entities of interest only when referred to | `Place` (`Usage`) | `/Place`: Tours and Reims appear with "Show all" | Three places no statement names |
+| Indexes, extra fields in references and views | `Source.siglum`, `Group.name` | A source's chip shows its siglum | Every source |
+| Left out of "search everything"; no label | `Feast`, `ResearchNote` | The homepage's search does not find them | Two research notes, with no label |
+| Label templates (paths, groups, formatters, alternatives) | `Activity`, `Grant`, `Partition`, `Coronation`, ... | Every label: none is written by hand | "Charlemagne divided the realm among 3 heirs, from Charles the Younger to Louis the Pious" |
+| A field binding; a field that holds a statement | `Order.thing_ordered` (`FieldBinding`) | An order's form: who receives it gives what is ordered | The chain of orders of 803 |
+| Conjunctions | `Causes`; `OneOf` (`exclusive="mention"`) | The coronation factoid; "A reward went to one of the two counts" | |
+| Semantic spaces, a degree, attribution, the ground | `Negative`, `Hypothetical` (`how_likely`), `Known`, `Vision`, `PositiveSubjunctive`, `NegativeSubjunctive`, `Permitted`, `Confirmed`; `Order`, `Confirmation` (`Attribution`); `Factoid` (`Ground`) | The bands round what a space holds | One of each at least |
+| Citations, changed since cited | `Inference.evidence` (`Cites`), `Factoid` (`cited_with`) | "Charlemagne meant to be crowned": one citation "changed since cited" | The Lorsch statement corrected after it was cited |
+| A companion document | `Person` (`Companion`) | A new person in the interface offers a naming and a gendering | (offered in the form; no data needed) |
+| Shares that add up to 100, with sliders | `Partition.heirs` (`SumsTo`, `Slider`) | The Divisio regnorum's form | 40/30/30 |
+| **Interface** | `InterfaceMeta` on the classes; `interface_config.py`; `demo_app/interface/`; `pages/` | Navigation sections "Research", "Sources", "Offices"; bands; collapsed witnesses and plain participants; the project's cards and pages | (see the table in `models.py`, and `demo_app/interface/README.md`) |
+| **Dates and calendar** | | | |
+| Every kind of date | `Statement.date` (`Dateable`), `Birth` (`SingleDateable`), `HoldingOffice`, `Childhood` (`PeriodDateable`), `Source.written` (`SortDefault`) | A statement's page; a person's timeline | Exact, a range (Alcuin's letter), EDTF (Charlemagne's birth), a period with an unknown start, one ongoing, a weekly recurrence (Alcuin's teaching) |
+| Several dated documents of one person | | Charlemagne's timeline | More than 50 |
+| Feasts of every kind | `Feast` | `/calendar` | Christmas (a fixed day), Pentecost (from Easter), Saint Martin's fair (the 2nd Sunday of November), the Council of Frankfurt (a range), the Synod of Aachen (a day), Lent of 800 (a period), the day the Avar treasure came (no rule, attached by hand) |
+| **Typology** | `OccupationTypology` (`Person.has_type`); `OfficeTypology` (`also=Office`, `concrete`, `defaults`, `languages`) | `/OccupationType`, `/OfficeType`, in de and fr too | 15 occupations from the file; four types of office, "Abbot of Fulda" held as it is |
+| **Review** | `Factoid` (`ReviewMeta`); `Person` (`allow_unreconciled`); `SamePerson.people` (`NoUnreconciled`) | `/review`, `/review/reconciliations`, `/review/identifications` | 43 published, 2 errors found, the rest unchecked; "Charlemagne meant to be crowned" assigned to `reviewer`; comments; five mentions in Alcuin's letters (two "Arn of Salzburg"); a toolchain's identifications, and the worker's |
+| **History** | `pangloss_history` | An item's "History" panel; `/:type/:id/history` | Charlemagne in four versions; a factoid deleted and undeleted |
+| **Zotero** | `Letter` (`ZoteroMeta(item_types=["letter"])`); `Book` | `/Letter`, `/Book` | Two letters and a book made by hand |
+| **RDF** | `RDFMeta`, `RDFField`, `RDF_*` settings | `pangloss rdf check`, `pangloss rdf dump` | `Source` as "Text"; `Source.shelfmarks` in order; `Source.incipit` in Latin |
+| **Admin** | `demo_app/admin.py` (`demo_counts`) | `/admin` | Run by `populate.py` with "store on sources" |
+| **Derived** | `derived.py`; `_derives` on `Activity`, `Transfer`; `DerivedFactoid` | A person's derived relations; `pangloss derive graph social` | Every rule has a fact (`check_demo.py`); three derived factoids of siblings |
+| **Identity** | `SameEntity[Person]`, `SamePerson` | A person's "Said to be the same as" | Plain, denied, supposed; Charlemagne, Karolus and Carolus imperator a cluster of three |
+| **Expectations** | `NegativeExpectation`; `Birth`, `Death`, `Childhood` (`Excludes`); `LegendaryFigure` (`fictional`); `ExpectedWith` (`defeated_by`), `LordOf` (`authority`) | "How expected was it?" on a denied statement | "Impossible" suggested of Louis before his birth, in his childhood, Hadrian after his death, Ganelon; "expected" of Grimoald at Capua; Grimoald's denial judged by two users; one excused by an illness, one whose ground failed |
+| **Descriptions** | `MatchesCriteria` (`Person` allows it); `Description` | A description's card and its candidates | "the count of the March" (a shared description cited twice), "the abbot of Saint-Denis" in two places (`same_one`), "the pope" resolved to Leo III. (`$document` and `$derived` in stored criteria are not built) |
+| **Comparison** | `CompareMeta` on the statements; `Vision` (`compared=False`), `Confirmed` (`orientation="before"`); `StatementJudgement` | A statement's "Compared"; "Carried out?"; `/compare/Activity/{a}/{b}` | Agree, disagree, contradiction, support, notable absence; carried out, otherwise, done not carried out, not carried out, breach, complied, permission used |
+| Judgements learnt from | `COMPARE_LEARN_FROM = 10` | `pangloss compare status` | 20 judged pairs of assemblies; a change of mind on the coronation |
+| Near pairs | `COMPARE_PROFILE = "who"` | "If these are the same person" on "Wido met the king's son at Pavia" | Guido of Spoleto, never merged |
+| **Similarity and reconciliation** | `VectorsMeta`, `FastRPMeta`, `NamesMeta`, `VECTORS_*`, the profiles; `judges.py` | "Similar" on every page; `pangloss names search "Guido" --type Person`; "Suggested" in the reconcile dialog | The worker's suggestions in Alcuin's letters (none for Ganelon: the judge leaves him) |
 
 ## Found while making it
 
-Making the demo showed two faults in `pangloss-models`, now fixed (with tests):
+Making the demo of 2026-12-03 showed these, not fixed in the demo:
 
-- an entity with `create_inline` could not be used by a model declared *before* it (an `AttributeError` for
-  `Create` or `CreateDB` when initialising the models);
-- a field binding (`bind_to_child_field`) failed on a relation to a `list[...]` of documents.
-
-Not supported, and avoided in the demo: an entity cannot be created from a document's payload (by its URL or
-UUID) where the relation has properties of its own (`ViaEdge`), so `carried_out_by` refers to entities that already exist.
+- A factoid whose source is a `Source` cannot be written again from what a read gives: the reference view of an
+  entity with `reference_view_extra_fields` (`siglum`) that can be made inline is taken as its `Create` in the
+  update's union, and refused. `populate.py` writes such updates from references alone (`for_update`); "This is..."
+  (`pangloss_criteria.resolving.resolve`), the reconcile worker and `pangloss history baseline` read and write again
+  as they are, so the demo's factoids that need them cite a `Letter`.
+- `pangloss sdk build` refuses the SDK: the client's `Factoid.Update` schema is not the server's (the numbered
+  `$defs` of bound models come out in another order).

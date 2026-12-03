@@ -1,0 +1,38 @@
+// The demo app's own texts: the labels of its links in the navigation bar (`interface_config.py`), the titles of
+// the sections its models name (`nav_section`), the words of its admin job (`admin.py`), and those of its interface
+// module (`demo_app/interface/`: `demo_seal_*`, `demo_note*`).
+{
+  "nav_demo_app_factoids": { "en": "Factoids", "de": "Faktoide", "fr": "Factoïdes" },
+  "nav_demo_app_derived_factoids": { "en": "Derived factoids", "de": "Abgeleitete Faktoide", "fr": "Factoïdes dérivés" },
+  "nav_demo_app_notes": { "en": "Notes", "de": "Notizen", "fr": "Notes" },
+  "nav_demo_app_sources": { "en": "Sources", "de": "Quellen", "fr": "Sources" },
+  "nav_demo_app_letters": { "en": "Letters", "de": "Briefe", "fr": "Lettres" },
+  "nav_demo_app_books": { "en": "Books", "de": "Bücher", "fr": "Livres" },
+  "nav_demo_app_offices": { "en": "Offices", "de": "Ämter", "fr": "Offices" },
+  "nav_demo_app_merges": { "en": "Merges", "de": "Zusammenführungen", "fr": "Fusions" },
+  "nav_demo_app_regesta_imperii": { "en": "Regesta Imperii", "de": "Regesta Imperii", "fr": "Regesta Imperii" },
+  "nav_section_research": { "en": "Research", "de": "Forschung", "fr": "Recherche" },
+  "nav_section_sources": { "en": "Sources", "de": "Quellen", "fr": "Sources" },
+  "nav_section_offices": { "en": "Offices", "de": "Ämter", "fr": "Offices" },
+  "demo_counts_title": { "en": "Counts of factoids", "de": "Zählung der Faktoide", "fr": "Décompte des factoïdes" },
+  "demo_counts_option_statuses": { "en": "Which factoids", "de": "Welche Faktoide", "fr": "Quels factoïdes" },
+  "demo_counts_statuses_all": { "en": "All", "de": "Alle", "fr": "Tous" },
+  "demo_counts_statuses_unpublished": { "en": "Not published", "de": "Nicht veröffentlicht", "fr": "Non publiés" },
+  "demo_counts_statuses_published": { "en": "Published", "de": "Veröffentlicht", "fr": "Publiés" },
+  "demo_counts_option_store_on_sources": { "en": "Store the count on each source", "de": "Die Zahl an jeder Quelle speichern", "fr": "Enregistrer le nombre sur chaque source" },
+  "demo_counts_count_factoids": { "en": "factoids", "de": "Faktoide", "fr": "factoïdes" },
+  "demo_counts_count_unchecked": { "en": "unchecked", "de": "ungeprüft", "fr": "non vérifiés" },
+  "demo_counts_count_errors_found": { "en": "errors found", "de": "Fehler gefunden", "fr": "erreurs trouvées" },
+  "demo_counts_count_published": { "en": "published", "de": "veröffentlicht", "fr": "publiés" },
+  "demo_counts_count_sources": { "en": "sources", "de": "Quellen", "fr": "sources" },
+  "demo_seal_wax": { "en": "Wax seal", "de": "Wachssiegel", "fr": "Sceau de cire" },
+  "demo_seal_lead": { "en": "Lead seal", "de": "Bleisiegel", "fr": "Sceau de plomb" },
+  "demo_seal_gold": { "en": "Gold seal", "de": "Goldsiegel", "fr": "Sceau d’or" },
+  "demo_seal_diameter": { "en": "{mm} mm across", "de": "{mm} mm Durchmesser", "fr": "{mm} mm de diamètre" },
+  "demo_seal_broken": { "en": "Broken", "de": "Beschädigt", "fr": "Brisé" },
+  "demo_seal_label": { "en": "Label", "de": "Bezeichnung", "fr": "Libellé" },
+  "demo_seal_label_none": { "en": "(once its material is chosen)", "de": "(sobald das Material gewählt ist)", "fr": "(une fois la matière choisie)" },
+  "demo_note_untitled": { "en": "Untitled note", "de": "Notiz ohne Titel", "fr": "Note sans titre" },
+  "demo_notes_none": { "en": "No notes.", "de": "Keine Notizen.", "fr": "Aucune note." },
+  "demo_note_cites": { "en": "Places cited: {count}", "de": "Belegstellen: {count}", "fr": "Passages cités : {count}" }
+}

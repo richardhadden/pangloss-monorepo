@@ -162,6 +162,14 @@ export interface RelationField extends FieldBase {
    * `IdentityClaim()`: `identityClaim` too). Absent where there is none
    */
   markers?: FieldMarker[];
+  /** (a relation that holds a semantic space) Whose the space is, `Attribution(by=..., to=...)`. Absent where there is none */
+  attribution?: FieldAttribution;
+}
+
+/** The fields of the model that say whose a space is: `by` whose attitude or act, `to` whom it is addressed to */
+export interface FieldAttribution {
+  by: CompanionField | null;
+  to: CompanionField | null;
 }
 
 /** A field of a model given to fields of what one of its relations holds (`FieldBinding`), by key */
@@ -235,6 +243,32 @@ export type Colour =
   | "pink"
   | "rose";
 
+/**
+ * The faint pattern over the tint of a semantic space's band (the same list as `BAND_PATTERNS` in
+ * pangloss_interface.meta): diagonal lines, diagonal both ways, horizontal lines, vertical lines, dots, a square grid
+ */
+export type BandPattern =
+  | "none"
+  | "hatch"
+  | "cross"
+  | "lines"
+  | "bars"
+  | "dots"
+  | "grid";
+
+/**
+ * What a space says of what it holds, as its band shows it (`bandKind`; the same list as `BAND_KINDS` in
+ * pangloss_interface.meta)
+ */
+export type BandKind =
+  | "denies"
+  | "forbids"
+  | "prescribes"
+  | "necessity"
+  | "possibility"
+  | "asserts"
+  | "plain";
+
 /** What the model said about how it is shown: `_interface_meta = InterfaceMeta(...)` */
 export interface InterfaceMeta {
   /** (without one: blue for entities, green for documents, a colour by depth for a semantic space) */
@@ -254,10 +288,16 @@ export interface InterfaceMeta {
    */
   collapse?: true | CollapseConditions | ComponentReference | null;
   /**
-   * (a ReifiedRelation) Shown without its head bar, only what it holds and its own fields, where it is the only
-   * thing a field can hold, one of it, and must (`headlessIn`). In the view and the form
+   * (a ReifiedRelation or a SemanticSpace) Shown without its head bar, only what it holds and its own fields, where
+   * it is the only thing a field can hold, one of it, and must (`headlessIn`). In the view and the form; the view
+   * keeps a space's band and its colour
    */
   headless?: true | null;
+  /**
+   * (a SemanticSpace) The pattern over its band's tint, instead of its kind's (`InterfaceMeta(band=...)`, resolved
+   * through the parents; `"none"` for none; null: its kind's, `bandPattern`)
+   */
+  band?: BandPattern | null;
   /** The keys of fields its forms do not show (the item's page does): `InterfaceMeta(hide_on_forms=...)` */
   hideOnForms?: string[] | null;
   /** The list page shows at first only what something refers to, with a button for all of it, and how many things refer to each */
@@ -340,14 +380,109 @@ export interface ModelDefinition {
    * (`Entity.Meta(companions=...)`, implementation_docs/companion-documents.md). None if absent
    */
   companions?: CompanionDefinition[];
-  /** Whether its label is used in the label of a semantic space that contains it */
+  /** Whether a document of it is shown in the trail round what it holds (`contextPath`); off, it is left out */
   useInSemanticSpaceLabel: boolean;
+  /**
+   * (a semantic space: absent for any other kind) Whether what it holds is asserted (`1`), neither asserted nor
+   * denied (`0`) or denied (`-1`), as it holds: set by the class, or what `logical` implies
+   */
+  veridical?: Veridical;
+  /** (a semantic space) Whether what it holds describes the world or says how it is to be (an order, a wish) */
+  fit?: SpaceFit;
+  /** (a semantic space) Its logic, where it has one: a negation, or a modality. Null for none */
+  logical?: SpaceLogical | null;
+  /** (a semantic space) Whether it holds one item only, as it holds: set by the class, or what `logical` implies */
+  unary?: boolean;
+  /** (a semantic space) How far what it holds is taken to be so when nothing says otherwise. Null for none */
+  degree?: DegreeStep | null;
+  /**
+   * (a document or an entity: absent for any other kind) Its ground, what it says as a head of what it holds outside
+   * any semantic space, as it holds (`Document.Meta(ground=Ground(...))`, else asserted with its kind's standing)
+   */
+  ground?: GroundDefinition;
   fields: FieldDefinition[];
   incoming: IncomingRelation[];
   /** The traits it has, by name (`Dateable`...): what kind of thing it is, without reading its fields (none if absent) */
   traits?: string[];
+  /**
+   * Those of its traits that mean something as a class (`SemanticTrait`, `SemanticNonHeritableTrait`, or a trait below
+   * one: `Agent`, "a person or a group"), which a package may give a meaning of its own (none if absent)
+   */
+  semanticTraits?: string[];
   /** (from the interface's `_interface_meta`; null for a model that sets none, nor its parents) */
   interfaceMeta: InterfaceMeta | null;
+  /**
+   * What installed apps say of the class for their interface modules (`hooks.definition_extras`), by keys they choose
+   * (`compared`, of `pangloss_compare`). Absent where none says anything; core reads none of it
+   */
+  extras?: Readonly<Record<string, unknown>>;
+  /**
+   * `false` for a class whose items are never changed once made (`hooks.not_updated`: a judgement of
+   * `pangloss_compare`): its page offers no Edit. Absent for the others
+   */
+  updatable?: boolean;
+  /** `true` for a class given in the place of an entity (`hooks.stand_ins`): never an entity, nor on the way to one */
+  standIn?: boolean;
+  /** `true` for a class whose nodes hold a guess no person has confirmed (`hooks.unconfirmed`, a suggestion) */
+  unconfirmed?: boolean;
+}
+
+/** Whether what a head holds can be contradicted by another claim, or is what claims are held against */
+export type Standing = "claim" | "record";
+
+/** The ground of a head class (`Ground` in Python, `export.export_ground`) */
+export interface GroundDefinition {
+  /** Asserted (`1`) or neither asserted nor denied (`0`): a ground does not deny */
+  veridical: 1 | 0;
+  fit: SpaceFit;
+  /** Only with `veridical` 0. Null for none */
+  degree: DegreeStep | null;
+  /** The field of the class that says whose commitment it is (a factoid's source), or null */
+  by: { name: string; key: string } | null;
+  standing: Standing;
+}
+
+/** What a semantic space says of what it holds: asserted, neither, denied (`SemanticSpace.Meta(veridical=...)`) */
+export type Veridical = 1 | 0 | -1;
+
+/** What what a semantic space holds is for (`SemanticSpace.Meta(fit=...)`) */
+export type SpaceFit = "describes" | "prescribes";
+
+/** The degree of what a semantic space holds, in five steps (`DEGREE_STEPS` in Python) */
+export type DegreeStep = "impossible" | "unlikely" | "possible" | "likely" | "expected";
+
+/**
+ * An entry of a node's path as the walk reads it (`schema/spaces.ts`): the API's `PathEntry` (`meta.path`), or one
+ * built from a form's value, which has no id where the node is new
+ */
+export interface WalkEntry {
+  /** `document`, `entity`, `space`, `reified`, `conjunction` or `embedded` (`pangloss_models.context.KINDS`) */
+  kind: string;
+  type: string;
+  id?: string | null;
+  /** The Python name of the field of this node that holds the next (a space holds what it says something of in `contents`) */
+  field: string;
+  /** (of a space) the degree entered on it, if one was */
+  degree?: DegreeStep | string | null;
+}
+
+/** The logic of a semantic space (`SemanticSpace.Meta(logical=...)`): a "not", or a modality */
+export type SpaceLogical = SpaceNot | SpaceModal;
+
+/** `logical="not"` in Python */
+export interface SpaceNot {
+  not: true;
+}
+
+/**
+ * `Modal(force, flavour, of_not=...)` in Python (not `Modal`, which is the dialog of the primitives): the flavour is
+ * the project's own word
+ */
+export interface SpaceModal {
+  force: "necessity" | "possibility";
+  flavour: string;
+  /** It is so of what it holds not being so: ordered that it not be */
+  ofNot: boolean;
 }
 
 /** A field named by a companion: its Python name and its key in the JSON */
@@ -439,4 +574,9 @@ export interface ModelDefinitions {
    * key of `consoleActions`, `newItemActions`, `newItemFields`, `itemSections`, `itemNotices` or `incomingViews` (absent: none)
    */
   disabled?: string[];
+  /**
+   * The pattern of the band of each kind of semantic space that the project gives (`InterfaceConfig(space_bands=...)`),
+   * over the interface's own (absent or `{}`: none given)
+   */
+  spaceBands?: Partial<Record<BandKind, BandPattern>>;
 }

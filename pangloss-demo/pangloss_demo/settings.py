@@ -34,6 +34,9 @@ class Settings(BaseSettings[MemgraphDatabaseSettings]):
         "pangloss_fastrp",
         # (the name part: a search by a name, `pangloss names search "Wido" --type Person`, in the profile "who")
         "pangloss_names",
+        # (reconciliation: the candidates of a mention not yet identified, in review's dialog, and the worker that
+        # suggests who it is, as the toolchain user `pangloss-reconcile`; `pangloss reconcile suggest`)
+        "pangloss_reconcile",
         # (the time part: the dates of a document, in the profile "when", for the other reports of an event)
         "pangloss_dates_vectors",
         # (comparison of statements: the section "Compared" on a statement's page, the page of two side by side, and
@@ -58,32 +61,56 @@ class Settings(BaseSettings[MemgraphDatabaseSettings]):
         DATABASE_NAME="memgraph",
     )
 
-    # The sources are medieval: Julian dates, and a start that is not known is not earlier than 700
+    # The sources are medieval: Julian dates, a start that is not known is not earlier than 700, and an end that is
+    # not known not later than 900 (the padding of doubt is left at its defaults)
     DATES_DEFAULT_CALENDAR: str = "julian"
     DATES_EARLIEST_YEAR: int = 700
+    DATES_OPEN_END_YEAR: int = 900
     CALENDAR_DEFAULT: str = "julian"
     CALENDAR_FIRST_YEAR: int = 730
     CALENDAR_LAST_YEAR: int = 830
+    # The date fields the calendar's days list (`Class.field`; a class's subclasses too)
+    CALENDAR_FIELDS: list[str] | None = ["Statement.date", "Source.written"]
+
+    # Derived (`pangloss_derived`): the user the worker writes derived documents as
+    DERIVED_USER: str = "demo-derived"
 
     # Similarity (`pangloss_vectors`). "default" is not given, so it stays the parts at their own weights (the graph
     # at 1, the class at 0.1). "who" is for finding a person by name: the name first, and a little of the graph, the
     # company a person keeps (much graph puts a person's family, who share the surname, before the person). "when" is
     # for the other reports of an event: the default's parts at their own weights, and the time part
-    # (`pangloss_dates_vectors`) at 0.5: the other reports of an event near, and the years of one that recurs apart
+    # (`pangloss_dates_vectors`) at 0.5: the other reports of an event near, and the years of one that recurs apart.
+    # "what_happened" is the network of what the sources say happened (the part "actual", `pangloss_fastrp`: a
+    # statement weighed by what the walk says of it, a denied one not at all)
     VECTORS_PROFILES: dict[str, dict[str, float]] = {
         "who": {"name": 1, "graph": 0.25},
         "when": {"graph": 1, "class": 0.1, "time": 0.5},
+        "what_happened": {"actual": 1, "class": 0.1},
     }
+    # The editors' notes have no vectors; a mention not yet identified (review's `Unreconciled`) has, so that "Similar"
+    # lists the mentions like it
+    VECTORS_EXCLUDE: list[str] = ["ResearchNote"]
+    VECTORS_INCLUDE: list[str] = ["Unreconciled"]
     # The table of given-name variants of the name part (`pangloss_names`), beside this file: a canonical form and
     # its variants on each line
     NAMES_VARIANTS: str | None = "name_variants.csv"
+    # Reconciliation (`pangloss_reconcile`): candidates are found by the profile "who" (the name and the graph), and
+    # the worker's suggestions are judged by the demo's own judge before they are written
+    RECONCILE_PROFILE: str | None = "who"
+    RECONCILE_SUGGEST_WITH: str | None = "demo_app.judges:judge"
     # Comparison (`pangloss_compare`): the profile of the entities near those a statement names, for the pairs that
-    # are one event if two entities are one ("If these are the same person"). Its default is reconciliation's, and
-    # the demo has no `pangloss_reconcile`: without this there are none
+    # are one event if two entities are one ("If these are the same person"); the same as reconciliation's, said
     COMPARE_PROFILE: str | None = "who"
+    # (a fitted model is used from 10 judgements of one kind of pair: low, so that the demo's data shows learning)
+    COMPARE_LEARN_FROM: int = 10
 
     INTERFACE_LANGUAGES: list[str] = ["en", "de", "fr"]
     ENTITY_BASE_URL: AnyHttpUrl = AnyHttpUrl("http://pangloss-demo-rdf.com/entity/")
+    # RDF (`pangloss_rdf`): where a person's browser is sent for an item's page (the interface), the licence of the
+    # data, and the prefix of the project's ontology
+    RDF_HTML_URL: AnyHttpUrl | None = AnyHttpUrl("http://localhost:5173")
+    RDF_LICENSE: AnyHttpUrl | None = AnyHttpUrl("https://creativecommons.org/licenses/by/4.0/")
+    RDF_PREFIX: str | None = "carol"
 
     # (no default: it is read from the environment or `.env`)
     AUTHJWT_SECRET_KEY: str

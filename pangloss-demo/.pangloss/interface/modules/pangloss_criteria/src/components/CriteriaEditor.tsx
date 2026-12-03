@@ -8,11 +8,12 @@ import {
   nestedClass,
   plainTint,
   typeChipClass,
+  useClaim,
   useItemForm,
   useModels,
   useTranslations,
 } from "@pangloss/interface-core";
-import type { EditCardProps, ItemFormState } from "@pangloss/interface-core";
+import type { EditCardProps, HeldSaid, ItemFormState } from "@pangloss/interface-core";
 import { createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { Criteria, Preview } from "../api";
@@ -96,7 +97,16 @@ function usePlaces(props: EditCardProps) {
 }
 
 /** The head bar of a description in a form: its type, then what `children` draws, and the buttons */
-function Bar(props: EditCardProps & { first?: JSX.Element; children: JSX.Element; onEdit?: () => void; onRemove?: () => void }) {
+function Bar(
+  props: EditCardProps & {
+    first?: JSX.Element;
+    children: JSX.Element;
+    onEdit?: () => void;
+    onRemove?: () => void;
+    /** Who else is writing in it, in a form several people edit: its criteria are not edited meanwhile, nor is it removed */
+    held?: HeldSaid;
+  },
+) {
   const { t, modelName } = useTranslations();
   const tint = () => kindTint(props.model.kind, props.model.interfaceMeta?.colour) || plainTint;
   const rule = () => kindRule(props.model.kind, props.model.interfaceMeta?.colour);
@@ -114,9 +124,10 @@ function Bar(props: EditCardProps & { first?: JSX.Element; children: JSX.Element
           {(onEdit) => (
             <button
               type="button"
-              class={[BAR_BUTTON, "text-slate-600 hover:bg-slate-400/30"]}
+              class={[BAR_BUTTON, "text-slate-600 hover:bg-slate-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"]}
               aria-label={editName()}
-              title={editName()}
+              title={props.held?.says ?? editName()}
+              disabled={!!props.held}
               onClick={() => onEdit()()}
             >
               <PencilIcon />
@@ -127,9 +138,10 @@ function Bar(props: EditCardProps & { first?: JSX.Element; children: JSX.Element
           {(onRemove) => (
             <button
               type="button"
-              class={[BAR_BUTTON, "text-red-800 hover:bg-red-400/30"]}
+              class={[BAR_BUTTON, "text-red-800 hover:bg-red-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"]}
               aria-label={t("remove_item", "Remove {name}", { name: modelName(props.type) })}
-              title={t("remove_item", "Remove {name}", { name: modelName(props.type) })}
+              title={props.held?.says ?? t("remove_item", "Remove {name}", { name: modelName(props.type) })}
+              disabled={!!props.held}
               onClick={() => onRemove()()}
             >
               ✕
@@ -244,9 +256,15 @@ function OwnCriteria(props: EditCardProps) {
     props.onRemove?.();
   };
   const rule = () => kindRule(props.model.kind, props.model.interfaceMeta?.colour);
+  // (in a form several people edit the description is this person's while its dialog is open; and its criteria are
+  // not edited, nor is it removed, while someone else is writing in it)
+  const heldBy = useClaim(
+    () => (open() ? props.path : undefined),
+    () => props.path,
+  );
   return (
     <div class="flex w-full min-w-0 scroll-mt-28 flex-col" data-item-id={id()} data-testid="criteria-editor">
-      <Bar {...props} onEdit={() => setOpen(true)} onRemove={props.onRemove ? remove : undefined}>
+      <Bar {...props} held={heldBy()} onEdit={() => setOpen(true)} onRemove={props.onRemove ? remove : undefined}>
         <Show
           when={holds()}
           fallback={<span class="text-sm text-slate-500 italic">{t("criteria_no_criteria", "No criteria yet")}</span>}
@@ -370,6 +388,10 @@ function SameAsAnother(props: EditCardProps) {
   const wordingName = () => fieldName("MatchesCriteria", "wording");
   const rule = () => kindRule(props.model.kind, props.model.interfaceMeta?.colour);
   const separateName = () => t("criteria_describe_separately", "Describe separately");
+  // (the dialog writes the criteria where they are held, in another place of the form: that place is this person's
+  // while it is open, and it is not opened while someone else is writing there)
+  const holderPath = () => holder()?.path;
+  const heldBy = useClaim(() => (open() && holds() ? holderPath() : undefined), holderPath);
   return (
     <div class="flex w-full min-w-0 scroll-mt-28 flex-col" data-item-id={id()} data-testid="criteria-editor">
       <Bar
@@ -387,6 +409,7 @@ function SameAsAnother(props: EditCardProps) {
           </Show>
         }
         onEdit={holds() ? () => setOpen(true) : undefined}
+        held={heldBy()}
       >
         <span class="mr-2 shrink-0 text-xs font-semibold text-slate-500 uppercase select-none" data-testid="criteria-same-one-mark">
           {t("criteria_same_one_as", "The same one as")}

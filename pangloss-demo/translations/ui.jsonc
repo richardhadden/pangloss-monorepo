@@ -1,3 +1,99 @@
 // The project's own texts for the page, and its slots: {"log_in": {"en": "Log in", "de": "Anmelden"}}.
 // `pangloss interface translations generate` never changes this file.
-{}
+// (the words of the demo's pages, `pages/`: the links in the console, `page_<name>`, and `demo_home_*`, `demo_tour_*`,
+// `demo_draft_*`. The words of its interface module are the app's, in demo_app/translations/ui.jsonc)
+{
+  "page_about": { "en": "About", "de": "Über", "fr": "À propos" },
+  "page_tour": { "en": "Tour", "de": "Rundgang", "fr": "Visite" },
+  "page_draft": { "en": "Draft", "de": "Entwurf", "fr": "Brouillon" },
+  "demo_home_intro": {
+    "en": "A factoid database of Carolingian sources, about 770 to 830: what each source says of people, groups and places, and what has been made of it.",
+    "de": "Eine Faktoid-Datenbank karolingischer Quellen, etwa 770 bis 830: was jede Quelle über Personen, Gruppen und Orte sagt, und was daraus gemacht wurde.",
+    "fr": "Une base de factoïdes tirés de sources carolingiennes, vers 770 à 830 : ce que chaque source dit de personnes, de groupes et de lieux, et ce qu’on en a tiré."
+  },
+  "demo_home_tour": {
+    "en": "Take the tour: where each feature of Pangloss is seen in the demo",
+    "de": "Zum Rundgang: wo jede Funktion von Pangloss in der Demo zu sehen ist",
+    "fr": "Faire la visite : où voir chaque fonction de Pangloss dans la démo"
+  },
+  "demo_tour_intro": {
+    "en": "Every feature of Pangloss is used somewhere in the demo. Here is where to look for each: the lists named below, and the items in them.",
+    "de": "Jede Funktion von Pangloss wird irgendwo in der Demo verwendet. Hier steht, wo man sie findet: in den unten genannten Listen und ihren Einträgen.",
+    "fr": "Chaque fonction de Pangloss sert quelque part dans la démo. Voici où la trouver : dans les listes nommées ci-dessous, et leurs éléments."
+  },
+  "demo_tour_factoids": {
+    "en": "A factoid is what one source says, at a page, as statements nested in it; statements can sit in semantic spaces (denied, ordered, hoped for), and the bands round them say so.",
+    "de": "Ein Faktoid ist, was eine Quelle an einer Stelle sagt, als darin verschachtelte Aussagen; Aussagen können in semantischen Räumen stehen (verneint, befohlen, erhofft), und die Bänder um sie zeigen es an.",
+    "fr": "Un factoïde est ce que dit une source, à une page, sous forme d’énoncés imbriqués ; un énoncé peut se trouver dans un espace sémantique (nié, ordonné, espéré), et les bandes qui l’entourent le disent."
+  },
+  "demo_tour_entities": {
+    "en": "People, groups and places are entities: documents refer to them, and each entity's page lists what refers to it, by field or on a timeline (the console's Sort by date).",
+    "de": "Personen, Gruppen und Orte sind Entitäten: Dokumente verweisen auf sie, und die Seite jeder Entität listet, was auf sie verweist, nach Feld oder auf einer Zeitleiste (Nach Datum sortieren in der Konsole).",
+    "fr": "Les personnes, groupes et lieux sont des entités : les documents y renvoient, et la page de chaque entité liste ce qui y renvoie, par champ ou sur une frise (Trier par date, dans la console)."
+  },
+  "demo_tour_dates": {
+    "en": "Dates are uncertain and Julian: ranges, approximate and unknown dates, periods and feasts of the calendar.",
+    "de": "Daten sind unsicher und julianisch: Zeiträume, ungefähre und unbekannte Daten, Perioden und Feste des Kalenders.",
+    "fr": "Les dates sont incertaines et juliennes : intervalles, dates approximatives ou inconnues, périodes et fêtes du calendrier."
+  },
+  "demo_tour_typology": {
+    "en": "Vocabularies of types in a hierarchy, dragged into place, with labels in several languages.",
+    "de": "Vokabulare von Typen in einer Hierarchie, an ihren Platz gezogen, mit Bezeichnungen in mehreren Sprachen.",
+    "fr": "Des vocabulaires de types en hiérarchie, mis en place par glisser-déposer, avec des libellés en plusieurs langues."
+  },
+  "demo_tour_review": {
+    "en": "Factoids are reviewed before they are published; names not yet identified wait to be reconciled, and a toolchain's suggestions to be confirmed (log in).",
+    "de": "Faktoide werden vor der Veröffentlichung geprüft; noch nicht identifizierte Namen warten auf ihre Zuordnung, die Vorschläge einer Toolchain auf Bestätigung (anmelden).",
+    "fr": "Les factoïdes sont relus avant d’être publiés ; les noms pas encore identifiés attendent d’être réconciliés, et les suggestions d’une chaîne d’outils d’être confirmées (se connecter)."
+  },
+  "demo_tour_identity": {
+    "en": "Two records of one person are merged (and can be unmerged), or said to be one by a statement that cites its evidence.",
+    "de": "Zwei Einträge einer Person werden zusammengeführt (und können wieder getrennt werden), oder eine Aussage, die ihre Belege zitiert, erklärt sie für identisch.",
+    "fr": "Deux fiches d’une même personne sont fusionnées (et peuvent être séparées), ou déclarées identiques par un énoncé qui cite ses preuves."
+  },
+  "demo_tour_derived": {
+    "en": "Rules derive relations and whole factoids from what people wrote; each says what it rests on.",
+    "de": "Regeln leiten Beziehungen und ganze Faktoide aus dem ab, was Menschen geschrieben haben; jede sagt, worauf sie beruht.",
+    "fr": "Des règles dérivent des relations et des factoïdes entiers de ce que les gens ont écrit ; chacune dit sur quoi elle repose."
+  },
+  "demo_tour_compare": {
+    "en": "Statements that may tell of one event are compared side by side, and a person's judgement of them is kept; a denied statement's expectedness is judged too.",
+    "de": "Aussagen, die vom selben Ereignis berichten könnten, werden nebeneinander verglichen, und das Urteil einer Person darüber wird festgehalten; auch wie erwartbar eine verneinte Aussage war, wird beurteilt.",
+    "fr": "Les énoncés qui racontent peut-être un même événement sont comparés côte à côte, et le jugement qu’on en porte est conservé ; on juge aussi à quel point un énoncé nié était attendu."
+  },
+  "demo_tour_sources": {
+    "en": "Sources with every kind of field, a seal drawn by the demo's own card, and books and letters from Zotero.",
+    "de": "Quellen mit allen Arten von Feldern, ein Siegel, das die eigene Karte der Demo darstellt, und Bücher und Briefe aus Zotero.",
+    "fr": "Des sources avec toutes sortes de champs, un sceau dessiné par la carte propre à la démo, et des livres et lettres venus de Zotero."
+  },
+  "demo_tour_notes": {
+    "en": "The demo's own list page and item page: research notes as cards, and a note's text as prose.",
+    "de": "Die eigene Listen- und Eintragsseite der Demo: Forschungsnotizen als Karten, und der Text einer Notiz als Fließtext.",
+    "fr": "La page de liste et la page d’élément propres à la démo : les notes de recherche en cartes, et le texte d’une note en prose."
+  },
+  "demo_tour_history": {
+    "en": "Every version of every item is kept: History in an item's console shows them, compares and restores (log in).",
+    "de": "Jede Version jedes Eintrags wird aufbewahrt: Verlauf in der Konsole eines Eintrags zeigt sie, vergleicht und stellt wieder her (anmelden).",
+    "fr": "Chaque version de chaque élément est conservée : Historique, dans la console d’un élément, les montre, les compare et les restaure (se connecter)."
+  },
+  "demo_tour_admin": {
+    "en": "Jobs that run for a long time, the state of similarity, and the users (log in as an administrator).",
+    "de": "Lang laufende Aufträge, der Stand der Ähnlichkeit und die Benutzer (als Administrator anmelden).",
+    "fr": "Les tâches de longue durée, l’état de la similarité et les utilisateurs (se connecter en administrateur)."
+  },
+  "demo_tour_link_calendar": { "en": "the calendar", "de": "der Kalender", "fr": "le calendrier" },
+  "demo_tour_link_review_queue": { "en": "the review queue", "de": "die Prüfliste", "fr": "la file de relecture" },
+  "demo_tour_link_identifications": {
+    "en": "the toolchain's identifications",
+    "de": "die Identifizierungen der Toolchain",
+    "fr": "les identifications de la chaîne d’outils"
+  },
+  "demo_tour_link_merges": { "en": "merges", "de": "Zusammenführungen", "fr": "fusions" },
+  "demo_tour_link_admin": { "en": "administration", "de": "Verwaltung", "fr": "administration" },
+  "demo_tour_link_users": { "en": "users", "de": "Benutzer", "fr": "utilisateurs" },
+  "demo_draft_text": {
+    "en": "A page of the editors' that is not finished: it can be opened at its address, and no link leads to it yet. A guide to the sources of the demo will be written here.",
+    "de": "Eine noch nicht fertige Seite der Herausgeber: Sie lässt sich unter ihrer Adresse öffnen, aber noch kein Link führt zu ihr. Hier wird ein Führer zu den Quellen der Demo entstehen.",
+    "fr": "Une page des éditeurs qui n’est pas finie : on peut l’ouvrir à son adresse, mais aucun lien n’y mène encore. Un guide des sources de la démo sera écrit ici."
+  }
+}

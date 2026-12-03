@@ -1,4 +1,4 @@
-import { action, children, createEffect, createMemo, createOptimistic, createRenderEffect, createSignal, onSettled, untrack, For, Match, Show, Switch } from "solid-js";
+import { action, children, createEffect, createMemo, createOptimistic, createRenderEffect, createSignal, onSettled, snapshot, untrack, For, Match, Show, Switch } from "solid-js";
 import type { Accessor, ParentProps } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import {
@@ -13,7 +13,7 @@ import {
   useTranslations,
 } from "../../context";
 import type { ItemFormState } from "../../context";
-import { buttonClass, kindRule, kindTint, spaceTint } from "../../primitives";
+import { buttonClass, dataBand, kindRule, kindSolid, kindTint, spaceBand } from "../../primitives";
 import {
   blankItem,
   createFormHooks,
@@ -21,6 +21,8 @@ import {
   isAutomatic,
   cleanForSave,
   choicesOf,
+  DEGREE_STEPS,
+  degreeField,
   choiceValue,
   inSpaces,
   spaceOptions,
@@ -30,9 +32,15 @@ import {
   labelledContents,
   headlessIn,
   lengthBound,
+  formMenuGroups,
   menuGroups,
+  negate,
+  negatedValue,
+  negationFor,
   optionFor,
   reachFor,
+  spaceContents,
+  unnegate,
   relationLayout,
   resolveOptions,
   wrapEntity,
@@ -102,10 +110,13 @@ import {
 import { TypeChooser, TypeGrid, TypeMenu, useSelectTitle } from "./TypeMenu";
 import { revealAdded } from "./reveal";
 import { RetypeButtons } from "./Retype";
+import { HeldAboveProvider, HeldAsOne, HeldBy, useHeldSaying, useRowClaim } from "./Held";
 import { ClipButtons, EmbeddedPasteSlot, RelationPasteSlot, useClipActions } from "./Clip";
-import { FieldProblems, useRowProblems, useSaveChecks } from "./Problems";
+import { FieldProblems, isWrong, useRowProblems, useSaveChecks } from "./Problems";
 import { Customised, PartActions } from "../Customised";
 import { Head } from "../Head";
+import { MenuSelect } from "../search/MenuSelect";
+import { useDegreeName } from "../SpaceBands";
 import { holdsId, NestingProvider, startsFolded, useNesting, useRevealed } from "../nesting";
 
 const isObject = (value: unknown): value is FormData =>
@@ -124,6 +135,11 @@ function Block(
     onRemove?: () => void;
     /** Puts it on the clipboard, copied or cut */
     clip?: { copy: () => void; cut: () => void };
+    /**
+     * Who else is writing in it, in a form several people edit: it is not removed, cut or given another type
+     * meanwhile (the room would refuse it: live-editing-plan.md, step 3.4)
+     */
+    held?: { user: string; name: string | null };
     /** The id of the item it is (a document inside the one edited), to find it by: `?show=` scrolls to it */
     itemId?: string;
     /** Buttons before the fold (they may open menus, so the bar does not cut off what is over its edge) */
@@ -155,6 +171,8 @@ function Block(
   // are any left a second set, of which the browser said "Hydration key miss ... a detached element was created")
   const buttons = children(() => props.buttons);
   const lead = children(() => props.lead);
+  const saying = useHeldSaying();
+  const heldTitle = () => saying(props.held)?.says;
   return (
     // (scrolled to, it stops clear of the console bar, with room for a line of what it is in)
     <div class="flex w-full min-w-0 scroll-mt-28 flex-col" data-item-id={props.itemId}>
@@ -199,20 +217,29 @@ function Block(
               </div>
             </Show>
           </div>
-          {buttons()}
+          {/* (what changes its type, and the like: off while someone else writes in it) */}
+          <Show when={props.held} fallback={buttons()}>
+            <div class="contents *:opacity-40" inert title={heldTitle()}>
+              {buttons()}
+            </div>
+          </Show>
           {/* (cut, copy, remove) */}
           <Show when={props.clip}>
             <ClipButtons
               name={props.label || modelName(props.type)}
-              buttonClass={[headButtonClass, "text-slate-500 hover:bg-slate-400/30"].join(" ")}
+              buttonClass={[headButtonClass, "text-slate-500 hover:bg-slate-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"].join(" ")}
               onCopy={() => props.clip!.copy()}
               onCut={() => props.clip!.cut()}
+              cutOff={heldTitle()}
             />
           </Show>
           <Show when={props.onRemove}>
             <button
               type="button"
-              class={[headButtonClass, "text-red-800 hover:bg-red-400/30"]}
+              class={[headButtonClass, "text-red-800 hover:bg-red-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"]}
+              disabled={!!props.held}
+              title={heldTitle()}
+              data-held={props.held ? props.held.user : undefined}
               aria-label={t("remove_item", "Remove {name}", { name: modelName(props.type) })}
               onClick={() => props.onRemove?.()}
             >
@@ -251,20 +278,22 @@ export function FieldRow(
   }>,
 ) {
   const problems = useRowProblems(() => props.path);
-  const bad = () => problems().length > 0;
+  const bad = () => problems().some(isWrong);
+  const held = useRowClaim(() => props.path);
   return (
     <Show
       when={!props.bare}
       fallback={
-        <div class={fieldRowClass} data-problem={bad() ? "" : undefined}>
-          <div class="col-span-full min-w-0">
+        <div class={[fieldRowClass, "relative"]} data-problem={bad() ? "" : undefined} {...held.row}>
+          <div class={["col-span-full min-w-0", { "opacity-60": !!held.by() }]} inert={!!held.by()}>
             <FieldProblems problems={problems()} path={props.path ?? []} />
-            {props.children}
+            <HeldAboveProvider value={held.within}>{props.children}</HeldAboveProvider>
           </div>
+          <HeldBy by={held.by()} />
         </div>
       }
     >
-      <div class={fieldRowClass} data-problem={bad() ? "" : undefined}>
+      <div class={[fieldRowClass, "relative"]} data-problem={bad() ? "" : undefined} {...held.row}>
         <dt
           class={[
             "pt-2 text-xs font-semibold uppercase transition-colors",
@@ -288,7 +317,10 @@ export function FieldRow(
           </Show>
           <FieldProblems problems={problems()} path={props.path ?? []} />
         </dt>
-        <dd class="flex min-w-0 flex-col items-start gap-1">{props.children}</dd>
+        <dd class={["flex min-w-0 flex-col items-start gap-1", { "opacity-60": !!held.by() }]} inert={!!held.by()}>
+          <HeldAboveProvider value={held.within}>{props.children}</HeldAboveProvider>
+        </dd>
+        <HeldBy by={held.by()} />
       </div>
     </Show>
   );
@@ -525,7 +557,7 @@ function TitleBox(props: {
   onInput: (value: string) => void;
 }) {
   const problems = useRowProblems(() => props.path);
-  const bad = () => problems().length > 0;
+  const bad = () => problems().some(isWrong);
   let box: HTMLTextAreaElement | undefined;
   // (as tall as what is in it: first none, so that it can shrink too)
   const fit = () => {
@@ -750,6 +782,9 @@ function EmbeddedEditor(props: { field: EmbeddedField; path: Accessor<Path>; lab
   };
   let root: HTMLDivElement | undefined;
   return (
+    // (its fields are one value: in a form several people edit it is one person's whole while they write anywhere
+    // in it, and its type is not changed, nor is it taken out, under them)
+    <HeldAsOne path={props.path()}>
     <div ref={root} class="flex w-full min-w-0 flex-col">
       <Show
         when={value()}
@@ -827,6 +862,7 @@ function EmbeddedEditor(props: { field: EmbeddedField; path: Accessor<Path>; lab
         </div>
       </Show>
     </div>
+    </HeldAsOne>
   );
 }
 
@@ -848,7 +884,10 @@ function RelationEditor(props: {
   const definitions = useModels();
   const { t } = useTranslations();
   const options = createMemo(() => resolveOptions(props.field.options, props.env));
-  const groups = createMemo(() => menuGroups(definitions, options()));
+  // (what an item's "not" toggle makes is not in the menu: `formMenuGroups`)
+  const groups = createMemo(() => formMenuGroups(definitions, options(), props.env));
+  // (what a "not" space had of its own when its toggle took an item out of it, by the item's id: put back with it)
+  const unwrapped = new Map<string, FormData>();
   const layout = createMemo(() =>
     relationLayout(definitions, options(), props.env, props.field.defaultReifiedType),
   );
@@ -918,6 +957,7 @@ function RelationEditor(props: {
                 options={options()}
                 env={props.env}
                 fixed={fixed()}
+                unwrapped={unwrapped}
                 onRemove={() => form.remove(props.path())}
                 headless={headlessIn(
                   definitions,
@@ -939,6 +979,7 @@ function RelationEditor(props: {
                   options={options()}
                   env={props.env}
                   fixed={fixed()}
+                  unwrapped={unwrapped}
                   onRemove={() => form.remove([...props.path(), index()])}
                 />
               )}
@@ -1002,6 +1043,47 @@ function RelationEditor(props: {
   );
 }
 
+/**
+ * The degree of a space with its head (its field marked `Degree()`), in the head's bar: a menu of the five steps and
+ * an empty choice that says the class's default (or that there is none). What is wrong with it is said beside it, in
+ * red, as a row of its own would say it.
+ */
+function HeadDegree(props: { field: FieldDefinition; model: ModelDefinition; path: Accessor<Path> }) {
+  const form = useItemForm();
+  const { t, fieldName } = useTranslations();
+  const degreeName = useDegreeName();
+  const at = () => [...props.path(), props.field.key];
+  const problems = useRowProblems(at);
+  const value = () => {
+    const found = form.get(at());
+    return typeof found === "string" ? found : "";
+  };
+  const empty = () =>
+    props.model.degree
+      ? t("degree_default", "{degree} (default)", { degree: degreeName(props.model.degree) })
+      : t("degree_none", "No degree");
+  return (
+    <div
+      class="flex min-w-0 flex-wrap items-center gap-x-2 py-0.5 pr-2"
+      data-space-degree={value() || undefined}
+      data-problem={problems().some(isWrong) ? "" : undefined}
+    >
+      <MenuSelect
+        label={fieldName(props.model.name, props.field.name)}
+        look="small"
+        class="w-44"
+        value={value()}
+        options={[
+          { value: "", label: empty() },
+          ...DEGREE_STEPS.map((step) => ({ value: step, label: degreeName(step) })),
+        ]}
+        onChoose={(chosen) => form.set(at(), chosen)}
+      />
+      <FieldProblems problems={problems()} path={at()} />
+    </div>
+  );
+}
+
 /** A button that adds one of the types of a relation (inside its semantic spaces), in the colour of its type */
 function ChoiceButton(props: { choice: Choice; onChoose: (choice: Choice) => void }) {
   const definitions = useModels();
@@ -1024,6 +1106,59 @@ function ChoiceButton(props: { choice: Choice; onChoose: (choice: Choice) => voi
   );
 }
 
+/** An item's "not" toggle: the "not" space it puts the item in, whether the item is in it, and what pressing it does */
+interface NotToggleState {
+  space: string;
+  on: boolean;
+  flip: () => void;
+}
+
+// (the toggle as a part of an entity's chip, before its copy, cut and remove buttons: as tall as the chip, as wide as
+// what it says)
+const chipToggleClass =
+  "flex shrink-0 cursor-pointer items-center border-y-[0.5px] border-l-[0.5px] border-slate-400/70 px-2 text-xs select-none";
+
+/**
+ * The "not" toggle of an item (`negationFor`): a button in its bar, named by the space; pressed, the item is in the
+ * space, in the space's colour, solid. Pressing it puts the item in the space or takes it out, on the form's value.
+ */
+function NotToggle(props: { toggle: NotToggleState; name: string; class: string }) {
+  const definitions = useModels();
+  const { t, modelName } = useTranslations();
+  const look = () =>
+    props.toggle.on
+      ? kindSolid("SemanticSpace", getModel(definitions, props.toggle.space)?.interfaceMeta?.colour)
+      : "text-slate-500 hover:bg-slate-400/30";
+  const title = () => {
+    const names = { name: props.name, space: modelName(props.toggle.space) };
+    return props.toggle.on
+      ? t("not_toggle_off", "Take {name} out of {space}", names)
+      : t("not_toggle_on", "Put {name} in {space}", names);
+  };
+  return (
+    <button
+      type="button"
+      class={[props.class, "font-semibold uppercase", look()]}
+      aria-pressed={props.toggle.on ? "true" : "false"}
+      title={title()}
+      data-type-info={props.toggle.space}
+      data-not-toggle={props.toggle.space}
+      onClick={(event) => {
+        // (the item is drawn anew, and this button with it: the one in its place takes the focus, so that the
+        // keyboard can press it again. A press changes neither how many toggles there are nor their order)
+        const button = event.currentTarget;
+        const root: ParentNode = button.closest("form") ?? document;
+        const all = () => [...root.querySelectorAll<HTMLElement>("[data-not-toggle]")];
+        const at = all().indexOf(button);
+        props.toggle.flip();
+        if (at >= 0) requestAnimationFrame(() => all()[at]?.focus());
+      }}
+    >
+      {modelName(props.toggle.space)}
+    </button>
+  );
+}
+
 /**
  * One thing in a relation, by what it is. An entity is a chip (or a search, while it is not
  * chosen), with the properties of the relation under it. A semantic space is a band with what is
@@ -1034,10 +1169,19 @@ function RelationItem(props: {
   options: RelationOption[];
   env: Env;
   onRemove: () => void;
-  /** It is all its field can hold, and the field holds one, and must: no head (`InterfaceMeta(headless=True)`) */
+  /**
+   * It is all its field can hold, and the field holds one, and must: no head (`InterfaceMeta(headless=True)`, a
+   * reified relation or a semantic space)
+   */
   headless?: boolean;
   /** It is given, and not to be changed or removed (`ItemFormState.fixed`) */
   fixed?: boolean;
+  /** Its "not" toggle, pressed: it is drawn for the "not" space it is in, which `whole` is (`negatedValue`) */
+  toggle?: NotToggleState;
+  /** Where what it is drawn for is, when that is the space round it: what is copied or cut */
+  whole?: Accessor<Path>;
+  /** What a "not" space had of its own when its toggle took an item out of it, by the item (its `RelationEditor`'s) */
+  unwrapped?: Map<string, FormData>;
 }) {
   const form = useItemForm();
   const definitions = useModels();
@@ -1061,10 +1205,89 @@ function RelationItem(props: {
       : undefined;
   };
   const label = () => (typeof value()?.label === "string" ? String(value()!.label) : undefined);
-  const clip = useClipActions(props.path, () => props.onRemove(), () => {
+  // (a relation with properties on its edge has them whatever is at its end: a document, or what stands in the place
+  // of an entity (someone described and not named), as well as an entity. Under the part, as under an entity's chip)
+  const withEdge = (part: () => JSX.Element) => (
+    <Show when={edgeModel()} fallback={part()}>
+      <div class="flex w-full min-w-0 flex-col items-start" data-edge-of={type()}>
+        {part()}
+        <div class={["ml-2 w-full pt-3", nestedClass, kindRule(model()?.kind, model()?.interfaceMeta?.colour)]}>
+          <ModelFields model={edgeModel()!} path={() => [...props.path(), "edgeProperties"]} env={{}} />
+        </div>
+      </div>
+    </Show>
+  );
+  // (who else is writing in it, or in what it is in: it stays where it is, and what it is, meanwhile)
+  const heldIn = () => form.claims?.heldIn((props.whole ?? props.path)());
+  const heldSaying = useHeldSaying();
+  const heldTitle = () => heldSaying(heldIn())?.says;
+  const clip = useClipActions(() => (props.whole ?? props.path)(), () => props.onRemove(), () => {
     const found = option();
     return found && "edgeModel" in found ? found.edgeModel : null;
   });
+  // (the degree of a space, drawn in its head: only one that the form shows at all (not hidden, not kept by
+  // something else), and that may be left out; a required one keeps its row, with its mark)
+  const headDegree = () => {
+    const field = degreeField(model());
+    const shown = field && model() && editableFields(model()!).some((found) => found.key === field.key);
+    return shown && !field.required ? field : undefined;
+  };
+  // (a "not" space that holds one item its toggle stands for: drawn as that item, the toggle pressed)
+  const negated = createMemo(() =>
+    props.toggle ? undefined : negatedValue(definitions, props.options, props.env, value()),
+  );
+  const negatedOption = () => {
+    const found = negated() ? optionFor(props.options, negated()!.space) : undefined;
+    return found?.kind === "semanticSpace" ? found : undefined;
+  };
+  // (by its id, so that a change made to it in between does not lose the space it was in; one with no id was never
+  // saved in one)
+  const keyOf = (item: FormData) => (typeof item.id === "string" && item.id ? item.id : undefined);
+  // (used once: the same entity twice in a list must not be given one space's id twice)
+  const keptFor = (item: FormData) => {
+    const key = keyOf(item);
+    const kept = key ? props.unwrapped?.get(key) : undefined;
+    if (key) props.unwrapped?.delete(key);
+    return kept;
+  };
+  // (its toggle: given, pressed, inside the space; or its own, where it can be put in one)
+  const toggle = createMemo((): NotToggleState | undefined => {
+    if (props.toggle) return props.toggle;
+    if (props.fixed || props.headless || negated() || !value()) return undefined;
+    const space = negationFor(definitions, props.options, props.env, type());
+    if (!space) return undefined;
+    return {
+      space,
+      on: false,
+      flip: () => {
+        const item = snapshot(value()!) as FormData;
+        // (the same position, the same item, its ids and all it holds: in the space it had, if it was taken out of one)
+        form.set(props.path(), negate(definitions, item, space, keptFor(item)));
+      },
+    };
+  });
+  const takeOut = () => {
+    const { item, kept } = unnegate(snapshot(value()!) as FormData);
+    const key = keyOf(item);
+    if (key && Object.keys(kept).length > 0) props.unwrapped?.set(key, kept);
+    form.set(props.path(), item);
+  };
+  const toggleName = () => label() || modelName(type());
+  // (the item of a negated value, drawn as itself with its toggle pressed, where it is in the space)
+  const negatedItem = () => (
+    <RelationItem
+      path={() => [...props.path(), ...(negated()?.at ?? [])]}
+      options={negatedOption() ? spaceContents(definitions, negatedOption()!, props.env) : []}
+      env={negatedOption() ? envOf(negatedOption()!, props.env) : {}}
+      fixed={props.fixed}
+      onRemove={props.onRemove}
+      whole={props.path}
+      toggle={props.fixed ? undefined : { space: negated()?.space ?? "", on: true, flip: takeOut }}
+    />
+  );
+  const negatedBand = () => spaceBand(definitions, negated()?.space ?? "", Math.floor(props.path().length / 2));
+  // (the band of a space with its head: its tint and the pattern of its kind)
+  const ownBand = () => spaceBand(definitions, model()?.name ?? "", Math.floor(props.path().length / 2));
   // (the part the page is to scroll to is inside it: it starts open, however deep)
   const revealed = useRevealed();
   const holdsRevealed = () => {
@@ -1153,6 +1376,12 @@ function RelationItem(props: {
                 onCopy={clip?.copy}
                 onCut={clip?.cut}
                 removeLabel={t("remove_item", "Remove {name}", { name: label() ?? type() })}
+                held={heldTitle()}
+                actions={
+                  <Show when={toggle()}>
+                    <NotToggle toggle={toggle()!} name={toggleName()} class={chipToggleClass} />
+                  </Show>
+                }
               />
             </Show>
           </Show>
@@ -1167,29 +1396,73 @@ function RelationItem(props: {
           </Show>
         </div>
       </Match>
+      <Match when={negated()}>
+        {/* (no head: the item as itself, its toggle pressed, in the band of the space, so that it is seen to be in it;
+            removed, cut or copied, the space goes with it) */}
+        <Show
+          when={getModel(definitions, String(negated()?.item.type ?? ""))?.kind === "Entity"}
+          fallback={
+            <div
+              data-negated={negated()?.space}
+              data-band={dataBand(negatedBand().pattern)}
+              class={["flex w-full min-w-0 rounded-xs", spacePaddingClass, negatedBand().class]}
+            >
+              {negatedItem()}
+            </div>
+          }
+        >
+          {/* (a chip: the band as wide as the chip, beside the others) */}
+          <div
+            data-negated={negated()?.space}
+            data-band={dataBand(negatedBand().pattern)}
+            class={["flex max-w-full min-w-0 rounded-xs p-1", negatedBand().class]}
+          >
+            {negatedItem()}
+          </div>
+        </Show>
+      </Match>
+      <Match when={props.headless && model()}>
+        {/* (a reified relation or a semantic space with no head: what it holds, then its own fields, as if they were
+            the field's; never added, removed or retyped) */}
+        <div class="flex w-full min-w-0 flex-col" data-headless={type()}>
+          <ModelFields
+            model={model()!}
+            path={props.path}
+            env={childEnv()}
+            bare={model()!.kind === "SemanticSpace" ? "contents" : "target"}
+          />
+        </div>
+      </Match>
       <Match when={model()?.kind === "SemanticSpace"}>
         <div
           data-tint
-          class={[
-            "flex w-full min-w-0 flex-col rounded-xs",
-            spaceTint(model()?.interfaceMeta?.colour, Math.floor(props.path().length / 2)),
-          ]}
+          data-band={dataBand(ownBand().pattern)}
+          class={["flex w-full min-w-0 flex-col rounded-xs", ownBand().class]}
         >
           <div class="flex items-center justify-between">
-            <span data-type-info={type()} class={spaceTypeClass}>{modelName(type())}</span>
+            <div class="flex min-w-0 flex-wrap items-center">
+              <span data-type-info={type()} class={spaceTypeClass}>{modelName(type())}</span>
+              {/* (its degree, beside its head: not a row of its own under it) */}
+              <Show when={headDegree()}>
+                {(field) => <HeadDegree field={field()} model={model()!} path={props.path} />}
+              </Show>
+            </div>
             <div class={spaceButtonsClass}>
               <Show when={clip}>
                 <ClipButtons
                   name={modelName(type())}
-                  buttonClass={[headButtonClass, "h-7 text-slate-600 hover:bg-slate-400/30"].join(" ")}
+                  buttonClass={[headButtonClass, "h-7 text-slate-600 hover:bg-slate-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"].join(" ")}
                   onCopy={() => clip!.copy()}
                   onCut={() => clip!.cut()}
+                  cutOff={heldTitle()}
                 />
               </Show>
               <button
                 type="button"
-                class={[headButtonClass, "h-7 text-red-800 hover:bg-red-400/30"]}
+                class={[headButtonClass, "h-7 text-red-800 hover:bg-red-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"]}
                 aria-label={t("remove_item", "Remove {name}", { name: modelName(type()) })}
+                title={heldTitle()}
+                disabled={heldTitle() !== undefined}
                 onClick={props.onRemove}
               >
                 ✕
@@ -1197,13 +1470,20 @@ function RelationItem(props: {
             </div>
           </div>
           <div class={["flex min-w-0 flex-1 flex-col gap-4", spacePaddingClass]}>
-            <ModelFields model={model()!} path={props.path} env={childEnv()} bare="contents" />
+            <ModelFields
+              model={model()!}
+              path={props.path}
+              env={childEnv()}
+              bare="contents"
+              skip={headDegree() ? [headDegree()!.key] : undefined}
+            />
           </div>
         </div>
       </Match>
       <Match when={model()?.kind === "Document" || model()?.kind === "ReifiedRelationDocument"}>
         {/* (a model can name an editor of its own for where it is held, in an interface module: the unreconciled
             mentions of review do) */}
+        {withEdge(() => (
         <Customised
           slot="editCard"
           type={type()}
@@ -1232,9 +1512,11 @@ function RelationItem(props: {
           // (a part of a companion is given: not removed, cut or retyped, so that the new entity's place stays)
           onRemove={props.fixed ? undefined : props.onRemove}
           clip={props.fixed ? undefined : clip}
+          held={heldIn()}
           itemId={typeof value()?.id === "string" ? String(value()!.id) : undefined}
           startOpen={holdsRevealed()}
           buttons={
+            <>
             <RetypeButtons
               type={type()}
               // (none to change to)
@@ -1244,22 +1526,23 @@ function RelationItem(props: {
               value={value}
               onRetype={(next) => form.set(props.path(), next)}
             />
+            {/* (beside the buttons that cut, copy and remove it) */}
+            <Show when={toggle()}>
+              <NotToggle toggle={toggle()!} name={toggleName()} class={headMenuButtonClass} />
+            </Show>
+            </>
           }
         >
           <ItemFields model={model()!} path={props.path} />
         </Block>
           }
         />
-      </Match>
-      <Match when={props.headless && model()}>
-        {/* (a reified relation with no head: what it holds, then its own fields, as if they were the field's) */}
-        <div class="flex w-full min-w-0 flex-col">
-          <ModelFields model={model()!} path={props.path} env={childEnv()} bare="target" />
-        </div>
+        ))}
       </Match>
       <Match when={model()}>
         {/* (a reified relation, a conjunction: its own fields, and what it holds without the name of the field; or the
             editor its model names for itself, in an interface module, as a document's can) */}
+        {withEdge(() => (
         <Customised
           slot="editCard"
           type={type()}
@@ -1286,10 +1569,16 @@ function RelationItem(props: {
               rule={kindRule(model()?.kind, model()?.interfaceMeta?.colour)}
               onRemove={props.onRemove}
               clip={clip}
+              held={heldIn()}
               // (found by its id too, as a document is: `?show=` scrolls to it)
               itemId={typeof value()?.id === "string" ? String(value()!.id) : undefined}
               startOpen={holdsRevealed()}
               contents={labelledContents(value(), definitions)}
+              buttons={
+                <Show when={toggle()}>
+                  <NotToggle toggle={toggle()!} name={toggleName()} class={headMenuButtonClass} />
+                </Show>
+              }
               // (what an interface module adds to the part's bar: a button to confirm it, say)
               lead={
                 <PartActions
@@ -1313,6 +1602,7 @@ function RelationItem(props: {
             </Block>
           }
         />
+        ))}
       </Match>
     </Switch>
   );

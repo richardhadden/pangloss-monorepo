@@ -1,4 +1,4 @@
-import { allowOnly, fieldRuleClass, inputClass, ModelFields, segmentClass, useItemForm, useTranslations } from "@pangloss/interface-core";
+import { allowOnly, fieldRuleClass, HeldAsOne, inputClass, ModelFields, segmentClass, useItemForm, useTranslations } from "@pangloss/interface-core";
 import type { EditCardProps } from "@pangloss/interface-core";
 import { Match, Show, Switch } from "solid-js";
 import { formatDate } from "../format";
@@ -99,6 +99,9 @@ export default function DateEditor(props: EditCardProps) {
     return text && !text.includes("undefined") ? text : undefined;
   };
   return (
+    // (its boxes write several keys of the one date, and its type: in a form several people edit, the date is one
+    // person's while they write anywhere in it)
+    <HeldAsOne path={props.path}>
     <div class="flex min-w-0 flex-col gap-5">
       {/* (the date, then how it reads, under it: the rest are rows, each with a rule above it) */}
       <div class="flex min-w-0 flex-col gap-3">
@@ -190,5 +193,6 @@ export default function DateEditor(props: EditCardProps) {
         />
       </div>
     </div>
+    </HeldAsOne>
   );
 }

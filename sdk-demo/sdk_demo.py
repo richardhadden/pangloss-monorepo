@@ -15,7 +15,6 @@
 
 # %% Connect: initialises the models, with the model functions bound to the API
 import asyncio
-import datetime
 import os
 import sys
 
@@ -31,8 +30,10 @@ sdk.connect(os.environ.get("PANGLOSS_URL", "http://127.0.0.1:8765"))
 from demo_app.models import Factoid, Person, Place, Source
 
 
-def date(year: int, month: int = 1, day: int = 1, precision: str = "day") -> dict:
-    return {"when": datetime.date(year, month, day), "precision": precision}
+def date(year: int, month: int | None = None, day: int | None = None) -> dict:
+    """A date of `pangloss_dates`, as exact as it is given (Julian: the demo's setting)"""
+    given = {"year": year, "month": month, "day": day}
+    return {"type": "ExactDate", **{k: v for k, v in given.items() if v}}
 
 
 def ref(entity) -> dict:
@@ -51,15 +52,15 @@ async def main() -> None:
     # %% Write: this is when the login is asked for (or the username and password are taken from the environment)
     charlemagne = await Person.Create(
         label="Charlemagne (SDK demo)",
-        known_as={"value": "Karolus Magnus", "certainty": 5},
-        born=date(748, precision="year"),
         aliases=["Charles the Great"],
+        epithets=[{"value": "the Great", "certainty": 5}],
+        has_type=[],
     ).save()
     rome = await Place.Create(
         label="Rome (SDK demo)", coordinates={"latitude": 41.9, "longitude": 12.5}
     ).save()
     annales = await Source.Create(
-        label="Annales regni Francorum (SDK demo)", written=datetime.date(829, 1, 1)
+        label="Annales regni Francorum (SDK demo)", written=date(829)
     ).save()
     print("made", charlemagne.id, rome.id, annales.id)
 
@@ -97,9 +98,9 @@ async def main() -> None:
         return Person.Update(
             id=charlemagne.id,
             label=label,
-            known_as={"value": "Karolus Magnus", "certainty": 5},
-            born=date(748, precision="year"),
             aliases=["Charles the Great"],
+            epithets=[{"value": "the Great", "certainty": 5}],
+            has_type=[],
         )
 
     await changed("Charlemagne, emperor (SDK demo)").save(expected_version=based_on)

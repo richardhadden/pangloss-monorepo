@@ -22,7 +22,7 @@ Add `"pangloss_rdf"` to `INSTALLED_APPS`. Nothing about a model has to change.
 | Embedded, annotated value, `TypedDict` | `{parent}/{Class.property}` (`/{n}` in a list) |
 | Edge node | `{subject}/edge/{Class.property}/{position}`: changes if a list is reordered |
 | Class | `{RDF_ONTOLOGY_URL}{Class}` |
-| Property | `{RDF_ONTOLOGY_URL}{Class.property}`, of the top-most class that has the field; camelCase |
+| Property | `{RDF_ONTOLOGY_URL}{Class.property}`, of the top-most class that has the field; camelCase. A field a class has only by fulfilling another (`Fulfils[X]`, `PresenceAt.at` on a `Coronation`) is the fulfilled class's: the node has it only while it is an `X` too |
 
 A nested item is kept over an update only if the update names it by its id, so a head's URI is the one to cite.
 

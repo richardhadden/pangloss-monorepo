@@ -7,11 +7,12 @@ import {
   useModules,
   useTranslations,
 } from "../context";
-import { ExternalLink, kindRule, kindTint, spaceTint } from "../primitives";
+import { dataBand, ExternalLink, kindRule, kindTint, spaceBand } from "../primitives";
 import { contextTrail } from "../api";
-import type { ContextLabel } from "../api";
+import type { PathEntry } from "../api";
 import {
   collapsedView,
+  degreeField,
   edgeModelFor,
   getModel,
   headlessIn,
@@ -26,7 +27,7 @@ import { Customised, PartActions } from "./Customised";
 import { IncomingRelations } from "./IncomingRelations";
 import { holdsId, NestingProvider, RevealProvider, startsFolded, useInIncoming, useNesting, useRevealed } from "./nesting";
 import { Head } from "./Head";
-import { SpaceBands } from "./SpaceBands";
+import { AssertionMark, SpaceBands, useDegreeName } from "./SpaceBands";
 import {
   fieldGridClass,
   fieldRowClass,
@@ -79,8 +80,8 @@ function Fields(props: {
   value: Data;
   model: ModelDefinition | undefined;
   depth: number;
-  /** (a field that is shown some other way) */
-  exclude?: string;
+  /** (the fields that are shown some other way) */
+  exclude?: string | readonly string[];
   /** Rows before those of the fields */
   lead?: JSX.Element;
 }) {
@@ -92,7 +93,7 @@ function Fields(props: {
         {(field) => (
           <Show
             when={
-              field.key !== props.exclude &&
+              ![props.exclude ?? []].flat().includes(field.key) &&
               !field.dbField &&
               !isEmpty(props.value[field.key])
             }
@@ -121,6 +122,7 @@ function Value(props: {
   inFold?: boolean;
 }) {
   const { t, memberName } = useTranslations();
+  const degreeName = useDegreeName();
   const enums = useModels();
   const typeOf = () =>
     props.field?.kind === "literal" ? props.field.type : props.field?.kind === "list" ? props.field.item : undefined;
@@ -138,6 +140,11 @@ function Value(props: {
     const isUrl = type !== undefined && "format" in type && type.format === "url";
     return isUrl && typeof props.value === "string" && /^https?:/i.test(props.value) ? props.value : undefined;
   };
+  // (a space's degree, `Degree()`: its step in words)
+  const degree = () =>
+    typeof props.value === "string" && props.field && "markers" in props.field && isDegreeField(props.field)
+      ? degreeName(props.value)
+      : undefined;
   return (
     <Switch
       fallback={
@@ -147,6 +154,7 @@ function Value(props: {
       }
     >
       <Match when={member()}>{(name) => <span class="w-full text-sm">{name()}</span>}</Match>
+      <Match when={degree()}>{(name) => <span class="w-full text-sm">{name()}</span>}</Match>
       <Match when={webAddress()}>
         {(address) => (
           <ExternalLink href={address()} class="w-full text-sm">
@@ -214,11 +222,10 @@ function ObjectValue(props: {
       : undefined);
   const label = () =>
     typeof props.value.label === "string" ? props.value.label : undefined;
-  // (what is referred to can be inside semantic spaces: the API says so in its `meta`)
-  const contextLabels = () =>
-    isObject(props.value.meta)
-      ? (props.value.meta.contextLabels as ContextLabel[] | undefined)
-      : undefined;
+  // (what is referred to can be inside semantic spaces and other documents: the API says so in its `meta`, the path)
+  const storedPath = () =>
+    isObject(props.value.meta) ? (props.value.meta.path as PathEntry[] | null | undefined) : undefined;
+  const trail = () => contextTrail(storedPath(), definitions);
   // (what refers to the item from elsewhere through a reified relation comes with the field that holds it)
   // (not those only in the database, worked out and not said: a dateable document's copy of its date is in its reference)
   const hasFields = () =>
@@ -230,9 +237,24 @@ function ObjectValue(props: {
     model()?.kind === "ReifiedRelation" ||
     model()?.kind === "ReifiedRelationDocument";
   const isSpace = () => model()?.kind === "SemanticSpace";
-  // (a reified relation that is all its field can hold, and it holds one: no head, `InterfaceMeta(headless=True)`)
+  // (a space's band: its tint, and the pattern of its kind)
+  const band = () => spaceBand(definitions, model()?.name ?? "", props.depth);
+  // (a reified relation or a semantic space that is all its field can hold, and it holds one: no head,
+  // `InterfaceMeta(headless=True)`)
   const headless = () =>
     props.field?.kind === "relation" && headlessIn(definitions, props.field, type() ?? "");
+  // (a space's fields other than what it holds, that say something here: a degree)
+  const ownFields = () =>
+    (model()?.fields ?? []).some(
+      (field) => field.key !== "contents" && !field.dbField && !isEmpty(props.value[field.key]),
+    );
+  // (a space with its head: its degree is beside the head, and its other fields of its own under what it holds)
+  const degree = () => degreeField(model());
+  const headedOwn = () => ["contents", ...(degree() ? [degree()!.key] : [])];
+  const headedFields = () =>
+    (model()?.fields ?? []).some(
+      (field) => !headedOwn().includes(field.key) && !field.dbField && !isEmpty(props.value[field.key]),
+    );
   const tint = () => kindTint(model()?.kind, model()?.interfaceMeta?.colour);
   const rule = () => kindRule(model()?.kind, model()?.interfaceMeta?.colour);
   const isEmbedded = () => model()?.kind === "Embedded";
@@ -293,14 +315,7 @@ function ObjectValue(props: {
             // (a block takes a line of its own, as far from what is above it as from what is below: the row's gap)
             <div class="w-full min-w-0 scroll-mt-28" data-item-id={partId()} data-block>
               <SpaceBands
-                spaces={
-                  props.asChip
-                    ? contextTrail(
-                        contextLabels(),
-                        String(props.value.id ?? ""),
-                      )
-                    : []
-                }
+                spaces={props.asChip ? trail() : []}
                 depth={0}
                 stacked
               >
@@ -310,6 +325,8 @@ function ObjectValue(props: {
                     tint={tint()}
                     rule={rule()}
                     label={label()}
+                    // (something of another document that refers to the item: what its path says of it, if not that it is so)
+                    mark={<AssertionMark path={props.asChip ? storedPath() : undefined} class="flex shrink-0 items-center pr-2" />}
                     onFold={onFold()}
                     open={open()}
                     onToggle={onToggle}
@@ -342,10 +359,8 @@ function ObjectValue(props: {
               type={type() ?? ""}
               label={label() ?? String(props.value.id ?? "")}
               href={`/${type()}/${props.value.id}`}
-              spaces={contextTrail(
-                contextLabels(),
-                String(props.value.id ?? ""),
-              )}
+              spaces={trail()}
+              path={props.asChip ? storedPath() : undefined}
               edgeProperties={
                 isObject(props.value.edgeProperties)
                   ? props.value.edgeProperties
@@ -462,22 +477,85 @@ function ObjectValue(props: {
               <Fields value={props.value} model={model()} depth={props.depth} />
             </div>
           </Match>
-          <Match when={isSpace()}>
+          <Match when={isSpace() && headless()}>
+            {/* (without its head, but in its band and colour, so that a reader still sees that what it holds is
+                inside it: what it holds, then its own fields, as a headless reified relation has them) */}
             <div
-              class={[
-                "flex w-full min-w-0 flex-col rounded-xs",
-                spaceTint(model()?.interfaceMeta?.colour, props.depth),
-              ]}
+              class={["flex w-full min-w-0 flex-col gap-3 rounded-xs", spacePaddingClass, band().class]}
+              data-headless={type()}
+              data-band={dataBand(band().pattern)}
             >
-              <span data-type-info={type() ?? undefined} class={spaceTypeClass}>{modelName(type() ?? "")}</span>
+              <div class="flex min-w-0 flex-1 flex-wrap items-start gap-x-2 gap-y-6">
+                <Value value={props.value.contents} depth={props.depth + 1} />
+              </div>
+              <Show when={ownFields()}>
+                <Fields value={props.value} model={model()} depth={props.depth + 1} exclude="contents" />
+              </Show>
+            </div>
+          </Match>
+          <Match when={isSpace()}>
+            <div class={["flex w-full min-w-0 flex-col rounded-xs", band().class]} data-band={dataBand(band().pattern)}>
+              <div class="flex min-w-0 flex-wrap items-baseline">
+                <span data-type-info={type() ?? undefined} class={spaceTypeClass}>{modelName(type() ?? "")}</span>
+                <Show when={model()}>
+                  {(space) => <SpaceDegree model={space()} value={degree() ? props.value[degree()!.key] : undefined} />}
+                </Show>
+              </div>
               <div class={["flex min-w-0 flex-1 flex-wrap items-start gap-x-2 gap-y-6", spacePaddingClass]}>
                 <Value value={props.value.contents} depth={props.depth + 1} />
               </div>
+              <Show when={headedFields()}>
+                {/* (as far in as what it holds, and under it with no more room than a row has) */}
+                <div class="min-w-0 px-3 pb-3 @max-md:px-1.5 @max-md:pb-1.5 @max-sm:px-0.5 @max-sm:pb-1">
+                  <Fields value={props.value} model={model()} depth={props.depth + 1} exclude={headedOwn()} />
+                </div>
+              </Show>
             </div>
           </Match>
         </Switch>
       }
     />
+  );
+}
+
+/** Whether a field is a space's degree (`Degree()`) */
+const isDegreeField = (field: FieldDefinition) =>
+  "markers" in field && (field.markers ?? []).some((marker) => marker.name === "Degree");
+
+/**
+ * The degree of a space, beside its head: the step entered on it, in words; where none is, its class's default,
+ * muted (nothing if the class has none)
+ */
+function SpaceDegree(props: { model: ModelDefinition; value: unknown }) {
+  const { t, modelName } = useTranslations();
+  const degreeName = useDegreeName();
+  const entered = () => (typeof props.value === "string" && props.value ? props.value : undefined);
+  return (
+    <Show
+      when={entered()}
+      fallback={
+        <Show when={props.model.degree}>
+          {(fallback) => (
+            <span
+              data-space-degree={fallback()}
+              data-default
+              class="pr-3 text-xs text-slate-500 italic select-none"
+              title={t("degree_default_title", "No degree is entered: this is the default of {space}", {
+                space: modelName(props.model.name),
+              })}
+            >
+              {t("degree_default", "{degree} (default)", { degree: degreeName(fallback()) })}
+            </span>
+          )}
+        </Show>
+      }
+    >
+      {(step) => (
+        <span data-space-degree={step()} class="pr-3 text-xs text-slate-800">
+          {degreeName(step())}
+        </span>
+      )}
+    </Show>
   );
 }
 
@@ -519,6 +597,7 @@ export function ItemContents(props: ItemContentsProps) {
           value={props.item}
           model={model()}
           depth={0}
+          exclude={props.exclude}
           lead={
             <Show when={uris().length > 0}>
               <Row name={t("uris", "URIs")}>

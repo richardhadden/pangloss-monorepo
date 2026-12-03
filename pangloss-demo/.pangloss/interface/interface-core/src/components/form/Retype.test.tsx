@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// (every test here is of an edit form, and is run both ways: on its own, and over the item's room, `both`)
 import { render } from "@solidjs/web";
 import { afterEach, expect, test } from "vitest";
 import type { ApiClient } from "../../api";
@@ -17,7 +18,7 @@ import { Console } from "../Console";
 import { ConsoleBar } from "../ConsoleBar";
 import { Modal } from "../../primitives";
 import { ReferenceChip } from "../ReferenceChip";
-import { ItemForm } from "./ItemForm";
+import { both, EitherWay, roomWait } from "./roomOfOne.testing";
 
 const model = (name: string, extra: Partial<ModelDefinition> = {}) =>
   ({
@@ -123,7 +124,7 @@ function fakeClient() {
   return { client, sent };
 }
 
-const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms + roomWait()));
 let dispose: (() => void) | undefined;
 afterEach(() => {
   dispose?.();
@@ -148,7 +149,7 @@ function show(statement: Record<string, unknown>) {
                   <ClipboardProvider>
                     <ToastsProvider>
                       <ConsoleBar />
-                      <ItemForm
+                      <EitherWay
                         type="Factoid"
                         version={1}
                         initial={{
@@ -192,7 +193,7 @@ const unavailable = () =>
   ]);
 const dialog = () => document.body.querySelector('[role="dialog"]');
 
-test("a document is narrowed by choosing among the types below it, and keeps what it holds in the field that stands for it", async () => {
+both("a document is narrowed by choosing among the types below it, and keeps what it holds in the field that stands for it", async () => {
   const sent = show({ type: "CreationOfPhysicalObject", text: "Made", objectCreated: thing });
   await settle();
   // (nothing above it but an abstract class: no widen button)
@@ -228,7 +229,7 @@ test("a document is narrowed by choosing among the types below it, and keeps wha
   ]);
 });
 
-test("widening that loses nothing is done at once; one that would lose something asks first, and Cancel keeps it as it was", async () => {
+both("widening that loses nothing is done at once; one that would lose something asks first, and Cancel keeps it as it was", async () => {
   show({ type: "CreationOfArtwork", text: "Made", artworkCreated: thing, medium: "oil" });
   await settle();
   click(widen());
@@ -251,7 +252,7 @@ test("widening that loses nothing is done at once; one that would lose something
   expect(byLabel("medium")).toBeNull();
 });
 
-test("widening with nothing in the fields the wider type lacks asks nothing", async () => {
+both("widening with nothing in the fields the wider type lacks asks nothing", async () => {
   show({ type: "CreationOfPainting", text: "Painted" });
   await settle();
   click(widen());
@@ -266,7 +267,7 @@ test("widening with nothing in the fields the wider type lacks asks nothing", as
 
 const painting = { type: "Painting", id: "pa1", label: "A painting" };
 
-test("with a painting chosen, a document can be narrowed to a creation of a painting at once, and saved so", async () => {
+both("with a painting chosen, a document can be narrowed to a creation of a painting at once, and saved so", async () => {
   const sent = show({ type: "CreationOfPhysicalObject", text: "Painted", objectCreated: painting });
   await settle();
   click(narrow());
@@ -286,7 +287,7 @@ test("with a painting chosen, a document can be narrowed to a creation of a pain
   ]);
 });
 
-test("with nothing chosen yet, every type below can be chosen, and what it holds is chosen after", async () => {
+both("with nothing chosen yet, every type below can be chosen, and what it holds is chosen after", async () => {
   show({ type: "CreationOfPhysicalObject", text: "Made" });
   await settle();
   click(narrow());
@@ -300,7 +301,7 @@ test("with nothing chosen yet, every type below can be chosen, and what it holds
 
 const alice = { type: "Person", id: "p1", label: "Alice" };
 
-test("a narrowing that would lose the properties of a relation cannot be chosen; one to the same edge model can", async () => {
+both("a narrowing that would lose the properties of a relation cannot be chosen; one to the same edge model can", async () => {
   show({ type: "Gathering", present: [{ ...alice, edgeProperties: { level: 3 } }] });
   await settle();
   click(narrow());
@@ -320,7 +321,7 @@ test("a narrowing that would lose the properties of a relation cannot be chosen;
   expect(unavailable()).toEqual([]);
 });
 
-test("a widening that would lose the properties of a relation says so in its dialog", async () => {
+both("a widening that would lose the properties of a relation says so in its dialog", async () => {
   show({ type: "Hearing", heard: [{ ...alice, edgeProperties: { seen: true } }] });
   await settle();
   click(widen());

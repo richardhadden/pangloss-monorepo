@@ -276,3 +276,45 @@ async def test_an_entity_is_made_with_its_companions_through_the_api(through_the
         await sdk.save_with_companions(
             Person.Create(label="Bo"), {"naming": {"label": "F", "statements": []}}
         )
+
+
+async def test_a_class_that_fulfils_another_is_listed_and_read_under_it_through_the_api(
+    through_the_api,
+):
+    from typing import Annotated
+
+    from pangloss_models import FieldSubclassing, Fulfils, RelationConfig
+
+    class Person(Entity):
+        pass
+
+    class Place(Entity):
+        pass
+
+    class PresenceAt(Document):
+        present: Person
+        at: Place
+
+    class Coronation(Document, Fulfils[PresenceAt]):
+        crowned: Annotated[
+            Person,
+            RelationConfig(
+                subclasses_parent_fields=[
+                    FieldSubclassing("present", field_on_model=PresenceAt)
+                ]
+            ),
+        ]
+
+    initialise()
+    await through_the_api(create_app())
+    who = {"type": "Person", "id": (await Person.Create(label="Louis").save()).id}  # type: ignore[attr-defined]
+    where = {"type": "Place", "id": (await Place.Create(label="Reims").save()).id}  # type: ignore[attr-defined]
+    crowned = await Coronation.Create(label="C", crowned=who, at=where).save()  # type: ignore[attr-defined]
+
+    directly = await PresenceAt.list()  # type: ignore[attr-defined]
+    through = await sdk.list_items(PresenceAt)
+    assert [item.type for item in through.results] == ["Coronation"]
+    assert through.model_dump() == directly.model_dump()
+
+    read = await sdk.get_document(PresenceAt, crowned.id)
+    assert isinstance(read, Coronation.HeadView)  # type: ignore[attr-defined]

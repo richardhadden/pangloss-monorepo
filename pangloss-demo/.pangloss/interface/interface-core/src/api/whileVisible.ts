@@ -28,6 +28,12 @@ function untilVisible(signal: AbortSignal): Promise<void> {
 export function whileVisible<T>(
   open: (signal: AbortSignal) => AsyncIterable<T> | PromiseLike<AsyncIterable<T>>,
   signal: AbortSignal,
+  /**
+   * `hiding`: done, and waited for, before the connection of a tab that was hidden is closed (what the server is to
+   * know first: a room's feed says its reader is away, not gone). `stayed`: the tab could be seen again before that
+   * was done, and the connection was left open
+   */
+  told: { hiding?: () => unknown; stayed?: () => void } = {},
 ): LiveSource<T> {
   const source: LiveSource<T> = {
     async *[Symbol.asyncIterator]() {
@@ -37,7 +43,16 @@ export function whileVisible<T>(
         const connection = new AbortController();
         const close = () => connection.abort();
         const closeIfHidden = () => {
-          if (document.hidden) close();
+          if (!document.hidden) return;
+          if (!told.hiding) return close();
+          void Promise.resolve()
+            .then(told.hiding)
+            .catch(() => undefined)
+            .then(() => {
+              if (connection.signal.aborted) return;
+              if (document.hidden) close();
+              else told.stayed?.();
+            });
         };
         signal.addEventListener("abort", close, { once: true });
         document.addEventListener("visibilitychange", closeIfHidden);

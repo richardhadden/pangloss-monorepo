@@ -8,6 +8,7 @@ import {
   nestedClass,
   plainTint,
   typeChipClass,
+  useClaim,
   useItemForm,
   useModels,
   useToasts,
@@ -40,6 +41,8 @@ export default function UnreconciledEditor(props: EditCardProps) {
   const types = () => (props.option && "standsInFor" in props.option ? (props.option.standsInFor ?? []) : []);
   const type = () => (typeof props.value.unreconciledType === "string" ? props.value.unreconciledType : "");
   const id = () => (typeof props.value.id === "string" ? props.value.id : undefined);
+  // (one made in this form is written; in a form several people edit it has an id already)
+  const saved = () => form.isSaved(props.value);
   const label = () => (typeof props.value.label === "string" ? props.value.label : "");
   const uris = () => (Array.isArray(props.value.uris) ? props.value.uris.filter((uri) => typeof uri === "string") : []);
   const set = (key: string, value: string) => form.set([...props.path, key], value);
@@ -90,14 +93,21 @@ export default function UnreconciledEditor(props: EditCardProps) {
   const starting = untrack(label);
   const tint = () => kindTint("Document", props.model.interfaceMeta?.colour) || plainTint;
   const rule = () => kindRule("Document", props.model.interfaceMeta?.colour);
+  // (in a form several people edit: who else is writing in the mention, or has its dialog open. It is not taken
+  // out meanwhile)
+  const held = useClaim(
+    () => undefined,
+    () => props.path,
+  );
   const remove = () => (
     <Show when={props.onRemove}>
       {(onRemove) => (
         <button
           type="button"
-          class={[id() ? mentionButtonClass : NEW_BAR_BUTTON, "text-red-800 hover:bg-red-400/30"]}
+          class={[saved() ? mentionButtonClass : NEW_BAR_BUTTON, "text-red-800 hover:bg-red-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"]}
           aria-label={t("remove_item", "Remove {name}", { name: modelName(props.type) })}
-          title={t("remove_item", "Remove {name}", { name: modelName(props.type) })}
+          title={held()?.says ?? t("remove_item", "Remove {name}", { name: modelName(props.type) })}
+          disabled={!!held()}
           onClick={() => onRemove()()}
         >
           ✕
@@ -108,7 +118,7 @@ export default function UnreconciledEditor(props: EditCardProps) {
   return (
     <div class="flex w-full min-w-0 flex-col" data-item-id={id()} data-testid="unreconciled-editor">
       <Show
-        when={id()}
+        when={saved() ? id() : undefined}
         fallback={
           <>
             {/* (a bar of one height, 40px, so that its button can be as wide as it is tall) */}
@@ -149,6 +159,7 @@ export default function UnreconciledEditor(props: EditCardProps) {
               <ReconcileButton
                 id={found()}
                 label={label()}
+                path={props.path}
                 class={[mentionButtonClass, "text-slate-600 hover:bg-slate-200"].join(" ")}
                 stillThere={stillThere}
                 onReconciled={reconciled}

@@ -95,6 +95,48 @@ export function getEditView(client: ApiClient, type: string, id: string): Promis
   return client.get(`/${segment(type)}/${segment(id)}/edit`);
 }
 
+/** Where an item stands (`GET /api/NAME/{id}/version`) */
+export interface HeadState {
+  /** The class it is now (an update can change it in place: the route of the class it was still answers) */
+  type: string;
+  version: number;
+  /** Who made the latest update, and when (null: never updated) */
+  updatedBy: string | null;
+  /** The others whose changes that update wrote (a draft several people edited together, saved by `updatedBy`) */
+  updatedWith?: string[];
+  updatedWhen: string | null;
+  deleted: boolean;
+  /** An entity merged into another: that one's id */
+  mergedInto: string | null;
+}
+
+/**
+ * Where the item stands, read from its head alone: cheap enough to ask every few seconds. One that is deleted or
+ * merged is found and said to be so. Needs a login
+ */
+export function getHeadState(client: ApiClient, type: string, id: string): Promise<HeadState> {
+  return client.get(`/${segment(type)}/${segment(id)}/version`);
+}
+
+/** How an item that a form has open has ended, as a form of it: nothing can be saved to it as it was */
+export type HeadEnding =
+  | { kind: "deleted" }
+  /** (an entity) merged into the entity of this id, which goes on */
+  | { kind: "merged"; into: string }
+  /** made another class in place: it is edited as that one */
+  | { kind: "reclassed"; type: string };
+
+/**
+ * What `state` says has become of an item that was read as a `type`: deleted, merged into another, or of another
+ * class now. Nothing while it is still the item that was read, at whatever version
+ */
+export function headEnding(type: string, state: HeadState): HeadEnding | undefined {
+  if (state.deleted) return { kind: "deleted" };
+  if (state.mergedInto) return { kind: "merged", into: state.mergedInto };
+  if (state.type !== type) return { kind: "reclassed", type: state.type };
+  return undefined;
+}
+
 /** Make an item of the type (which is not abstract); the answer is a summary of it. Needs a login */
 export function createItem(client: ApiClient, type: string, body: ItemBody): Promise<Summary> {
   return client.post(`/${segment(type)}`, body);
@@ -135,11 +177,36 @@ export function updateItem(
    * (`citedRefusal` reads it); `changes` lets it through, and marks each citation; `removals` is an admin's
    */
   acknowledgeCitations?: "changes" | "removals",
+  /**
+   * The contribution notes (`getContribution`) of the others whose changes this update writes: the API names them
+   * on the version (`meta.updatedWith`). A note it does not take is a 400, and nothing is written
+   */
+  contributors?: readonly string[],
 ): Promise<Summary> {
   const query = acknowledgeCitations ? `?acknowledge_citations=${acknowledgeCitations}` : "";
   return client.put(`/${segment(type)}/${segment(id)}${query}`, body, {
-    headers: { "If-Match": `"${version}"` },
+    headers: {
+      "If-Match": `"${version}"`,
+      ...(contributors && contributors.length > 0 && { "Pangloss-Contributors": contributors.join(", ") }),
+    },
   });
+}
+
+/** A note, signed by the API, that the user has changed a draft of an item (`POST /api/NAME/{id}/contribution`) */
+export interface Contribution {
+  note: string;
+  /** The version the item had when it was asked */
+  version: number;
+  /** When it runs out (ISO) */
+  expires: string;
+}
+
+/**
+ * Asks the API for a note that the user of `client` contributes to a draft of the item. Whoever saves the draft
+ * sends the notes of the others with the update (`updateItem`), so that the version names them. Needs a login
+ */
+export function getContribution(client: ApiClient, type: string, id: string): Promise<Contribution> {
+  return client.post(`/${segment(type)}/${segment(id)}/contribution`, {});
 }
 
 /** A citation of a document or of a part of it, and the document it is in (`GET /api/NAME/{id}/cited`) */

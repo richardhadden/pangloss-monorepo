@@ -4,7 +4,7 @@ import { kindRule, kindTint } from "../primitives";
 import { getModel } from "../schema";
 import type { ReferenceChipProps } from "../types";
 import { Customised } from "./Customised";
-import { SpaceBands } from "./SpaceBands";
+import { AssertionMark, SpaceBands } from "./SpaceBands";
 import { typeChipClass } from "./form/styles";
 
 // (a chip has them only in a form: a chip on any other page does not need the clipboard's code)
@@ -71,6 +71,8 @@ export function DefaultReferenceChip(props: ReferenceChipProps) {
         {modelName(props.type)}
       </span>
       <span class="min-w-0 truncate border-y-[0.5px] border-slate-400/70 px-2 py-1 text-sm">{props.label}</span>
+      {/* (what its path says of it, where that is not simply that it is so: a part of the chip, after the label) */}
+      <AssertionMark path={props.path} class="flex shrink-0 items-center border-y-[0.5px] border-slate-400/70 pr-2" />
     </>
   );
   const frame =
@@ -102,22 +104,25 @@ export function DefaultReferenceChip(props: ReferenceChipProps) {
               </span>
             )}
           </For>
+          {props.actions}
           <Show when={props.onCopy}>
             <Loading fallback={null}>
             <ClipButtons
               name={props.label}
-              buttonClass="flex w-7 shrink-0 cursor-pointer items-center justify-center border-y-[0.5px] border-l-[0.5px] border-slate-400/70 text-slate-500 select-none hover:bg-slate-300/60"
+              buttonClass="flex w-7 shrink-0 cursor-pointer items-center justify-center border-y-[0.5px] border-l-[0.5px] border-slate-400/70 text-slate-500 select-none hover:bg-slate-300/60 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
               onCopy={() => props.onCopy?.()}
               onCut={props.onCut}
+              cutOff={props.held}
             />
             </Loading>
           </Show>
           <Show when={props.onRemove}>
             <button
               type="button"
-              class="flex w-7 shrink-0 cursor-pointer items-center justify-center border-y-[0.5px] border-l-[0.5px] border-slate-400/70 text-xs text-red-800 select-none hover:bg-red-400/30"
+              class="flex w-7 shrink-0 cursor-pointer items-center justify-center border-y-[0.5px] border-l-[0.5px] border-slate-400/70 text-xs text-red-800 select-none hover:bg-red-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
               aria-label={props.removeLabel ?? t("remove", "Remove")}
-              title={props.removeLabel ?? t("remove", "Remove")}
+              title={props.held ?? props.removeLabel ?? t("remove", "Remove")}
+              disabled={props.held !== undefined}
               onClick={() => props.onRemove?.()}
             >
               ✕

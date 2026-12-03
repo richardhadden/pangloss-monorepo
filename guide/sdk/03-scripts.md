@@ -141,8 +141,9 @@ SDK's stubs let a type checker catch a wrong one. The same pattern as JSON, a `M
 ```python
 charlemagne = await Person.Create(
     label="Charlemagne",
-    known_as={"value": "Karolus Magnus", "certainty": 5},
     aliases=["Charles the Great"],
+    epithets=[{"value": "the Great", "certainty": 5}],
+    has_type=[],
 ).save()
 charlemagne.id
 ```
