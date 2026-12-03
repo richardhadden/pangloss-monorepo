@@ -264,6 +264,8 @@
   "editor_away": { "en": "{name} (away)", "de": "{name} (abwesend)", "fr": "{name} (absent)" },
   // (at the top right of a field someone else is writing in, on their icon; and when a change there is not taken)
   "field_held": { "en": "{name} is writing here", "de": "{name} schreibt hier", "fr": "{name} écrit ici" },
+  "room_remade_given": { "en": "The server was restarted. What had not been saved is still here, from this form", "de": "Der Server wurde neu gestartet. Was noch nicht gespeichert war, ist aus diesem Formular wieder da", "fr": "Le serveur a été redémarré. Ce qui n’était pas enregistré est toujours là, repris de ce formulaire" },
+  "room_remade_lost": { "en": "The server was restarted, and this item was saved meanwhile: what had not been saved is lost", "de": "Der Server wurde neu gestartet, und dieser Eintrag wurde inzwischen gespeichert: Was noch nicht gespeichert war, ist verloren", "fr": "Le serveur a été redémarré, et cet élément a été enregistré entre-temps : ce qui n’était pas enregistré est perdu" },
   "block_held": { "en": "{name} is writing in this", "de": "{name} schreibt gerade darin", "fr": "{name} écrit dans cette partie" },
   "change_refused_claimed": {
     "en": "Not changed: {user} is writing in that field. Your change has been taken back",

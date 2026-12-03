@@ -11,7 +11,7 @@
 //   so what is typed is kept beside the store, shown from there, and sent when the typing stops for a moment.
 import { action, createContext, createOptimisticStore, createSignal, createStore, onCleanup, untrack, until, useContext } from "solid-js";
 import type { Accessor, ParentProps } from "solid-js";
-import type { KeptDraft, RoomApplied, RoomClaimed, RoomDiscarded, RoomFeedAnswer, RoomGone, RoomSaved, RoomSnapshot } from "../room";
+import type { KeptDraft, RoomApplied, RoomClaimed, RoomDiscarded, RoomFeedAnswer, RoomGone, RoomRestored, RoomSaved, RoomSnapshot } from "../room";
 import { addressInside, addressOf, applyChange, changeFor, changesBetween, findAnchored, getAt, partIds, withKeys } from "../schema";
 import type { AnchoredStep, DraftAddress, DraftChange, DraftEdit, DraftRefusal, FieldProblem, FormData, Path } from "../schema";
 import type { ModelDefinitions } from "../types";
@@ -25,6 +25,11 @@ export interface RoomLink {
   /** The answers after it, for as long as the form is there */
   rest: () => AsyncIterable<RoomFeedAnswer>;
   change: (token: string, changes: DraftChange[]) => Promise<RoomApplied | RoomGone>;
+  /**
+   * Gives a room that was made again (the server started again while the form was open) the draft the form had: the
+   * changes that make the saved `version` into it (`Room.restore`)
+   */
+  restore: (token: string, version: number, changes: DraftChange[]) => Promise<RoomRestored | RoomGone>;
   /** "Keep mine" at a conflict, by the steps the room said it at */
   settle: (token: string, steps: AnchoredStep[]) => Promise<unknown>;
   /** Saves the room's draft as whoever calls. What the API refuses is thrown, as its `ApiError` */
@@ -64,12 +69,19 @@ export interface RoomFormOptions extends Pick<ItemFormOptions, "fill" | "binder"
   waitMs?: number;
   /** Told when changes that were shown are taken back; `by`: who holds the field, for `claimed` */
   onRefused?: (why: ChangeRefused, by?: string) => void;
+  /**
+   * Told when the room was made again under the form (the server started again) while there was something not saved:
+   * `given`, the new room has it, from this form; `lost`, the item was saved meanwhile, and it could not be given
+   */
+  onRemade?: (what: "given" | "lost") => void;
 }
 
 /** What the room says beside the draft */
 export type RoomState = Omit<RoomSnapshot, "draft"> & {
   /** Which of `present` this browser's connection is */
   member: string;
+  /** How many times the room was made again while this form was open: a serial is of one of them */
+  remade: number;
 };
 
 export interface RoomFormState extends ItemFormState {
@@ -136,7 +148,9 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
   const { definitions, link, fill, binder } = options;
   const pauseMs = options.pauseMs ?? 300;
   const waitMs = options.waitMs ?? 15_000;
-  const shaped = ({ draft, token: _token, kept: _kept, ...room }: RoomFeedAnswer) => ({ item: draft, room: room as RoomState });
+  // (how many rooms this form has been in but the first: a serial counts within one)
+  let remade = 0;
+  const shaped = ({ draft, token: _token, kept: _kept, ...room }: RoomFeedAnswer) => ({ item: draft, room: { ...room, remade } as RoomState });
 
   // What the feed last said, and that with our changes that it does not have yet (`mirror`): plain, and what every
   // change is worked out from, since the store shows a write only after the tick it was made in
@@ -179,15 +193,56 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
     for (const change of [...ours, ...typed]) applyChange(definitions, mirror, change);
   };
 
+  // The room was made again under the form (step 4.1: the server started again, or the room was given up while the
+  // form's feed was down). Its serials start again. If there was something not saved, and the item is at the version
+  // it was a draft of, the new room is given it: the changes from the saved version, which is the new room's draft,
+  // to the draft this form last had, sent before anything else of ours (`send`)
+  let giving: { version: number; changes: DraftChange[] } | undefined;
+  // (the serial of the new room that has what was given: no draft of that room before it is shown)
+  let givenAt: number | undefined;
+  let lost = false;
+  const madeAgain = (answer: RoomFeedAnswer) => {
+    const had = lastRoom.changed || answered.length > 0;
+    const was = copy(last);
+    for (const change of answered.flatMap((batch) => batch.changes)) applyChange(definitions, was, change);
+    remade += 1;
+    answered = [];
+    lastSerial = -1;
+    giving = undefined;
+    givenAt = undefined;
+    if (!had) return;
+    if (answer.version !== lastRoom.version) {
+      lost = true;
+      return;
+    }
+    // (a room that has changes already was given them by a form that was back before this one, which had the same
+    // draft; what this one had not sent, it sends as it would have)
+    if (answer.changed) return;
+    const changes = changesBetween(definitions, answer.draft, was);
+    if (changes.length === 0) return;
+    giving = { version: answer.version, changes };
+    // (sent with the first batch there is, and on its way before this draft is looked at: a batch of nothing, if
+    // none is waiting)
+    if (queue.length === 0) {
+      queue.push(newBatch());
+      void pump();
+    }
+  };
+
   const [view, setView] = createOptimisticStore<{ item: FormData; room: RoomState }>(
     async function* () {
       yield shaped(link.first);
       for await (const answer of link.rest()) {
+        // (before the token is told: a change that waits for it goes after what is given back)
+        if (answer.room !== lastRoom.room) madeAgain(answer);
         if (answer.token !== token) {
           token = answer.token;
           const waiting = tokenChanged;
           tokenChanged = [];
           for (const wake of waiting) wake();
+          // (what is held here is asked for again: a new member holds nothing)
+          told = "";
+          if (wanted) void tellClaim();
         }
         // (a change on its way may or may not be in this draft: the room's answer says which)
         while (flight) await flight;
@@ -197,7 +252,17 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
         answered = answered.filter((batch) => batch.serial! > lastSerial);
         rebuild();
         count();
+        // (the new room as it was before it was given the draft is not shown: the form would be the saved version
+        // for a moment)
+        if (givenAt !== undefined) {
+          if (answer.serial < givenAt) continue;
+          givenAt = undefined;
+        }
         yield shaped(answer);
+        if (lost) {
+          lost = false;
+          options.onRemade?.("lost");
+        }
       }
     },
     shaped(copy(link.first)),
@@ -226,8 +291,10 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
     });
     const serial: number | undefined = yield done;
     if (serial === undefined) return;
+    // (the serial is of the room there is now: a room made after it has the change, or it was given up)
+    const of = remade;
     try {
-      yield until(() => view.room.serial >= serial, { timeout: waitMs });
+      yield until(() => view.room.remade > of || (view.room.remade === of && view.room.serial >= serial), { timeout: waitMs });
     } catch {
       // (the feed is down: the draft it brings when it is back has the change)
     }
@@ -242,13 +309,54 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
         resolve(true);
       });
     });
+  // (a call that did not reach the server, which is down or being started again, is made again for a while: what
+  // the server itself refused is thrown at once. A change that was made, and whose answer was lost, is refused the
+  // second time if it added something, by its id, and is otherwise made twice to no effect)
+  async function reached<T>(call: () => Promise<T>): Promise<T> {
+    const until_ = Date.now() + waitMs;
+    while (true) {
+      try {
+        return await call();
+      } catch (error) {
+        const refused = error instanceof Response || typeof (error as { status?: unknown } | null)?.status === "number";
+        if (refused || gone || Date.now() >= until_) throw error;
+        await new Promise((resolve) => setTimeout(resolve, Math.min(500, waitMs / 4)));
+      }
+    }
+  }
   // (the room's serial that has the changes, or why they were not made)
   async function send(changes: DraftChange[]): Promise<number | ChangeRefused | { claimedBy: string }> {
     while (true) {
       const with_ = token;
+      if (giving) {
+        // (first, to a room made again: the draft this form had in the one before)
+        const back = giving;
+        let given: RoomRestored | RoomGone;
+        try {
+          given = await reached(() => link.restore(with_, back.version, back.changes));
+        } catch {
+          return "unreachable";
+        }
+        if ("gone" in given) {
+          if (given.gone === "ended") return "ended";
+          if (token === with_ && !(await untilTokenChanges())) return "unreachable";
+          continue;
+        }
+        if (giving === back) {
+          giving = undefined;
+          // (not taken: another form was back first, and the room has the draft from it; or the item was saved)
+          if ("serial" in given) {
+            givenAt = given.serial;
+            answered.push({ ...newBatch(back.changes), serial: given.serial });
+            options.onRemade?.("given");
+          }
+        }
+      }
+      // (a batch of nothing: only there to carry what was given back)
+      if (changes.length === 0) return givenAt ?? 0;
       let answer: RoomApplied | RoomGone;
       try {
-        answer = await link.change(with_, changes);
+        answer = await reached(() => link.change(with_, changes));
       } catch {
         return "unreachable";
       }

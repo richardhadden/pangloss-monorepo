@@ -104,6 +104,11 @@ export function initialsOf(user: string, name?: string | null): string {
 
 /** A room as its members are sent it: all of it, each time */
 export interface RoomSnapshot {
+  /**
+   * Which room this is: another one each time a room is made for the item (the one before was given up, or the
+   * server started again). A form that finds itself in another room gives it the draft it had (`Room.restore`)
+   */
+  room: string;
   /** Counts up with everything that changes what is sent: a change answers with the serial that has it */
   serial: number;
   draft: FormData;
@@ -158,6 +163,13 @@ export class RoomError extends Error {
  * the change at `at` is in a place that is someone else's for now, `by` that user
  */
 export type RoomApplied = { serial: number } | { refused: DraftRefusal; at: number } | { refused: "claimed"; at: number; by: string };
+
+/**
+ * What `Room.restore` answers: the serial of the draft that has what was given back, or that nothing was made of it:
+ * the item is not at the version it was a draft of, or the room has been given a draft already (`restored: false`),
+ * or one of the changes was refused
+ */
+export type RoomRestored = { serial: number } | { restored: false } | { refused: DraftRefusal; at: number };
 
 /** What `Room.claim` answers: the place is the member's (or let go), or it is not, as it is in or around the place of `by` */
 export type RoomClaimed = { claimed: true } | { claimed: false; by: string };
@@ -219,7 +231,11 @@ export class Room {
   readonly type: string;
   private base: HeadView;
   private draft: FormData;
+  /** Which room this is (`RoomSnapshot.room`) */
+  readonly made = newKey();
   private serial = 0;
+  // (whether a form that was in the room before this one has given it the draft it had)
+  private given = false;
   private readonly members = new Map<string, Member>();
   private contributors = new Set<string>();
   // (each person's note that they have changed the draft, from the API as them, with when it runs out, in ms; and
@@ -284,6 +300,7 @@ export class Room {
 
   snapshot(): RoomSnapshot {
     return {
+      room: this.made,
       serial: this.serial,
       draft: copy(this.draft),
       version: this.base.meta.version,
@@ -522,6 +539,29 @@ export class Room {
     this.contributors.add(member.user);
     this.note(member);
     this.prune();
+    this.bump();
+    return { serial: this.serial };
+  }
+
+  /**
+   * Takes back the draft of the room there was before this one (step 4.1): the server started again, or the room was
+   * given up, while the member's form stayed open, and the form is the first one back. `changes` are what makes the
+   * saved version into the draft the form had, and `version` the one it was a draft of. Made only if the item is
+   * still at that version, and only once: whoever comes back after has the same draft, but for what they had not
+   * sent, which they send as they would have. All or none, as `apply`; whoever gives it is the one who changed it
+   */
+  async restore(token: string, version: number, changes: readonly unknown[]): Promise<RoomRestored> {
+    this.member(token);
+    while (this.saving) await this.saving;
+    const member = this.member(token);
+    if (!this.open) throw new RoomError("ended");
+    if (this.given || version !== this.base.meta.version) return { restored: false };
+    const result = applyChanges(this.definitions, this.draft, changes);
+    if ("refused" in result) return result;
+    this.given = true;
+    this.draft = result.draft;
+    this.contributors.add(member.user);
+    this.note(member);
     this.bump();
     return { serial: this.serial };
   }

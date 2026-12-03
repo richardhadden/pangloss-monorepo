@@ -786,3 +786,24 @@ test("the people who are there are each one once, away only if every tab of thei
   expect(initialsOf("x", "  ")).toBe("X");
   expect(initialsOf("eo", "Éloïse Ødegård")).toBe("ÉØ");
 });
+
+test("a room made again takes the draft of the one before, once, and only at the version it was a draft of (step 4.1)", async () => {
+  const api = madeUpApi();
+  const first = await rooms().join("f1", "ann", api.as("ann"));
+  // (the server started again: other rooms)
+  const all = rooms();
+  const ann = await all.join("f1", "ann", api.as("ann"));
+  const bob = await all.join("f1", "bob", api.as("bob"));
+  expect(ann.room.snapshot().room).not.toBe(first.room.snapshot().room);
+  // (not at another version; not what the room would refuse of a change)
+  expect(await ann.room.restore(ann.token, 7, [set(["text"], "two")])).toEqual({ restored: false });
+  expect(await ann.room.restore(ann.token, 1, [set(["zoteroKey"], "X")])).toEqual({ refused: "read_only", at: 0 });
+  expect(ann.room.snapshot().changed).toBe(false);
+  const given = await ann.room.restore(ann.token, 1, [set(["text"], "two"), { op: "add", steps: ["statements"], value: activity("a9", "Hull") }]);
+  expect(given).toEqual({ serial: ann.room.snapshot().serial });
+  expect(ann.room.snapshot()).toMatchObject({ changed: true, contributors: ["ann"], unsaved: ["a9"], draft: { text: "two" } });
+  // (the next one back had the same draft: theirs is not made over it)
+  expect(await bob.room.restore(bob.token, 1, [set(["text"], "three")])).toEqual({ restored: false });
+  expect(ann.room.snapshot().draft.text).toBe("two");
+  await expect(ann.room.restore("no such token", 1, [])).rejects.toMatchObject({ code: "no_member" });
+});

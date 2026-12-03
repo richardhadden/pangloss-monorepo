@@ -90,6 +90,7 @@ export function roomOfOne(
       }
     },
     change: (with_, changes) => asked(() => room.apply(with_, changes)),
+    restore: (with_, based, changes) => asked(() => room.restore(with_, based, changes)),
     settle: (with_, steps) => asked(() => room.settle(with_, steps)),
     save: (with_, acknowledge) => asked(() => room.save(with_, acknowledge)),
     discard: (with_) => asked(() => room.discard(with_)),

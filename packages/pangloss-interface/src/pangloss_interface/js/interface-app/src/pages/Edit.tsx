@@ -29,7 +29,7 @@ import { useNavigate, useSearchParams } from "@solidjs/router";
 import type { RouteProps } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, Errored, Loading, onSettled, refresh, Show, untrack } from "solid-js";
 import { apiClient, renewSession } from "../api";
-import { attendRoom, changeRoom, claimRoom, discardRoom, roomFeed, saveRoom, settleRoom } from "../room";
+import { attendRoom, changeRoom, claimRoom, discardRoom, restoreRoom, roomFeed, saveRoom, settleRoom } from "../room";
 import { revalidateAll } from "../queries";
 import { useLeaveGuard } from "../leaving";
 import { ScrollToNested } from "../ScrollToNested";
@@ -132,6 +132,16 @@ function EditRoom(props: { link: RoomLink; loaded: HeadView; show: string | unde
     link,
     binder: createFormHooks(definitions, modules.labelFormatter),
     onRefused: refused,
+    // (the room was made again under the form: the server started again)
+    onRemade: (what) =>
+      toasts?.show(
+        untrack(() =>
+          what === "given"
+            ? t("room_remade_given", "The server was restarted. What had not been saved is still here, from this form")
+            : t("room_remade_lost", "The server was restarted, and this item was saved meanwhile: what had not been saved is lost"),
+        ),
+        what === "given" ? "success" : "error",
+      ),
   });
   // (the form's own save or delete, after which the page goes on and nothing more is said)
   let going = false;
@@ -240,6 +250,7 @@ function EditTogether(props: { loaded: HeadView; show: string | undefined; onRel
       first: first.value,
       rest: () => answers,
       change: (token, changes) => changeRoom(loaded.id, token, changes),
+      restore: (token, version, changes) => restoreRoom(loaded.id, token, version, changes),
       settle: (token, steps) => settleRoom(loaded.id, token, steps),
       // (written as whoever saves: a cookie that ran out is renewed, and the save asked for once more)
       save: (token, acknowledge) =>

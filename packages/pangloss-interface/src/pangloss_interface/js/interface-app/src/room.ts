@@ -13,7 +13,7 @@ import {
   Rooms,
   sharedRooms,
 } from "@pangloss/interface-core";
-import type { DraftAddress, RoomApplied, RoomClaimed, RoomDiscarded, RoomGone, RoomSaved, User } from "@pangloss/interface-core";
+import type { DraftAddress, RoomApplied, RoomClaimed, RoomDiscarded, RoomGone, RoomRestored, RoomSaved, User } from "@pangloss/interface-core";
 import { definitions } from "@generated/models";
 import { getRequestEvent, respond } from "@solidjs/web";
 import { live } from "@solidjs/web/server-functions";
@@ -65,6 +65,18 @@ export async function changeRoom(id: string, token: string, changes: unknown[]):
   "use server";
   if (!given(id) || !given(token) || !Array.isArray(changes)) throw refuse("an id, a token and changes are needed");
   return inRoom(rooms(), id, (room) => room.apply(token, changes));
+}
+
+/**
+ * Gives the room the draft the caller's form had in the room before this one (the server started again while the
+ * form was open): the changes that make the saved `version` into it. Taken only once, and only at that version
+ */
+export async function restoreRoom(id: string, token: string, version: number, changes: unknown[]): Promise<RoomRestored | RoomGone> {
+  "use server";
+  if (!given(id) || !given(token) || !Number.isInteger(version) || !Array.isArray(changes)) {
+    throw refuse("an id, a token, a version and changes are needed");
+  }
+  return inRoom(rooms(), id, (room) => room.restore(token, version, changes));
 }
 
 /**

@@ -42,6 +42,7 @@ function server() {
             await more.late?.();
             return answer;
           },
+          restore: (token, version, changes) => inRoom(rooms, "f1", (room) => room.restore(token, version, changes)),
           settle: (token, steps) => inRoom(rooms, "f1", (room) => room.settle(token, steps)),
           save: (token, acknowledge) => inRoom(rooms, "f1", (room) => room.save(token, acknowledge)),
           discard: (token) => inRoom(rooms, "f1", (room) => room.discard(token)),
@@ -235,6 +236,7 @@ test("a feed that came back has a new token: a change refused with the old one i
           return inRoom(rooms, "f1", (room) => room.apply(token, changes));
         },
         settle: async () => undefined,
+        restore: async () => ({ restored: false }),
         discard: async (token) => inRoom(rooms, "f1", (room) => room.discard(token)),
         claim: async (token, address) => inRoom(rooms, "f1", (room) => room.claim(token, address ?? undefined)),
         save: async () => ({ status: "unchanged" }),
@@ -500,6 +502,7 @@ test("a save with the token of a feed that was closed is sent again with the tok
         },
         change: async (token, changes) => inRoom(rooms, "f1", (room) => room.apply(token, changes)),
         settle: async () => undefined,
+        restore: async () => ({ restored: false }),
         discard: async (token) => inRoom(rooms, "f1", (room) => room.discard(token)),
         claim: async (token, address) => inRoom(rooms, "f1", (room) => room.claim(token, address ?? undefined)),
         save: async (token) => {
@@ -544,6 +547,7 @@ test("a save is not asked for when the feed does not come back: it is not sent",
         },
         change: async (token, changes) => inRoom(rooms, "f1", (room) => room.apply(token, changes)),
         settle: async () => undefined,
+        restore: async () => ({ restored: false }),
         discard: async (token) => inRoom(rooms, "f1", (room) => room.discard(token)),
         claim: async (token, address) => inRoom(rooms, "f1", (room) => room.claim(token, address ?? undefined)),
         save: async (token) => inRoom(rooms, "f1", (room) => room.save(token)),
@@ -735,5 +739,161 @@ test("going from one box to the next asks the room for the one arrived at; a fie
   await tick(60);
   expect(room().snapshot().present[0]!.claim).toEqual({ node: "a2", steps: ["place"] });
   expect(room().snapshot().draft).toMatchObject({ statements: [{ place: "York" }, { place: "Ripon" }] });
+  ann.close();
+});
+
+// A server that can be started again: its rooms are made anew (what was in memory is lost), the feeds it had end, and
+// each form's reader opens one on the rooms there are then, as `createFeedReader` does. `open(user)` is a browser
+function restartable() {
+  const api = madeUpApi();
+  let rooms = new Rooms(definitions, { pollMs: 0 });
+  let down = new AbortController();
+  let up: Promise<void> = Promise.resolve();
+  let start!: () => void;
+  const stop = () => {
+    down.abort();
+    down = new AbortController();
+    rooms = new Rooms(definitions, { pollMs: 0 });
+    up = new Promise<void>((resolve) => (start = resolve));
+  };
+  const open = async (user: string) => {
+    const closing = new AbortController();
+    const feed = () => {
+      const ending = new AbortController();
+      const end = () => ending.abort();
+      down.signal.addEventListener("abort", end, { once: true });
+      closing.signal.addEventListener("abort", end, { once: true });
+      return followAsMember({ rooms, id: "f1", who: async () => ({ user, name: null }), api: api.as(user), signal: ending.signal, wait: never });
+    };
+    const firstFeed = feed();
+    const first = (await firstFeed.next()).value!;
+    const remade: string[] = [];
+    const shown: unknown[][] = [];
+    let state!: RoomFormState;
+    const dispose = createRoot((dispose) => {
+      state = createRoomFormState({
+        definitions,
+        pauseMs: 15,
+        waitMs: 300,
+        onRemade: (what) => remade.push(what),
+        link: {
+          first,
+          rest: async function* () {
+            yield* firstFeed;
+            while (!closing.signal.aborted) {
+              await up;
+              yield* feed();
+            }
+          },
+          change: (token, changes) => inRoom(rooms, "f1", (room) => room.apply(token, changes)),
+          restore: (token, version, changes) => inRoom(rooms, "f1", (room) => room.restore(token, version, changes)),
+          settle: (token, steps) => inRoom(rooms, "f1", (room) => room.settle(token, steps)),
+          save: (token, acknowledge) => inRoom(rooms, "f1", (room) => room.save(token, acknowledge)),
+          discard: (token) => inRoom(rooms, "f1", (room) => room.discard(token)),
+          claim: async (token, address) => inRoom(rooms, "f1", (room) => room.claim(token, address ?? undefined)),
+        },
+      });
+      createEffect(
+        () => [state.get(["text"]), (state.get(["statements"]) as unknown[]).length] as unknown[],
+        (now) => {
+          shown.push(now);
+        },
+      );
+      return dispose;
+    });
+    flush();
+    await tick();
+    return { state, remade, shown, close: () => (dispose(), closing.abort()) };
+  };
+  return { api, open, stop, start: () => start(), room: () => rooms.find("f1")! };
+}
+
+test("a server that started again has lost the draft: the first form back gives its room the one it had, and is never shown without it (step 4.1)", async () => {
+  const { open, stop, start, room } = restartable();
+  const ann = await open("ann");
+  ann.state.set(["text"], "two");
+  ann.state.set(["statements", 2], { type: "Activity", place: "Hull" });
+  expect(await ann.state.settled()).toBe(true);
+  await tick();
+  const before = ann.state.room().room;
+  stop();
+  await tick(5);
+  // (written while the server is down: sent when it is back, after what is given back, and made in it)
+  ann.state.set(["statements", 2, "place"], "Selby");
+  await tick(5);
+  start();
+  await tick(40);
+  expect(await ann.state.settled()).toBe(true);
+  await tick();
+  const now = room().snapshot();
+  expect(now.room).not.toBe(before);
+  expect(now).toMatchObject({ version: 1, changed: true, contributors: ["ann"] });
+  expect(now.draft).toMatchObject({ text: "two", statements: [{ id: "a1" }, { id: "a2" }, { type: "Activity", place: "Selby" }] });
+  expect(ann.state.room().room).toBe(now.room);
+  expect(ann.state.room().remade).toBe(1);
+  expect(ann.state.plain()).toMatchObject({ text: "two", statements: [{}, {}, { place: "Selby" }] });
+  expect(ann.remade).toEqual(["given"]);
+  // (the form was the draft all along: at no time the saved version)
+  expect(ann.shown.filter(([text]) => text === "one")).toHaveLength(1);
+  expect(ann.shown.at(-1)).toEqual(["two", 3]);
+  // (and it is saved from the new room as it would have been from the old)
+  expect(await ann.state.save()).toMatchObject({ status: "saved" });
+  ann.close();
+});
+
+test("the form that is back second does not give its draft: it has the room's, and what it had not sent is sent", async () => {
+  const { open, stop, start, room } = restartable();
+  const ann = await open("ann");
+  const bob = await open("bob");
+  ann.state.set(["text"], "two");
+  expect(await ann.state.settled()).toBe(true);
+  await tick(20);
+  expect(bob.state.get(["text"])).toBe("two");
+  stop();
+  await tick(5);
+  bob.state.set(["note"], "of bob");
+  start();
+  await tick(60);
+  expect(await ann.state.settled()).toBe(true);
+  expect(await bob.state.settled()).toBe(true);
+  await tick(20);
+  expect(room().snapshot().draft).toMatchObject({ text: "two", note: "of bob" });
+  expect([...ann.remade, ...bob.remade]).toEqual(["given"]);
+  expect(ann.state.get(["note"])).toBe("of bob");
+  expect(bob.state.get(["text"])).toBe("two");
+  expect(room().snapshot().members).toBe(2);
+  ann.close();
+  bob.close();
+});
+
+test("a draft is not given back if the item was saved meanwhile: the form is the new version, and says what was lost", async () => {
+  const { api, open, stop, start, room } = restartable();
+  const ann = await open("ann");
+  ann.state.set(["text"], "two");
+  expect(await ann.state.settled()).toBe(true);
+  await tick();
+  stop();
+  api.outside("worker", { note: "from outside" });
+  start();
+  await tick(40);
+  expect(ann.remade).toEqual(["lost"]);
+  expect(room().snapshot()).toMatchObject({ version: 2, changed: false });
+  expect(ann.state.get(["text"])).toBe("one");
+  expect(ann.state.get(["note"])).toBe("from outside");
+  expect(ann.state.changed()).toBe(false);
+  ann.close();
+});
+
+test("a form with nothing unsaved gives nothing to a room made again, and says nothing", async () => {
+  const { open, stop, start, room } = restartable();
+  const ann = await open("ann");
+  stop();
+  start();
+  await tick(40);
+  expect(ann.remade).toEqual([]);
+  expect(room().snapshot()).toMatchObject({ changed: false, members: 1 });
+  ann.state.set(["text"], "two");
+  expect(await ann.state.settled()).toBe(true);
+  expect(room().snapshot().draft.text).toBe("two");
   ann.close();
 });

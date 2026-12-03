@@ -812,6 +812,46 @@ This mends the worker problem by itself, for one editor.
 
 - **4.1** Reconnecting: a feed that comes back gets the whole draft. If the room is gone (the server restarted) and
   the head is still at the version the browser's draft was based on, the first browser back gives the room its copy.
+  *As built (2026-12-03):*
+  - **A feed that comes back got the whole draft already** (every answer of the feed is the whole room, 2.3), and a
+    call made with the token of the feed before is sent again with the new one (2.4). What was missing was the room
+    that is no longer there.
+  - **A room says which room it is** (`RoomSnapshot.room`, a random key for each `Room` made). The form's state
+    (`createRoomFormState`) sees a feed answer of another room than the last one: the server started again, or the
+    room was given up while the form's feed was down. A room's serials start again, so the form counts the rooms
+    it has been in (`RoomState.remade`), and a change waits for the feed of *its* room.
+  - **The first form back gives the new room the draft it had.** If the old room had something unsaved, the new
+    one has none, and the item is at the version the draft was of, the form works out the changes from the saved
+    version (which is the new room's draft) to the draft the feed last brought it, with its changes the old room
+    had answered (`changesBetween`), and sends them before anything else of its own (`RoomLink.restore`, the
+    application's `restoreRoom(id, token, version, changes)`, `Room.restore`). The room takes them as it takes
+    any batch (shape, fields, all or none), **once**, and only at that version; a second form back is answered
+    `{ restored: false }` and has the room's draft, which is the same one but for what it had not sent, and that
+    it sends as it would have. A new room that already has changes is given nothing.
+  - **The form is not shown the saved version in between**: the answers of the new room from before it had the
+    draft are not drawn.
+  - **A toast says so**: "The server was restarted. What had not been saved is still here, from this form"
+    (`room_remade_given`), or, when the item was saved while the room was gone, "…what had not been saved is
+    lost" (`room_remade_lost`; the form is then the new version). The draft cannot be merged with a newer version
+    in that case: the browser has the draft, not the version it was a draft of.
+  - **A call that does not reach the server is made again** for `waitMs` (15 s), every half second, before the
+    change is taken back as "could not be sent" (it was given up at once before): what is written while the
+    server is down goes up when it is back, after the draft. What the server itself refuses is not tried again.
+  - **What a form holds is asked for again** when its feed comes back (a new member holds nothing).
+  - **Lost with the old room, and not given back**: who else had changed the draft (the version saved from the new
+    room names whoever gave the draft, and those who change it after), the marks of what a saved version and the
+    draft both changed (the draft keeps ours, as before; the "Take theirs" is gone), what was set aside, and
+    whose a kept draft was.
+  - **No grace for a dropped connection** (my choice; 3.1 and 3.3 left it to this step): a feed that closes with
+    nothing said is still a leaving, and the feed that comes back a new member. It costs a claim let go for a
+    moment, and a new icon; a grace would keep everyone who closes a tab in the room for its length, which the
+    server cannot tell apart from a dropped connection.
+  - **A tab left open longer than the room is kept** (an hour hidden: thirty minutes away, thirty kept) comes back
+    to a new room and gives it its draft in the same way, if the item was not saved since.
+  - Tests: Vitest (`room.test.ts`: once, at the version, refused as a change is; `roomForm.test.ts`: a server
+    that is started again, with one form and with two, an item saved meanwhile, a form with nothing unsaved), and
+    in a browser `e2e/test_editing_restart.py`, which has an interface server of its own that it stops and starts
+    under an open form.
 - **4.2** Limits: rooms, size of a draft, changes per second for each token; idle rooms dropped.
 - **4.3** Docs (this page "as built", `live-editing.md` marked, `interface-features.md`, `interface.md` for the
   one-process rule, `status.md`, the skill), strings in `ui.jsonc` in three languages, `e2e/COVERAGE.md`, the edit
