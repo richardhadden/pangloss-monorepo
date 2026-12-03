@@ -11,7 +11,7 @@
 //   so what is typed is kept beside the store, shown from there, and sent when the typing stops for a moment.
 import { action, createContext, createOptimisticStore, createSignal, createStore, onCleanup, untrack, until, useContext } from "solid-js";
 import type { Accessor, ParentProps } from "solid-js";
-import type { KeptDraft, RoomApplied, RoomClaimed, RoomDiscarded, RoomFeedAnswer, RoomGone, RoomRestored, RoomSaved, RoomSnapshot } from "../room";
+import type { KeptDraft, RoomApplied, RoomClaimed, RoomDiscarded, RoomFeedAnswer, RoomGone, RoomLimit, RoomRestored, RoomSaved, RoomSnapshot } from "../room";
 import { addressInside, addressOf, applyChange, changeFor, changesBetween, findAnchored, getAt, partIds, withKeys } from "../schema";
 import type { AnchoredStep, DraftAddress, DraftChange, DraftEdit, DraftRefusal, FieldProblem, FormData, Path } from "../schema";
 import type { ModelDefinitions } from "../types";
@@ -56,9 +56,9 @@ export type RoomDiscardResult = RoomDiscarded | { status: "unsent" } | { status:
 
 /**
  * Why a change that was shown is taken back: the room refused it (`claimed`: it is in a field someone else is
- * writing in), has ended, or could not be reached
+ * writing in; `too_large`, `too_fast`: a limit of the room, `RoomLimit`), has ended, or could not be reached
  */
-export type ChangeRefused = DraftRefusal | "claimed" | "ended" | "unreachable";
+export type ChangeRefused = DraftRefusal | RoomLimit | "claimed" | "ended" | "unreachable";
 
 export interface RoomFormOptions extends Pick<ItemFormOptions, "fill" | "binder" | "fixed"> {
   definitions: ModelDefinitions;

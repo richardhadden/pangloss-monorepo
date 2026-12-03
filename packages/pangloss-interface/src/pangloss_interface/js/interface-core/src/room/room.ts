@@ -162,17 +162,27 @@ export class RoomError extends Error {
  * What `Room.apply` answers: the serial of the draft that has the changes, or why none of them was made. `claimed`:
  * the change at `at` is in a place that is someone else's for now, `by` that user
  */
-export type RoomApplied = { serial: number } | { refused: DraftRefusal; at: number } | { refused: "claimed"; at: number; by: string };
+export type RoomApplied =
+  | { serial: number }
+  | { refused: DraftRefusal; at: number }
+  | { refused: "claimed"; at: number; by: string }
+  | { refused: RoomLimit; at: number };
+
+/**
+ * A limit of the room that a call met (step 4.2). `too_large`: the draft would hold more that is not saved than a
+ * room keeps (`maxUnsavedBytes`). `too_fast`: the member has called more often than a form does (`maxCallsPerSecond`)
+ */
+export type RoomLimit = "too_large" | "too_fast";
 
 /**
  * What `Room.restore` answers: the serial of the draft that has what was given back, or that nothing was made of it:
  * the item is not at the version it was a draft of, or the room has been given a draft already (`restored: false`),
  * or one of the changes was refused
  */
-export type RoomRestored = { serial: number } | { restored: false } | { refused: DraftRefusal; at: number };
+export type RoomRestored = { serial: number } | { restored: false } | { refused: DraftRefusal | RoomLimit; at: number };
 
 /** What `Room.claim` answers: the place is the member's (or let go), or it is not, as it is in or around the place of `by` */
-export type RoomClaimed = { claimed: true } | { claimed: false; by: string };
+export type RoomClaimed = { claimed: true } | { claimed: false; by: string } | { claimed: false; refused: "too_fast" };
 
 /**
  * What `Room.save` answers. `saved`: written, and `item` is what the API said of it, `contributors` who had changed
@@ -196,11 +206,68 @@ export interface RoomOptions {
   awayMs?: number;
   /** How long a place stays its holder's while they change nothing: a cursor left in a box must not block a field */
   claimIdleMs?: number;
+  /**
+   * How much bigger than the saved version the draft may be, in the characters of its JSON (2,000,000): a change that
+   * would make it bigger still is refused, `too_large`. (An item may itself be of any size: the API's to say)
+   */
+  maxUnsavedBytes?: number;
+  /**
+   * How many changes and claims a second a member may make, over any five seconds (20; a form makes one call at a
+   * time, and sends what is typed at a pause): more are refused, `too_fast`. 0: no limit
+   */
+  maxCallsPerSecond?: number;
+  /** How many may be in the room at once, a person with the form open twice counted twice (50) */
+  maxMembers?: number;
   /** The time now, in ms (a test says its own) */
   now?: () => number;
 }
 
-const DEFAULTS: Required<RoomOptions> = { pollMs: 2000, keepMs: 30 * 60 * 1000, awayMs: 30 * 60 * 1000, claimIdleMs: 2 * 60 * 1000, now: () => Date.now() };
+/** Options of the rooms of a server, beside those of each room */
+export interface RoomsOptions extends RoomOptions {
+  /**
+   * How many rooms there may be (500). When there are as many, a room that no one is in (a draft that was left, and
+   * is kept) is given up for a new one, the longest left first; with none such, no one is let into a new room
+   */
+  maxRooms?: number;
+}
+
+/**
+ * Why no one more is let in (step 4.2): there are as many rooms as the server keeps, all with someone in them, or as
+ * many in this room as a room takes. Thrown by `Rooms.join` as the API's own refusals are, so a feed ends with it and
+ * the page says it (a 409: a feed that ends with a 5xx, a 408, a 425 or a 429 is opened again by the browser, for ever)
+ */
+export class RoomsFull extends ApiError {
+  constructor(readonly what: "rooms" | "members") {
+    super(
+      409,
+      what === "rooms"
+        ? "Too many items are being edited at once. Try again in a little while."
+        : "Too many people are editing this item at once. Try again in a little while.",
+    );
+  }
+}
+
+// (the length of time a member's calls are counted over, in ms)
+const RATE_WINDOW_MS = 5000;
+
+const DEFAULTS: Required<RoomOptions> = {
+  pollMs: 2000,
+  keepMs: 30 * 60 * 1000,
+  awayMs: 30 * 60 * 1000,
+  claimIdleMs: 2 * 60 * 1000,
+  maxUnsavedBytes: 2_000_000,
+  maxCallsPerSecond: 20,
+  maxMembers: 50,
+  now: () => Date.now(),
+};
+// (an option that was not given, or is not a number that can be one, is the default: what the environment says is anything)
+const withDefaults = <T extends object>(defaults: Required<T>, given: T): Required<T> => {
+  const out = { ...defaults };
+  for (const [key, value] of Object.entries(given)) {
+    if (typeof value === "number" ? Number.isFinite(value) && value >= 0 : value !== undefined) (out as Record<string, unknown>)[key] = value;
+  }
+  return out;
+};
 // (a note that runs out within this is asked for again at its person's next change: a save may be a while off)
 const NOTE_MARGIN_MS = 60 * 60 * 1000;
 
@@ -220,6 +287,8 @@ interface Member {
   leaving?: ReturnType<typeof setTimeout>;
   /** The draft they found when they came into a room with no one in it */
   kept?: KeptDraft;
+  /** Their calls in the time they are counted over: since when, and how many */
+  calls?: { since: number; count: number };
 }
 
 const copy = <T>(value: T): T => structuredClone(value);
@@ -230,6 +299,8 @@ export class Room {
   readonly id: string;
   readonly type: string;
   private base: HeadView;
+  // (the size of the base, as the characters of its JSON: what the draft's is held against)
+  private baseSize: number;
   private draft: FormData;
   /** Which room this is (`RoomSnapshot.room`) */
   readonly made = newKey();
@@ -267,7 +338,30 @@ export class Room {
     this.type = base.type;
     this.base = copy(base);
     this.draft = copy(base);
-    this.options = { ...DEFAULTS, ...options };
+    this.options = withDefaults(DEFAULTS, options);
+    this.baseSize = JSON.stringify(base).length;
+  }
+
+  /** Whether no one is in the room: a draft that was left, and is kept; since when (ms since 1970) */
+  get leftSince(): number | undefined {
+    return this.members.size === 0 ? (this.left?.since ?? 0) : undefined;
+  }
+
+  // (whether the member has called more often than a form does: counted over `RATE_WINDOW_MS`, from their first call in it)
+  private tooFast(member: Member): boolean {
+    const most = this.options.maxCallsPerSecond * (RATE_WINDOW_MS / 1000);
+    if (most <= 0) return false;
+    const now = this.options.now();
+    if (!member.calls || now - member.calls.since >= RATE_WINDOW_MS) member.calls = { since: now, count: 0 };
+    member.calls.count += 1;
+    return member.calls.count > most;
+  }
+
+  // (whether `draft` holds more that is not saved than a room keeps. One that is no bigger than the draft there is
+  // is taken whatever its size: a draft is not held where it is by its own weight)
+  private tooLarge(draft: FormData): boolean {
+    const size = JSON.stringify(draft).length;
+    return size > this.baseSize + this.options.maxUnsavedBytes && size > JSON.stringify(this.draft).length;
   }
 
   /** Whether a new member may come in: a room that has ended, or been given up, is made again */
@@ -355,6 +449,7 @@ export class Room {
    */
   join(user: string, api: RoomApi, name: string | null = null): string {
     if (!this.open) throw new RoomError("ended");
+    if (this.members.size >= this.options.maxMembers) throw new RoomsFull("members");
     const token = newKey();
     // (the first one into a room that was left with changes is told whose they were)
     const kept = this.members.size === 0 && this.changed ? this.left : undefined;
@@ -433,6 +528,7 @@ export class Room {
       return { claimed: true };
     }
     if (!this.open) throw new RoomError("ended");
+    if (this.tooFast(member)) return { claimed: false, refused: "too_fast" };
     const other = this.holder(member, address, true);
     if (other) return { claimed: false, by: other.user };
     const place: DraftAddress = { ...(address.node !== undefined && { node: address.node }), steps: copy(address.steps) };
@@ -525,6 +621,7 @@ export class Room {
     while (this.saving) await this.saving;
     const member = this.member(token);
     if (!this.open) throw new RoomError("ended");
+    if (this.tooFast(member)) return { refused: "too_fast", at: 0 };
     // (a place that is someone else's for now takes no change of a person's: what a hook wrote after one, it does)
     for (const [at, change] of changes.entries()) {
       if (!isDraftChange(change) || change.derived) continue;
@@ -534,6 +631,7 @@ export class Room {
     }
     const result = applyChanges(this.definitions, this.draft, changes);
     if ("refused" in result) return result;
+    if (this.tooLarge(result.draft)) return { refused: "too_large", at: changes.length - 1 };
     this.draft = result.draft;
     if (member.claim) this.holding(member);
     this.contributors.add(member.user);
@@ -558,6 +656,7 @@ export class Room {
     if (this.given || version !== this.base.meta.version) return { restored: false };
     const result = applyChanges(this.definitions, this.draft, changes);
     if ("refused" in result) return result;
+    if (this.tooLarge(result.draft)) return { refused: "too_large", at: changes.length - 1 };
     this.given = true;
     this.draft = result.draft;
     this.contributors.add(member.user);
@@ -673,6 +772,7 @@ export class Room {
         return { status: "saved", item, contributors };
       }
       this.base = copy(view);
+      this.baseSize = JSON.stringify(view).length;
       this.draft = copy(view);
       this.contributors = new Set();
       this.conflicts = [];
@@ -742,6 +842,7 @@ export class Room {
       return place !== undefined && sameOrBothEmpty(getAt(theirs, place), conflict.theirs);
     });
     this.base = copy(theirs);
+    this.baseSize = JSON.stringify(theirs).length;
     this.draft = result.merged;
     this.conflicts = [...kept, ...found];
     this.prune();
@@ -778,8 +879,22 @@ export class Rooms {
 
   constructor(
     private readonly definitions: ModelDefinitions,
-    private readonly options: RoomOptions = {},
+    private readonly options: RoomsOptions = {},
   ) {}
+
+  // (makes room for one more room, if there are as many as may be: gives up the one that was left longest ago)
+  private makeRoom(): void {
+    const most = typeof this.options.maxRooms === "number" && this.options.maxRooms > 0 ? this.options.maxRooms : 500;
+    if (this.rooms.size < most) return;
+    let oldest: Room | undefined;
+    for (const room of this.rooms.values()) {
+      const since = room.leftSince;
+      if (since !== undefined && (oldest === undefined || since < oldest.leftSince!)) oldest = room;
+    }
+    if (!oldest) throw new RoomsFull("rooms");
+    oldest.drop();
+    this.rooms.delete(oldest.id);
+  }
 
   /**
    * Lets `user` into the room of the item, made if there is none (or the one there has ended). The edit view is read
@@ -801,6 +916,8 @@ export class Rooms {
       if (room.resume(as.token, user, api, name)) return { room, token: as.token };
     }
     if (!room?.open) {
+      if (room) this.rooms.delete(id);
+      this.makeRoom();
       room = new Room(this.definitions, view, this.options, (dropped) => {
         if (this.rooms.get(id) === dropped) this.rooms.delete(id);
       });

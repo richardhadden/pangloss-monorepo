@@ -16,7 +16,8 @@ from playwright.sync_api import Page, expect
 
 @pytest.fixture(scope="module")
 def own_server(stack: Stack) -> Iterator[SimpleNamespace]:
-    """The built interface once more, on a port of its own: `url`, and `stop()` and `start()`"""
+    """The built interface once more, on a port of its own: `url`, and `stop()` and `start()` (which takes what
+    the environment of the server is to say besides)"""
     port = free_port()
     running: list[subprocess.Popen] = []
 
@@ -29,7 +30,7 @@ def own_server(stack: Stack) -> Iterator[SimpleNamespace]:
                 stop(process, signal.SIGKILL)
         running.clear()
 
-    def start() -> None:
+    def start(**more: str) -> None:
         process = logged(
             [
                 str(BIN / "pangloss"),
@@ -45,7 +46,7 @@ def own_server(stack: Stack) -> Iterator[SimpleNamespace]:
             stack.project / "interface-restarted.log",
             "a",
             cwd=stack.project,
-            env=environment(PANGLOSS_EDIT_POLL_MS=EDIT_POLL_MS),
+            env=environment(PANGLOSS_EDIT_POLL_MS=EDIT_POLL_MS, **more),
         )
         running.append(process)
         wait_for(f"http://127.0.0.1:{port}/", "the interface that is started again", process)
@@ -134,3 +135,27 @@ def test_a_draft_is_not_given_back_when_the_item_was_saved_while_the_server_was_
     expect(editor.get_by_role("status").filter(has_text="what had not been saved is lost")).to_be_visible(timeout=30_000)
     expect(item).to_have_value("a chalice")
     expect(editor.get_by_role("button", name="Save", exact=True)).to_be_disabled()
+
+
+def test_a_server_keeps_only_so_many_rooms(editor: Page, data, own_server):
+    """Step 4.2: with as many rooms as the server keeps, each with someone in it, the form of one item more is not
+    opened, and the page says why; it is when a room is free."""
+    first, second = a_will(data), a_will(data)
+    own_server.stop()
+    own_server.start(PANGLOSS_EDIT_MAX_ROOMS="1")
+    try:
+        editor.goto(f"/Will/{first}/edit")
+        hydrated(editor)
+        expect(editor.get_by_label("Item", exact=True)).to_have_value("a psalter")
+        other = editor.context.new_page()
+        other.goto(f"/Will/{second}/edit")
+        expect(other.get_by_text("Too many items are being edited at once")).to_be_visible()
+        expect(other.get_by_label("Item", exact=True)).to_have_count(0)
+        # (the first form is left, with nothing to save: its room is given up, and there is room for another)
+        editor.goto(f"/Will/{first}")
+        expect(editor.get_by_role("link", name="Edit", exact=True).first).to_be_visible()
+        other.reload()
+        expect(other.get_by_label("Item", exact=True)).to_have_value("a psalter")
+    finally:
+        own_server.stop()
+        own_server.start()

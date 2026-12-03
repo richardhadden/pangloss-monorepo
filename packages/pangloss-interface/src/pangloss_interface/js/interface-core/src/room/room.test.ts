@@ -807,3 +807,71 @@ test("a room made again takes the draft of the one before, once, and only at the
   expect(ann.room.snapshot().draft.text).toBe("two");
   await expect(ann.room.restore("no such token", 1, [])).rejects.toMatchObject({ code: "no_member" });
 });
+
+test("a draft may hold only so much that is not saved: a change past it is refused, one that makes it smaller is not (step 4.2)", async () => {
+  const api = madeUpApi();
+  const all = new Rooms(definitions, { pollMs: 0, maxUnsavedBytes: 200 });
+  const ann = await all.join("f1", "ann", api.as("ann"));
+  expect(await ann.room.apply(ann.token, [set(["note"], "n".repeat(150))])).toMatchObject({ serial: expect.any(Number) });
+  expect(await ann.room.apply(ann.token, [set(["text"], "t".repeat(100))])).toEqual({ refused: "too_large", at: 0 });
+  expect(ann.room.snapshot().draft.text).toBe("one");
+  expect(await ann.room.apply(ann.token, [set(["note"], "short")])).toMatchObject({ serial: expect.any(Number) });
+  // (once saved it is the item's own size, and as much again may be added)
+  expect(await ann.room.apply(ann.token, [set(["note"], "n".repeat(190))])).toMatchObject({ serial: expect.any(Number) });
+  await ann.room.save(ann.token);
+  expect(await ann.room.apply(ann.token, [set(["text"], "t".repeat(150))])).toMatchObject({ serial: expect.any(Number) });
+  // (nor is a draft that is too big given back to a room made again)
+  const again = await new Rooms(definitions, { pollMs: 0, maxUnsavedBytes: 50 }).join("f1", "ann", api.as("ann"));
+  expect(await again.room.restore(again.token, 2, [set(["text"], "t".repeat(400))])).toEqual({ refused: "too_large", at: 0 });
+});
+
+test("a member who calls more often than a form does is refused for a while; the others are not", async () => {
+  let now = 1000;
+  const api = madeUpApi();
+  const all = new Rooms(definitions, { pollMs: 0, maxCallsPerSecond: 2, now: () => now });
+  const ann = await all.join("f1", "ann", api.as("ann"));
+  const bob = await all.join("f1", "bob", api.as("bob"));
+  for (let call = 0; call < 10; call += 1) {
+    expect(await ann.room.apply(ann.token, [set(["text"], `t${call}`)])).toMatchObject({ serial: expect.any(Number) });
+  }
+  expect(await ann.room.apply(ann.token, [set(["text"], "more")])).toEqual({ refused: "too_fast", at: 0 });
+  expect(ann.room.claim(ann.token, { steps: ["note"] })).toEqual({ claimed: false, refused: "too_fast" });
+  expect(await bob.room.apply(bob.token, [set(["note"], "of bob")])).toMatchObject({ serial: expect.any(Number) });
+  expect(ann.room.snapshot().draft).toMatchObject({ text: "t9", note: "of bob" });
+  now += 5000;
+  expect(await ann.room.apply(ann.token, [set(["text"], "later")])).toMatchObject({ serial: expect.any(Number) });
+  // (no limit, where 0 is said; and what is no number is the default)
+  const free = await new Rooms(definitions, { pollMs: 0, maxCallsPerSecond: 0, maxUnsavedBytes: Number.NaN }).join("f1", "ann", api.as("ann"));
+  for (let call = 0; call < 150; call += 1) await free.room.apply(free.token, [set(["text"], `t${call}`)]);
+  expect(free.room.snapshot().draft.text).toBe("t149");
+});
+
+test("a server keeps only so many rooms, and a room only so many members: a draft that was left gives way, people do not", async () => {
+  let now = 1000;
+  const item = (id: string) => {
+    const api = madeUpApi();
+    const as = (user: string): RoomApi => ({ ...api.as(user), editView: async () => ({ ...(await api.as(user).editView()), id }) });
+    return { as };
+  };
+  const all = new Rooms(definitions, { pollMs: 0, maxRooms: 2, maxMembers: 2, now: () => now });
+  const [one, two, three] = [item("f1"), item("f2"), item("f3")];
+  const first = await all.join("f1", "ann", one.as("ann"));
+  const second = await all.join("f2", "ann", two.as("ann"));
+  // (both have someone in them: no third)
+  await expect(all.join("f3", "bob", three.as("bob"))).rejects.toMatchObject({ status: 409, what: "rooms", name: "ApiError" });
+  expect(all.size).toBe(2);
+  // (one more into a room there is, is no new room; a third member is one too many)
+  await all.join("f1", "bob", one.as("bob"));
+  await expect(all.join("f1", "cat", one.as("cat"))).rejects.toMatchObject({ status: 409, what: "members" });
+  // (a room left with changes is kept, until its place is wanted)
+  await second.room.apply(second.token, [set(["text"], "left")]);
+  second.room.leave(second.token);
+  expect(all.find("f2")).toBe(second.room);
+  now += 1000;
+  const third = await all.join("f3", "bob", three.as("bob"));
+  expect(all.find("f2")).toBeUndefined();
+  expect(second.room.open).toBe(false);
+  expect(all.find("f3")).toBe(third.room);
+  expect(all.find("f1")).toBe(first.room);
+  expect(all.size).toBe(2);
+});

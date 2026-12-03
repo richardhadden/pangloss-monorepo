@@ -120,6 +120,10 @@ function EditRoom(props: { link: RoomLink; loaded: HeadView; show: string | unde
           ? t("change_refused_claimed", "Not changed: {user} is writing in that field. Your change has been taken back", { user: by ?? "" })
           : why === "gone"
           ? t("change_refused_gone", "Not changed: what you were changing is no longer in the form (someone removed it)")
+          : why === "too_large"
+          ? t("change_refused_too_large", "Not changed: there is too much in this form that is not saved. Save it, and make the change again")
+          : why === "too_fast"
+          ? t("change_refused_too_fast", "Not changed: too many changes were made at once. Your change has been taken back")
           : why === "unreachable"
             ? t("change_refused_unreachable", "Your last change could not be sent, and has been taken back")
             : t("change_refused", "That change was not taken, and has been taken back"),

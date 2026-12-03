@@ -853,6 +853,31 @@ This mends the worker problem by itself, for one editor.
     in a browser `e2e/test_editing_restart.py`, which has an interface server of its own that it stops and starts
     under an open form.
 - **4.2** Limits: rooms, size of a draft, changes per second for each token; idle rooms dropped.
+  *As built (2026-12-03): in the room (`room/room.ts`), each limit an option, and in the application an
+  environment variable of the interface's server (`interface-app/src/room.ts`; what is not a number is the default).*
+  - **Rooms**: at most `maxRooms` (500, `PANGLOSS_EDIT_MAX_ROOMS`). When there are as many, a new one takes the
+    place of a room no one is in (a draft that was left and is kept, the longest left first: it is lost before its
+    thirty minutes). With someone in every room, no one is let into a new one: the feed ends with a 409
+    (`RoomsFull`) and the page says "Too many items are being edited at once. Try again in a little while." (in
+    English only, as the API's own refusals are). Not a 503 or a 429: Solid's feed client opens a feed that ends
+    with a 5xx, 408, 425 or 429 again, for ever, and the page would only spin.
+  - **Members of a room**: at most `maxMembers` (50, `PANGLOSS_EDIT_MAX_MEMBERS`), a person's every tab counted;
+    one more is refused in the same way.
+  - **Size of a draft**: the draft may be at most `maxUnsavedBytes` (2,000,000 characters of JSON,
+    `PANGLOSS_EDIT_MAX_UNSAVED_BYTES`) bigger than the saved version. A change that would make it bigger still is
+    refused (`too_large`), taken back in the form, and a toast says to save first. Held against the saved version
+    and not a fixed size, so that a large item can be edited; a change that makes a draft no bigger is always
+    taken. (One call is at most 1 MB already: Solid's.)
+  - **Calls per second**: a member may make `maxCallsPerSecond` (20, `PANGLOSS_EDIT_MAX_CALLS_PER_SECOND`; 0 for
+    no limit) changes and claims a second, counted over five seconds (so 100 in five seconds). More are refused
+    (`too_fast`), a change taken back with a toast. For each token, as the plan said: a person's two tabs are two.
+    A form makes one call at a time and sends typing at a pause, so it is far from this.
+  - **Idle rooms**: nothing new was needed, and nothing built. A room no one is in is given up at once if it has
+    nothing to save and after thirty minutes if it has (2.2); a hidden tab leaves after thirty minutes (3.1). **A
+    tab left open and in view keeps its room**, and its feed, for as long as it is: not dropped (my choice). To
+    end it the server would have to put out someone whose form is on their screen.
+  - Tests: Vitest (`room.test.ts`: each limit), and in a browser the limit on rooms
+    (`e2e/test_editing_restart.py`, its server started with `PANGLOSS_EDIT_MAX_ROOMS=1`).
 - **4.3** Docs (this page "as built", `live-editing.md` marked, `interface-features.md`, `interface.md` for the
   one-process rule, `status.md`, the skill), strings in `ui.jsonc` in three languages, `e2e/COVERAGE.md`, the edit
   page in `e2e/test_dev_mode.py`.

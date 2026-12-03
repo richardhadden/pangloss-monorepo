@@ -21,8 +21,25 @@ import { live } from "@solidjs/web/server-functions";
 const given = (value: unknown): value is string => typeof value === "string" && value !== "" && value.length <= 2000;
 
 // (the API is asked where an item stands every `PANGLOSS_EDIT_POLL_MS` (2000) ms, once for a room)
+// What a room keeps and takes has limits (step 4.2), each of which the environment may say otherwise: how many rooms
+// (`PANGLOSS_EDIT_MAX_ROOMS`, 500), how many in one (`PANGLOSS_EDIT_MAX_MEMBERS`, 50), how much that is not saved
+// (`PANGLOSS_EDIT_MAX_UNSAVED_BYTES`, 2,000,000), how many calls a second from one member
+// (`PANGLOSS_EDIT_MAX_CALLS_PER_SECOND`, 20; 0: no limit). What is not a number is the default
+const numberOf = (name: string): number | undefined => {
+  const said = process.env[name];
+  return said === undefined || said.trim() === "" || !Number.isFinite(Number(said)) ? undefined : Number(said);
+};
 const rooms = () =>
-  sharedRooms(() => new Rooms(definitions, { pollMs: Number(process.env.PANGLOSS_EDIT_POLL_MS) || 2000 }));
+  sharedRooms(
+    () =>
+      new Rooms(definitions, {
+        pollMs: Number(process.env.PANGLOSS_EDIT_POLL_MS) || 2000,
+        maxRooms: numberOf("PANGLOSS_EDIT_MAX_ROOMS"),
+        maxMembers: numberOf("PANGLOSS_EDIT_MAX_MEMBERS"),
+        maxUnsavedBytes: numberOf("PANGLOSS_EDIT_MAX_UNSAVED_BYTES"),
+        maxCallsPerSecond: numberOf("PANGLOSS_EDIT_MAX_CALLS_PER_SECOND"),
+      }),
+  );
 
 const refuse = (detail: string) => respond({ detail }, { status: 400 });
 
