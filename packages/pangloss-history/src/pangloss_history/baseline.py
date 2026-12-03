@@ -96,6 +96,7 @@ def record_of(
         or next((creator.username for creator in meta.created_by), ""),
         schema_position=position,
         content=serialise(payload),
+        contributors=tuple(meta.updated_with),
     )
 
 

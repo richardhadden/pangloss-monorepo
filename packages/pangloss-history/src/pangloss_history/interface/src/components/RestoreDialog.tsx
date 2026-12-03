@@ -3,7 +3,7 @@ import { For, Show } from "solid-js";
 import type { Content, VersionRecord } from "../api";
 import { changedRows } from "../align";
 import type { AlignedRow, Step } from "../align";
-import { CHANGE_TAG, when } from "../format";
+import { CHANGE_TAG, madeBy, when } from "../format";
 import { deletedEntities } from "../deleted";
 import { useFieldName } from "../names";
 import { OpIcon, useOpWords } from "./OpIcon";
@@ -84,7 +84,7 @@ export function RestoreDialog(props: RestoreDialogProps) {
                   <OpIcon op={record.op} class="size-3" />
                   <span class="font-semibold uppercase">{opWords(record)}</span>
                   <span>
-                    · {record.who} · {when(record.at, language())}
+                    · {madeBy(record, t)} · {when(record.at, language())}
                   </span>
                 </li>
               )}

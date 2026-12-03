@@ -75,6 +75,8 @@ export interface ItemMeta {
   uploadedBy?: string | null;
   createdWhen: string;
   updatedBy: string | null;
+  /** The others whose changes the latest update wrote (a draft several people edited together, saved by `updatedBy`) */
+  updatedWith?: string[];
   updatedWhen: string | null;
   /** The label of the head node (a head node's is its own) */
   headNodeLabel?: string | null;

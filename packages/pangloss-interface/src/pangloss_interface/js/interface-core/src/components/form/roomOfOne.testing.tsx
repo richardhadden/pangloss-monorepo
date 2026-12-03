@@ -51,13 +51,16 @@ export function roomOfOne(
       deleted: false,
       mergedInto: null,
     }),
-    update: async (body, based, acknowledge) => {
+    update: async (body, based, acknowledge, contributors) => {
       // (as the API: an update must be based on the version there is)
       if (based !== view.meta.version) throw new ApiError(412, "stale", { currentVersion: view.meta.version });
-      const item = await updateItem(client, type, id, body, based, acknowledge);
-      view = { ...copy(body), id, type, meta: { ...view.meta, version: based + 1, updatedBy: as } } as unknown as HeadView;
+      const item = await updateItem(client, type, id, body, based, acknowledge, contributors);
+      // (a note is the name of whose it is)
+      const others = (contributors ?? []).filter((name) => name !== as);
+      view = { ...copy(body), id, type, meta: { ...view.meta, version: based + 1, updatedBy: as, updatedWith: others } } as unknown as HeadView;
       return item;
     },
+    contribution: async () => ({ note: as, version: view.meta.version, expires: new Date(Date.now() + 86_400_000).toISOString() }),
   });
   const room = new Room(definitions, view, { pollMs: 0 });
   if (left) {

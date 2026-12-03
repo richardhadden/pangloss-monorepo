@@ -180,6 +180,8 @@ test("a save here writes the room's draft, with what the other changed, and is t
   await settle();
   expect(shown.sent).toHaveLength(1);
   expect(shown.sent[0]).toMatchObject({ path: "/Note/n1", headers: { "If-Match": '"2"' }, body: { text: "mine", remark: "bob's" } });
+  // (the other's note that they changed the draft goes with it: the version names them. Here a note is the name)
+  expect(shown.sent[0]!.headers).toMatchObject({ "Pangloss-Contributors": "bob" });
   expect(shown.saved).toEqual([{ id: "n1", type: "Note", label: "A note" }]);
   expect(toasts().join("|")).toContain("saved");
   expect(toasts().join("|")).not.toContain("saved by");
@@ -196,7 +198,8 @@ test("a save by someone else in the form is told here, and leaves nothing to sav
   await shown.room.room.save(bob);
   await settle();
   expect(shown.sent[0]!.body.text).toBe("mine");
-  expect(toasts().join("|")).toContain("“A note” saved by bob");
+  // (and whose changes it wrote beside the saver's: this person's)
+  expect(toasts().join("|")).toContain("“A note” saved by bob, with me");
   expect(button("Save")!.disabled).toBe(true);
   expect(box("text").value).toBe("mine");
   // (it was not this form's save: the page stays)

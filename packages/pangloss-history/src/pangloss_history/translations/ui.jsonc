@@ -25,6 +25,8 @@
   "history_problem_hand_written": { "en": "Since this version, the data was changed in a way that can't be followed automatically, so some of it may now mean something different.", "de": "Seit dieser Version wurden die Daten auf eine Weise geändert, die sich nicht automatisch nachvollziehen lässt; manches kann jetzt etwas anderes bedeuten.", "fr": "Depuis cette version, les données ont été modifiées d’une manière qui ne peut pas être suivie automatiquement : une partie peut donc avoir désormais un autre sens." },
   "history_problem_unknown_position": { "en": "It isn't known when this version was saved, so it is shown exactly as it was stored.", "de": "Es ist nicht bekannt, wann diese Version gespeichert wurde, daher wird sie genau so gezeigt, wie sie gespeichert ist.", "fr": "On ne sait pas quand cette version a été enregistrée : elle est donc affichée exactement telle qu’elle a été stockée." },
   "history_not_recorded": { "en": "Not recorded", "de": "Nicht aufgezeichnet", "fr": "Non enregistrée" },
+  // (who saved a version, and the others whose changes it wrote)
+  "history_with": { "en": "{who} with {others}", "de": "{who} mit {others}", "fr": "{who} avec {others}" },
   "history_current": { "en": "Current", "de": "Aktuell", "fr": "Actuelle" },
   "history_compare": { "en": "Every version", "de": "Alle Versionen", "fr": "Toutes les versions" },
   "history_empty": { "en": "Nothing to show", "de": "Nichts anzuzeigen", "fr": "Rien à afficher" },

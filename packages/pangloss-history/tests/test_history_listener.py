@@ -1,3 +1,4 @@
+import dataclasses
 import datetime
 from types import SimpleNamespace
 from uuid import uuid7
@@ -73,6 +74,22 @@ def test_a_write_makes_a_record_with_its_content(history):
     ]
     assert store.get(id, 2).data()["text"] == "two"
     assert store.get(id, 1).schema_position == {}
+
+
+def test_an_update_made_with_others_is_recorded_with_them(history):
+    id = uuid7()
+    emit_write_event(event(payload=Statement(id=id, text="one"), id=id))
+    emit_write_event(
+        dataclasses.replace(
+            event("update", 2, Statement(id=id, text="two"), id=id),
+            contributors=("ann", "bob"),
+        )
+    )
+    store = recorded(history, id)
+    assert [(r.who, r.contributors) for r in store.versions(id)] == [
+        ("john", ()),
+        ("john", ("ann", "bob")),
+    ]
 
 
 def test_an_entity_made_by_the_write_has_a_first_version_of_its_own(history):

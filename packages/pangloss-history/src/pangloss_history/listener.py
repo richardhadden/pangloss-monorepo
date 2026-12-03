@@ -102,6 +102,7 @@ def records_of(event: WriteEvent, position: dict[str, str]) -> list[HistoryRecor
             schema_position=position,
             content=serialise(event.payload) if event.payload is not None else None,
             restored_from=event.restored_from,
+            contributors=event.contributors,
         )
     )
     return records

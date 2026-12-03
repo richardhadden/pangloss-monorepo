@@ -25,6 +25,7 @@ from pangloss_models.computed import has_computed, has_computed_relations
 from pangloss_models.creators import (
     Creator,
     ToolchainRun,
+    contributors_beside,
     creators_asked,
     requested_creators,
     writing_as,
@@ -49,7 +50,7 @@ from pangloss_models.citations import Acknowledgement, acknowledging
 
 from pangloss_cypher import citations, computed, pending, review, users
 from pangloss_cypher.build_update_query import build_replace_head_query
-from pangloss_cypher.checks import check_creators_exist
+from pangloss_cypher.checks import check_contributors_exist, check_creators_exist
 from pangloss_cypher.delete_node import (
     DeletionCheck,
     DeletionResult,
@@ -166,6 +167,9 @@ def announce(
             restored_from=restored_from,
             changed_class_from=changed_class_from,
             merge=merge,
+            contributors=contributors_beside(current_request_username.get())
+            if op == "update" and merge is None
+            else (),
         )
     )
 
@@ -741,6 +745,7 @@ async def replace_head_in(
 
     await check_user_exists(tx)
     await check_creators_exist(tx)
+    await check_contributors_exist(tx)
     if before_write is not None:
         await before_write(tx)
     referred_by: Referrers = set()
@@ -948,6 +953,7 @@ async def update_head_node(
             created_by=existing_head.created_by,
             created_when=existing_head.created_when,
             updated_by=current_request_username.get(),
+            updated_with=list(contributors_beside(current_request_username.get())),
             updated_when=datetime.datetime.now(datetime.UTC),
         ),
     )

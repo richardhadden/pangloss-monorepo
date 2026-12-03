@@ -180,6 +180,7 @@ def holder_meta(holder: dict, creation_meta: dict) -> dict:
         "created_by": own_meta.get("created_by") or creation_meta["created_by"],
         "created_when": own_meta.get("created_when") or creation_meta["created_when"],
         "updated_by": creation_meta["updated_by"],
+        "updated_with": creation_meta.get("updated_with"),
         "updated_when": creation_meta["updated_when"],
     }
 

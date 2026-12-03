@@ -256,6 +256,8 @@
   "created": { "en": "Created", "de": "Erstellt", "fr": "Créé" },
   "uploaded_by": { "en": "uploaded by", "de": "hochgeladen von", "fr": "téléversé par" },
   "modified": { "en": "Modified", "de": "Geändert", "fr": "Modifié" },
+  // (after who saved a version: the others whose changes it wrote, "ann with bob, cy")
+  "modified_with": { "en": "with", "de": "mit", "fr": "avec" },
   "label": { "en": "Label", "de": "Bezeichnung", "fr": "Libellé" },
   "opens_in_new_tab": { "en": "(opens in a new tab)", "de": "(öffnet in neuem Tab)", "fr": "(s'ouvre dans un nouvel onglet)" },
   "uris": { "en": "URIs", "de": "URIs", "fr": "URI" },
@@ -353,6 +355,7 @@
   "toast_created": { "en": "{type} “{label}” created", "de": "{type} „{label}“ angelegt", "fr": "{type} « {label} » créé" },
   "toast_saved": { "en": "{type} “{label}” saved", "de": "{type} „{label}“ gespeichert", "fr": "{type} « {label} » enregistré" },
   "toast_saved_by": { "en": "{type} “{label}” saved by {user}", "de": "{type} „{label}“ von {user} gespeichert", "fr": "{type} « {label} » enregistré par {user}" },
+  "toast_saved_by_with": { "en": "{type} “{label}” saved by {user}, with {others}", "de": "{type} „{label}“ von {user} gespeichert, mit {others}", "fr": "{type} « {label} » enregistré par {user}, avec {others}" },
   "toast_saved_meanwhile": { "en": "{type} “{label}” was saved while you were editing", "de": "{type} „{label}“ wurde gespeichert, während Sie es bearbeiteten", "fr": "{type} « {label} » a été enregistré pendant votre modification" },
   "toast_created_with": { "en": "{type} “{label}” created, with {others}", "de": "{type} „{label}“ angelegt, mit {others}", "fr": "{type} « {label} » créé, avec {others}" },
   "toast_item": { "en": "{type} “{label}”", "de": "{type} „{label}“", "fr": "{type} « {label} »" },

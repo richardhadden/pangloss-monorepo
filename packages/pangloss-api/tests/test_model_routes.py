@@ -660,6 +660,7 @@ def test_version_says_where_an_item_stands(settings, monkeypatch):
         "type": "Person",
         "version": 3,
         "updatedBy": "ann",
+        "updatedWith": [],
         "updatedWhen": "2026-12-02T10:30:00Z",
         "deleted": False,
         "mergedInto": str(survivor),

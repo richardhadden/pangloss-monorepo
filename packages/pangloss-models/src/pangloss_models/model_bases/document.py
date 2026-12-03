@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import AnyHttpUrl, ConfigDict, Field, field_validator, model_validator
 
-from pangloss_models.creators import Creator, creators_from
+from pangloss_models.creators import Creator, contributors_from, creators_from
 from pangloss_models.exceptions import PanglossNotCreatableError
 from pangloss_models.field_definitions import (
     FieldDefinition,
@@ -168,6 +168,7 @@ class _DocumentReferenceViewAPIMeta(_BaseObject):
         default_factory=lambda: datetime.datetime.now(datetime.UTC)
     )
     updated_by: str | None = None
+    updated_with: list[str] = Field(default_factory=list)
     updated_when: datetime.datetime | None = Field(
         default_factory=lambda: datetime.datetime.now(datetime.UTC)
     )
@@ -179,6 +180,11 @@ class _DocumentReferenceViewAPIMeta(_BaseObject):
     @classmethod
     def creators_as_a_list(cls, v):
         return creators_from(v)
+
+    @field_validator("updated_with", mode="before")
+    @classmethod
+    def contributors_as_names(cls, v):
+        return contributors_from(v)
 
     @field_validator("published", mode="before")
     @classmethod

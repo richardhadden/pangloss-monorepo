@@ -22,7 +22,7 @@ from pydantic import (
 )
 from pydantic.alias_generators import to_camel
 
-from pangloss_models.creators import Creator, creators_from
+from pangloss_models.creators import Creator, contributors_from, creators_from
 from pangloss_models.hooks import convert_from_database
 from pangloss_models.markers import is_computed
 from pangloss_models.meta_kit import WithMeta
@@ -421,6 +421,8 @@ class _APIHeadMeta(_BaseObject):
     uploaded_by: str | None = None
     created_when: datetime.datetime
     updated_by: str | None
+    # The others whose changes the latest update wrote (`pangloss_models.creators.writing_with`)
+    updated_with: list[str] = Field(default_factory=list)
     updated_when: datetime.datetime | None
     semantic_spaces: list[str] = Field(default_factory=list)
     path: list[PathEntry] = Field(default_factory=list)
@@ -447,6 +449,11 @@ class _APIHeadMeta(_BaseObject):
     @classmethod
     def creators_as_a_list(cls, v):
         return creators_from(v)
+
+    @field_validator("updated_with", mode="before")
+    @classmethod
+    def contributors_as_names(cls, v):
+        return contributors_from(v)
 
     @field_validator("published", mode="before")
     @classmethod

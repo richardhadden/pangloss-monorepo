@@ -95,12 +95,13 @@ async def list_user_items(
     tx: Transaction, username: str, page: int, page_size: int, see_unpublished: bool
 ) -> dict[str, Any]:
     """The head nodes a user has made or changed, the one they touched last first. An item appears once, as `modified`
-    if they have ever changed it (a creation comes before any update), and at the last time they did. Starts from the
-    user, so that the records of everyone else are not read."""
+    if they have ever changed it (a creation comes before any update), and at the last time they did. An update that
+    was made with them (`updated_with`: someone else saved what they had changed too) is one of theirs. Starts from
+    the user, so that the records of everyone else are not read."""
     result = await tx.run(
         f"""
         MATCH (user:PGUser {{username: $username}})
-              <-[:created_by|updated_by]-(record)
+              <-[:created_by|updated_by|updated_with]-(record)
               -[:is_creation_of|is_update_of]->(head:HeadNode)
         WHERE {fragments.listed("head")}
         WITH head, max(record.created_when) AS created, max(record.updated_when) AS updated

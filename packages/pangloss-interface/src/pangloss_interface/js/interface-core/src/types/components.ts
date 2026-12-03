@@ -164,6 +164,7 @@ export interface ConsoleProps extends ConsoleSearchProps {
     uploadedBy?: string | null;
     createdWhen?: string | null;
     updatedBy?: string | null;
+    updatedWith?: string[] | null;
     updatedWhen?: string | null;
   };
   /** Where the item can be edited: an Edit button, for someone who is logged in */

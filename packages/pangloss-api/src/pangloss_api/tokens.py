@@ -2,6 +2,10 @@
 
 Both hold the username as their subject; the `type` claim says which they are, so that
 a refresh token cannot be used as an access token, or the other way round.
+
+A third kind is no login: a **contribution note** (`create_contribution`) says that its user has changed a draft of
+one item, from one version of it. Whoever saves the draft sends the notes of the others with the update, and the API
+names them on the version (`meta.updated_with`): a list the server can trust, not the saver's word.
 """
 
 import dataclasses
@@ -75,3 +79,57 @@ def decode_token(token: str, expected_type: TokenType) -> TokenClaims:
         jti=claims.get("jti", ""),
         generation=claims.get("gen", 0),
     )
+
+
+# How long a contribution note is good for: a draft may wait a working day for its save
+CONTRIBUTION_LIFETIME = datetime.timedelta(hours=24)
+
+
+@dataclasses.dataclass
+class ContributionClaims:
+    username: str
+    # The item whose draft the user changed, and the version it had when they began
+    head: uuid.UUID
+    version: int
+    expires: datetime.datetime
+
+
+def create_contribution(
+    username: str, head: uuid.UUID, version: int
+) -> tuple[str, datetime.datetime]:
+    """A note that this user contributes to a draft of this head from this version, and when it runs out"""
+    now = datetime.datetime.now(datetime.UTC).replace(microsecond=0)
+    expires = now + CONTRIBUTION_LIFETIME
+    note = jwt.encode(
+        {
+            "sub": username,
+            "type": "contribution",
+            "iat": now,
+            "exp": expires,
+            "head": str(head),
+            "ver": version,
+        },
+        core_settings.SETTINGS.AUTHJWT_SECRET_KEY,
+        algorithm=ALGORITHM,
+    )
+    return note, expires
+
+
+def decode_contribution(note: str) -> ContributionClaims:
+    try:
+        claims = jwt.decode(
+            note,
+            core_settings.SETTINGS.AUTHJWT_SECRET_KEY,
+            algorithms=[ALGORITHM],
+            options={"require": ["sub", "exp", "type", "head", "ver"]},
+        )
+        if claims["type"] != "contribution":
+            raise TokenError("Not a contribution note")
+        return ContributionClaims(
+            username=claims["sub"],
+            head=uuid.UUID(claims["head"]),
+            version=int(claims["ver"]),
+            expires=datetime.datetime.fromtimestamp(claims["exp"], datetime.UTC),
+        )
+    except (jwt.PyJWTError, ValueError, TypeError) as error:
+        raise TokenError(str(error)) from error

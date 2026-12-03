@@ -5,9 +5,9 @@
 // would that person), so that this is tried with a made-up one. The server functions and the feed are the
 // application's (step 2.3).
 import { ApiError } from "../api/client";
-import { getEditView, getHeadState, headEnding, updateItem } from "../api/fetch";
+import { getContribution, getEditView, getHeadState, headEnding, updateItem } from "../api/fetch";
 import type { ApiClient } from "../api/client";
-import type { HeadEnding, HeadState } from "../api/fetch";
+import type { Contribution, HeadEnding, HeadState } from "../api/fetch";
 import { pause } from "../api/poll";
 import type { HeadView, ItemBody, Summary } from "../api/types";
 import { isEmpty, sameValue } from "../schema/align";
@@ -24,7 +24,15 @@ import type { ModelDefinitions } from "../types";
 export interface RoomApi {
   editView: () => Promise<HeadView>;
   headState: () => Promise<HeadState>;
-  update: (body: ItemBody, version: number, acknowledgeCitations?: "changes" | "removals") => Promise<Summary>;
+  /** `contributors`: the notes of the others whose changes the update writes (`contribution`, each asked as its own person) */
+  update: (
+    body: ItemBody,
+    version: number,
+    acknowledgeCitations?: "changes" | "removals",
+    contributors?: readonly string[],
+  ) => Promise<Summary>;
+  /** A note, signed by the API, that this person has changed the draft: what names them on a version someone else saves */
+  contribution: () => Promise<Contribution>;
 }
 
 /** The API for the item, asked through `client` (one that carries a person's cookies) */
@@ -32,7 +40,8 @@ export function roomApiOf(client: ApiClient, type: string, id: string): RoomApi 
   return {
     editView: () => getEditView(client, type, id),
     headState: () => getHeadState(client, type, id),
-    update: (body, version, acknowledge) => updateItem(client, type, id, body, version, acknowledge),
+    update: (body, version, acknowledge, contributors) => updateItem(client, type, id, body, version, acknowledge, contributors),
+    contribution: () => getContribution(client, type, id),
   };
 }
 
@@ -68,7 +77,7 @@ export interface RoomSnapshot {
    * The last version that became the base while the room was open: saved from the room (by one of its members), or
    * from `outside` it and taken in under the draft. `serial` is the one that brought it: a browser tells it once
    */
-  saved?: { serial: number; version: number; by: string | null; outside: boolean };
+  saved?: { serial: number; version: number; by: string | null; with: string[]; outside: boolean };
   /** The ids of the parts of the draft that the saved version has not: made in the room, and new until it is saved */
   unsaved: string[];
   /** What a version taken in changed that the draft had changed too, while it stands */
@@ -122,6 +131,8 @@ export interface RoomOptions {
 }
 
 const DEFAULTS: Required<RoomOptions> = { pollMs: 2000, keepMs: 30 * 60 * 1000, now: () => Date.now() };
+// (a note that runs out within this is asked for again at its person's next change: a save may be a while off)
+const NOTE_MARGIN_MS = 60 * 60 * 1000;
 
 interface Member {
   user: string;
@@ -142,6 +153,10 @@ export class Room {
   private serial = 0;
   private readonly members = new Map<string, Member>();
   private contributors = new Set<string>();
+  // (each person's note that they have changed the draft, from the API as them, with when it runs out, in ms; and
+  // the asking for one that is under way. Step 2.9: a version saved by one names the others)
+  private readonly notes = new Map<string, { note: string; expires: number }>();
+  private readonly noting = new Map<string, Promise<void>>();
   private saved: RoomSnapshot["saved"];
   private conflicts: RoomConflict[] = [];
   private setAside: RoomSnapshot["setAside"] = [];
@@ -312,9 +327,38 @@ export class Room {
     if ("refused" in result) return result;
     this.draft = result.draft;
     this.contributors.add(member.user);
+    this.note(member);
     this.prune();
     this.bump();
     return { serial: this.serial };
+  }
+
+  // (asks the API, as the member, for their note, if there is none that will last: at their first change, so while
+  // they are certainly here. Not waited for by the change; a save waits for it. One that is not given is asked for
+  // again at their next change, and until then a save does not name them)
+  private note(member: Member): void {
+    const { user } = member;
+    const has = this.notes.get(user);
+    if (this.noting.has(user) || (has && has.expires - this.options.now() > NOTE_MARGIN_MS)) return;
+    const asking = member.api
+      .contribution()
+      .then((given) => void this.notes.set(user, { note: given.note, expires: Date.parse(given.expires) }))
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.noting.get(user) === asking) this.noting.delete(user);
+      });
+    this.noting.set(user, asking);
+  }
+
+  // (the notes of those who changed the draft, other than `saver`, that have not run out: what a save sends)
+  private async notesBeside(saver: string): Promise<string[]> {
+    const others = [...this.contributors].filter((user) => user !== saver);
+    await Promise.all(others.map((user) => this.noting.get(user)));
+    const now = this.options.now();
+    return others.flatMap((user) => {
+      const has = this.notes.get(user);
+      return has && has.expires > now ? [has.note] : [];
+    });
   }
 
   /** Ends the conflict at `steps` with the draft's value kept ("Keep mine"; taking theirs is a change like any other) */
@@ -371,7 +415,22 @@ export class Room {
     let done!: () => void;
     this.saving = new Promise<void>((resolve) => (done = resolve));
     try {
-      const item = await member.api.update(cleanForSave(this.definitions, this.draft), this.base.meta.version, acknowledgeCitations);
+      const body = cleanForSave(this.definitions, this.draft);
+      const update = (notes: string[]) =>
+        member.api.update(body, this.base.meta.version, acknowledgeCitations, notes.length > 0 ? notes : undefined);
+      const notes = await this.notesBeside(member.user);
+      let item: Summary;
+      try {
+        item = await update(notes);
+      } catch (error) {
+        // (refused as it was asked, and notes went with it: they may be what was wrong, signed with a key the API no
+        // longer has. Those who are here are asked for new ones, and it is tried once more with what they give: a
+        // save is not lost to the credit for it)
+        if (!(error instanceof ApiError) || error.status !== 400 || notes.length === 0) throw error;
+        this.notes.clear();
+        for (const each of this.members.values()) if (this.contributors.has(each.user)) this.note(each);
+        item = await update(await this.notesBeside(member.user));
+      }
       const contributors = [...this.contributors];
       let view: HeadView;
       try {
@@ -385,7 +444,7 @@ export class Room {
       this.contributors = new Set();
       this.conflicts = [];
       this.setAside = [];
-      this.saved = { serial: this.serial + 1, version: view.meta.version, by: view.meta.updatedBy ?? member.user, outside: false };
+      this.saved = { serial: this.serial + 1, version: view.meta.version, by: view.meta.updatedBy ?? member.user, with: view.meta.updatedWith ?? [], outside: false };
       this.bump();
       return { status: "saved", item, contributors };
     } catch (error) {
@@ -456,7 +515,7 @@ export class Room {
     const serial = this.serial + 1;
     this.setAside = [...this.setAside, ...result.setAside.map((part) => ({ ...part, serial }))];
     if (!this.changed) this.contributors = new Set();
-    this.saved = { serial, version: theirs.meta.version, by, outside: true };
+    this.saved = { serial, version: theirs.meta.version, by, with: theirs.meta.updatedWith ?? [], outside: true };
     this.bump();
   }
 

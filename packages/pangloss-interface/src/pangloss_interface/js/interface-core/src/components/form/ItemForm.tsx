@@ -94,7 +94,7 @@ export function ItemForm(props: ItemFormProps) {
   // (while a save of ours is with the room: a version it tells of meanwhile is ours, unless the save was not made,
   // and is then told after it)
   let ownSave = false;
-  const held: { back?: { serial: number; by: string | null } } = {};
+  const held: { back?: { serial: number; by: string | null; with?: string[] } } = {};
   const takeHeld = () => {
     const back = held.back;
     held.back = undefined;
@@ -107,18 +107,21 @@ export function ItemForm(props: ItemFormProps) {
     else setSetAside([]);
   };
   // (said once, in the language the page is in now)
-  const tellSaved = (label: string, by: string | undefined) =>
+  // (`others`: those whose changes the version wrote beside who saved it)
+  const tellSaved = (label: string, by: string | undefined, others: string[] = []) =>
     untrack(() => {
-      const named = { type: modelName(props.type), label, user: by ?? "" };
+      const named = { type: modelName(props.type), label, user: by ?? "", others: others.join(", ") };
       toasts?.show(
         by === undefined
           ? t("toast_saved_meanwhile", "{type} “{label}” was saved while you were editing", named)
-          : t("toast_saved_by", "{type} “{label}” saved by {user}", named),
+          : others.length > 0
+            ? t("toast_saved_by_with", "{type} “{label}” saved by {user}, with {others}", named)
+            : t("toast_saved_by", "{type} “{label}” saved by {user}", named),
       );
     });
-  const tellOf = (saved: { serial: number; by: string | null }) => {
+  const tellOf = (saved: { serial: number; by: string | null; with?: string[] }) => {
     told = saved.serial;
-    tellSaved(String(untrack(() => state.get(["label"])) ?? ""), saved.by ?? undefined);
+    tellSaved(String(untrack(() => state.get(["label"])) ?? ""), saved.by ?? undefined, saved.with);
   };
   if (room) {
     createEffect(
@@ -137,7 +140,7 @@ export function ItemForm(props: ItemFormProps) {
   createEffect(
     () => props.latest,
     (latest) => {
-      const meta = latest?.meta as { version?: unknown; updatedBy?: unknown } | undefined;
+      const meta = latest?.meta as { version?: unknown; updatedBy?: unknown; updatedWith?: unknown } | undefined;
       const saved = meta?.version;
       // (`done`: our own save, seen by the page before it has gone on)
       if (done || !latest || typeof saved !== "number" || saved === untrack(version)) return;
@@ -147,7 +150,8 @@ export function ItemForm(props: ItemFormProps) {
       // (what a save was refused for is no longer so: it is based on the new version now)
       setStale(false);
       if (result.setAside.length > 0) setSetAside((all) => [...all, ...result.setAside]);
-      tellSaved(String(latest.label ?? ""), by);
+      const others = Array.isArray(meta?.updatedWith) ? meta.updatedWith.filter((name) => typeof name === "string") : [];
+      tellSaved(String(latest.label ?? ""), by, others);
     },
   );
   const wherePath = (path: Path) =>

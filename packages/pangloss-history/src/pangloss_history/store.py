@@ -52,6 +52,8 @@ class HistoryRecord:
     # The write form, as JSON text. `None` for delete and undelete.
     content: str | None = None
     restored_from: int | None = None
+    # The others whose changes an update wrote (`WriteEvent.contributors`): the version is `who`'s, with these
+    contributors: tuple[str, ...] = ()
     # Counts the records of a head node. Given by the store.
     seq: int | None = None
 
@@ -99,6 +101,7 @@ CREATE TABLE IF NOT EXISTS history (
     schema_position TEXT NOT NULL,
     content_hash TEXT,
     restored_from INTEGER,
+    contributors TEXT,
     PRIMARY KEY (head_id, seq)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS history_at ON history (at);
@@ -109,11 +112,14 @@ CREATE TABLE IF NOT EXISTS blobs (
 ) WITHOUT ROWID;
 """
 
-COLUMNS = "head_id, seq, version, op, model, at, who, schema_position, content_hash, restored_from"
+COLUMNS = (
+    "head_id, seq, version, op, model, at, who, schema_position, content_hash, restored_from, "
+    "contributors"
+)
 
 
 def record_from_row(row: tuple, content: str | None = None) -> HistoryRecord:
-    head_id, seq, version, op, model, at, who, position, _, restored_from = row
+    head_id, seq, version, op, model, at, who, position, _, restored_from, others = row
     return HistoryRecord(
         head_id=UUID(head_id),
         seq=seq,
@@ -125,6 +131,7 @@ def record_from_row(row: tuple, content: str | None = None) -> HistoryRecord:
         schema_position=json.loads(position),
         content=content,
         restored_from=restored_from,
+        contributors=tuple(json.loads(others)) if others else (),
     )
 
 
@@ -136,6 +143,10 @@ class SqliteStore:
         with self.connection() as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
+            # (a store made before a version named its contributors)
+            columns = {row[1] for row in db.execute("PRAGMA table_info(history)")}
+            if "contributors" not in columns:
+                db.execute("ALTER TABLE history ADD COLUMN contributors TEXT")
         self.compressor = zstandard.ZstdCompressor()
         self.decompressor = zstandard.ZstdDecompressor()
 
@@ -167,7 +178,7 @@ class SqliteStore:
                         ),
                     )
                 db.execute(
-                    f"INSERT INTO history ({COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    f"INSERT INTO history ({COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         head_id,
                         seq,
@@ -179,6 +190,9 @@ class SqliteStore:
                         json.dumps(record.schema_position, sort_keys=True),
                         content_hash,
                         record.restored_from,
+                        json.dumps(list(record.contributors))
+                        if record.contributors
+                        else None,
                     ),
                 )
 

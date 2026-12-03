@@ -6,25 +6,13 @@ side by side, one panel on the right at a time (with review's), and an item from
 import re
 import sqlite3
 import subprocess
-import time
 from contextlib import closing
 from types import SimpleNamespace
 
 import pytest
 from conftest import AUTHOR_PASSWORD, AUTHOR_USERNAME, Stack, environment
-from helpers import expand_nav, hydrated, outside_similar
+from helpers import expand_nav, hydrated, outside_similar, wait_for_versions
 from playwright.sync_api import Page, expect
-
-
-def wait_for_versions(api, id: str, count: int, type: str = "Statement") -> dict:
-    """The history of an item once it has `count` versions (they are recorded just after the write)"""
-    deadline = time.monotonic() + 10
-    while True:
-        status, listing = api.send("GET", f"/api/{type}/{id}/history")
-        if status == 200 and len(listing["versions"]) >= count:
-            return listing
-        assert time.monotonic() < deadline, (status, listing)
-        time.sleep(0.1)
 
 
 def update(api, id: str, **fields) -> None:

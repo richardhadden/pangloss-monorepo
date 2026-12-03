@@ -176,6 +176,7 @@ async def test_the_version_route_says_who_updated_it_and_needs_a_login(
             "type": "Statement",
             "version": 1,
             "updatedBy": None,
+            "updatedWith": [],
             "updatedWhen": None,
             "deleted": False,
             "mergedInto": None,

@@ -1,6 +1,7 @@
 """The reads the models are bound to (`get`, `list`, `search`, `autocomplete`), on the backend in use"""
 
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import Any, LiteralString, Union, cast
 from uuid import UUID
 
@@ -9,6 +10,7 @@ from pangloss_models.autocomplete import (
     AutocompleteResults,
     labels_to_match,
 )
+from pangloss_models.creators import contributors_from
 from pangloss_models.model_bases.base_models import _ListItems
 from pangloss_models import (
     Document,
@@ -546,6 +548,8 @@ class HeadState:
     deleted: bool
     merged_into: UUID | None
     """(an entity) the one it was merged into: the next one, not the end of a chain of merges"""
+    updated_with: list[str] = dataclass_field(default_factory=list)
+    """The others whose changes the latest update wrote (`creators.writing_with`)"""
 
 
 HEAD_STATE_QUERY = f"""
@@ -554,11 +558,12 @@ HEAD_STATE_QUERY = f"""
     CALL {{
         WITH head
         OPTIONAL MATCH (head)<-[:is_update_of]-(latest:PGUpdate)-[:updated_by]->(editor:PGUser)
-        RETURN latest.updated_when AS updated_when, editor.username AS updated_by
+        RETURN latest, latest.updated_when AS updated_when, editor.username AS updated_by
         ORDER BY latest.updated_when DESC
         LIMIT 1
     }}
     RETURN head.type AS type, {VERSION_OF_HEAD} AS version, updated_by, updated_when,
+           {fragments.contributors("latest")} AS updated_with,
            {fragments.deleted("head")} AS deleted, head.merged_into AS merged_into
 """
 
@@ -586,6 +591,7 @@ async def head_state(tx: Transaction, id: UUID) -> HeadState | None:
         type=found["type"],
         version=found["version"],
         updated_by=found["updated_by"],
+        updated_with=contributors_from(found["updated_with"]),
         updated_when=when.to_native() if hasattr(when, "to_native") else when,
         deleted=bool(found["deleted"]),
         merged_into=UUID(str(into)) if into is not None else None,

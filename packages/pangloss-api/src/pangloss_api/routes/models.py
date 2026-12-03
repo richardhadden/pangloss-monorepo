@@ -63,7 +63,13 @@ from pangloss_models import (
 from pangloss_models.companions import companion_create, companions_of
 from pangloss_models.citations import Acknowledgement, acknowledging
 from pangloss_models.merging import noting_resolved
-from pangloss_models.creators import Creator, ToolchainRun, creators_asked, writing_as
+from pangloss_models.creators import (
+    Creator,
+    ToolchainRun,
+    creators_asked,
+    writing_as,
+    writing_with,
+)
 from pangloss_models.model_bases.base_models import _ListItems
 from pangloss_models.protection import changed_fields
 from pangloss_models.utils import get_concrete_types
@@ -79,6 +85,7 @@ from pydantic import (
 from pydantic import create_model as make_model
 from pydantic.alias_generators import to_camel
 
+from pangloss_api import tokens
 from pangloss_api.dependencies import CurrentUser, get_current_user
 from pangloss_api.query import checks_own_parameters, refuse_unknown_parameters
 from pangloss_api.routes.merges import add_merge_routes
@@ -106,10 +113,24 @@ class HeadVersion(BaseModel):
     version: int
     # (of the latest update: null for one never updated)
     updated_by: str | None = None
+    # (the others whose changes that update wrote)
+    updated_with: list[str] = []
     updated_when: datetime.datetime | None = None
     deleted: bool = False
     # (an entity merged into another: that one's id)
     merged_into: UUID | None = None
+
+
+class Contribution(BaseModel):
+    """A note that the user has changed a draft of an item (`POST /api/NAME/{id}/contribution`), for whoever saves
+    the draft to send with the update (`Pangloss-Contributors`)"""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    note: str
+    # (the version the item had: the note is good for an update based on this version or a later one)
+    version: int
+    expires: datetime.datetime
 
 
 class IncomingPage(BaseModel):
@@ -266,6 +287,48 @@ async def entity_id(
 # What a write answers with when it named entities that have been merged into others: each id it gave and the id of
 # the survivor it was written as (`given=survivor`, with commas between)
 RESOLVED_HEADER = "Pangloss-Resolved-References"
+
+
+# What an update is sent with when it writes the changes of others beside its user (a draft several people edited
+# together, saved by one of them): the contribution note of each (`POST /api/NAME/{id}/contribution`), with commas
+# between
+CONTRIBUTORS_HEADER = "Pangloss-Contributors"
+
+
+def contributors_named(
+    header: str | None, id: UUID, based_on: int | None, saver: str
+) -> list[str]:
+    """Those whose notes an update was sent with (`CONTRIBUTORS_HEADER`), each once, without the saver. A note that
+    the API did not sign, that has run out, or that is of another item, is a 400: nothing is written, and no one is
+    named on someone's word. One given at a later version than the update is based on shows the update to be stale:
+    412, as the write itself would answer"""
+    names: list[str] = []
+    for note in (part.strip() for part in (header or "").split(",")):
+        if not note:
+            continue
+        try:
+            claims = tokens.decode_contribution(note)
+        except tokens.TokenError as error:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                detail=f"{CONTRIBUTORS_HEADER}: a contribution note is not valid ({error})",
+            ) from error
+        if claims.head != id:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                detail=f"{CONTRIBUTORS_HEADER}: the note of '{claims.username}' is for another item",
+            )
+        if based_on is not None and claims.version > based_on:
+            # (the item had that version when the note was given: the update is based on an older one, and is
+            # refused as any stale update is)
+            raise HTTPException(
+                status.HTTP_412_PRECONDITION_FAILED,
+                detail=f"The item has been updated since the version this update is based on ({based_on}): "
+                f"'{claims.username}' was given a note at version {claims.version}",
+            )
+        if claims.username != saver and claims.username not in names:
+            names.append(claims.username)
+    return names
 
 
 def say_resolved(response: Response, noted: list[tuple[str, str]]) -> None:
@@ -770,6 +833,7 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
                 type=found.type,
                 version=found.version,
                 updated_by=found.updated_by,
+                updated_with=found.updated_with,
                 updated_when=found.updated_when,
                 deleted=found.deleted,
                 merged_into=found.merged_into,
@@ -963,6 +1027,7 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
             body: Annotated[update_model, Body()],  # type: ignore[valid-type]
             request: Request,
             response: Response,
+            user: CurrentUser,
             if_match: Annotated[
                 str | None,
                 Header(
@@ -970,6 +1035,15 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
                     description="The version this update is based on: the ETag of the "
                     'edit view ("3"). `*` updates whatever the version is. 412 if it is '
                     "not the latest.",
+                ),
+            ] = None,
+            contributors: Annotated[
+                str | None,
+                Header(
+                    alias=CONTRIBUTORS_HEADER,
+                    description="The contribution notes of the others whose changes this update writes "
+                    "(`POST /api/NAME/{id}/contribution`, each asked by the one it names), with commas between. "
+                    "They are named on the version: `meta.updatedWith`. 400 if a note is not valid.",
                 ),
             ] = None,
             detail: Annotated[
@@ -985,6 +1059,7 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
                     detail="The id in the body is not the id in the path",
                 )
             based_on = expected_version(if_match)
+            with_others = contributors_named(contributors, id, based_on, user.username)
             if protection.read_only or has_subclasses:
                 read = model.get_for_edit if is_entity else model.get  # type: ignore[attr-defined]
                 stored = await called(read(id))
@@ -998,7 +1073,11 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
                     )
                 if protection.read_only:
                     refuse_if_protected(changed_fields(model, body, stored))
-            with noting_resolved() as resolved, acknowledging(acknowledged):
+            with (
+                noting_resolved() as resolved,
+                acknowledging(acknowledged),
+                writing_with(with_others),
+            ):
                 updated = await called(
                     body.save(  # type: ignore[attr-defined]
                         detail=detail,
@@ -1014,6 +1093,23 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
             elif based_on is not None:
                 response.headers["ETag"] = etag(based_on + 1)
             return updated
+
+        @router.post(
+            f"{item}/contribution",
+            response_model=Contribution,
+            operation_id=f"contribution_{name}",
+        )
+        async def contribution_to_item(id: ChangeId, user: CurrentUser):  # type: ignore[valid-type]
+            """A note, signed by the API, that the user of the request has changed a draft of this item, from the
+            version it has now. A draft that several people edit together is saved by one of them, as one update in
+            that person's name: the notes of the others go with it (`Pangloss-Contributors`), and the version names
+            them (`meta.updatedWith`). Each asks for their own, so no one is named on the saver's word. It is good
+            for a day, for this item, and for an update based on this version or a later one. Nothing is written"""
+            found = await called(storage_of().operations.head_state(id))
+            if found is None or found.deleted or found.merged_into is not None:
+                raise not_found(model, id)
+            note, expires = tokens.create_contribution(user.username, id, found.version)
+            return Contribution(note=note, version=found.version, expires=expires)
 
         @router.delete(
             item,

@@ -22,6 +22,8 @@ export interface VersionRecord {
   version: number;
   op: Operation;
   who: string;
+  /** The others whose changes the version wrote (absent from an older API) */
+  with?: string[];
   /** ISO time */
   at: string;
   schemaPosition: Record<string, string>;

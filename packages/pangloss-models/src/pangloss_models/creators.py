@@ -4,6 +4,9 @@ person prepared), at a version and on a date.
 `meta.created_by` of a read is a list of `Creator`. A write is made by the user of the request; an admin may say
 that it is made by others (`save(created_by=[...], toolchain=ToolchainRun(...))`), and the write then records them
 as the creators and the admin as who uploaded it (`meta.uploaded_by`).
+
+An update is made by the user of the request too (`meta.updated_by`). One made of the work of several people (a
+draft that several edited together, saved by one of them) names the others (`writing_with`): `meta.updated_with`.
 """
 
 import contextlib
@@ -134,3 +137,46 @@ def writing_as(creators: Sequence[Creator] | None) -> Generator[None]:
         yield
     finally:
         requested_creators.reset(token)
+
+
+# Those an update names as having changed what it writes, beside the user who makes it (`writing_with`). Read where
+# the record of an update is written
+requested_contributors: contextvars.ContextVar[tuple[str, ...]] = (
+    contextvars.ContextVar("requested_contributors", default=())
+)
+
+
+@contextlib.contextmanager
+def writing_with(usernames: Iterable[str] | None) -> Generator[None]:
+    """An update made inside the block is recorded as made by its user **with** these users (`meta.updated_with`):
+    the others whose changes it writes. Who made which change is not said. Each must be a user, or the update is
+    refused. A create takes no notice of it"""
+    if not usernames:
+        yield
+        return
+    token = requested_contributors.set(tuple(usernames))
+    try:
+        yield
+    finally:
+        requested_contributors.reset(token)
+
+
+def contributors_beside(username: str) -> tuple[str, ...]:
+    """Those the write names as contributors, each once and in the order named, without the user who makes it"""
+    return tuple(
+        name for name in dict.fromkeys(requested_contributors.get()) if name != username
+    )
+
+
+def contributors_from(value: Any) -> list[str]:
+    """What a database or a caller gives as the contributors of an update, as their names: a list of names, or of
+    maps `{username, position}` (one for each stored edge, put in the order of `position`)"""
+    if not value:
+        return []
+    found: list[tuple[int, int, str]] = []
+    for index, item in enumerate(value):
+        if isinstance(item, str):
+            found.append((index, index, item))
+        elif item.get("username") is not None:
+            found.append((item.get("position") or 0, index, item["username"]))
+    return [name for _, _, name in sorted(found)]

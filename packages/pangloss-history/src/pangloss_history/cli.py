@@ -47,8 +47,9 @@ def list_versions(ctx: typer.Context, id: UUID) -> None:
         raise typer.Exit(1)
     for r in records:
         restored = f" (from version {r.restored_from})" if r.restored_from else ""
+        others = f" with {', '.join(r.contributors)}" if r.contributors else ""
         typer.echo(
-            f"v{r.version}  {r.op:<8} {r.at:%Y-%m-%d %H:%M:%S}  {r.who}{restored}"
+            f"v{r.version}  {r.op:<8} {r.at:%Y-%m-%d %H:%M:%S}  {r.who}{others}{restored}"
         )
 
 

@@ -29195,6 +29195,7 @@
    ],
    "doc": null,
    "field_validators": [
+    "contributors_as_names",
     "creators_as_a_list",
     "marked_for_deletion_to_false",
     "no_published_is_true",
@@ -29355,6 +29356,17 @@
      "required": true,
      "validation_alias": "'updatedWhen'"
     },
+    "updated_with": {
+     "alias": "updatedWith",
+     "annotation": "list[str]",
+     "default": null,
+     "default_factory": "list",
+     "description": null,
+     "discriminator": null,
+     "metadata": [],
+     "required": false,
+     "validation_alias": "'updatedWith'"
+    },
     "uploaded_by": {
      "alias": "uploadedBy",
      "annotation": "None | str",
@@ -29391,6 +29403,7 @@
    ],
    "doc": null,
    "field_validators": [
+    "contributors_as_names",
     "convert_database_created_when_date",
     "convert_database_updated_when_date",
     "creators_as_a_list",
@@ -29518,6 +29531,17 @@
      "metadata": [],
      "required": false,
      "validation_alias": "'updatedWhen'"
+    },
+    "updated_with": {
+     "alias": "updatedWith",
+     "annotation": "list[str]",
+     "default": null,
+     "default_factory": "list",
+     "description": null,
+     "discriminator": null,
+     "metadata": [],
+     "required": false,
+     "validation_alias": "'updatedWith'"
     },
     "uploaded_by": {
      "alias": "uploadedBy",

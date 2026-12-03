@@ -55,6 +55,9 @@ class WriteEvent:
     # survivor's is an `update` (its fields as the merge wrote them); the absorbed entity's is a `merge` or an
     # `unmerge`, which changes no content (its version is the one it had)
     merge: MergeNote | None = None
+    # For an update: the other users whose changes it writes (`creators.writing_with`), in the order named. The
+    # write is `user`'s
+    contributors: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)

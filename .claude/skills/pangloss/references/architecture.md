@@ -124,7 +124,9 @@ tested there. A backend's own `tests/` are for what only it has.
 - For every Document and Entity `NAME` (the class name): `GET /api/NAME` (list, `q`, `deep`, pages),
   `GET /api/NAME/{id}`, `POST /api/NAME`, `GET /api/NAME/{id}/edit`, `PUT /api/NAME/{id}` (needs `If-Match`),
   `DELETE`, `/undelete`, `/deletable`, `/version` (where a head stands, deleted or merged ones too: what an open
-  form polls). An abstract class has only the reads. A read at a parent class answers as the
+  form polls), `POST .../contribution` (a signed note that the user changed a draft of it: an update sent with the
+  notes of others, `Pangloss-Contributors`, names them in `meta.updated_with`; in Python,
+  `creators.writing_with([...])` around the save). An abstract class has only the reads. A read at a parent class answers as the
   subclass, with `Content-Location`.
 - `POST /api/NAME/with-companions` (an entity with companions): it and its companion documents in one transaction,
   through `pangloss_models.create_heads`, which writes several heads in order, each able to refer to those before.

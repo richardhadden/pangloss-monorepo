@@ -38,7 +38,12 @@ from pangloss_api.routes import (
     search_everything,
     users,
 )
-from pangloss_api.routes.models import RESOLVED_HEADER, build_router, routable_models
+from pangloss_api.routes.models import (
+    CONTRIBUTORS_HEADER,
+    RESOLVED_HEADER,
+    build_router,
+    routable_models,
+)
 
 SETTINGS_ENVIRONMENT_VARIABLE = "PANGLOSS_SETTINGS"
 
@@ -222,7 +227,13 @@ def add_cors(app: FastAPI, origins: list[str]) -> None:
         allow_origins=["*"] if anyone else origins,
         allow_credentials=not anyone,
         allow_methods=CORS_METHODS,
-        allow_headers=["Authorization", "Content-Type", "Accept", "If-Match"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "Accept",
+            "If-Match",
+            CONTRIBUTORS_HEADER,
+        ],
         expose_headers=["ETag", "Content-Location", RESOLVED_HEADER],
         max_age=600,
     )

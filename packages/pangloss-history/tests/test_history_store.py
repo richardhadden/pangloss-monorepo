@@ -1,5 +1,7 @@
 from uuid import uuid7
 
+import sqlite3
+
 import pytest
 from history_support import record
 from pangloss_history import SqliteStore
@@ -73,3 +75,37 @@ def test_it_opens_an_existing_file(tmp_path):
     id = uuid7()
     SqliteStore(path).append([record(id)])
     assert SqliteStore(path).get(id, 1).data() == {"text": "version 1"}
+
+
+def test_a_version_keeps_the_others_whose_changes_it_wrote(store):
+    id = uuid7()
+    store.append([record(id), record(id, 2, "update", contributors=("ann", "bob"))])
+    alone, together = store.versions(id)
+    assert alone.contributors == ()
+    assert (together.who, together.contributors) == ("john", ("ann", "bob"))
+    assert store.get(id, 2).contributors == ("ann", "bob")
+
+
+def test_a_store_made_before_contributors_were_kept_is_opened_and_gains_them(
+    tmp_path,
+):
+    path = tmp_path / "old.sqlite3"
+    id = uuid7()
+    with sqlite3.connect(path) as db:
+        db.executescript(
+            """
+            CREATE TABLE history (
+                head_id TEXT NOT NULL, seq INTEGER NOT NULL, version INTEGER NOT NULL, op TEXT NOT NULL,
+                model TEXT NOT NULL, at TEXT NOT NULL, who TEXT NOT NULL, schema_position TEXT NOT NULL,
+                content_hash TEXT, restored_from INTEGER, PRIMARY KEY (head_id, seq)
+            ) WITHOUT ROWID;
+            """
+        )
+        db.execute(
+            "INSERT INTO history VALUES (?, 1, 1, 'delete', 'Statement', '2026-01-01T00:00:00+00:00', 'john', '{}', "
+            "NULL, NULL)",
+            (str(id),),
+        )
+    store = SqliteStore(path)
+    store.append([record(id, 2, "update", contributors=("ann",))])
+    assert [r.contributors for r in store.versions(id)] == [(), ("ann",)]

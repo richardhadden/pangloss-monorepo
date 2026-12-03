@@ -61,6 +61,16 @@ def creators(creation: str) -> str:
     )
 
 
+def contributors(update: str) -> str:
+    """An expression: the others whose changes an update wrote, from its record (`PGUpdate`): a list of maps, one for
+    each `updated_with` edge, with its place among them (the models put them in order). Empty, or None, for a record
+    that is not there"""
+    return (
+        f"[({update})-[made_with:updated_with]->(other:PGUser) | "
+        "{username: other.username, position: coalesce(made_with.position, 0)}]"
+    )
+
+
 def deleted(node: str) -> str:
     """An expression: whether the node is deleted"""
     return f"coalesce({node}.deleted, false)"

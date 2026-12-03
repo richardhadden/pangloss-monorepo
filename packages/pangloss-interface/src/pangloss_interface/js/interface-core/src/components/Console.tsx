@@ -58,9 +58,16 @@ function Wrapped(props: ParentProps<{ spaces: string[]; depth: number }>) {
  * the tooltip, in words.
  */
 function HistoryRow(
-  props: ParentProps<{ what: string; who?: Creator[] | string | null; when: string; note?: string }>,
+  props: ParentProps<{
+    what: string;
+    who?: Creator[] | string | null;
+    when: string;
+    note?: string;
+    /** The others whose changes a version wrote, after who saved it: "ann with bob, cy" */
+    others?: string[] | null;
+  }>,
 ) {
-  const { language } = useTranslations();
+  const { t, language } = useTranslations();
   // (those who made it are several; who changed it last is one name)
   const people = (): Creator[] =>
     typeof props.who === "string" ? [{ username: props.who, kind: "user" }] : (props.who ?? []);
@@ -89,6 +96,19 @@ function HistoryRow(
           </span>
         )}
       </For>
+      <Show when={props.others?.length}>
+        <span data-testid="console-with">
+          {t("modified_with", "with")}{" "}
+          <For each={props.others ?? []}>
+            {(name, index) => (
+              <>
+                <PersonName username={name} />
+                {index() < (props.others?.length ?? 0) - 1 ? ", " : " "}
+              </>
+            )}
+          </For>
+        </span>
+      </Show>
       <span>· {readableTime(props.when, language())}</span>
     </span>
   );
@@ -267,7 +287,12 @@ export function Console(props: ConsoleProps) {
                   </Show>
                   <Show when={props.meta?.updatedWhen}>
                     {(updated) => (
-                      <HistoryRow what={t("modified", "Modified")} who={props.meta?.updatedBy} when={updated()}>
+                      <HistoryRow
+                        what={t("modified", "Modified")}
+                        who={props.meta?.updatedBy}
+                        others={props.meta?.updatedWith}
+                        when={updated()}
+                      >
                         {/* (a pen) */}
                         <path d="M4 20h4L19 9l-4-4L4 16v4z" />
                       </HistoryRow>

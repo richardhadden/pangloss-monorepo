@@ -48,7 +48,11 @@ await Factoid.Create(...).save(created_by=["ann", "bob"], toolchain=ToolchainRun
 Over the API, `?created_by=ann&created_by=bob&toolchain=extractor&toolchain_version=1.2&toolchain_date=2026-11-01` on
 a `POST`, for an admin (403 otherwise); a name that is not a user, or of the wrong kind, is a 422. In a script,
 `with pangloss_models.creators.writing_as(creators_asked([...])):` does it for what is created inside. `updated_by`
-is one name, whoever made the update. `current_request_is_admin` (beside `current_request_username`) says whether the
+is one name, whoever made the update; `updated_with` lists the others whose changes it wrote, if it was made of the
+work of several (`with pangloss_models.creators.writing_with([...]):` around the save; each must be a user and a
+person, and the saver is left out). Over the API no one is named on the saver's word: each contributor asks for a
+signed note, and the update is sent with them ([api.md](api.md), `Pangloss-Contributors`). An update made with
+someone is among what they changed, on their page. `current_request_is_admin` (beside `current_request_username`) says whether the
 user of the request is an admin; true outside a request.
 
 ## Passwords

@@ -83,6 +83,8 @@ def describe(record: HistoryRecord) -> dict[str, Any]:
         "version": record.version,
         "op": record.op,
         "who": record.who,
+        # (the others whose changes the version wrote: a draft several edited together, saved by `who`)
+        "with": list(record.contributors),
         "at": record.at.isoformat(),
         "schemaPosition": record.schema_position,
         "restoredFrom": record.restored_from,

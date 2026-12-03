@@ -53,6 +53,7 @@ For each write to a head node, one **record**:
 | `head_id`, `version` | The head node and the version that this write made (the primary key) |
 | `op` | `create`, `update`, `delete`, `undelete` or `restore` |
 | `at`, `who` | When, and the username |
+| `contributors` | The others whose changes an update wrote (`WriteEvent.contributors`: a draft several people edited together, saved by `who`), as JSON; empty for most. *Built 2026-12-03; a store made before it gains the column when it is opened* |
 | `schema_position` | Which migrations the database had had: the last applied migration of each app, as JSON (`{"letters": "0002_addfield_letter_year", "pangloss_memgraph": "0001_initial"}`). Without it, nothing could be upgraded later; it cannot be added afterwards |
 | `content_hash`, `content` | The version's content: the **complete write-form payload** (the validated `CreateDB` / `UpdateDB` shape: values, nested documents with their ids, references to entities by type and id), as JSON, compressed with zstd. Empty for `delete` / `undelete`, which change no content |
 | `restored_from` | For `restore`: the version it was copied from |
@@ -218,7 +219,7 @@ Under each model that has history:
 
 | Endpoint | |
 |---|---|
-| `GET /api/<Model>/{id}/history` | The versions: version, op, who, when, schema position, and any gaps |
+| `GET /api/<Model>/{id}/history` | The versions: version, op, who (and `with`: the others whose changes it wrote), when, schema position, and any gaps |
 | `GET /api/<Model>/{id}/history/{v}` | Version *v*, **upgraded to the current models** (below), as a read view |
 | `GET /api/<Model>/{id}/history/{v}/diff?to={w}` | The differences between two versions (computed from the snapshots; `to` defaults to the current one) |
 | `GET /api/<Model>/{id}/history/{v}/draft` | A restore as a draft to reconcile (see "Restore as a draft") |

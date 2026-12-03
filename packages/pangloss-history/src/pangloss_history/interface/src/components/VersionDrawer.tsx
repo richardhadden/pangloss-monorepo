@@ -4,7 +4,7 @@ import { barIconButtonClass, buttonClass, useComponent, useTranslations, CloseIc
 import { Portal } from "@solidjs/web";
 import { For, Match, Show, Switch } from "solid-js";
 import type { Version, VersionRecord } from "../api";
-import { when } from "../format";
+import { madeBy, when } from "../format";
 import { useProblemLines } from "../problems";
 import { OpIcon, useOpWords } from "./OpIcon";
 
@@ -61,7 +61,7 @@ export function VersionDrawer(props: VersionDrawerProps) {
                 <OpIcon op={record().op} class="size-3" />
                 <span class="truncate font-semibold uppercase">{opWords(record())}</span>
                 <span class="truncate">
-                  · {record().who} · {when(record().at, language())}
+                  · {madeBy(record(), t)} · {when(record().at, language())}
                 </span>
               </span>
             )}

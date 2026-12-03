@@ -1,6 +1,7 @@
 """What the tests share about the pages"""
 
 import re
+import time
 
 from playwright.sync_api import Page, expect
 
@@ -174,3 +175,14 @@ def fit_in_use(stand_in: str, constant: float = 3.0) -> str:
         driver.close()
     assert [record["id"] for record in records] == [id_], f"nothing was offered for {stand_in}: no fit planted"
     return id_
+
+
+def wait_for_versions(api, id: str, count: int, type: str = "Statement") -> dict:
+    """The history of an item once it has `count` versions (they are recorded just after the write)"""
+    deadline = time.monotonic() + 10
+    while True:
+        status, listing = api.send("GET", f"/api/{type}/{id}/history")
+        if status == 200 and len(listing["versions"]) >= count:
+            return listing
+        assert time.monotonic() < deadline, (status, listing)
+        time.sleep(0.1)

@@ -3,8 +3,8 @@ stage 2): parts added and removed, what is in them, an entity chosen, and a labe
 the other as it is made, and saved by one for both. (Two tabs of one person, a version saved underneath, leaving and
 kept drafts are in `test_editing.py`)"""
 
-from conftest import OTHER_PASSWORD, OTHER_USERNAME
-from helpers import hydrated, room_saved
+from conftest import OTHER_PASSWORD, OTHER_USERNAME, USERNAME
+from helpers import hydrated, room_saved, wait_for_versions
 from playwright.sync_api import Page, expect
 
 
@@ -63,16 +63,25 @@ def test_two_people_add_fill_and_remove_parts_of_one_item_and_one_saves_for_both
         left = "Will of Marie of Burgundy: a book of hours to Maximilian"
         expect(theirs.get_by_label("Label", exact=True).first).to_have_value(left)
 
-        # the other saves: all of it, as one version in their name; the first is told, and has nothing left to save
+        # the other saves: all of it, as one version in their name, made with the first (2.9: the API names whoever
+        # else changed the draft, each by a note it gave that person); the first is told, and has nothing left to save
         with room_saved(theirs):
             theirs.get_by_role("button", name="Save", exact=True).click()
         theirs.wait_for_url(f"**/Will/{will}")
-        expect(ours.get_by_role("status").filter(has_text=f"saved by {OTHER_USERNAME}")).to_be_visible()
+        expect(
+            ours.get_by_role("status").filter(has_text=f"saved by {OTHER_USERNAME}, with {USERNAME}")
+        ).to_be_visible()
         expect(ours.get_by_role("button", name="Save", exact=True)).to_be_disabled()
         expect(ours.get_by_label("Item", exact=True)).to_have_value("a book of hours")
         stored = data.api.ok("GET", f"/api/Will/{will}")
         assert stored["label"] == left
         assert [(b["item"], b["recipient"]["id"]) for b in stored["bequests"]] == [("a book of hours", data.maximilian)]
         assert stored["meta"]["updatedBy"] == OTHER_USERNAME
+        assert stored["meta"]["updatedWith"] == [USERNAME]
+        # (said on the item's page, where the saver now is, and in its history)
+        expect(theirs.get_by_test_id("console-meta")).to_contain_text(f"{OTHER_USERNAME} with {USERNAME}")
+        wait_for_versions(data.api, will, 2, type="Will")
+        theirs.get_by_role("button", name="History", exact=True).click()
+        expect(theirs.get_by_test_id("history-who").first).to_have_text(f"{OTHER_USERNAME} with {USERNAME}")
     finally:
         context.close()

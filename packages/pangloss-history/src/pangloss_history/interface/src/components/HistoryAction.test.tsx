@@ -46,7 +46,7 @@ const LISTING: Listing = {
   missing: [],
   versions: [
     record(1, "create"),
-    record(2, "update", { who: "bob", changes: [{ key: "text", kind: "changed", count: 1 }] }),
+    record(2, "update", { who: "bob", with: ["cy", "dee"], changes: [{ key: "text", kind: "changed", count: 1 }] }),
     record(3, "update", { label: "Crowned at Rome", changes: [{ key: "statements", kind: "added", count: 1 }] }),
   ],
 };
@@ -201,7 +201,12 @@ test("the panel lists the versions newest first, condensed, the current one mark
     "Crowned",
   ]);
   expect(cards[0]!.querySelector('[data-testid="history-change"]')!.textContent).toBe("+1 statements");
-  expect(cards[1]!.textContent).toContain("bob");
+  // (who saved each, and the others whose changes it wrote)
+  expect(cards.map((card) => card.querySelector('[data-testid="history-who"]')?.textContent)).toEqual([
+    "ann",
+    "bob with cy, dee",
+    "ann",
+  ]);
 });
 
 test("opening the history closes another panel on the right, and the other way round", async () => {

@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { headOf } from "./context";
 import { ApiError, createApiClient, problemsOf, queryString } from "./client";
 import {
+  getContribution,
   autocomplete,
   createItem,
   updateItem,
@@ -212,6 +213,18 @@ test("an item is created by a POST of the body, and updated by a PUT that says w
   expect(calls[1]!.url).toBe("http://api.test/api/Place/n1");
   expect(calls[1]!.init.method).toBe("PUT");
   expect(calls[1]!.init.headers).toMatchObject({ "If-Match": '"3"', "Content-Type": "application/json" });
+  expect(calls[1]!.init.headers).not.toHaveProperty("Pangloss-Contributors");
+});
+
+test("an update of several people's changes is sent with the notes of the others; a note is asked by a POST as its own person", async () => {
+  const { client, calls } = clientAnswering(() => json({ note: "abc", version: 3, expires: "2026-12-04T00:00:00Z" }));
+  expect(await getContribution(client, "Place", "n1")).toEqual({ note: "abc", version: 3, expires: "2026-12-04T00:00:00Z" });
+  expect(calls[0]!.url).toBe("http://api.test/api/Place/n1/contribution");
+  expect(calls[0]!.init.method).toBe("POST");
+  await updateItem(client, "Place", "n1", { id: "n1", label: "Roma" }, 3, undefined, ["abc", "def"]);
+  expect(calls[1]!.init.headers).toMatchObject({ "If-Match": '"3"', "Pangloss-Contributors": "abc, def" });
+  await updateItem(client, "Place", "n1", { id: "n1", label: "Roma" }, 3, undefined, []);
+  expect(calls[2]!.init.headers).not.toHaveProperty("Pangloss-Contributors");
 });
 
 test("a 412 keeps what else the API said, and a 422 is read as a line for each problem", async () => {

@@ -48,6 +48,7 @@ def seed(client):
                 3,
                 "update",
                 content={"text": "three", "parts": [{"id": "a", "n": 2}]},
+                contributors=("ann",),
             ),
             record(id, 3, "delete"),
         ]
@@ -64,6 +65,12 @@ def test_the_versions_are_listed_with_the_ones_that_were_not_recorded(client):
         (3, "delete"),
     ]
     assert body["versions"][0]["schemaPosition"] == {"letters": "0001_initial"}
+    # (who made each, and the others whose changes it wrote)
+    assert [(v["who"], v["with"]) for v in body["versions"]] == [
+        ("john", []),
+        ("john", ["ann"]),
+        ("john", []),
+    ]
     assert body["currentVersion"] == 3 and body["missing"] == [2]
 
 

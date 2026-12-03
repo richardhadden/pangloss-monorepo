@@ -102,6 +102,8 @@ export interface HeadState {
   version: number;
   /** Who made the latest update, and when (null: never updated) */
   updatedBy: string | null;
+  /** The others whose changes that update wrote (a draft several people edited together, saved by `updatedBy`) */
+  updatedWith?: string[];
   updatedWhen: string | null;
   deleted: boolean;
   /** An entity merged into another: that one's id */
@@ -175,11 +177,36 @@ export function updateItem(
    * (`citedRefusal` reads it); `changes` lets it through, and marks each citation; `removals` is an admin's
    */
   acknowledgeCitations?: "changes" | "removals",
+  /**
+   * The contribution notes (`getContribution`) of the others whose changes this update writes: the API names them
+   * on the version (`meta.updatedWith`). A note it does not take is a 400, and nothing is written
+   */
+  contributors?: readonly string[],
 ): Promise<Summary> {
   const query = acknowledgeCitations ? `?acknowledge_citations=${acknowledgeCitations}` : "";
   return client.put(`/${segment(type)}/${segment(id)}${query}`, body, {
-    headers: { "If-Match": `"${version}"` },
+    headers: {
+      "If-Match": `"${version}"`,
+      ...(contributors && contributors.length > 0 && { "Pangloss-Contributors": contributors.join(", ") }),
+    },
   });
+}
+
+/** A note, signed by the API, that the user has changed a draft of an item (`POST /api/NAME/{id}/contribution`) */
+export interface Contribution {
+  note: string;
+  /** The version the item had when it was asked */
+  version: number;
+  /** When it runs out (ISO) */
+  expires: string;
+}
+
+/**
+ * Asks the API for a note that the user of `client` contributes to a draft of the item. Whoever saves the draft
+ * sends the notes of the others with the update (`updateItem`), so that the version names them. Needs a login
+ */
+export function getContribution(client: ApiClient, type: string, id: string): Promise<Contribution> {
+  return client.post(`/${segment(type)}/${segment(id)}/contribution`, {});
 }
 
 /** A citation of a document or of a part of it, and the document it is in (`GET /api/NAME/{id}/cited`) */

@@ -4,7 +4,7 @@ import { Portal } from "@solidjs/web";
 import { For, Match, Show, Switch } from "solid-js";
 import type { FieldChange, Listing, VersionRecord } from "../api";
 import { hasContent } from "../api";
-import { CHANGE_TAG, when } from "../format";
+import { CHANGE_TAG, madeBy, when } from "../format";
 import { useFieldName } from "../names";
 import { timeline } from "../timeline";
 import { HistoryIcon, OpIcon, useOpWords } from "./OpIcon";
@@ -84,7 +84,7 @@ function VersionCard(props: {
         </Show>
       </div>
       <div class="mt-1 flex min-w-0 items-baseline gap-1 text-[0.65rem] text-slate-500">
-        <span class="truncate font-semibold">{props.record.who}</span>
+        <span class="truncate font-semibold" data-testid="history-who">{madeBy(props.record, t)}</span>
         <span class="shrink-0">· {when(props.record.at, language())}</span>
       </div>
       <Show when={props.label}>

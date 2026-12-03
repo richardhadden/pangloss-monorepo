@@ -453,3 +453,129 @@ test("discarding also ends what stood in conflict with a version taken in", asyn
   expect(await room.discard(token)).toEqual({ discarded: true });
   expect(room.snapshot()).toMatchObject({ changed: false, conflicts: [], version: 2, draft: { text: "theirs" } });
 });
+
+// (lets the notes that were asked for come: a change does not wait for its person's)
+const noted = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+// Step 2.9: a version saved by one names the others whose changes it writes. The API names only those whose notes it
+// is sent, and gives a note only to the person it is of: the room asks for each as that person
+test("a save sends the notes of the others who changed the draft, each asked of the API as that person at their first change", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  const { token: bob } = await all.join("f1", "bob", api.as("bob"));
+  const { token: cy } = await all.join("f1", "cy", api.as("cy"));
+  // (nobody has changed anything: nothing is asked)
+  expect(api.asked.contribution).toBe(0);
+  await room.apply(ann, [set(["text"], "two")]);
+  await room.apply(bob, [set(["place"], "Ripon", "a2")]);
+  await room.apply(cy, [set(["place"], "Hull", "a1")]);
+  await room.apply(ann, [set(["note"], "more")]);
+  expect(await room.save(bob)).toMatchObject({ status: "saved", contributors: ["ann", "bob", "cy"] });
+  // (once each; the saver's own is not sent)
+  expect(api.asked.contribution).toBe(3);
+  expect(api.sent).toEqual([["note:ann:1", "note:cy:3"]]);
+  expect(api.view().meta).toMatchObject({ version: 2, updatedBy: "bob", updatedWith: ["ann", "cy"] });
+  expect(room.snapshot().saved).toMatchObject({ by: "bob", with: ["ann", "cy"], outside: false });
+
+  // A save of one person's changes alone sends none; a note that lasts is not asked for again
+  await room.apply(ann, [set(["text"], "three")]);
+  expect(await room.save(ann)).toMatchObject({ status: "saved" });
+  expect(api.sent[1]).toBeUndefined();
+  expect(api.view().meta).toMatchObject({ updatedBy: "ann", updatedWith: [] });
+  expect(room.snapshot().saved).toMatchObject({ by: "ann", with: [] });
+  await room.apply(bob, [set(["text"], "four")]);
+  await room.save(ann);
+  expect(api.sent[2]).toEqual(["note:bob:2"]);
+  expect(api.asked.contribution).toBe(3);
+});
+
+test("someone who changed the draft and left is named by the save of whoever stayed", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  const { token: bob } = await all.join("f1", "bob", api.as("bob"));
+  await room.apply(ann, [set(["text"], "two")]);
+  // (left in the tick of the change: the note was asked while they were here, and the save waits for it)
+  room.leave(ann);
+  await room.save(bob);
+  expect(api.sent).toEqual([["note:ann:1"]]);
+  expect(api.view().meta).toMatchObject({ updatedBy: "bob", updatedWith: ["ann"] });
+});
+
+test("a version saved from outside says who it was made with", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  await room.apply(ann, [set(["note"], "mine")]);
+  await api.as("bob").update({ ...api.view(), text: "theirs" } as ItemBody, 1, undefined, ["note:cy:9"]);
+  await room.check();
+  expect(room.snapshot().saved).toMatchObject({ by: "bob", with: ["cy"], outside: true });
+});
+
+test("someone the API gave no note is not named, and is asked for again at their next change", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  const { token: bob } = await all.join("f1", "bob", api.as("bob"));
+  api.noNote("ann");
+  await room.apply(ann, [set(["text"], "two")]);
+  expect(await room.save(bob)).toMatchObject({ status: "saved" });
+  expect(api.sent).toEqual([undefined]);
+  expect(api.view().meta).toMatchObject({ updatedBy: "bob", updatedWith: [] });
+  api.noNote("ann", false);
+  await room.apply(ann, [set(["text"], "three")]);
+  await room.save(bob);
+  expect(api.sent[1]).toEqual(["note:ann:2"]);
+});
+
+test("a note that has run out is not sent; one that soon will is asked for again at its person's next change", async () => {
+  let now = 1_000_000;
+  const api = madeUpApi(() => now);
+  const all = new Rooms(definitions, { pollMs: 0, now: () => now });
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  const { token: bob } = await all.join("f1", "bob", api.as("bob"));
+  api.notesLast(2 * 60 * 60 * 1000);
+  await room.apply(ann, [set(["text"], "two")]);
+  await noted();
+  // (half an hour on: it lasts long enough, and is not asked for again)
+  now += 30 * 60 * 1000;
+  await room.apply(ann, [set(["text"], "three")]);
+  expect(api.asked.contribution).toBe(1);
+  // (within an hour of its end: asked again)
+  now += 45 * 60 * 1000;
+  await room.apply(ann, [set(["text"], "four")]);
+  await room.save(bob);
+  expect(api.asked.contribution).toBe(2);
+  expect(api.sent).toEqual([["note:ann:2"]]);
+  // (run out, and they change nothing more: the save is made, without their name)
+  await room.apply(ann, [set(["text"], "five")]);
+  now += 3 * 60 * 60 * 1000;
+  await room.apply(bob, [set(["note"], "n")]);
+  expect(await room.save(bob)).toMatchObject({ status: "saved" });
+  expect(api.sent[1]).toBeUndefined();
+});
+
+test("a save the API refuses for its notes is made once more with new ones from those who are here: it is not lost to the credit", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  const { token: bob } = await all.join("f1", "bob", api.as("bob"));
+  const { token: cy } = await all.join("f1", "cy", api.as("cy"));
+  await room.apply(ann, [set(["text"], "two")]);
+  await room.apply(cy, [set(["note"], "n")]);
+  room.leave(cy);
+  // (wait for the notes, then the API takes none of them any more: its key changed)
+  await noted();
+  api.spoil("note:ann:1");
+  api.spoil("note:cy:2");
+  expect(await room.save(bob)).toMatchObject({ status: "saved" });
+  // (Cy has left, and cannot be asked again)
+  expect(api.sent).toEqual([["note:ann:1", "note:cy:2"], ["note:ann:3"]]);
+  expect(api.view().meta).toMatchObject({ version: 2, updatedBy: "bob", updatedWith: ["ann"] });
+  // (what else the API refuses is thrown as before, with no second try)
+  await room.apply(bob, [set(["text"], "REFUSE")]);
+  await room.apply(ann, [set(["note"], "m")]);
+  await expect(room.save(bob)).rejects.toMatchObject({ status: 422 });
+  expect(api.sent).toHaveLength(3);
+});

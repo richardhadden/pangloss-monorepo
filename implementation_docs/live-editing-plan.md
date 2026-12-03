@@ -1,7 +1,7 @@
 # Editing together: implementation plan ⏳
 
 *Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
-**steps 2.1 to 2.8 of stage 2 are built** (2.9, the credit, is the step left of it), and
+**stage 2 is built** (steps 2.1 to 2.9), and
 **stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
@@ -601,6 +601,44 @@ This mends the worker problem by itself, for one editor.
     one version in the saver's name.
   - Not done: the modules' form parts (dates, criteria, review's mention editor, shares) with two browsers: that is
     3.5. The modules' own Vitest tests of form parts are not run over a room.
+- **2.9** The credit: a version saved from a draft that several people changed is the saver's, **with** the others
+  (open point 3; "Decided by the user").
+  *As built (2026-12-03): the API signs a note for each contributor, the room sends the others' notes with the save,
+  and the version names them: `meta.updated_with`.*
+  - **The models** (`pangloss_models.creators`): `writing_with(usernames)`, a block in which an update is recorded
+    as made by its user with those others (the saver left out, each once, in the order named). `WriteEvent` has
+    `contributors`; the meta of a read, and of what a write answers, has `updated_with` (a list, empty for a version
+    one person made). A create takes no notice. Who made *which* change is not recorded.
+  - **Storage** (`pangloss-cypher`, so both backends): an edge `(:PGUpdate)-[:updated_with {position}]->(:PGUser)`
+    for each, beside `updated_by`. Each must be a user and a person, or the update is refused in its transaction
+    (`PanglossWriteRefused`, field `updated_with`). The head's read, the incoming relations' and `head_state` give
+    the latest update's. What a user has made or changed (`list_user_items`, the user's page) counts an update made
+    with them as theirs. Conformance: `test_contributors.py`.
+  - **The API**: `POST /api/NAME/{id}/contribution`, logged in, answers `{note, version, expires}`: a JWT of a
+    type of its own (`tokens.create_contribution`: no login; the user, the head, the version the head has), good
+    for 24 hours. `PUT /api/NAME/{id}` takes the header `Pangloss-Contributors`, the notes with commas between,
+    and names those it can check: a note it did not sign, that has run out or that is of another item is a 400 and
+    nothing is written; one given at a later version than the update is based on shows the update to be stale, and
+    is a 412, as the write would answer. `GET .../version` has `updatedWith`.
+    *Differs from the proposal:* the note is good for a day, not "short-lived": a draft may wait that long for its
+    save, and a note is asked for once. The version in the note refuses nothing an `If-Match` would not.
+  - **The room** asks for a member's note through their own `RoomApi` at their first change (not waited for by the
+    change; a save waits for those under way), keeps it while it lasts, asks again at a change within an hour of
+    its end, and sends with a save the notes of those who changed the draft other than the saver. Someone who
+    changed the draft and left is still named. Someone the API gave no note, or whose note ran out, is not named,
+    and the save is made. A save refused with a 400 while notes went with it is tried once more with new notes
+    from those who are still there (the API's key may have changed): a save is not lost to the credit for it.
+    `RoomSnapshot.saved` has `with`.
+  - **History**: a record has `contributors` (a column added to a store that has none), the API gives it as
+    `with`, `pangloss history list` prints it, a baseline takes it from the meta. A restore is the restorer's alone.
+  - **Seen**: the console's "Modified" row says "bob with ann, cy" (each a link to their page, as the saver is);
+    the toast to the others is "saved by bob, with ann"; history's panel, page, drawer and restore dialog say
+    "bob with ann".
+  - Tests: conformance (storage and the API, on both backends), history's own, Vitest (the room with a made-up
+    API, the client, the console, the form over a room, history's panel), and the two-browser test, which now
+    reads the credit from the API, the page and the history panel.
+  - Not done: review's "who confirmed this" and reconciliation's learning stay the saver's (pitfall 5; the user:
+    need not be worried about). The SDK does not send notes. RDF's `modified_by` is the saver only.
 
 ### Stage 3: who is here, and where
 
@@ -674,7 +712,7 @@ This mends the worker problem by itself, for one editor.
 
 | Package | What happens |
 |---|---|
-| `pangloss-api` | One new route (1.1). No lock, no knowledge of rooms |
+| `pangloss-api` | One new route (1.1), and for the credit a second and a header (2.9). No lock, no knowledge of rooms |
 | `pangloss-models`, `pangloss-cypher`, backends | Nothing, unless 0.3 finds that new nodes cannot carry ids, which changes only the room's keys |
 | `pangloss-review` | The motivating case, mended by stage 1. The review panel keeps its own feed. Confirm and reconcile in a form are ordinary changes to the draft; the dialog claims the part while open (3.4). Credit: pitfall 5 |
 | `pangloss-reconcile` | Its worker's update is merged in. It still sees a version conflict when a person saves first, and keeps its mark, as now. It is not told a document is being edited and does not wait. "Suggested" in the dialog is each browser's own read |
@@ -682,7 +720,7 @@ This mends the worker problem by itself, for one editor.
 | `pangloss-dates` | The editor writes several keys of one node, and changes its `type`: it claims the node (3.4). Its boxes are the most exposed to pitfall 2 |
 | `pangloss-library` | Sliders that give way write several fields together: one batch. Dragging sends many changes: send at the end of the drag, or at most a few a second |
 | `pangloss-zotero` | Protected fields are refused by the room as by the form (2.1). Link, unlink, base-on: pitfalls 6 and 10 |
-| `pangloss-history` | A restore is taken in like any write. A version is the saver's. Nothing to change |
+| `pangloss-history` | A restore is taken in like any write. A version is the saver's, with the others whose changes it wrote (2.9: `contributors`) |
 | `pangloss-typology` | A type's own page keeps its form and its tree feed. A rename in the tree is a write the room takes in, if the type is also open in a form |
 | `pangloss-derived`, `pangloss-compare` | Their classes are not edited by people or are never updated: no form, no room |
 | `pangloss-vectors`, `fastrp`, `names`, `dates-vectors` | They act on saved writes only. Nothing |

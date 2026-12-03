@@ -30,7 +30,7 @@ import typing
 import uuid
 from collections.abc import Mapping
 
-from pangloss_models.creators import requested_creators
+from pangloss_models.creators import contributors_beside, requested_creators
 from pangloss_users import current_request_username
 
 from pangloss_cypher.build_tree import POSITION
@@ -168,6 +168,21 @@ HEAD_UPDATE = f"""
     SET update = $update
     CREATE (update)-[:is_update_of]->(head)
     CREATE (update)-[:updated_by]->(user)
+    {WRITTEN}
+"""
+
+# (an update that names the others whose changes it writes, `creators.writing_with`: an edge to each, a row each)
+HEAD_UPDATE_WITH = f"""
+    MATCH (user:PGUser {{username: $username}})
+    MATCH (head:HeadNode {{id: $id}})
+    CREATE (update:PGUpdate)
+    SET update = $update
+    CREATE (update)-[:is_update_of]->(head)
+    CREATE (update)-[:updated_by]->(user)
+    WITH update
+    UNWIND $contributors AS contributor
+    MATCH (other:PGUser {{username: contributor.username}})
+    CREATE (update)-[:updated_with {{position: contributor.position}}]->(other)
     {WRITTEN}
 """
 
@@ -405,13 +420,22 @@ def render(
     renderer = _Renderer(existing)
 
     if plan.is_update:
+        contributors = [
+            {"username": name, "position": position}
+            for position, name in enumerate(contributors_beside(username))
+        ]
         first = Statement(
-            typing.cast(typing.LiteralString, HEAD_UPDATE),
+            typing.cast(
+                typing.LiteralString,
+                HEAD_UPDATE_WITH if contributors else HEAD_UPDATE,
+            ),
             {
                 "username": username,
                 "id": head.id,
                 "update": new_record("updated_when"),
+                **({"contributors": contributors} if contributors else {}),
             },
+            len(contributors) or 1,
         )
     else:
         first = head_create_statement(head, username)
