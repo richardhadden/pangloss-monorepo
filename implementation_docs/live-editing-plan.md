@@ -37,6 +37,9 @@ specification, [live-editing.md](live-editing.md), left open, and sets out the s
   Nothing wrong is saved by it. Not to be closed unless it is asked for.
 - **The leave dialog keeps its third choice** (2026-12-03): *Stay*, *Discard changes*, *Leave them here* (2.7),
   one more than the plan said.
+- **The choices of stage 4 are agreed** (2026-12-03): no grace for a dropped connection; a tab open and in view
+  keeps its room; the default limits; the size limit held against the saved version; a draft lost to a save during
+  a restart is said, not merged.
 - **Credit: "saved by A, with B".** Everyone who changed something is named on the version (step 2.9, in open
   point 3). Who made *which* change is not recorded, and need not be.
 
@@ -843,7 +846,7 @@ This mends the worker problem by itself, for one editor.
     room names whoever gave the draft, and those who change it after), the marks of what a saved version and the
     draft both changed (the draft keeps ours, as before; the "Take theirs" is gone), what was set aside, and
     whose a kept draft was.
-  - **No grace for a dropped connection** (my choice; 3.1 and 3.3 left it to this step): a feed that closes with
+  - **No grace for a dropped connection** (my choice, agreed by the user 2026-12-03; 3.1 and 3.3 left it to this step): a feed that closes with
     nothing said is still a leaving, and the feed that comes back a new member. It costs a claim let go for a
     moment, and a new icon; a grace would keep everyone who closes a tab in the room for its length, which the
     server cannot tell apart from a dropped connection.
@@ -875,7 +878,7 @@ This mends the worker problem by itself, for one editor.
     A form makes one call at a time and sends typing at a pause, so it is far from this.
   - **Idle rooms**: nothing new was needed, and nothing built. A room no one is in is given up at once if it has
     nothing to save and after thirty minutes if it has (2.2); a hidden tab leaves after thirty minutes (3.1). **A
-    tab left open and in view keeps its room**, and its feed, for as long as it is: not dropped (my choice). To
+    tab left open and in view keeps its room**, and its feed, for as long as it is: not dropped (my choice, agreed by the user 2026-12-03). To
     end it the server would have to put out someone whose form is on their screen.
   - Tests: Vitest (`room.test.ts`: each limit), and in a browser the limit on rooms
     (`e2e/test_editing_restart.py`, its server started with `PANGLOSS_EDIT_MAX_ROOMS=1`).
