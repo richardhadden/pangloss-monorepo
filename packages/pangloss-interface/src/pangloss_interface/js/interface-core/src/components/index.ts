@@ -33,6 +33,8 @@ export * from "./form/ItemForm";
 export { DeleteItemDialog } from "./form/DeleteButton";
 // (for the editors of interface modules: the rows of a model's fields, and the look of the inputs)
 export { FieldRow, ModelFields } from "./form/ModelFields";
+export { HeldAsOne, useClaim } from "./form/Held";
+export type { HeldSaid } from "./form/Held";
 // (for interface modules: find an entity or make a new one, as a relation's field does; and the dialog that makes one)
 export { NewEntityDialog, PickOrCreate } from "./form/ModelFields";
 // (the search box alone, for a module that picks an entity that is already there: the one to merge with)

@@ -36,6 +36,8 @@ export function ClipButtons(props: {
   buttonClass: string;
   onCopy: () => void;
   onCut?: () => void;
+  /** Why it cannot be cut for now, if it cannot: the cut button is off, with this as its title */
+  cutOff?: string;
 }) {
   const { t } = useTranslations();
   return (
@@ -45,7 +47,8 @@ export function ClipButtons(props: {
           type="button"
           class={props.buttonClass}
           aria-label={t("cut_item", "Cut {name}", { name: props.name })}
-          title={t("cut_item", "Cut {name}", { name: props.name })}
+          title={props.cutOff ?? t("cut_item", "Cut {name}", { name: props.name })}
+          disabled={props.cutOff !== undefined}
           onClick={() => props.onCut?.()}
         >
           <CutIcon />

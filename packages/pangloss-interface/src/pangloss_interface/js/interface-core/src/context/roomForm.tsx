@@ -12,7 +12,7 @@
 import { action, createContext, createOptimisticStore, createSignal, createStore, onCleanup, untrack, until, useContext } from "solid-js";
 import type { Accessor, ParentProps } from "solid-js";
 import type { KeptDraft, RoomApplied, RoomClaimed, RoomDiscarded, RoomFeedAnswer, RoomGone, RoomSaved, RoomSnapshot } from "../room";
-import { addressOf, applyChange, changeFor, changesBetween, findAnchored, getAt, partIds, withKeys } from "../schema";
+import { addressInside, addressOf, applyChange, changeFor, changesBetween, findAnchored, getAt, partIds, withKeys } from "../schema";
 import type { AnchoredStep, DraftAddress, DraftChange, DraftEdit, DraftRefusal, FieldProblem, FormData, Path } from "../schema";
 import type { ModelDefinitions } from "../types";
 import { createFormChrome } from "./form";
@@ -376,9 +376,13 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
     void shown(changes, gather(changes).done);
   };
 
-  // The field this person writes in (the row that has the focus): asked of the room, one call at a time, the last
-  // one wanted winning. What the room does not give is someone else's, and the feed says whose
-  let wanted: { key: string; address: DraftAddress } | undefined;
+  // The place this person holds: the part something asked for whole (`claims.claim`: the last one), or else the
+  // field they write in (the row that has the focus). Asked of the room, one call at a time, the last one wanted
+  // winning. What the room does not give is someone else's, and the feed says whose
+  type Wanted = { key: string; address: DraftAddress };
+  let wanted: Wanted | undefined;
+  let row: Wanted | undefined;
+  const whole: Wanted[] = [];
   let told = "";
   let telling = false;
   const tellClaim = async () => {
@@ -402,28 +406,62 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
     told = "";
     void tellClaim();
   };
+  // (asked a moment later, once: the cursor going from one box to the next is a letting go and an asking, and rows
+  // one in another each ask for their own, the outermost last. What is wanted then is what the room is told)
+  let asking: ReturnType<typeof setTimeout> | undefined;
+  const want = () => {
+    clearTimeout(asking);
+    asking = setTimeout(() => {
+      wanted = whole.at(-1) ?? row;
+      void tellClaim();
+    }, 0);
+  };
+  const placeOf = (path: Path): Wanted => {
+    const address = addressOf(definitions, mirror, path);
+    return { key: keyOf(address), address };
+  };
+  const others = () => view.room.present.filter((each) => each.claim && each.member !== view.room.member);
+  const said = (holder: { user: string; name: string | null } | undefined) => holder && { user: holder.user, name: holder.name };
   const claims: FormClaims = {
     hold: (path) => {
-      const address = addressOf(definitions, mirror, path);
-      wanted = { key: keyOf(address), address };
-      void tellClaim();
+      row = placeOf(path);
+      want();
     },
     release: (path) => {
-      if (wanted?.key !== keyOf(addressOf(definitions, mirror, path))) return;
-      wanted = undefined;
-      void tellClaim();
+      if (row?.key !== placeOf(path).key) return;
+      row = undefined;
+      want();
+    },
+    claim: (path) => {
+      const place = placeOf(path);
+      whole.push(place);
+      want();
+      return () => {
+        const at = whole.indexOf(place);
+        if (at < 0) return;
+        whole.splice(at, 1);
+        want();
+      };
     },
     heldBy: (path) => {
-      const others = view.room.present.filter((each) => each.claim && each.member !== view.room.member);
-      if (others.length === 0) return undefined;
-      const key = keyOf(addressOf(definitions, view.item, path));
-      const holder = others.find((each) => keyOf({ ...(each.claim!.node !== undefined && { node: each.claim!.node }), steps: each.claim!.steps }) === key);
-      return holder && { user: holder.user, name: holder.name };
+      const theirs = others();
+      if (theirs.length === 0) return undefined;
+      const address = addressOf(definitions, view.item, path);
+      return said(theirs.find((each) => addressInside(definitions, view.item, each.claim!, address)));
+    },
+    heldIn: (path) => {
+      const theirs = others();
+      if (theirs.length === 0) return undefined;
+      const address = addressOf(definitions, view.item, path);
+      const near = (claim: DraftAddress) =>
+        addressInside(definitions, view.item, claim, address) || addressInside(definitions, view.item, address, claim);
+      return said(theirs.find((each) => near(each.claim!)));
     },
   };
 
   onCleanup(() => {
     // (the form is left: what was typed and not sent yet is sent, and not shown)
+    clearTimeout(asking);
     sendTyped(false);
   });
 

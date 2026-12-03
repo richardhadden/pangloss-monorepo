@@ -1,7 +1,7 @@
 # Editing together: implementation plan ⏳
 
 *Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
-**stage 2 is built** (steps 2.1 to 2.9), **stage 3 is being built** (steps 3.1 to 3.3), and
+**stage 2 is built** (steps 2.1 to 2.9), **stage 3 is being built** (steps 3.1 to 3.4), and
 **stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
@@ -743,6 +743,39 @@ This mends the worker problem by itself, for one editor.
 - **3.4** `claim(path)` on `ItemFormState` for what is wider than a row: a module's card with several boxes (a date),
   or a dialog that holds changes until it is confirmed (criteria, reconcile). Removing, cutting or retyping a block
   that holds someone else's claim is refused.
+  **As built (2026-12-03).**
+  - **It is on `ItemFormState.claims`**, with the row's two: `claims.claim(path)` asks for the part at `path`
+    whole and gives back what lets it go; while it is held, it is what the person holds, whatever row has the focus
+    (a member has one claim). The room is asked a moment after (a timer of 0 ms), once: the cursor going from one
+    box of a field to the next no longer lets the field go between, and rows one inside another, which each ask
+    for their own, end with the outermost.
+  - **Two things for whoever draws a part** (core, `components/form/Held.tsx`, both exported):
+    `<HeldAsOne path>` around rows that are one value, which holds the part while a box anywhere in it has the
+    focus; and `useClaim(path, at?)`, which holds the part at `path()` while it gives one (while a dialog is open)
+    and gives back who else holds something in or around `at()`, with it said in words (`says`), for the button
+    that opens the dialog to be off.
+  - **Used by**: the date editor (`HeldAsOne`: the whole date, of whatever kind); the criteria dialog (the
+    description while it is open; "the same one as": the place that holds the criteria, where it writes); review's
+    reconcile dialog (the mention) and its confirm dialog (the identification). Their buttons (pencil, ✕, spanner,
+    "Confirm identification") are off while someone else writes there. A dialog that also writes to *other* places
+    of the form (the others of a mark, the mentions ticked) holds only its own: the room makes the batch whole or
+    not at all, and says who is in the way.
+  - **What the others see.** `claims.heldBy(path)` is now who holds the field *or something it is inside*: every
+    row in a held part is off. The icon is on the outermost such row only (a row inside one that is marked does
+    not say it again: `HeldAboveProvider`).
+  - **The room** (`Room.apply`): a `set` or a `remove` that is *around* another member's place is refused as one in
+    it is (`refused: "claimed"`): the removal of a block, a cut, a block put in anew with another type, a list
+    replaced. An `add` to a list is not: a part is added beside the one someone writes in.
+  - **The form**: the head of a nested part (`Block`) has its remove and cut buttons off, and its type buttons
+    (↧ ↥, the "not" toggle) inert, while someone else holds something in it or around it (`claims.heldIn(path)`),
+    with "⟨name⟩ is writing in this" as their title. A race that gets past them is taken back with the toast of
+    3.3.
+  - Not done here: the frames that are not a `Block` (the chip of an entity with properties on its relation, an
+    embedded value's ✕) keep their buttons on, and rely on the room's refusal. For 3.5.
+  - Tests: Vitest (`room.test.ts`; `roomForm.test.ts`: a whole claim, inside and around, the cursor going on;
+    `Held.test.tsx`: rows held as one, a dialog), and two browsers (`e2e/test_editing_together.py`: a part's remove
+    and cut off while the other writes in it, the one beside it removed; a date held whole from any of its boxes).
+    The criteria and review dialogs are not tested with two browsers: 3.5.
 - **3.5** Go through every module's form part with two browsers (list below) and fix what does not behave.
 
 ### Stage 4: holding up

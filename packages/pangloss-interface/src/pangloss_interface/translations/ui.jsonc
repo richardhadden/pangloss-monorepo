@@ -264,6 +264,7 @@
   "editor_away": { "en": "{name} (away)", "de": "{name} (abwesend)", "fr": "{name} (absent)" },
   // (at the top right of a field someone else is writing in, on their icon; and when a change there is not taken)
   "field_held": { "en": "{name} is writing here", "de": "{name} schreibt hier", "fr": "{name} écrit ici" },
+  "block_held": { "en": "{name} is writing in this", "de": "{name} schreibt gerade darin", "fr": "{name} écrit dans cette partie" },
   "change_refused_claimed": {
     "en": "Not changed: {user} is writing in that field. Your change has been taken back",
     "de": "Nicht geändert: {user} schreibt in diesem Feld. Ihre Änderung wurde zurückgenommen",

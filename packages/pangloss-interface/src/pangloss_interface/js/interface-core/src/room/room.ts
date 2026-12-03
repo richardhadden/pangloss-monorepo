@@ -501,7 +501,7 @@ export class Room {
   /**
    * Makes the member's changes in the draft, in their order, all or none (`applyChanges`). While a save is under way
    * they wait for it, and are then made in what it left. None is made if one of them is in a place another member
-   * has claimed (`claim`)
+   * has claimed (`claim`), or takes out or replaces something such a place is in
    */
   async apply(token: string, changes: readonly unknown[]): Promise<RoomApplied> {
     this.member(token);
@@ -511,7 +511,8 @@ export class Room {
     // (a place that is someone else's for now takes no change of a person's: what a hook wrote after one, it does)
     for (const [at, change] of changes.entries()) {
       if (!isDraftChange(change) || change.derived) continue;
-      const other = this.holder(member, change);
+      // (and nothing that holds such a place is taken out or put in anew: a block removed, cut or given another type)
+      const other = this.holder(member, change, change.op !== "add");
       if (other) return { refused: "claimed", at, by: other.user };
     }
     const result = applyChanges(this.definitions, this.draft, changes);

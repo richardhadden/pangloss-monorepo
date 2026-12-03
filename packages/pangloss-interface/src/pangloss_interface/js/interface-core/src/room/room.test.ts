@@ -664,6 +664,30 @@ test("a claimed place is its member's: told to the others, let go when they are 
   expect(await room.apply(bob, [set(["text"], "bob's once more")])).toHaveProperty("serial");
 });
 
+test("a block that holds someone's claim is not taken out, replaced or given another type; something is added beside it (step 3.4)", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  const { token: bob } = await all.join("f1", "bob", api.as("bob"));
+  room.claim(ann, { node: "a1", steps: ["place"] });
+  const a1 = { steps: ["statements", { id: "a1" }] };
+  // (removed, or cut: a removal)
+  expect(await room.apply(bob, [{ op: "remove", ...a1 }])).toEqual({ refused: "claimed", at: 0, by: "ann" });
+  // (given another type: put in anew, whole)
+  expect(await room.apply(bob, [{ op: "set", ...a1, value: { ...activity("a1", "York"), type: "Other" } }])).toMatchObject({ refused: "claimed", by: "ann" });
+  // (and the list it is in, replaced or emptied)
+  expect(await room.apply(bob, [{ op: "set", steps: ["statements"], value: [] }])).toMatchObject({ refused: "claimed" });
+  expect(await room.apply(bob, [{ op: "remove", steps: ["statements"] }])).toMatchObject({ refused: "claimed" });
+  expect(room.snapshot().draft).toMatchObject({ statements: [activity("a1", "York"), activity("a2", "Leeds")] });
+  // (the one beside it is taken out, and one added to the list: neither is in ann's way)
+  expect(await room.apply(bob, [{ op: "remove", steps: ["statements", { id: "a2" }] }])).toHaveProperty("serial");
+  expect(await room.apply(bob, [{ op: "add", steps: ["statements"], value: activity("a3", "Hull") }])).toHaveProperty("serial");
+  // (its holder takes it out themselves; and once let go, anyone)
+  room.claim(ann);
+  expect(await room.apply(bob, [{ op: "remove", ...a1 }])).toHaveProperty("serial");
+  expect(room.snapshot().draft).toMatchObject({ statements: [activity("a3", "Hull")] });
+});
+
 test("a claim is let go when its holder has changed nothing for a while: a cursor left in a box blocks no one", async () => {
   vi.useFakeTimers();
   const api = madeUpApi();

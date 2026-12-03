@@ -654,7 +654,71 @@ test("a field held here is this person's: the other sees whose it is, and a chan
   bob.close();
 });
 
-test("going from one box to the next asks the room in that order; a field let go for idleness is asked for again when written in", async () => {
+test("a part asked for whole is held whatever row has the focus; what is inside it is its holder's, and it is not taken out or replaced (step 3.4)", async () => {
+  const { open, room } = server();
+  const told: [ChangeRefused, string | undefined][] = [];
+  const ann = await open("ann");
+  const bob = await open("bob", { onRefused: (why, by) => told.push([why, by]) });
+  const mine = () => room().snapshot().present[0]!.claim;
+  // (a dialog on the first statement is opened: the statement is ann's, whole)
+  const done = ann.state.claims!.claim(["statements", 0]);
+  await tick(20);
+  expect(mine()).toEqual({ steps: ["statements", { id: "a1" }] });
+  // (a row in it, or beside it, has the focus meanwhile: the part is still what is held)
+  ann.state.claims!.hold(["statements", 0, "place"]);
+  ann.state.claims!.release(["statements", 0, "place"]);
+  ann.state.claims!.hold(["text"]);
+  await tick(20);
+  expect(mine()).toEqual({ steps: ["statements", { id: "a1" }] });
+
+  // (to the other, every field in it is ann's; it holds a claim, and so does the list it is in; not what is beside it)
+  expect(bob.state.claims!.heldBy(["statements", 0, "place"])).toEqual({ user: "ann", name: null });
+  expect(bob.state.claims!.heldBy(["statements", 1, "place"])).toBeUndefined();
+  expect(bob.state.claims!.heldBy(["statements"])).toBeUndefined();
+  expect(bob.state.claims!.heldIn(["statements", 0])).toEqual({ user: "ann", name: null });
+  expect(bob.state.claims!.heldIn(["statements"])).toEqual({ user: "ann", name: null });
+  expect(bob.state.claims!.heldIn(["statements", 1])).toBeUndefined();
+  expect(bob.state.claims!.heldIn(["text"])).toBeUndefined();
+  expect(ann.state.claims!.heldIn(["statements", 0])).toBeUndefined();
+
+  // (the dialog is closed: what is held is the row with the focus)
+  done();
+  done();
+  await tick(20);
+  expect(mine()).toEqual({ steps: ["text"] });
+  ann.state.claims!.hold(["statements", 0, "place"]);
+  await tick(20);
+  // (a block someone writes in is not removed, nor given another type: taken back, with who holds it)
+  expect(bob.state.claims!.heldIn(["statements", 0])).toEqual({ user: "ann", name: null });
+  bob.state.remove(["statements", 0]);
+  await tick(60);
+  bob.state.set(["statements", 0], { ...(bob.state.get(["statements", 0]) as object), type: "Other" });
+  await tick(60);
+  expect(told).toEqual([["claimed", "ann"], ["claimed", "ann"]]);
+  expect(bob.state.get(["statements"])).toMatchObject([{ id: "a1", type: "Activity" }, { id: "a2" }]);
+  // (the one beside it is)
+  bob.state.remove(["statements", 1]);
+  await tick(60);
+  expect(ann.state.get(["statements"])).toMatchObject([{ id: "a1" }]);
+  ann.close();
+  bob.close();
+});
+
+test("the cursor going from one box of a field to the next keeps the field: it is not let go between", async () => {
+  const { open, room } = server();
+  const ann = await open("ann");
+  ann.state.claims!.hold(["text"]);
+  await tick(20);
+  const serial = room().snapshot().serial;
+  ann.state.claims!.release(["text"]);
+  ann.state.claims!.hold(["text"]);
+  await tick(20);
+  expect(room().snapshot().serial).toBe(serial);
+  expect(room().snapshot().present[0]!.claim).toEqual({ steps: ["text"] });
+  ann.close();
+});
+
+test("going from one box to the next asks the room for the one arrived at; a field let go for idleness is asked for again when written in", async () => {
   const { open, room } = server();
   const ann = await open("ann");
   ann.state.claims!.hold(["text"]);

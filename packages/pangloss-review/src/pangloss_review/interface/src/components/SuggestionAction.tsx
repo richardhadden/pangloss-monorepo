@@ -1,4 +1,4 @@
-import { useApi, useItemForm, useModels, userIsLoggedIn, useToasts, useTranslations } from "@pangloss/interface-core";
+import { useApi, useClaim, useItemForm, useModels, userIsLoggedIn, useToasts, useTranslations } from "@pangloss/interface-core";
 import type { PartActionProps } from "@pangloss/interface-core";
 import { createSignal, lazy, Loading, Show } from "solid-js";
 import { getMentionsOfSuggestion, getSimilarSuggestions, getSuggestion, giveIdentification } from "../api";
@@ -60,6 +60,10 @@ function ConfirmButton(props: {
   const { t } = useTranslations();
   const [asked, setAsked] = createSignal<Asked>();
   const [busy, setBusy] = createSignal(false);
+  // (in a form several people edit the identification is this person's while the dialog is open, and it is not
+  // confirmed while someone else is writing in it)
+  const where = () => pathOf(form.plain(), props.id) ?? undefined;
+  const held = useClaim(() => (asked() ? where() : undefined), where);
   const refused = (error: unknown) => {
     console.error(error);
     toasts?.show(t("review_confirm_refused", "Not confirmed: {reason}", { reason: reasonOf(error) }), "error");
@@ -172,8 +176,8 @@ function ConfirmButton(props: {
       <button
         type="button"
         class={LOOKS[props.look]}
-        title={t("review_confirm_hint", "Confirm this identification as your own")}
-        disabled={busy()}
+        title={held()?.says ?? t("review_confirm_hint", "Confirm this identification as your own")}
+        disabled={busy() || !!held()}
         data-testid="confirm-button"
         onClick={press}
       >

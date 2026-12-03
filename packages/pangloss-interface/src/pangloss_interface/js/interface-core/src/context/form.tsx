@@ -16,16 +16,28 @@ export interface PlacedProblem {
  */
 /**
  * The places of a form several people edit that are one person's while they write in them
- * (implementation_docs/live-editing-plan.md, step 3.3). A row of the form holds its field while a box in it has the
- * focus; a row someone else holds is marked with who, and its boxes are off
+ * (implementation_docs/live-editing-plan.md, steps 3.3 and 3.4). A row of the form holds its field while a box in it
+ * has the focus; a row someone else holds, or that is inside what they hold, is marked with who, and its boxes are
+ * off. What is wider than a row is held by whoever draws it: a card of several rows that are one value (`HeldAsOne`),
+ * a dialog that changes a part when it is confirmed (`useClaim`)
  */
 export interface FormClaims {
   /** Asks for the field at `path` for this person, until `release` */
   hold: (path: Path) => void;
   /** Lets go of the field at `path`, if it is the one held */
   release: (path: Path) => void;
-  /** Who else holds the field at `path`, if anyone (reactive) */
+  /**
+   * Asks for the part at `path`, whole, for this person, until the function given back is called: for as long, it
+   * is what they hold, whatever row has the focus
+   */
+  claim: (path: Path) => () => void;
+  /** Who else holds the field at `path`, or something it is inside, if anyone (reactive) */
   heldBy: (path: Path) => { user: string; name: string | null } | undefined;
+  /**
+   * Who else holds something that is at `path`, inside it or around it, if anyone (reactive): what is there cannot
+   * be taken out or replaced while they do
+   */
+  heldIn: (path: Path) => { user: string; name: string | null } | undefined;
 }
 
 export interface ItemFormState {

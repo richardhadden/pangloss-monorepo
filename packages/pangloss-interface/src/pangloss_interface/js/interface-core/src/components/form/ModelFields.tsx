@@ -110,7 +110,7 @@ import {
 import { TypeChooser, TypeGrid, TypeMenu, useSelectTitle } from "./TypeMenu";
 import { revealAdded } from "./reveal";
 import { RetypeButtons } from "./Retype";
-import { EditorIcon } from "./RoomEditors";
+import { HeldAboveProvider, HeldBy, useHeldSaying, useRowClaim } from "./Held";
 import { ClipButtons, EmbeddedPasteSlot, RelationPasteSlot, useClipActions } from "./Clip";
 import { FieldProblems, isWrong, useRowProblems, useSaveChecks } from "./Problems";
 import { Customised, PartActions } from "../Customised";
@@ -135,6 +135,11 @@ function Block(
     onRemove?: () => void;
     /** Puts it on the clipboard, copied or cut */
     clip?: { copy: () => void; cut: () => void };
+    /**
+     * Who else is writing in it, in a form several people edit: it is not removed, cut or given another type
+     * meanwhile (the room would refuse it: live-editing-plan.md, step 3.4)
+     */
+    held?: { user: string; name: string | null };
     /** The id of the item it is (a document inside the one edited), to find it by: `?show=` scrolls to it */
     itemId?: string;
     /** Buttons before the fold (they may open menus, so the bar does not cut off what is over its edge) */
@@ -166,6 +171,8 @@ function Block(
   // are any left a second set, of which the browser said "Hydration key miss ... a detached element was created")
   const buttons = children(() => props.buttons);
   const lead = children(() => props.lead);
+  const saying = useHeldSaying();
+  const heldTitle = () => saying(props.held)?.says;
   return (
     // (scrolled to, it stops clear of the console bar, with room for a line of what it is in)
     <div class="flex w-full min-w-0 scroll-mt-28 flex-col" data-item-id={props.itemId}>
@@ -210,20 +217,29 @@ function Block(
               </div>
             </Show>
           </div>
-          {buttons()}
+          {/* (what changes its type, and the like: off while someone else writes in it) */}
+          <Show when={props.held} fallback={buttons()}>
+            <div class="contents *:opacity-40" inert title={heldTitle()}>
+              {buttons()}
+            </div>
+          </Show>
           {/* (cut, copy, remove) */}
           <Show when={props.clip}>
             <ClipButtons
               name={props.label || modelName(props.type)}
-              buttonClass={[headButtonClass, "text-slate-500 hover:bg-slate-400/30"].join(" ")}
+              buttonClass={[headButtonClass, "text-slate-500 hover:bg-slate-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"].join(" ")}
               onCopy={() => props.clip!.copy()}
               onCut={() => props.clip!.cut()}
+              cutOff={heldTitle()}
             />
           </Show>
           <Show when={props.onRemove}>
             <button
               type="button"
-              class={[headButtonClass, "text-red-800 hover:bg-red-400/30"]}
+              class={[headButtonClass, "text-red-800 hover:bg-red-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"]}
+              disabled={!!props.held}
+              title={heldTitle()}
+              data-held={props.held ? props.held.user : undefined}
               aria-label={t("remove_item", "Remove {name}", { name: modelName(props.type) })}
               onClick={() => props.onRemove?.()}
             >
@@ -271,7 +287,7 @@ export function FieldRow(
         <div class={[fieldRowClass, "relative"]} data-problem={bad() ? "" : undefined} {...held.row}>
           <div class={["col-span-full min-w-0", { "opacity-60": !!held.by() }]} inert={!!held.by()}>
             <FieldProblems problems={problems()} path={props.path ?? []} />
-            {props.children}
+            <HeldAboveProvider value={held.within}>{props.children}</HeldAboveProvider>
           </div>
           <HeldBy by={held.by()} />
         </div>
@@ -302,71 +318,10 @@ export function FieldRow(
           <FieldProblems problems={problems()} path={props.path ?? []} />
         </dt>
         <dd class={["flex min-w-0 flex-col items-start gap-1", { "opacity-60": !!held.by() }]} inert={!!held.by()}>
-          {props.children}
+          <HeldAboveProvider value={held.within}>{props.children}</HeldAboveProvider>
         </dd>
         <HeldBy by={held.by()} />
       </div>
-    </Show>
-  );
-}
-
-// (what a person writes in: a box for text or a number. Not the box of a search for an entity, whose list is no
-// editing of a field; nor a tick box, a pill or a button, which change at a click)
-const WRITTEN_IN =
-  'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="file"]):not([role="combobox"]):not([readonly]), textarea:not([readonly]), [contenteditable]:not([contenteditable="false"])';
-
-/**
- * In a form several people edit, makes the row of the field at `path` its person's while a box in it has the focus
- * (`FormClaims`: implementation_docs/live-editing-plan.md, step 3.3): `row` goes on the row's element, and `by` is who
- * else holds the field, if anyone. In any other form it does nothing
- */
-function useRowClaim(path: () => Path | undefined) {
-  const form = useItemForm();
-  const claims = form.claims;
-  // (the row a box is in is the nearest one around it: a row of a document inside this field is its own)
-  const own = (event: FocusEvent) => {
-    const target = event.target as Element | null;
-    return (
-      !!target?.matches?.(WRITTEN_IN) && target.closest("[data-field-row]") === (event.currentTarget as Element)
-    );
-  };
-  const at = () => untrack(path);
-  return {
-    by: () => {
-      const where = path();
-      return claims && where ? claims.heldBy(where) : undefined;
-    },
-    row: claims
-      ? {
-          "data-field-row": "",
-          onFocusIn: (event: FocusEvent) => {
-            const where = at();
-            if (where && own(event)) claims.hold(where);
-          },
-          onFocusOut: (event: FocusEvent) => {
-            const where = at();
-            if (where && own(event)) claims.release(where);
-          },
-        }
-      : {},
-  };
-}
-
-/** Who else is writing in a row, at its top right: their icon, with their name */
-function HeldBy(props: { by: { user: string; name: string | null } | undefined }) {
-  const { t } = useTranslations();
-  return (
-    <Show when={props.by}>
-      {(by) => (
-        <span class="absolute top-0.5 right-0 z-10" data-testid="field-held" data-user={by().user}>
-          <EditorIcon
-            small
-            user={by().user}
-            name={by().name}
-            title={t("field_held", "{name} is writing here", { name: by().name ? `${by().name} (${by().user})` : by().user })}
-          />
-        </span>
-      )}
     </Show>
   );
 }
@@ -1258,6 +1213,8 @@ function RelationItem(props: {
       </div>
     </Show>
   );
+  // (who else is writing in it, or in what it is in: it stays where it is, and what it is, meanwhile)
+  const heldIn = () => form.claims?.heldIn((props.whole ?? props.path)());
   const clip = useClipActions(() => (props.whole ?? props.path)(), () => props.onRemove(), () => {
     const found = option();
     return found && "edgeModel" in found ? found.edgeModel : null;
@@ -1545,6 +1502,7 @@ function RelationItem(props: {
           // (a part of a companion is given: not removed, cut or retyped, so that the new entity's place stays)
           onRemove={props.fixed ? undefined : props.onRemove}
           clip={props.fixed ? undefined : clip}
+          held={heldIn()}
           itemId={typeof value()?.id === "string" ? String(value()!.id) : undefined}
           startOpen={holdsRevealed()}
           buttons={
@@ -1601,6 +1559,7 @@ function RelationItem(props: {
               rule={kindRule(model()?.kind, model()?.interfaceMeta?.colour)}
               onRemove={props.onRemove}
               clip={clip}
+              held={heldIn()}
               // (found by its id too, as a document is: `?show=` scrolls to it)
               itemId={typeof value()?.id === "string" ? String(value()!.id) : undefined}
               startOpen={holdsRevealed()}

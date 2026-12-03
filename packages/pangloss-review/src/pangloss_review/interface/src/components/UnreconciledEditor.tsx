@@ -151,6 +151,7 @@ export default function UnreconciledEditor(props: EditCardProps) {
               <ReconcileButton
                 id={found()}
                 label={label()}
+                path={props.path}
                 class={[mentionButtonClass, "text-slate-600 hover:bg-slate-200"].join(" ")}
                 stillThere={stillThere}
                 onReconciled={reconciled}

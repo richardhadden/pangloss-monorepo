@@ -240,3 +240,115 @@ def test_a_field_is_its_writers_while_they_write_in_it(logged_in: Page, data, br
         expect(ours.get_by_test_id("field-held")).to_have_attribute("data-user", OTHER_USERNAME)
     finally:
         context.close()
+
+
+def second_person(browser, base_url):
+    """Another browser, logged in as the other user: its context (to close) and its page"""
+    context = browser.new_context(base_url=base_url)
+    page = context.new_page()
+    response = page.request.post("/api/users/session", form={"username": OTHER_USERNAME, "password": OTHER_PASSWORD})
+    assert response.ok, response.text()
+    return context, page
+
+
+def test_a_part_someone_writes_in_is_not_removed_or_cut(logged_in: Page, data, browser, base_url):
+    """Step 3.4: a part of the document that holds a field someone is writing in stays where it is. Its buttons that
+    remove and cut it are off for the others, and say who is writing; the part beside it is removed as ever."""
+    marie = {"type": "Person", "id": data.marie}
+    will = data.api.ok(
+        "POST",
+        "/api/Will",
+        {
+            "testator": marie,
+            "bequests": [
+                {"type": "Bequest", "item": "a psalter", "recipient": marie},
+                {"type": "Bequest", "item": "a ring", "recipient": marie},
+            ],
+        },
+    )["id"]
+    ours = logged_in
+    context, theirs = second_person(browser, base_url)
+    try:
+        for page in (ours, theirs):
+            page.goto(f"/Will/{will}/edit")
+            hydrated(page)
+            expect(page.get_by_label("Item", exact=True).first).to_have_value("a psalter")
+        remove = theirs.get_by_role("button", name="Remove Bequest")
+        # (the cut button of a part that is off; the chip of an entity has one too, which is not)
+        cut_off = theirs.locator('button[disabled][aria-label^="Cut "]')
+        expect(remove).to_have_count(2)
+        expect(remove.first).to_be_enabled()
+
+        # one writes in the first bequest: the other cannot take that bequest out, and is told why
+        ours.get_by_label("Item", exact=True).first.click()
+        expect(remove.first).to_be_disabled()
+        expect(remove.first).to_have_attribute("title", f"{USERNAME} is writing in this")
+        expect(remove.first).to_have_attribute("data-held", USERNAME)
+        expect(cut_off).to_have_count(1)
+        expect(cut_off).to_have_attribute("title", f"{USERNAME} is writing in this")
+        # (their own buttons are as they were)
+        expect(ours.get_by_role("button", name="Remove Bequest").first).to_be_enabled()
+        if SHOTS:
+            theirs.screenshot(path=f"{SHOTS}/part-held.png")
+        # the bequest beside it is taken out as ever
+        expect(remove.nth(1)).to_be_enabled()
+        remove.nth(1).click()
+        expect(ours.get_by_label("Item", exact=True)).to_have_count(1)
+        expect(ours.get_by_label("Item", exact=True)).to_have_value("a psalter")
+
+        # the cursor leaves the box: the bequest can be removed again
+        ours.get_by_label("Item", exact=True).first.blur()
+        expect(remove.first).to_be_enabled()
+        expect(remove.first).not_to_have_attribute("title", f"{USERNAME} is writing in this")
+        expect(cut_off).to_have_count(0)
+        remove.first.click()
+        expect(ours.get_by_label("Item", exact=True)).to_have_count(0)
+    finally:
+        context.close()
+
+
+def test_a_date_is_one_persons_whichever_of_its_boxes_they_write_in(logged_in: Page, data, browser, base_url):
+    """Step 3.4: the boxes of a date write several keys of one value. With the cursor in any of them the whole date
+    is that person's: to the other all of it is off, and marked once."""
+    event = data.api.ok(
+        "POST",
+        "/api/Event",
+        {"label": "The coronation", "text": "It happened", "when": {"type": "ExactDate", "year": 1500, "month": 3}},
+    )["id"]
+    ours = logged_in
+    context, theirs = second_person(browser, base_url)
+    try:
+        for page in (ours, theirs):
+            page.goto(f"/Event/{event}/edit")
+            hydrated(page)
+            expect(page.get_by_role("spinbutton", name="When Year")).to_have_value("1500")
+        held = theirs.get_by_test_id("field-held")
+        off = theirs.locator("[inert]")
+        expect(held).to_have_count(0)
+
+        ours.get_by_role("spinbutton", name="When Year").click()
+        expect(held).to_have_count(1)
+        expect(held).to_have_attribute("data-user", USERNAME)
+        # (the year, and the boxes beside it that are other keys of the date)
+        expect(off.get_by_role("spinbutton", name="When Year")).to_have_count(1)
+        expect(off.get_by_role("spinbutton", name="When Day")).to_have_count(1)
+        expect(off.get_by_label("When Month")).to_have_count(1)
+        if SHOTS:
+            theirs.screenshot(path=f"{SHOTS}/date-held.png")
+        # to the next box of it: still theirs, and what is written arrives
+        ours.get_by_role("spinbutton", name="When Day").click()
+        ours.get_by_role("spinbutton", name="When Day").fill("2")
+        expect(theirs.get_by_role("spinbutton", name="When Day")).to_have_value("2")
+        expect(held).to_have_count(1)
+        expect(off.get_by_role("spinbutton", name="When Year")).to_have_count(1)
+        # (what is beside the date is anyone's)
+        theirs.get_by_label("Text", exact=True).fill("It happened, they say")
+        expect(ours.get_by_label("Text", exact=True)).to_have_value("It happened, they say")
+
+        ours.get_by_role("spinbutton", name="When Day").blur()
+        expect(held).to_have_count(0)
+        expect(off.get_by_role("spinbutton", name="When Year")).to_have_count(0)
+        theirs.get_by_role("spinbutton", name="When Year").fill("1501")
+        expect(ours.get_by_role("spinbutton", name="When Year")).to_have_value("1501")
+    finally:
+        context.close()
