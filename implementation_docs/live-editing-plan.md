@@ -31,6 +31,11 @@ specification, [live-editing.md](live-editing.md), left open, and sets out the s
   search is not editing a field, so it shows no icon and claims nothing. To be confirmed when stage 3 is reached.)
 - **Stage 1 first, then stop.** Stages 0 and 2 to 4 wait for the user's word. (Stage 0 serves stage 2 only, so
   stage 1 does not need it.)
+- **The 300 ms conflict gap is accepted** (2026-12-03; found in 2.5, "A gap found, not closed"): a version that
+  changes a field saved underneath while what was typed in it has not yet gone up is not marked as a conflict.
+  Nothing wrong is saved by it. Not to be closed unless it is asked for.
+- **The leave dialog keeps its third choice** (2026-12-03): *Stay*, *Discard changes*, *Leave them here* (2.7),
+  one more than the plan said.
 - **Credit: "saved by A, with B".** Everyone who changed something is named on the version (step 2.9, in open
   point 3). Who made *which* change is not recorded, and need not be.
 
@@ -460,7 +465,7 @@ This mends the worker problem by itself, for one editor.
     review's) sends Solid's scheduler round for ever ("Maximum call stack size exceeded" in `linkBlocked`, Solid
     2.0.1; the page stops). Not reported to Solid yet, and no small case made of it. Anything else lazy that a
     change of the draft draws for the first time would do the same.
-  - **A gap found, not closed:** what is typed reaches the room a pause later (300 ms). If a version that changes
+  - **A gap found, not closed** (*accepted by the user, 2026-12-03*)**:** what is typed reaches the room a pause later (300 ms). If a version that changes
     the same field is saved underneath in that time, the room has no change of ours to compare it with: it takes
     theirs, then ours arrives as a change of the new version and replaces it in the draft, with no mark. Nothing is
     saved by it, and the toast "saved by" is shown, but the field is not marked. The two browser tests of a conflict
@@ -548,7 +553,7 @@ This mends the worker problem by itself, for one editor.
     someone else is in the room (`RoomFormState.now()`, the room as the feed last said it, plain), the page goes
     and nothing is asked: the changes stay with them. The last one out is asked (`LeaveRoomDialog`): *Stay*,
     *Discard changes* (discarded, then the page goes) or *Leave them here* (the room keeps them for `keepMs`, which
-    the dialog says in minutes). This is one choice more than the plan said: before the room, leaving discarded,
+    the dialog says in minutes). This is one choice more than the plan said (*kept, the user, 2026-12-03*): before the room, leaving discarded,
     and without the choice someone who wants their changes gone would have to come back to discard them. Whoever
     is last out is asked, though the changes may be someone else's.
   - Reload, closing the tab, an address typed: the browser's own warning, now only for the last one out with
