@@ -4,7 +4,7 @@ import type { HeadState } from "../api/fetch";
 import type { HeadView, ItemBody } from "../api/types";
 import type { FormData } from "../schema/formValue";
 import type { ModelDefinition, ModelDefinitions } from "../types";
-import { Room, RoomError, Rooms, sharedRooms } from "./room";
+import { editorsOf, initialsOf, Room, RoomError, Rooms, sharedRooms } from "./room";
 import { activity, definitions, madeUpApi } from "./madeUp";
 import type { RoomApi, RoomSnapshot } from "./room";
 
@@ -686,4 +686,32 @@ test("one who comes back finds what was saved while they were away", async () =>
   const back = await all.join("f1", "ann", api.as("ann"), { token: ann.token });
   expect(back.token).toBe(ann.token);
   expect(ann.room.snapshot()).toMatchObject({ version: 2, draft: { text: "saved meanwhile" }, present: [{ user: "ann", away: false }] });
+});
+
+test("the people who are there are each one once, away only if every tab of theirs is; and the letters they are shown by", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const ann = await all.join("f1", "ann", api.as("ann"));
+  const bob = await all.join("f1", "bob", api.as("bob"), { name: "Bob van Dyck" });
+  const again = await all.join("f1", "ann", api.as("ann"), { name: "Ann" });
+  const { room } = ann;
+  const self = room.memberKey(again.token);
+  expect(editorsOf(room.snapshot().present, self)).toEqual([
+    { user: "ann", name: "Ann", away: false, self: true },
+    { user: "bob", name: "Bob van Dyck", away: false, self: false },
+  ]);
+  room.attend(ann.token, true);
+  room.attend(bob.token, true);
+  expect(editorsOf(room.snapshot().present).map((each) => [each.user, each.away, each.self])).toEqual([
+    ["ann", false, false],
+    ["bob", true, false],
+  ]);
+  room.attend(again.token, true);
+  expect(editorsOf(room.snapshot().present)[0]).toMatchObject({ user: "ann", away: true });
+
+  expect(initialsOf("bob", "Bob van Dyck")).toBe("BD");
+  expect(initialsOf("ann", "Ann")).toBe("AN");
+  expect(initialsOf("e2e")).toBe("E2");
+  expect(initialsOf("x", "  ")).toBe("X");
+  expect(initialsOf("eo", "Éloïse Ødegård")).toBe("ÉØ");
 });

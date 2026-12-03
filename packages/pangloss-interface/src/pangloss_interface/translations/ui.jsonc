@@ -258,6 +258,10 @@
   "modified": { "en": "Modified", "de": "Geändert", "fr": "Modifié" },
   // (after who saved a version: the others whose changes it wrote, "ann with bob, cy")
   "modified_with": { "en": "with", "de": "mit", "fr": "avec" },
+  // (the console of an edit form: who is in the form now, an icon for each person)
+  "editors_here": { "en": "Editing now", "de": "Bearbeiten gerade", "fr": "En cours de modification par" },
+  "editor_you": { "en": "{name} (you)", "de": "{name} (Sie)", "fr": "{name} (vous)" },
+  "editor_away": { "en": "{name} (away)", "de": "{name} (abwesend)", "fr": "{name} (absent)" },
   "label": { "en": "Label", "de": "Bezeichnung", "fr": "Libellé" },
   "opens_in_new_tab": { "en": "(opens in a new tab)", "de": "(öffnet in neuem Tab)", "fr": "(s'ouvre dans un nouvel onglet)" },
   "uris": { "en": "URIs", "de": "URIs", "fr": "URI" },

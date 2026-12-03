@@ -341,3 +341,36 @@ test("the notice of changes that were left can be closed; with someone else in t
   expect(notice("kept-draft")).toBeNull();
   expect(box("text").value).toBe("ada's");
 });
+
+test("the console says who is in the form: each person once, by the letters of their name, and drawn apart while away", async () => {
+  const shown = show();
+  await settle();
+  const editors = () =>
+    [...document.body.querySelectorAll<HTMLElement>('[data-testid="console-editor"]')].map((each) => ({
+      user: each.dataset.user,
+      away: each.dataset.away !== undefined,
+      letters: each.textContent?.trim(),
+      said: each.querySelector("[title]")?.getAttribute("title"),
+    }));
+  expect(editors()).toEqual([{ user: "me", away: false, letters: "ME", said: "me (you)" }]);
+  expect(notice("console-editors")!.getAttribute("aria-label")).toBe("Editing now");
+  const { room } = shown.room;
+  const bob = shown.room.join("bob");
+  const again = shown.room.join("bob");
+  await settle();
+  expect(editors()).toEqual([
+    { user: "me", away: false, letters: "ME", said: "me (you)" },
+    { user: "bob", away: false, letters: "BO", said: "bob" },
+  ]);
+  // (one of their two tabs is hidden: they are here; both: away)
+  room.attend(bob, true);
+  await settle();
+  expect(editors()[1]).toMatchObject({ away: false });
+  room.attend(again, true);
+  await settle();
+  expect(editors()[1]).toEqual({ user: "bob", away: true, letters: "BO", said: "bob (away)" });
+  room.leave(bob);
+  room.leave(again);
+  await settle();
+  expect(editors().map((each) => each.user)).toEqual(["me"]);
+});

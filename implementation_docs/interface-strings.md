@@ -151,6 +151,9 @@ These are not shown, but are read aloud, or appear when the pointer rests on the
 | `created` | Created | `Console` (the history of an item: tooltip and screen-reader text of the icon of a new page) | shown as an icon, no longer as a word |
 | `modified` | Modified | `Console` (the same, for the icon of a pen) | |
 | `modified_with` | with | `Console` (after who saved the latest version: the others whose changes it wrote, "bob with ann, cy") | only when the version was saved from a draft several people changed |
+| `editors_here` | Editing now | `RoomEditors` (the console of an edit form: the name of the cell with an icon for each person in the form) | to a screen reader only |
+| `editor_you` | {name} (you) | `RoomEditors` (tooltip and name of the icon of whoever is looking) | `{name}` is the full name with the user name in brackets, or the user name |
+| `editor_away` | {name} (away) | `RoomEditors` (the same, of someone whose tab cannot be seen) | |
 | `step_up` | Increase {name} | `NumberInput` (`aria-label` of its up button) | `{name}` is the label of the box; the buttons are not Tab stops (the Up key does the same) |
 | `step_down` | Decrease {name} | `NumberInput` (`aria-label` of its down button) | |
 | `date_year` | Year | `pangloss_dates` `DateEditor` (placeholder and `aria-label` of the year of an exact date) | a module's string, in the same `ui` slots |

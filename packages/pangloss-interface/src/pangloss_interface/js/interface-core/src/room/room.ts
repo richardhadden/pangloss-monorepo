@@ -71,6 +71,37 @@ export interface RoomPresence {
   claim?: AnchoredStep[];
 }
 
+/** A person in the room, once however many times they have the form open: what is shown of who is there (step 3.2) */
+export interface RoomEditor {
+  user: string;
+  name: string | null;
+  /** None of their tabs can be seen */
+  away: boolean;
+  /** Whether this is whoever `self` (a `RoomPresence.member`) is */
+  self: boolean;
+}
+
+/** The people `present` are of, each once, in the order they came in */
+export function editorsOf(present: readonly RoomPresence[], self?: string): RoomEditor[] {
+  const found = new Map<string, RoomEditor>();
+  for (const each of present) {
+    const has = found.get(each.user);
+    if (!has) found.set(each.user, { user: each.user, name: each.name, away: each.away, self: each.member === self });
+    else Object.assign(has, { name: has.name ?? each.name, away: has.away && each.away, self: has.self || each.member === self });
+  }
+  return [...found.values()];
+}
+
+/**
+ * The letters a person is shown by: the first of the first and of the last word of their name ("Ann de Lee": "AL"),
+ * or the first two of a name of one word, or of the user name if they have none
+ */
+export function initialsOf(user: string, name?: string | null): string {
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? [words[0]!, words.at(-1)!].map((word) => [...word][0]!) : [...(words[0] ?? user)].slice(0, 2);
+  return letters.join("").toLocaleUpperCase();
+}
+
 /** A room as its members are sent it: all of it, each time */
 export interface RoomSnapshot {
   /** Counts up with everything that changes what is sent: a change answers with the serial that has it */

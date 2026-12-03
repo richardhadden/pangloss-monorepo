@@ -29,6 +29,7 @@ import { RevealProvider } from "../nesting";
 import { NewItemActions } from "./NewItemActions";
 import { SavedValue, useSaveChecks } from "./Problems";
 import { LeaveRoomDialog } from "./LeaveRoomDialog";
+import { RoomEditors } from "./RoomEditors";
 import { StashDialog } from "./StashDialog";
 
 /**
@@ -434,6 +435,9 @@ export function ItemForm(props: ItemFormProps) {
           item={creating() ? undefined : { type: props.type, id: String(props.initial.id) }}
           page="edit"
         >
+          <Show when={room}>
+            {(joined) => <RoomEditors present={joined().room().present} self={joined().room().member} />}
+          </Show>
           <Show when={state.folds.any()}>
             <ConsoleButton
               label={state.folds.allFolded() ? t("unfold_all", "Unfold all") : t("fold_all", "Fold all")}

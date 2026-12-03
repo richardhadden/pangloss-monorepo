@@ -3,6 +3,8 @@ stage 2): parts added and removed, what is in them, an entity chosen, and a labe
 the other as it is made, and saved by one for both. (Two tabs of one person, a version saved underneath, leaving and
 kept drafts are in `test_editing.py`)"""
 
+import os
+
 from conftest import OTHER_PASSWORD, OTHER_USERNAME, USERNAME
 from helpers import hydrated, room_saved, wait_for_versions
 from playwright.sync_api import Page, expect
@@ -87,6 +89,9 @@ def test_two_people_add_fill_and_remove_parts_of_one_item_and_one_saves_for_both
         context.close()
 
 
+# (a directory to leave screenshots of who is in the form in, when the look is being judged)
+SHOTS = os.environ.get("PANGLOSS_E2E_SHOTS")
+
 SEEN = """(hidden) => {
   Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
   document.dispatchEvent(new Event("visibilitychange"));
@@ -117,10 +122,26 @@ def test_a_tab_that_cannot_be_seen_is_away_and_comes_back_to_its_place(logged_in
         theirs.get_by_label("Item", exact=True).fill("a breviary")
         expect(ours.get_by_label("Item", exact=True)).to_have_value("a breviary")
 
+        # each sees who is in the form, in the console: themselves and the other, once each (3.2)
+        for page, me, other in ((ours, USERNAME, OTHER_USERNAME), (theirs, OTHER_USERNAME, USERNAME)):
+            editors = page.get_by_test_id("console-editor")
+            expect(editors).to_have_count(2)
+            expect(editors.first).to_have_attribute("data-user", USERNAME)
+            expect(page.get_by_test_id("console-editors").get_by_title(f"{me} (you)")).to_be_visible()
+            expect(page.get_by_test_id("console-editors").get_by_title(other, exact=True)).to_be_visible()
+        if SHOTS:
+            ours.screenshot(path=f"{SHOTS}/editors-here.png")
+
         # their tab is hidden: it is told nothing more, and they are in the room still (the first is not alone in it,
-        # so what is not saved is not theirs to discard)
+        # so what is not saved is not theirs to discard); the other sees them as away
         with theirs.expect_response(lambda answer: answer.request.method == "POST" and "/_server" in answer.url):
             theirs.evaluate(SEEN, True)
+        away = ours.locator('[data-testid="console-editor"][data-away]')
+        expect(away).to_have_count(1)
+        expect(away).to_have_attribute("data-user", OTHER_USERNAME)
+        expect(ours.get_by_test_id("console-editors").get_by_title(f"{OTHER_USERNAME} (away)")).to_be_visible()
+        if SHOTS:
+            ours.screenshot(path=f"{SHOTS}/editors-away.png")
         ours.get_by_label("Item", exact=True).fill("a book of hours")
         ours.get_by_role("button", name="Add Bequests").click()
         expect(ours.get_by_label("Item", exact=True)).to_have_count(2)
@@ -130,6 +151,8 @@ def test_a_tab_that_cannot_be_seen_is_away_and_comes_back_to_its_place(logged_in
 
         # seen again: the form has what was changed meanwhile, and what they write goes to the other as before
         theirs.evaluate(SEEN, False)
+        expect(away).to_have_count(0)
+        expect(ours.get_by_test_id("console-editor")).to_have_count(2)
         expect(theirs.get_by_label("Item", exact=True)).to_have_count(2)
         expect(theirs.get_by_label("Item", exact=True).first).to_have_value("a book of hours")
         theirs.get_by_label("Item", exact=True).nth(1).fill("a missal")

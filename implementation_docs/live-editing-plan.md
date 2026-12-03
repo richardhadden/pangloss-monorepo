@@ -1,7 +1,7 @@
 # Editing together: implementation plan ⏳
 
 *Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
-**stage 2 is built** (steps 2.1 to 2.9), **stage 3 is being built** (step 3.1), and
+**stage 2 is built** (steps 2.1 to 2.9), **stage 3 is being built** (steps 3.1 and 3.2), and
 **stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
@@ -682,6 +682,21 @@ This mends the worker problem by itself, for one editor.
     and saving as the member it was. Nothing is drawn of presence yet (3.2).
 - **3.2** The editors in the console of the edit page: initials, the name on hover, linked through `userHref`. One
   person in two tabs is shown once. (The look is to be agreed: open point 5.)
+
+  **As built (2026-12-03).**
+  - `RoomEditors` (`components/form/RoomEditors.tsx`), drawn by `ItemForm` over a room as a cell of the console,
+    left of its buttons: a round icon for each person, with the letters of their name (`initialsOf`: the first of
+    the first and of the last word of the full name, else the first two of the user name), in the order they came
+    in. The tooltip and the name for a screen reader are the full name with the user name, "(you)" for whoever
+    looks, "(away)" for someone away. It is a link where a module gives `userHref`.
+  - **Once each** (`editorsOf`): a person with the form open twice is one icon, and is away only when every tab of
+    theirs is.
+  - **The look, to be agreed** (open point 5; my choices): everyone is shown, the one who looks included, so the
+    cell is there with one icon when no one else is; a dark filled circle for someone here, an outline for someone
+    away; no colour for each person. Round, so that it is not taken for one of the bar's square buttons.
+  - Tests: Vitest (`room.test.ts` for the two functions, `ItemFormRoom.test.tsx` for the cell), and the two
+    browsers of `e2e/test_editing_together.py` (each sees both; the hidden one is away to the other, and here
+    again when seen). `PANGLOSS_E2E_SHOTS=<directory>` makes that test leave two screenshots of the console.
 - **3.3** Claims. A row of the form claims its field on focus and lets go on blur; the room refuses a change inside
   another's claim, and the change shown in the sender's browser is undone with a toast naming who holds it. Others
   see the row marked with the name and its boxes turned off. A claim also ends when its holder disconnects (after
