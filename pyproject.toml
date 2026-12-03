@@ -22,6 +22,7 @@ filterwarnings = [
 ]
 markers = [
     "database: the test uses the test database (`pangloss_testing.live.mark_database_tests`); `run_tests.sh` runs these apart, a database for each worker",
+    "kept_models: the test asks `pangloss_testing.kept_models.kept` for its models, which are built once for the tests that share them, not emptied before it",
 ]
 
 [tool.ruff]

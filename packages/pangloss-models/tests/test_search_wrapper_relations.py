@@ -14,7 +14,6 @@ from pangloss_models import (
     EdgeModel,
     Entity,
     Match,
-    ModelRegistry,
     PanglossSearchError,
     ReifiedRelation,
     Rel,
@@ -32,6 +31,7 @@ from pangloss_models.search import (
     held_field_names,
 )
 from pangloss_models.typestubs import TypeRenderer, stub_annotation
+from pangloss_testing.kept_models import kept
 from pydantic import BaseModel, ValidationError
 
 BAKER = "0194a1b2-0000-7000-8000-000000000001"
@@ -44,15 +44,16 @@ HELD = "only the values of a wrapper .* can be tested here, not what it points a
 HELD_GENERIC = f"(this relation cannot be searched yet|{HELD})"
 
 
+# (the tests share the models of `build()`: `pangloss_testing.kept_models`)
+pytestmark = pytest.mark.kept_models
+
+
 class Names(dict):
     __getattr__ = dict.__getitem__
 
 
-@pytest.fixture
 @no_type_check
-def m():
-    ModelRegistry._reset()
-
+def build() -> Names:
     class Certainty(EdgeModel):
         value: int
 
@@ -87,8 +88,12 @@ def m():
         plain: list[ViaEdge[Person, Certainty]]
 
     initialise(bind_database=False)
-    yield Names(locals())
-    ModelRegistry._reset()
+    return Names(locals())
+
+
+@pytest.fixture
+def m():
+    return kept(build)
 
 
 def checked(m, where) -> list:

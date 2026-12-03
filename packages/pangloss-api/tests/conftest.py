@@ -4,8 +4,8 @@ from fastapi.testclient import TestClient
 from pangloss_api import create_app, throttle
 from pangloss_core import BaseSettings, DatabaseSettings
 from pangloss_core import settings as core_settings
-from pangloss_models import ModelRegistry
 from pydantic import AnyHttpUrl
+from pangloss_testing.kept_models import registry_for
 
 PASSWORD = "correct horse"
 
@@ -22,9 +22,8 @@ class Settings(BaseSettings[DatabaseSettings]):
 
 
 @pytest.fixture(autouse=True)
-def reset_model_registry():
-    ModelRegistry._reset()
-    yield
+def reset_model_registry(request):
+    yield from registry_for(request, after=False)
 
 
 @pytest.fixture

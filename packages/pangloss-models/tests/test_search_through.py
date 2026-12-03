@@ -43,18 +43,20 @@ from pangloss_models.search_where import (
     WrapperWhere,
     export_search_patterns,
 )
+from pangloss_testing.kept_models import kept
 from pydantic import ValidationError
+
+
+# (the tests share the models of `build()`: `pangloss_testing.kept_models`)
+pytestmark = pytest.mark.kept_models
 
 
 class Names(dict):
     __getattr__ = dict.__getitem__
 
 
-@pytest.fixture
 @no_type_check
-def m():
-    ModelRegistry._reset()
-
+def build() -> Names:
     class Certainty(EdgeModel):
         value: int
         on: datetime.date | None = None
@@ -99,8 +101,12 @@ def m():
         year: int
 
     initialise(bind_database=False)
-    yield Names(locals())
-    ModelRegistry._reset()
+    return Names(locals())
+
+
+@pytest.fixture
+def m():
+    return kept(build)
 
 
 def checked(m, where) -> list:

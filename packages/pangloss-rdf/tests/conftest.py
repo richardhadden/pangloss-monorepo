@@ -1,16 +1,14 @@
 import typing
 
 from pangloss_core import BaseSettings, DatabaseSettings
-from pangloss_models import ModelRegistry
 from pydantic import AnyHttpUrl
 from pytest import fixture
+from pangloss_testing.kept_models import registry_for
 
 
 @fixture(scope="function", autouse=True)
-def reset_model_registry():
-    ModelRegistry._reset()
-    yield
-    ModelRegistry._reset()
+def reset_model_registry(request):
+    yield from registry_for(request)
 
 
 @fixture(scope="module", autouse=True)

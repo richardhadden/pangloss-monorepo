@@ -25,10 +25,14 @@ from pangloss_core import backend
 from pangloss_models import hooks
 from pangloss_models.migrations.files import EMPTY_SNAPSHOT, load
 from pangloss_testing.live import apply_changes, run
+from pangloss_testing import kept_models
 from pangloss_testing.parts import drop_vector_indexes, one_turn
 from pangloss_users import service
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
+
+# (the tests marked `kept_models` share the models they ask `kept_models.kept` for: `pangloss_testing.kept_models`;
+# not the one with a class an app says it alone writes, `not_by_people`, which the models are worked out with)
 
 NAME = "Jon Smyth"
 STRANGER = "Xavier Quux"
@@ -399,13 +403,14 @@ def percents(target: Any) -> list[tuple[str, int]]:
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_two_mentions_one_decided_give_one_update_by_the_toolchain_and_the_other_left_as_it_was(
     database, history
 ):
     from pangloss_history import listener
     from pangloss_review import identify
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     store = history()
     made = await factoid(
@@ -460,10 +465,11 @@ async def test_two_mentions_one_decided_give_one_update_by_the_toolchain_and_the
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_field_over_alternatives_takes_them_all_one_of_one_entity_the_best_and_one_of_neither_is_left(
     database, setting
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     # (both Jon Smyths among the alternatives)
     setting("RECONCILE_SUGGEST_WITHIN", 0.0)
@@ -506,10 +512,11 @@ async def test_a_field_over_alternatives_takes_them_all_one_of_one_entity_the_be
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_mention_inside_a_wrapper_in_a_nested_document_and_by_an_edge_of_its_own_is_suggested_with_the_edge_kept(
     database,
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(
         m,
@@ -540,11 +547,12 @@ async def test_a_mention_inside_a_wrapper_in_a_nested_document_and_by_an_edge_of
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_the_label_of_a_head_made_from_the_field_keeps_the_name_the_source_wrote(
     database, setting
 ):
     """(point 11: the library's suggestion reads, in the label of what holds it, as its `text`)"""
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     setting("RECONCILE_SUGGEST_ABOVE", 0.2)
     made = await m.Gift.Create(
@@ -562,12 +570,13 @@ async def test_the_label_of_a_head_made_from_the_field_keeps_the_name_the_source
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_more_mentions_than_are_asked_about_at_once_are_asked_in_groups_and_written_in_one_update(
     database, setting, monkeypatch
 ):
     from pangloss_reconcile import candidates
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     setting("RECONCILE_MOST_UNKNOWNS", 2)
     asked = []
@@ -620,8 +629,9 @@ async def mark(head: Any) -> None:
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_published_document_is_left_alone(database, caplog):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     await factoid(m, ids, published=True)
     await settle(database)
@@ -629,10 +639,11 @@ async def test_a_published_document_is_left_alone(database, caplog):
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_document_cited_where_a_mention_would_change_is_left_alone(
     database, caplog
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
     statement = (await m.Factoid.get(made.id)).statements[0]
@@ -644,8 +655,9 @@ async def test_a_document_cited_where_a_mention_would_change_is_left_alone(
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_document_that_cannot_be_planned_is_left_alone(database, caplog):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     await factoid(m, ids, label="Unplannable")
     await settle(database)
@@ -653,10 +665,11 @@ async def test_a_document_that_cannot_be_planned_is_left_alone(database, caplog)
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_derived_document_is_left_alone(database, caplog):
     from pangloss_derived.documents import writing_derived
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     source = await factoid(m, ids, published=True, label="the source")
     with writing_derived("a rule"):
@@ -740,12 +753,13 @@ def saved_meanwhile(monkeypatch, database):
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_version_that_moved_on_writes_nothing_keeps_the_mark_and_it_is_done_again(
     database, saved_meanwhile, a_new_worker
 ):
     """(the claim given back is claimed again at the next turn, in the same drain: so one drain does the head twice,
     the first time writing nothing)"""
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
     await settle(database)
@@ -784,12 +798,13 @@ def conflicted(monkeypatch):
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_conflict_gives_the_claim_back_with_the_mark_kept(
     database, conflicted, a_new_worker
 ):
     from pangloss_reconcile.suggesting import Worker
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
     await settle(database)
@@ -811,10 +826,11 @@ async def test_a_conflict_gives_the_claim_back_with_the_mark_kept(
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_save_that_says_suggest_false_meanwhile_takes_the_mark_and_the_next_drain_does_nothing(
     database, saved_meanwhile
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
     await settle(database)
@@ -830,12 +846,13 @@ async def test_a_save_that_says_suggest_false_meanwhile_takes_the_mark_and_the_n
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_nothing_is_suggested_twice_by_two_drains_nor_by_two_workers_at_once(
     database,
 ):
     from pangloss_reconcile.suggesting import Worker
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     first = await factoid(m, ids, unknown())
     await settle(database)
@@ -863,10 +880,11 @@ async def test_nothing_is_suggested_twice_by_two_drains_nor_by_two_workers_at_on
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_its_own_update_leaves_no_mark_of_its_kind_and_a_mark_of_the_vectors(
     database,
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
     await settle(database)
@@ -883,12 +901,13 @@ async def test_its_own_update_leaves_no_mark_of_its_kind_and_a_mark_of_the_vecto
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_stand_in_tried_is_not_asked_again_at_a_later_save_and_is_once_the_decision_changes(
     database, setting, monkeypatch
 ):
     from pangloss_reconcile import candidates
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     asked = []
     real = candidates.candidates_of
@@ -938,13 +957,14 @@ async def rewriting_save(m: Any, view: Any) -> None:
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_the_setting_and_the_instruction_mark_on_create_and_update_and_false_takes_a_standing_mark_off(
     database, setting
 ):
     from pangloss_models import PanglossInstructionError
     from pangloss_models.utils import editable
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ada = await m.Person.Create(label="Ada").save()
 
     async def created(**save) -> str:
@@ -997,12 +1017,13 @@ async def test_the_setting_and_the_instruction_mark_on_create_and_update_and_fal
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_toolchain_that_is_a_person_or_disabled_is_refused_and_nothing_is_written(
     database,
 ):
     from pangloss_reconcile.suggesting import ToolchainRefused
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
     await settle(database)
@@ -1034,6 +1055,7 @@ async def test_a_toolchain_that_is_a_person_or_disabled_is_refused_and_nothing_i
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_what_it_saw_is_kept_by_each_suggestion_s_id_none_for_a_stand_in_left_and_the_sweep_leaves_it_until_it_is_gone(
     database,
 ):
@@ -1042,7 +1064,7 @@ async def test_what_it_saw_is_kept_by_each_suggestion_s_id_none_for_a_stand_in_l
 
     from pangloss_reconcile import decisions
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown(), unknown(STRANGER))
     mentions = stand_ins(database, made.id)
@@ -1101,6 +1123,7 @@ async def test_what_it_saw_is_kept_by_each_suggestion_s_id_none_for_a_stand_in_l
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_it_waits_for_older_marks_of_the_vectors_not_for_newer_ones_and_for_a_rebuild_in_hand(
     database,
 ):
@@ -1108,7 +1131,7 @@ async def test_it_waits_for_older_marks_of_the_vectors_not_for_newer_ones_and_fo
 
     from pangloss_reconcile.suggesting import pending_status
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
 
@@ -1139,12 +1162,13 @@ async def test_it_waits_for_older_marks_of_the_vectors_not_for_newer_ones_and_fo
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_second_worker_does_not_run_beside_the_first_and_takes_a_lease_outlived(
     database,
 ):
     from pangloss_reconcile.suggesting import Settings, Worker, pending_status
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
     await settle(database)
@@ -1178,6 +1202,7 @@ async def test_a_second_worker_does_not_run_beside_the_first_and_takes_a_lease_o
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_with_the_setting_off_a_write_costs_what_it_did_without_the_app_and_a_mark_one_statement_more(
     database,
 ):
@@ -1186,7 +1211,7 @@ async def test_with_the_setting_off_a_write_costs_what_it_did_without_the_app_an
 
     from pangloss_reconcile import marking
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ada = await m.Person.Create(label="Ada").save()
 
     async def statements(**save) -> tuple[int, int]:
@@ -1261,13 +1286,14 @@ async def test_claims_are_taken_the_oldest_first_before_a_time_and_renewed_only_
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_slow_head_keeps_its_claim_and_the_lease_while_it_is_worked(
     database, monkeypatch
 ):
     from pangloss_reconcile import suggesting
     from pangloss_reconcile.suggesting import Settings, Worker
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
     await settle(database)
@@ -1316,13 +1342,14 @@ def meanwhile(monkeypatch):
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_document_published_between_the_read_and_the_write_is_left_as_a_published_one(
     database, caplog, meanwhile
 ):
     """(mend 1: the check is in the update's own transaction; publishing changes no version)"""
     from pangloss_cypher.write_functions import set_review_status_in_db
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
     await settle(database)
@@ -1341,6 +1368,7 @@ async def test_a_document_published_between_the_read_and_the_write_is_left_as_a_
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_save_that_says_suggest_false_after_the_claim_and_before_the_read_writes_nothing(
     database, caplog
 ):
@@ -1349,7 +1377,7 @@ async def test_a_save_that_says_suggest_false_after_the_claim_and_before_the_rea
 
     from pangloss_reconcile.suggesting import Worker
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
     await settle(database)
@@ -1377,6 +1405,7 @@ async def test_a_save_that_says_suggest_false_after_the_claim_and_before_the_rea
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_head_marked_again_by_the_trigger_with_again_while_it_is_claimed_is_done_again_not_taken_off(
     database,
 ):
@@ -1384,7 +1413,7 @@ async def test_a_head_marked_again_by_the_trigger_with_again_while_it_is_claimed
     old one writes nothing, and the new mark is not taken off by it)"""
     from pangloss_reconcile.suggesting import Worker, mark_stored
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
     await settle(database)
@@ -1423,13 +1452,14 @@ async def set_dimension(db_driver, more: int) -> None:
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_nothing_is_claimed_while_the_profile_is_not_built_or_a_rebuild_is_due_and_the_status_says_so(
     database,
 ):
     """(mend 3: before, the mark was completed with nothing done, and nothing was marked after the rebuild)"""
     from pangloss_reconcile.suggesting import pending_status, status, status_json
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
     await settle(database)
@@ -1470,6 +1500,7 @@ async def test_nothing_is_claimed_while_the_profile_is_not_built_or_a_rebuild_is
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_candidates_not_ok_inside_a_batch_keep_the_mark_and_write_and_note_nothing(
     database, monkeypatch, a_new_worker
 ):
@@ -1478,7 +1509,7 @@ async def test_candidates_not_ok_inside_a_batch_keep_the_mark_and_write_and_note
 
     from pangloss_reconcile import suggesting
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown(), unknown(STRANGER))
     await settle(database)
@@ -1511,13 +1542,14 @@ async def test_candidates_not_ok_inside_a_batch_keep_the_mark_and_write_and_note
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_head_that_fails_three_times_is_taken_as_refused_and_the_younger_ones_are_done(
     database, monkeypatch, caplog
 ):
     """(mend 4)"""
     from pangloss_reconcile import suggesting
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     failing = await factoid(m, ids, unknown(), label="the one that fails")
     younger = await factoid(m, ids, unknown(), label="the younger one")
@@ -1551,6 +1583,7 @@ async def test_a_head_that_fails_three_times_is_taken_as_refused_and_the_younger
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_write_error_that_is_not_a_refusal_in_planning_makes_the_head_unplannable(
     database, caplog, monkeypatch
 ):
@@ -1558,7 +1591,7 @@ async def test_a_write_error_that_is_not_a_refusal_in_planning_makes_the_head_un
     from pangloss_cypher import citations
     from pangloss_models import PanglossReferenceError
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     await factoid(m, ids, unknown())
     await settle(database)
@@ -1582,11 +1615,12 @@ def refused(monkeypatch):
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_refused_update_notes_as_tried_only_the_stand_ins_left_for_a_reason_of_their_own(
     database, refused
 ):
     """(mend 5)"""
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown(), unknown(STRANGER))
     mentions = stand_ins(database, made.id)
@@ -1601,6 +1635,7 @@ async def test_a_refused_update_notes_as_tried_only_the_stand_ins_left_for_a_rea
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_suggestion_undone_by_a_restore_is_not_written_again_and_the_sweep_keeps_what_says_so(
     database, history, setting
 ):
@@ -1610,7 +1645,7 @@ async def test_a_suggestion_undone_by_a_restore_is_not_written_again_and_the_swe
 
     from pangloss_reconcile import decisions
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     store = history()
     setting("RECONCILE_SUGGEST_ON_SAVE", True)
@@ -1648,6 +1683,7 @@ async def test_a_suggestion_undone_by_a_restore_is_not_written_again_and_the_swe
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_stand_in_tried_where_its_place_takes_no_suggestion_is_asked_again_once_moved_to_one_that_does(
     database, monkeypatch
 ):
@@ -1656,7 +1692,7 @@ async def test_a_stand_in_tried_where_its_place_takes_no_suggestion_is_asked_aga
 
     from pangloss_reconcile import candidates
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     asked = []
     real = candidates.candidates_of
@@ -1697,13 +1733,14 @@ async def test_a_stand_in_tried_where_its_place_takes_no_suggestion_is_asked_aga
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_an_entity_that_can_hold_a_stand_in_is_not_marked_and_a_mark_left_on_one_is_completed(
     database, caplog
 ):
     """(mend 8: an entity is no document a person reviews)"""
     from pangloss_reconcile import marking
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     await world(m, database)
     assert marking.holds_stand_ins(m.Household)
     assert "Household" not in marking.suggestible_classes()
@@ -1719,13 +1756,14 @@ async def test_an_entity_that_can_hold_a_stand_in_is_not_marked_and_a_mark_left_
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_task_started_by_a_listener_of_the_worker_s_update_does_not_carry_what_it_keeps(
     database,
 ):
     """(mend 9: `marking.keeping` cleared before the write's other listeners run)"""
     from pangloss_reconcile import marking
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
     await settle(database)

@@ -18,6 +18,7 @@ from pangloss_models import hooks
 from pangloss_testing.live import run
 from pangloss_testing.parts import drop_vector_indexes, one_turn
 from pangloss_users import service
+from pangloss_testing.kept_models import kept
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -130,13 +131,14 @@ NEAR = {"profile": "who", "k": 5, "floor": 0.6, "state": "ok"}
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_two_namesakes_births_pair_only_through_near_entities_with_both_in_the_reason(
     database,
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await people(m, ada=ADA, ada2=ADA, ben="Ben Jonson")
     await factoid(m, "a birth", birth("Ada is born", ids["ada"], ids["mill"], 1815))
     await factoid(m, "another birth", birth("Ada is born, says another", ids["ada2"], ids["mill"], 1815))  # fmt: skip
@@ -167,13 +169,14 @@ async def test_two_namesakes_births_pair_only_through_near_entities_with_both_in
     assert entry["by"][0]["entity"]["id"] == ids["ada2"] and entry["by"][0]["near"]["id"] == ids["ada"]  # fmt: skip
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_namesake_s_birth_told_otherwise_disagrees_and_a_gathering_a_century_off_is_not_given(
     database,
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await people(m, ada=ADA, ada2=ADA, ben="Ben Jonson", cy="Cy Twombly")
     await factoid(m, "a birth", birth("Ada is born", ids["ada"], ids["mill"], 1815))
     await factoid(m, "a later birth", birth("Ada is born in Rome", ids["ada2"], ids["rome"], 1915))  # fmt: skip
@@ -194,12 +197,13 @@ async def test_a_namesake_s_birth_told_otherwise_disagrees_and_a_gathering_a_cen
     assert met["pairs"] == [] and met["near"] == NEAR
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_pair_by_rule_is_not_given_again_through_a_near_entity(database):
     """Ada's gathering and her namesake's both have Ben as a guest: a pair by rule, not one through the namesake"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await people(m, ada=ADA, ada2=ADA, ben="Ben Jonson")
     await factoid(m, "one", activity("Ada met Ben", ids["ada"], ids["ben"], day(1840, 5, 1)))  # fmt: skip
     await factoid(m, "two", activity("Ada met Ben again", ids["ada2"], ids["ben"], day(1840, 5, 1)))  # fmt: skip
@@ -239,6 +243,7 @@ async def test_never_through_a_stand_in(database):
         hooks.stand_ins.remove(stand_in)
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_merged_entity_is_the_one_kept_and_its_absorbed_ones_are_found_through_it(
     database,
@@ -247,7 +252,7 @@ async def test_a_merged_entity_is_the_one_kept_and_its_absorbed_ones_are_found_t
     moved, marked by hand as a merge leaves it: each is found through the one kept, never the one absorbed"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await people(m, ada=ADA, ada2=ADA, ada3=ADA, eve="Eve Smith", eve2="Eve Smith", eve3="Eve Smith")  # fmt: skip
     await factoid(m, "a birth", birth("Ada is born", ids["ada"], ids["mill"], 1815))
     await factoid(m, "the third", birth("Ada is born, says a third", ids["ada3"], ids["mill"], 1815))  # fmt: skip
@@ -277,11 +282,12 @@ async def test_a_merged_entity_is_the_one_kept_and_its_absorbed_ones_are_found_t
     assert entry["relation"] == "agree"
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_an_unpublished_factoid_is_paired_only_for_a_reader_who_may_see_it(database):  # fmt: skip
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True, reviewed=True)
+    m = kept(declare, compared=True, reviewed=True)
     ids = await people(m, ada=ADA, ada2=ADA)
     await factoid(m, "a birth", birth("Ada is born", ids["ada"], ids["mill"], 1815), published=True)  # fmt: skip
     await factoid(m, "not published", birth("Ada is born, unpublished", ids["ada2"], ids["mill"], 1815), published=False)  # fmt: skip
@@ -306,11 +312,12 @@ async def test_an_unpublished_factoid_is_paired_only_for_a_reader_who_may_see_it
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_vectors_not_built_are_pending_and_no_profile_is_none(database, monkeypatch):  # fmt: skip
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await people(m, ada=ADA, ada2=ADA)
     await factoid(m, "a birth", birth("Ada is born", ids["ada"], ids["mill"], 1815))
     await factoid(m, "another", birth("Ada is born, says another", ids["ada2"], ids["mill"], 1815))  # fmt: skip
@@ -330,13 +337,14 @@ async def test_vectors_not_built_are_pending_and_no_profile_is_none(database, mo
     assert none["near"] == {"profile": None, "k": 5, "floor": 0.6, "state": "none"}
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_vectors_of_another_dimension_than_today_s_are_a_rebuild_due(database, monkeypatch):  # fmt: skip
     """Built, then the name part's dimension changed: the profile's vectors are not of what its parts make today, so
     no near entity is given, and the answer says why"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await people(m, ada=ADA, ada2=ADA)
     await factoid(m, "a birth", birth("Ada is born", ids["ada"], ids["mill"], 1815))
     await factoid(m, "another", birth("Ada is born, says another", ids["ada2"], ids["mill"], 1815))  # fmt: skip
@@ -348,11 +356,12 @@ async def test_vectors_of_another_dimension_than_today_s_are_a_rebuild_due(datab
     assert due["pairs"] == [] and due["near"] == {**NEAR, "state": "rebuild_due"}
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_the_floor_and_k_are_kept_to(database, monkeypatch):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await people(m, ada=ADA, ada2=ADA, ada3=ADA)
     await factoid(m, "a birth", birth("Ada is born", ids["ada"], ids["mill"], 1815))
     await factoid(m, "the second", birth("Ada is born, says a second", ids["ada2"], ids["mill"], 1815))  # fmt: skip
@@ -401,11 +410,12 @@ async def bearer(api, username: str) -> dict:
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_person_s_judgement_overrides_a_near_pair(database):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await people(m, ada=ADA, ada2=ADA)
     await factoid(m, "a birth", birth("Ada is born", ids["ada"], ids["mill"], 1815))
     await factoid(m, "another", birth("Ada is born, says another", ids["ada2"], ids["mill"], 1815))  # fmt: skip
@@ -455,12 +465,13 @@ async def world(m) -> dict[str, str]:
 ASKED = [("Birth", "Ada is born"), ("Activity", "Ada met Ben"), ("Birth", "Ada is born, says another")]  # fmt: skip
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_nothing_is_written_and_without_near_the_answer_is_as_before(database):
     from pangloss_compare.compare import compare
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     await world(m)
     await built(database)
     before = counts(database)
@@ -494,12 +505,13 @@ COMPARE_NEAR_BUDGET = {
 }
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_compare_near_runs_its_budget_of_transactions_and_statements(database):
     from pangloss_testing.conformance.test_query_costs import recorded
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     await world(m)
     await built(database)
     took = {}

@@ -16,6 +16,7 @@ from pangloss_fastrp import maps, maths
 from pangloss_fastrp.cypher_reader import reading
 from pangloss_fastrp.maths import pair
 from pangloss_fastrp.part import PART, refresh_ids
+from pangloss_testing.kept_models import kept
 from pangloss_testing.live import run
 from pangloss_testing.similar_models import declare
 from pangloss_users import current_request_username
@@ -33,7 +34,8 @@ from fastrp_live_support import (
     write_shapes,
 )
 
-pytestmark = pytest.mark.asyncio(loop_scope="session")
+# (the tests share the models of `similar_models.declare`: `pangloss_testing.kept_models`)
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.kept_models]
 
 
 @pytest.fixture
@@ -70,7 +72,7 @@ async def test_the_default_profile_is_the_graph_at_1_and_the_class_at_0_1():
 async def test_a_rebuild_stores_the_oracle_s_vector_of_every_stop_as_a_list_of_floats(
     database,
 ):
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     have = await stored(database)
     assert differences(have, await fresh_oracle()) == []
@@ -92,7 +94,7 @@ def ref(id: str, kind: str = "Person") -> dict:
 
 @no_type_check
 async def test_a_refresh_after_a_new_document_is_saved(database):
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     new = await m.Factoid.Create(
         label="another gift",
@@ -112,7 +114,7 @@ async def test_a_refresh_after_a_new_document_is_saved(database):
 
 @no_type_check
 async def test_a_refresh_after_an_update_that_adds_a_reference(database):
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     await m.Factoid.Update(
         id=ids["two names"],
@@ -157,7 +159,7 @@ async def drop_a_reference(m, ids) -> None:
 async def test_a_refresh_after_an_update_that_drops_a_reference_given_what_was_named_before(
     database,
 ):
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     await drop_a_reference(m, ids)
     # (what the meeting's tree was joined to before, and the activity it held: the update wrote a new one, and the
@@ -174,7 +176,7 @@ async def test_the_part_s_refresh_after_an_update_that_drops_a_reference_given_w
 ):
     """(`Changed.before`, as the worker gives it from the update's mark: the old tree's references and nested
     documents. Without it the dropped reference cannot be found: `test_fastrp_worker_live.py` has the worker)"""
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     await drop_a_reference(m, ids)
     await PART.refresh(
@@ -189,7 +191,7 @@ async def test_the_part_s_refresh_after_an_update_that_drops_a_reference_given_w
 
 @no_type_check
 async def test_a_refresh_after_a_delete(database):
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     await m.Factoid.delete(ids["meeting"])
     await PART.refresh(Changed(removed=(ids["meeting"],)), set_in_use)
@@ -200,7 +202,7 @@ async def test_a_refresh_after_a_delete(database):
 
 @no_type_check
 async def test_a_refresh_after_a_merge_and_after_its_undo(database):
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     merged = await m.Person.merge(absorb=ids["Eve"], into=ids["Dee"])
     await PART.refresh(
@@ -230,7 +232,7 @@ async def test_a_refresh_after_a_merge_and_after_its_undo(database):
 
 @no_type_check
 async def test_a_refresh_after_a_new_citation(database):
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     new = await m.Factoid.Create(
         label="another inference",
@@ -253,7 +255,7 @@ async def test_a_refresh_after_a_publish(database):
     from pangloss_review.service import set_status
     from pangloss_review.status import ReviewStatus
 
-    m = declare(reviewed=True)
+    m = kept(declare, reviewed=True)
     ids = await built(m, database, published=True)
     secret = await m.Factoid.Create(
         label="secret", statements=[transfer(_people(ids))]
@@ -279,7 +281,7 @@ def _people(ids: dict[str, str]) -> dict:
 async def test_past_the_cap_a_refresh_writes_approximate_vectors_of_the_heads_written_alone_and_says_they_are_stale(
     database, settings, monkeypatch
 ):
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     before = await stored(database)
     new = await m.Factoid.Create(
@@ -312,7 +314,7 @@ async def test_an_overlay_of_a_new_document_gives_the_vectors_it_has_once_writte
 ):
     """The plan of a factoid's `CreateDB`, overlaid, then that same instance written (so its nested ids are the
     plan's): for every stop of the plan, the vector a rebuild then gives"""
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     instance = to_db_model(
         m.Factoid.Create(
@@ -368,7 +370,7 @@ async def test_an_overlay_of_a_new_document_gives_the_vectors_it_has_once_writte
 
 @no_type_check
 async def test_an_overlay_of_an_update_takes_away_what_was_below_the_head(database):
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     instance = to_db_model(
         m.Factoid.Update(
@@ -399,7 +401,7 @@ async def test_an_overlay_of_a_description_has_no_candidates_yet(database):
     """A `MatchesCriteria` in a plan has none: its worker finds them after the write"""
     from fastrp_live_support import described
 
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     group = _named(ids, "group")
     instance = to_db_model(
@@ -434,7 +436,7 @@ def _named(ids: dict[str, str], name: str):
 async def test_an_overlay_of_a_reference_to_a_merged_entity_joins_its_survivor(
     database,
 ):
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     await m.Person.merge(absorb=ids["Eve"], into=ids["Dee"])
     await rebuild("graph")
@@ -513,7 +515,7 @@ async def test_an_unknown_of_an_unpublished_payload_has_a_vector_where_the_overl
     the plan were published, and has the vector it has when the head is published"""
     from pangloss_vectors.unknowns import unknowns_of
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     instance = to_db_model(
         m.Factoid.Create(label="a meeting", statements=a_meeting_with_someone(ids))
@@ -543,7 +545,7 @@ async def test_an_unknown_whose_neighbourhood_is_past_the_cap_has_no_vector_and_
     from pangloss_fastrp import maths
     from pangloss_vectors.unknowns import unknowns_of
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     plan = plan_create(
         to_db_model(
@@ -570,7 +572,7 @@ async def test_an_unknown_of_an_update_of_an_unpublished_document_is_the_vector_
     from pangloss_review.status import ReviewStatus
     from pangloss_vectors.unknowns import unknowns_of
 
-    m = declare(reviewed=True, stand_in=True)
+    m = kept(declare, reviewed=True, stand_in=True)
     ids = await built(m, database, published=True)
     secret = await m.Factoid.Create(
         label="secret", statements=[transfer(_people(ids))]

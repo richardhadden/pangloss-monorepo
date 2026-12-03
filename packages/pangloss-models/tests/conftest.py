@@ -3,22 +3,20 @@ import typing
 from pathlib import Path
 
 from pangloss_core import BaseSettings, DatabaseSettings
-from pangloss_models import ModelRegistry
 from pydantic import AnyHttpUrl
 from pytest import fixture
+
+from pangloss_testing.kept_models import registry_for
 
 # the helpers shared by the tests (`kitchen_sink`, `sample_data`, ...) are imported by name
 sys.path.insert(0, str(Path(__file__).parent / "support"))
 
 
 @fixture(scope="function", autouse=True)
-def reset_model_registry():
-
-    ModelRegistry._reset()
-    yield
+def reset_model_registry(request):
     # (and after: what a test declared, which may be a class it means to fail, is not left for a test of another
-    # package that the same worker runs next)
-    ModelRegistry._reset()
+    # package that the same worker runs next; unless the test is marked `kept_models`: `pangloss_testing.kept_models`)
+    yield from registry_for(request)
 
 
 @fixture(scope="module", autouse=True)

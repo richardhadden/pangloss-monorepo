@@ -20,11 +20,11 @@ import pydantic
 import pytest
 import pytest_asyncio
 from pangloss_core import BaseSettings
-from pangloss_models import ModelRegistry
 from pangloss_users import current_request_username
 from pydantic import AnyHttpUrl
 from tenacity import retry, stop_after_delay, wait_fixed
 
+from pangloss_testing.kept_models import registry_for
 from pangloss_testing.backends import BackendUnderTest, database_group, under_test
 
 __all__ = [
@@ -57,9 +57,8 @@ def backend_under_test() -> BackendUnderTest:
 
 
 @pytest.fixture(autouse=True)
-def reset_model_registry():
-    ModelRegistry._reset()
-    yield
+def reset_model_registry(request):
+    yield from registry_for(request, after=False)
 
 
 def reachable(backend: BackendUnderTest) -> None:

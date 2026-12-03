@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from pangloss_models.exceptions import PanglossInitialisationError
+from pangloss_testing.kept_models import kept
 
 from pangloss_fastrp import maths
 from pangloss_fastrp.maps import graph_maps
@@ -22,11 +23,14 @@ from pangloss_fastrp.settings import (
 from pangloss_fastrp.testing import MemoryReader, oracle
 from pangloss_fastrp.walk import Walk
 
+# (the tests share the models of `expected()`: `pangloss_testing.kept_models`)
+pytestmark = pytest.mark.kept_models
+
 
 def expected() -> Any:
     from pangloss_testing.similar_models import declare
 
-    return declare(compared=True, expected=True)
+    return kept(declare, compared=True, expected=True)
 
 
 def entry(kind: str, type: str, field: str, id: str = "x", **more: str) -> dict:
@@ -320,7 +324,7 @@ def test_with_no_class_of_expectation_the_graph_part_has_no_walk_and_its_signatu
 
     from pangloss_fastrp.maps import signature
 
-    declare(compared=True)
+    kept(declare, compared=True)
     graph = graph_maps()
     assert walk_of(graph, False) is None
     assert walk_of(graph, True).judgeable == frozenset()

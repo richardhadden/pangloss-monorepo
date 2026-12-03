@@ -2,16 +2,15 @@ import typing
 
 import pytest
 from pangloss_core import BaseSettings, DatabaseSettings
-from pangloss_models import ModelRegistry
 from pydantic import AnyHttpUrl
+from pangloss_testing.kept_models import registry_for
 
 
 @pytest.fixture(autouse=True)
-def reset_models():
-    ModelRegistry._reset()
-    yield
+def reset_models(request):
     # (and after: a class a test means to fail, `Wrong`, is not left for a test of another package in this worker)
-    ModelRegistry._reset()
+    # (unless the test is marked `kept_models`: `pangloss_testing.kept_models`)
+    yield from registry_for(request)
 
 
 @pytest.fixture(autouse=True)

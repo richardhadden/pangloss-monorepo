@@ -3,6 +3,7 @@
 import pytest
 from pangloss_dates import Calendar, Precision, Weekday, from_jdn, to_jdn
 from pangloss_models import Document, initialise
+from pangloss_testing.kept_models import kept
 from pydantic import ValidationError
 
 J, G = Calendar.JULIAN, Calendar.GREGORIAN
@@ -12,9 +13,8 @@ def ymd(jdn, calendar=J):
     return tuple(from_jdn(jdn, calendar))
 
 
-@pytest.fixture
-def models():
-    # (the registry is emptied before each test, so the modules make their classes again)
+def build():
+    # (the registry is emptied before the models are built, so the modules make their classes again)
     import importlib
 
     from pangloss_dates import gregorian, julian, models
@@ -35,11 +35,18 @@ def models():
     return Event, JulianEvent, GregorianEvent
 
 
+@pytest.fixture
+def models():
+    # (the tests marked `kept_models` share the models of `build()`: `pangloss_testing.kept_models`)
+    return kept(build)
+
+
 def make(model, when, **extra):
     """The date as it is written to the database (the worked-out fields are only there)"""
     return model.Create(label="x", when=when, **extra)._to_db_model().when
 
 
+@pytest.mark.kept_models
 def test_an_exact_date_has_its_bounds_and_sort_day(models):
     _, JulianEvent, _ = models
     when = make(JulianEvent, {"type": "JulianExactDate", "year": 1500, "month": 3})
@@ -50,6 +57,7 @@ def test_an_exact_date_has_its_bounds_and_sort_day(models):
     assert when.sort_day == (when.earliest_strict + when.latest_strict) // 2
 
 
+@pytest.mark.kept_models
 def test_what_a_client_sends_for_the_worked_out_fields_is_not_taken(models):
     _, JulianEvent, _ = models
     when = make(
@@ -66,6 +74,7 @@ def test_what_a_client_sends_for_the_worked_out_fields_is_not_taken(models):
     assert when.sort_day == when.earliest_strict == to_jdn(1500, 3, 2, J)
 
 
+@pytest.mark.kept_models
 def test_the_worked_out_fields_are_only_on_the_models_written_to_the_database(models):
     from pangloss_dates import julian
 
@@ -85,6 +94,7 @@ def test_the_worked_out_fields_are_only_on_the_models_written_to_the_database(mo
             assert worked_out <= set(getattr(date, kind).model_fields), (date, kind)
 
 
+@pytest.mark.kept_models
 def test_a_day_that_does_not_exist_is_refused(models):
     _, JulianEvent, _ = models
     JulianEvent.Create(
@@ -97,6 +107,7 @@ def test_a_day_that_does_not_exist_is_refused(models):
         )
 
 
+@pytest.mark.kept_models
 def test_sort_by_chooses_the_day_to_order_by(models):
     _, JulianEvent, _ = models
     when = make(
@@ -111,6 +122,7 @@ def test_sort_by_chooses_the_day_to_order_by(models):
     assert ymd(when.sort_day) == (1500, 12, 31)
 
 
+@pytest.mark.kept_models
 def test_a_range_embeds_two_exact_dates(models):
     _, JulianEvent, _ = models
     when = make(
@@ -127,6 +139,7 @@ def test_a_range_embeds_two_exact_dates(models):
     assert when.not_before.sort_day  # the ends are filled in too
 
 
+@pytest.mark.kept_models
 def test_a_range_cannot_end_before_it_starts(models):
     _, JulianEvent, _ = models
     with pytest.raises(ValidationError, match="empty"):
@@ -140,6 +153,7 @@ def test_a_range_cannot_end_before_it_starts(models):
         )
 
 
+@pytest.mark.kept_models
 def test_a_range_may_say_only_not_before(models):
     _, JulianEvent, _ = models
     when = make(
@@ -157,6 +171,7 @@ def test_a_range_may_say_only_not_before(models):
     assert when.sort_day == to_jdn(1500, 3, 16, J)
 
 
+@pytest.mark.kept_models
 def test_a_range_may_say_only_not_after(models):
     _, JulianEvent, _ = models
     when = make(
@@ -183,6 +198,7 @@ def test_a_range_may_say_only_not_after(models):
     assert ymd(said.sort_day) == (1502, 12, 31)
 
 
+@pytest.mark.kept_models
 def test_a_range_cannot_be_unknown_at_both_ends(models):
     _, JulianEvent, _ = models
     with pytest.raises(ValidationError, match="both be unknown"):
@@ -196,6 +212,7 @@ def test_a_range_cannot_be_unknown_at_both_ends(models):
         )
 
 
+@pytest.mark.kept_models
 def test_the_ends_of_a_range_are_called_as_in_tei(models):
     Event, _, _ = models
     fields = Event.Create.model_validate(
@@ -212,6 +229,7 @@ def test_the_ends_of_a_range_are_called_as_in_tei(models):
     assert "earliest" not in fields and "latest" not in fields
 
 
+@pytest.mark.kept_models
 def test_edtf_dates_use_the_calendar_of_the_date(models):
     _, JulianEvent, GregorianEvent = models
     julian = make(JulianEvent, {"type": "JulianEDTFDate", "edtf": "1500-02"})
@@ -224,6 +242,7 @@ def test_edtf_dates_use_the_calendar_of_the_date(models):
         make(JulianEvent, {"type": "JulianEDTFDate", "edtf": "nonsense"})
 
 
+@pytest.mark.kept_models
 def test_a_period_sorts_by_its_start_and_an_open_end_stops_at_the_horizon(models):
     _, JulianEvent, _ = models
     when = make(
@@ -253,6 +272,7 @@ def test_a_period_sorts_by_its_start_and_an_open_end_stops_at_the_horizon(models
     assert closed.end_sort_day < closed.latest_strict
 
 
+@pytest.mark.kept_models
 def test_a_period_cannot_start_ongoing(models):
     _, JulianEvent, _ = models
     with pytest.raises(ValidationError):
@@ -266,6 +286,7 @@ def test_a_period_cannot_start_ongoing(models):
         )
 
 
+@pytest.mark.kept_models
 def test_a_recurrence_has_its_pattern_keys_and_a_lifetime(models):
     _, JulianEvent, _ = models
     given = {
@@ -285,6 +306,7 @@ def test_a_recurrence_has_its_pattern_keys_and_a_lifetime(models):
     assert ymd(when.earliest_strict) == (1505, 3, 2)
 
 
+@pytest.mark.kept_models
 def test_a_recurrence_on_easter_or_a_feast_has_its_key(models):
     _, JulianEvent, _ = models
     for extra, key in (
@@ -314,6 +336,7 @@ def test_a_recurrence_on_easter_or_a_feast_has_its_key(models):
         assert when.pattern_keys == [key]
 
 
+@pytest.mark.kept_models
 def test_a_recurrence_with_easter_and_a_month_is_refused(models):
     _, JulianEvent, _ = models
     with pytest.raises(ValidationError, match="Easter"):
@@ -332,6 +355,7 @@ def test_a_recurrence_with_easter_and_a_month_is_refused(models):
         )
 
 
+@pytest.mark.kept_models
 def test_a_rule_that_says_no_day_is_refused(models):
     _, JulianEvent, _ = models
     with pytest.raises(ValidationError, match="weekday"):
@@ -348,6 +372,7 @@ def test_a_rule_that_says_no_day_is_refused(models):
         )
 
 
+@pytest.mark.kept_models
 def test_a_julian_date_cannot_be_given_the_other_calendar(models):
     _, JulianEvent, _ = models
     with pytest.raises(ValidationError, match="julian calendar"):
@@ -357,6 +382,7 @@ def test_a_julian_date_cannot_be_given_the_other_calendar(models):
         )
 
 
+@pytest.mark.kept_models
 def test_the_plain_types_take_the_calendar_they_say_or_the_projects_default(models):
     Event, _, _ = models
     plain = make(Event, {"type": "ExactDate", "year": 1500, "month": 2})
@@ -367,12 +393,14 @@ def test_the_plain_types_take_the_calendar_they_say_or_the_projects_default(mode
     assert said.calendar == J and ymd(said.latest_strict) == (1500, 2, 29)
 
 
+@pytest.mark.kept_models
 def test_the_base_class_is_not_a_date_to_use_on_its_own(models):
     Event, _, _ = models
     with pytest.raises(ValidationError):
         make(Event, {"type": "Date"})
 
 
+@pytest.mark.kept_models
 def test_a_range_cannot_mix_calendars(models):
     Event, _, _ = models
     with pytest.raises(ValidationError, match="calendar"):
@@ -442,6 +470,7 @@ def lifetime(start, end):
 UNKNOWN = {"type": "JulianUnknownDate"}
 
 
+@pytest.mark.kept_models
 def test_a_period_whose_start_is_not_known_is_open_to_the_floor_and_sorts_by_its_end(
     models,
 ):
@@ -454,6 +483,7 @@ def test_a_period_whose_start_is_not_known_is_open_to_the_floor_and_sorts_by_its
     assert ymd(when.sort_day) == (1510, 3, 16)
 
 
+@pytest.mark.kept_models
 def test_a_period_whose_end_is_not_known_is_open_to_the_horizon_and_ends_where_it_starts(
     models,
 ):
@@ -464,12 +494,14 @@ def test_a_period_whose_end_is_not_known_is_open_to_the_horizon_and_ends_where_i
     assert when.sort_day == when.end_sort_day == to_jdn(1503, 6, 1, J)
 
 
+@pytest.mark.kept_models
 def test_both_ends_of_a_period_cannot_be_unknown(models):
     _, JulianEvent, _ = models
     with pytest.raises(ValidationError, match="cannot both be unknown"):
         make(JulianEvent, lifetime(UNKNOWN, UNKNOWN))
 
 
+@pytest.mark.kept_models
 def test_unknown_is_not_ongoing_and_ongoing_is_still_allowed(models):
     _, JulianEvent, _ = models
     ongoing = make(JulianEvent, lifetime(exact(1503), {"type": "JulianOngoingDate"}))
@@ -480,6 +512,7 @@ def test_unknown_is_not_ongoing_and_ongoing_is_still_allowed(models):
         make(JulianEvent, lifetime({"type": "JulianOngoingDate"}, exact(1503)))
 
 
+@pytest.mark.kept_models
 def test_a_recurrence_may_start_unknown_but_not_have_no_lifetime(models):
     _, JulianEvent, _ = models
     rule = {
@@ -494,6 +527,7 @@ def test_a_recurrence_may_start_unknown_but_not_have_no_lifetime(models):
         make(JulianEvent, {**rule, "start": UNKNOWN, "end": UNKNOWN})
 
 
+@pytest.mark.kept_models
 def test_a_rule_on_a_feast_needs_the_calendar_package_and_the_id_of_a_characterisation(
     models, monkeypatch
 ):
@@ -528,6 +562,7 @@ def test_a_rule_on_a_feast_needs_the_calendar_package_and_the_id_of_a_characteri
         feast("01a18688-4cf0-73dd-9d9c-a1c659bef751")
 
 
+@pytest.mark.kept_models
 def test_a_period_that_starts_after_the_open_end_year_says_which_setting_is_in_the_way(
     models,
 ):

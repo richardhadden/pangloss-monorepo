@@ -10,6 +10,7 @@ from typing import Any, no_type_check
 
 import pytest
 from pangloss_models.spaces import registered_grounds, registered_spaces, signature
+from pangloss_testing.kept_models import kept
 from pangloss_testing.live import run
 from pangloss_testing.parts import PartSuite, differences, one_turn, stored, writes
 from pangloss_testing.parts.suite import drop_vector_indexes
@@ -21,7 +22,8 @@ from pangloss_fastrp.settings import degree_weights
 from pangloss_fastrp.testing import MemoryReader, oracle
 from pangloss_fastrp.walk import weight_of
 
-pytestmark = pytest.mark.asyncio(loop_scope="session")
+# (the tests share the models of `similar_models.declare`: `pangloss_testing.kept_models`)
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.kept_models]
 
 NAME = "actual"
 PROFILES = {
@@ -92,6 +94,12 @@ def weighed(settings, monkeypatch):
 class TestTheActualPart(PartSuite):
     parts = {NAME: walked_oracle}
 
+    def declare(self, **given):
+        """(the suite's models, shared with the other tests of this module: `pangloss_testing.kept_models`)"""
+        from pangloss_testing.similar_models import declare
+
+        return kept(declare, **({"dated": True} if self.dated else {}), **given)
+
 
 # ---------------------------------------------------------------------------
 # The part's own
@@ -121,7 +129,7 @@ async def test_a_statement_in_a_not_has_a_graph_vector_and_no_actual_one(
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare()
+    m = kept(declare)
     ids = await built(database, m)
     graph, actual = await stored(database, "graph"), await stored(database, NAME)
     assert ids["denied"] in graph
@@ -140,7 +148,7 @@ async def test_an_overlay_of_a_statement_in_a_not_gives_it_a_graph_vector_and_no
     from pangloss_testing.similar_models import declare
     from pangloss_vectors.parts import part
 
-    m = declare()
+    m = kept(declare)
     ids = await built(database, m)
     people = writes.people(ids, "Ada", "Ben", "Cy")
     instance = to_db_model(
@@ -176,7 +184,7 @@ async def test_a_reported_statement_joins_at_its_weight_and_one_reported_not_to_
     from pangloss_testing.similar_models import declare
     from pangloss_vectors.rebuild import rebuild
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ada = await m.Person.Create(label="Ada").save()
     ben = await m.Person.Create(label="Ben").save()
     cy = await m.Person.Create(label="Cy").save()
@@ -234,7 +242,7 @@ async def test_unweighed_the_second_part_writes_no_vector_and_its_refresh_none(
     from pangloss_testing.similar_models import declare
     from pangloss_vectors import store
 
-    m = declare()
+    m = kept(declare)
     ids = await built(database, m)
     assert ids["transfer"] in await stored(database, "graph")
     state = (await store.states()).parts[NAME]

@@ -28,6 +28,7 @@ import test_reconcile_worker_live as worker_tests
 from pangloss_models.utils import editable
 from pangloss_reconcile import Asked, Leave, Suggest, Unchanged
 from pangloss_testing.live import run
+from pangloss_testing import kept_models
 from pangloss_testing.parts import one_turn
 from test_reconcile_worker_live import (
     NAME,
@@ -49,7 +50,8 @@ from test_reconcile_worker_live import (
     world,
 )
 
-pytestmark = pytest.mark.asyncio(loop_scope="session")
+# (the tests share the models they ask `kept_models.kept` for: `pangloss_testing.kept_models`)
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.kept_models]
 
 # (the worker's tests' fixtures: the database emptied, the package's migrations applied, a new worker for each test,
 # a setting changed for one test)
@@ -181,7 +183,7 @@ def the_same(asked: Asked) -> Suggest:
 async def test_a_judge_that_answers_none_or_unchanged_leaves_the_decision_and_is_given_plain_data(
     database, judged_by, answers, name, answer
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     configured = judged_by(name)
     answers[NAME] = answer
@@ -245,7 +247,7 @@ async def test_a_judge_that_answers_none_or_unchanged_leaves_the_decision_and_is
 
 @no_type_check
 async def test_a_witness_place_of_one_entity_is_given_as_one(database, judged_by):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     judged_by("unchanged")
     made = await factoid(m, ids, ref(ids["Dee"]), witness=unknown())
@@ -269,7 +271,7 @@ async def test_a_witness_place_of_one_entity_is_given_as_one(database, judged_by
 async def test_leave_leaves_the_mention_and_notes_it_as_tried(
     database, judged_by, answers
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     judged_by()
     answers[NAME] = Leave()
@@ -294,7 +296,7 @@ async def test_leave_leaves_the_mention_and_notes_it_as_tried(
 async def test_its_own_alternatives_among_the_candidates_replace_the_decision_and_are_kept_as_written(
     database, judged_by, answers
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     judged_by()
     answers[NAME] = Suggest(
@@ -329,7 +331,7 @@ async def test_an_entity_that_is_no_candidate_is_written_kept_as_none_of_those_o
     from pangloss_reconcile import fits
     from pangloss_review import identify
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     judged_by()
     made = await factoid(m, ids, unknown())
@@ -387,7 +389,7 @@ async def test_further_fields_of_a_subclass_of_suggestion_are_written(
 
         return {"NotedSuggestion": NotedSuggestion}
 
-    m = worker_models(noted)
+    m = kept_models.kept(worker_models, noted)
     ids = await world(m, database)
     setting("RECONCILE_SUGGEST_AS", "NotedSuggestion")
     judged_by()
@@ -404,7 +406,7 @@ async def test_further_fields_of_a_subclass_of_suggestion_are_written(
 
 @no_type_check
 async def test_a_sync_judge_runs_in_a_thread(database, judged_by, answers):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     judged_by("sync_judge")
     answers[NAME] = Suggest([(ref(ids["namesake"]), 1)])
@@ -447,7 +449,7 @@ async def deleted_person(m: Any) -> dict[str, str]:
 async def test_a_judge_that_fails_for_one_mention_leaves_it_untried_and_the_other_is_written(
     database, judged_by, answers, caplog, a_new_worker, bad
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     judged_by()
     household = str(
@@ -541,7 +543,7 @@ async def test_a_judge_that_fails_again_and_again_is_never_a_failure_of_the_head
 ):
     from pangloss_reconcile import suggesting
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     judged_by()
     answers[NAME] = RuntimeError("down")
@@ -568,7 +570,7 @@ async def test_a_judge_past_its_timeout_leaves_the_mention_and_the_other_is_writ
     its late answer is not used)"""
     import logging
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     judged_by(name, timeout=0.2)
     release = threading.Event()
@@ -630,7 +632,7 @@ async def test_a_sync_judge_that_holds_every_thread_fails_at_once_and_the_defaul
     from pangloss_reconcile import judging
 
     monkeypatch.setattr(a_new_worker, "threads", judging.Threads(2))
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     judged_by("sync_judge", timeout=0.2)
     release = threading.Event()
@@ -711,7 +713,7 @@ async def test_what_the_write_s_own_checks_refuse_is_found_before_it_for_that_me
     database, judged_by, answers, caplog, a_new_worker, setting, monkeypatch, bad
 ):
     if bad == "a type of a typology switched off":
-        m = worker_models(deputies)
+        m = kept_models.kept(worker_models, deputies)
         ids = await world(m, database)
         deputy = await m.Deputy.Create(label="Scribe").save()
         assert (
@@ -723,7 +725,7 @@ async def test_what_the_write_s_own_checks_refuse_is_found_before_it_for_that_me
         answers[NAME] = Suggest([(ref(deputy.id, "Deputy"), 1)])
         expected = "is not of an allowed type"
     else:
-        m = worker_models(checked_suggestion)
+        m = kept_models.kept(worker_models, checked_suggestion)
         ids = await world(m, database)
         setting("RECONCILE_SUGGEST_AS", "CheckedSuggestion")
         if bad == "a deleted entity in its fields":
@@ -763,7 +765,7 @@ async def test_a_before_create_of_the_suggestion_s_class_is_run_in_the_trial_as_
     """A node new to a head that is given an id (as the worker's suggestion is) is an `UpdateDB` the head does not
     have, and `write_checks.check_before_update` runs its `@before_create`; so a judge's value that the
     suggestion's own `@before_create` refuses is found by the trial, and that mention alone is left"""
-    m = worker_models(checked_suggestion)
+    m = kept_models.kept(worker_models, checked_suggestion)
     ids = await world(m, database)
     setting("RECONCILE_SUGGEST_AS", "CheckedSuggestion")
     judged_by()
@@ -784,7 +786,7 @@ async def test_a_head_whose_own_validator_refuses_its_update_is_refused_with_a_j
     no judge, with the same stand-ins noted)"""
     import logging
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     if judge is not None:
         setting("RECONCILE_SUGGEST_WITH", f"{HERE}:{judge}")
@@ -820,7 +822,7 @@ async def test_a_place_the_document_refuses_an_identification_in_is_left_with_a_
     """(a validator of the head refuses an identification of the stranger, in that place only: that place takes no
     suggestion; the judge is not asked of it, and the stranger, whom the worker decides nothing for, is left and noted
     as tried, as with no judge; Jon Smyth written; nothing refused)"""
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     if judge is not None:
         setting("RECONCILE_SUGGEST_WITH", f"{HERE}:{judge}")
@@ -874,7 +876,7 @@ async def test_what_the_trial_s_before_hooks_set_reaches_neither_the_worker_nor_
     from pangloss_models import before_update
     from pangloss_models.write_checks import nodes_of
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     judged_by()
 
@@ -933,7 +935,7 @@ async def test_the_judge_runs_as_the_toolchain_not_as_an_admin_and_sees_what_is_
         see_unpublished,
     )
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     judged_by(name)
     seen_as = []
@@ -986,7 +988,7 @@ async def test_a_slow_judge_keeps_the_lease_and_the_claims_and_holds_no_transact
 ):
     from pangloss_reconcile.suggesting import Settings, Worker
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     judged_by(name)
 
@@ -1052,7 +1054,7 @@ async def test_a_head_published_while_the_judge_thinks_is_left_as_a_published_on
 ):
     from pangloss_cypher.write_functions import set_review_status_in_db
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     judged_by()
     made = await factoid(m, ids, unknown())
@@ -1087,7 +1089,7 @@ async def test_with_no_setting_nothing_of_a_judge_is_made_imported_or_called(
 
     monkeypatch.setattr(suggesting.Judging, "of", never)
     monkeypatch.setattr(judging, "call", never)
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made = await factoid(m, ids, unknown())
     await settle(database)
@@ -1111,7 +1113,7 @@ async def test_with_no_setting_the_statements_are_those_with_a_judge_that_change
     from pangloss_reconcile import api
     from pangloss_testing.conformance.test_query_costs import recorded
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     # (the toolchain made, and the first batch's reads done, before anything is counted)
     await factoid(m, ids, unknown())
@@ -1162,7 +1164,7 @@ async def test_a_judge_s_suggestion_changes_no_later_score(
     from pangloss_reconcile import candidates_of
     from pangloss_reconcile.stored import stored_plan
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     judged_by()
     answers[NAME] = Suggest([(ref(ids["namesake"]), 1)])

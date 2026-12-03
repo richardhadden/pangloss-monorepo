@@ -16,11 +16,13 @@ from pangloss_dates_vectors.part import NAME, PART
 from pangloss_models.citations import BASIS, CITATION_TYPES
 from pangloss_models.spaces import registered_spaces, signature
 from pangloss_testing.live import run
+from pangloss_testing.kept_models import kept
 from pangloss_testing.parts import PartSuite, differences, one_turn, stored, writes
 from pangloss_testing.parts.suite import drop_vector_indexes
 from pangloss_vectors import Changed, Item, meta
 
-pytestmark = pytest.mark.asyncio(loop_scope="session")
+# (the tests share the models they ask `kept` for: `pangloss_testing.kept_models`)
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.kept_models]
 
 RING = maths.Ring(dimension=128, width=2.0)
 
@@ -87,6 +89,12 @@ class TestTheTimePart(PartSuite):
     parts = {"time": by_their_dates}
     dated = True
 
+    def declare(self, **given: Any) -> Any:
+        """(`PartSuite.declare`, the models kept: `pangloss_testing.kept_models`)"""
+        from pangloss_testing.similar_models import declare
+
+        return kept(declare, dated=self.dated, **given)
+
 
 # ---------------------------------------------------------------------------
 # The part's own
@@ -105,7 +113,7 @@ async def built(database) -> tuple[Any, dict[str, str]]:
     from pangloss_testing.similar_models import declare
     from pangloss_vectors.rebuild import rebuild
 
-    m = declare(dated=True)
+    m = kept(declare, dated=True)
     ids = await writes.write_shapes(m, database)
     await rebuild()
     await one_turn(database)
@@ -451,7 +459,7 @@ async def test_a_head_written_of_a_class_that_no_longer_has_vectors_loses_its_ti
 async def test_a_refresh_before_any_rebuild_writes_nothing_and_fails_nothing(database):
     from pangloss_testing.similar_models import declare
 
-    m = declare(dated=True)
+    m = kept(declare, dated=True)
     ada = await m.Person.Create(
         label="Ada", born={"type": "ExactDate", "year": 1470}
     ).save()
@@ -476,7 +484,7 @@ async def test_a_person_born_merged_into_one_not_born_is_merged_and_the_survivor
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(dated=True)
+    m = kept(declare, dated=True)
     born = await m.Person.Create(
         label="Eve", born={"type": "ExactDate", "year": 1475}
     ).save()
@@ -652,7 +660,7 @@ async def test_a_dated_statement_in_a_space_that_does_not_deny_keeps_its_vector_
     from pangloss_testing.similar_models import declare
     from pangloss_vectors.rebuild import rebuild
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ada = await m.Person.Create(label="Ada").save()
     ben = await m.Person.Create(label="Ben").save()
 

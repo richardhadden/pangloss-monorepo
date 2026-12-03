@@ -12,7 +12,6 @@ from pangloss_memgraph.databases.memgraph.initialise_database import (
     initialise_database,
 )
 from pangloss_memgraph import MemgraphDatabaseSettings
-from pangloss_models import ModelRegistry
 from pangloss_testing.backends import backend_named, database_group
 from pangloss_users import current_request_username
 from pydantic import AnyHttpUrl
@@ -20,6 +19,7 @@ from pytest import fixture, mark
 from tenacity import retry, stop_after_delay, wait_fixed
 
 from .helpers import BULK_URI
+from pangloss_testing.kept_models import registry_for
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -31,9 +31,8 @@ MEMGRAPH_DATABASE = BACKEND.database
 
 
 @fixture(scope="function", autouse=True)
-def reset_model_registry():
-    ModelRegistry._reset()
-    yield
+def reset_model_registry(request):
+    yield from registry_for(request, after=False)
 
 
 @fixture(scope="session", autouse=True)

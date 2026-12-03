@@ -13,7 +13,6 @@ import pangloss_core.settings as core_settings
 import pytest
 import pytest_asyncio
 from pangloss_core import BaseSettings
-from pangloss_models import ModelRegistry
 from pangloss_neo4j.databases.neo4j.database import Database, install
 from pangloss_neo4j.databases.neo4j.initialise_database import (
     initialise_database,
@@ -25,6 +24,7 @@ from pytest import fixture, mark
 from tenacity import retry, stop_after_delay, wait_fixed
 
 from .helpers import BULK_URI
+from pangloss_testing.kept_models import registry_for
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -36,9 +36,8 @@ NEO4J_IMAGE = "neo4j:2026.10.1"
 
 
 @fixture(scope="function", autouse=True)
-def reset_model_registry():
-    ModelRegistry._reset()
-    yield
+def reset_model_registry(request):
+    yield from registry_for(request, after=False)
 
 
 def start_container(port: int, wait: Callable[[], None]):

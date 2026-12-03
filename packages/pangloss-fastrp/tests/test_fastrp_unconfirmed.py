@@ -13,6 +13,7 @@ from pangloss_models import (
     hooks,
     initialise,
 )
+from pangloss_testing.kept_models import kept
 
 from pangloss_fastrp import FastRPMeta, graph_maps, maps
 from pangloss_fastrp.maths import Edge, Node, joins
@@ -83,19 +84,24 @@ def test_a_class_the_hook_names_is_an_end_whatever_its_fastrp_meta_says(unconfir
     assert found.kinds["Sure"] == "through"
 
 
+# (the tests marked `kept_models` share the models of `declare()`, which do not depend on the hook:
+# `pangloss_testing.kept_models`; the two of `similar_models` below are not marked, the second relies on declaring them
+# registering the library's function again)
+@pytest.mark.kept_models
 def test_a_name_the_hook_gives_of_no_wrapper_or_of_no_class_changes_nothing(
     unconfirmed,
 ):
-    declare()
+    kept(declare)
     before = graph_maps().plain()
     unconfirmed("Note", "Person", "NoSuchClass")
     assert graph_maps().plain() == before
 
 
+@pytest.mark.kept_models
 def test_the_signature_differs_with_a_class_the_hook_names_and_not_with_the_hook_empty(
     unconfirmed,
 ):
-    declare()
+    kept(declare)
     plain = maps.signature()
     # (with the hook empty, as before the hook: the same each time)
     maps.forget()
@@ -149,11 +155,12 @@ def _graph(held: str) -> MemoryReader:
     return graph
 
 
+@pytest.mark.kept_models
 @pytest.mark.parametrize("held", ["Guess", "Hunch"])
 def test_what_is_below_an_unconfirmed_node_is_joined_to_nothing_and_once_confirmed_it_is(
     unconfirmed, held
 ):
-    declare()
+    kept(declare)
     unconfirmed("Guess", "Hunch")
     found = graph_maps()
     assert joins(_graph(held), found) == {("ada", "note"): 1.0}

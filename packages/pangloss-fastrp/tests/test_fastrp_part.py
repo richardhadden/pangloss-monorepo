@@ -19,6 +19,7 @@ from pangloss_fastrp.part import PART, _AsIfIn, in_groups, laid_out, stop_class
 from pangloss_fastrp.settings import refresh_cap
 from pangloss_fastrp.testing import WORLD_MAPS
 from pangloss_models.exceptions import PanglossInitialisationError
+from pangloss_testing.kept_models import kept
 from pangloss_testing.similar_models import declare
 from pangloss_vectors.parts import part
 
@@ -33,8 +34,10 @@ def test_the_part_is_registered_as_graph_and_refreshes_after_a_write():
     )
 
 
+# (the two tests marked `kept_models` share the models of `declare()`: `pangloss_testing.kept_models`)
+@pytest.mark.kept_models
 def test_its_dimension_and_signature_are_those_of_the_settings_and_the_maps():
-    declare()
+    kept(declare)
     assert PART.dimension() == 128
     from pangloss_fastrp.maps import signature
 
@@ -84,9 +87,10 @@ def test_a_reader_as_if_in_gives_its_nodes_in_and_the_others_as_they_are():
     assert list(_AsIfIn(base, ["a"]).out_edges(["a"])) == [Edge("a", "b", "of")]
 
 
+@pytest.mark.kept_models
 @no_type_check
 def test_a_plan_is_laid_out_as_its_nodes_and_the_forward_edges_of_each_name_of_a_relation():
-    m = declare()
+    m = kept(declare)
     ada, dee, york, cited = (str(uuid.uuid4()) for _ in range(4))
     instance = to_db_model(
         m.Factoid.Create(

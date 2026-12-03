@@ -22,11 +22,13 @@ import pytest_asyncio
 from pangloss_api import create_app
 from pangloss_models import hooks
 from pangloss_testing.live import run
+from pangloss_testing.kept_models import kept
 from pangloss_testing.parts import drop_vector_indexes, one_turn
 from pangloss_testing.similar_models import mention_stand_in
 from pangloss_users import service
 
-pytestmark = pytest.mark.asyncio(loop_scope="session")
+# (the tests share the models they ask `kept` for: `pangloss_testing.kept_models`)
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.kept_models]
 
 PASSWORD = "correct horse"
 NAME = "Jon Smyth"
@@ -247,7 +249,7 @@ async def test_nothing_is_written_by_candidates_of_nor_by_the_payload_route_and_
     from pangloss_reconcile import candidates_of
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
     announced.clear()
@@ -304,7 +306,7 @@ async def test_each_refused_request_is_refused_as_its_create_is_and_writes_nothi
     not logged in: the same status and the same answer as `POST /api/Factoid` of the same body, and nothing written"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
     stored = await saved(m, asked(ids))
@@ -345,7 +347,7 @@ async def test_a_body_of_no_class_that_can_be_created_is_a_422_that_names_it(
 ):
     from pangloss_testing.similar_models import declare
 
-    declare(stand_in=True)
+    kept(declare, stand_in=True)
     headers = await bearer(client)
     for kind in ["Nothing", "Mention", "Statement"]:
         response = await client.post(
@@ -368,7 +370,7 @@ async def test_the_namesake_who_keeps_the_unknown_s_company_is_first_and_each_ha
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
 
@@ -415,7 +417,7 @@ async def test_an_entity_merged_into_another_is_no_candidate_and_its_survivor_is
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
     await m.Person.merge(absorb=ids["jon"], into=ids["namesake"])
@@ -437,7 +439,7 @@ async def test_the_stored_route_gives_what_the_payload_route_gives_for_the_same_
     of them the document or a part of it"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
     body = asked(ids)
@@ -474,7 +476,7 @@ async def test_the_stored_route_is_a_404_for_what_is_no_stored_unknown(
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     given = await saved(m, asked(ids))
     headers = await bearer(client)
@@ -490,7 +492,7 @@ async def test_the_stored_route_is_a_404_for_what_is_no_stored_unknown(
 async def test_a_profile_never_built_says_so_and_lists_no_candidate(database, client):
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await world(m)
     headers = await bearer(client)
 
@@ -537,7 +539,7 @@ async def test_a_reader_who_is_not_logged_in_is_refused_by_both_routes_and_nothi
     """Reconciling is the work of people logged in: 401 on both routes, as the create is, and no part asked"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     stored = await saved(m, asked(ids))
 
@@ -562,7 +564,7 @@ async def test_below_the_routes_a_stand_in_of_an_unpublished_document_is_no_plan
     from pangloss_testing.similar_models import declare
     from pangloss_users import see_unpublished
 
-    m = declare(reviewed=True, stand_in=True)
+    m = kept(declare, reviewed=True, stand_in=True)
     ids = await built(m, database, published=True)
     hidden = await saved(m, asked(ids))
     shown = await saved(m, asked(ids), published=True)
@@ -595,7 +597,7 @@ async def test_a_payload_with_more_unknowns_than_the_most_is_refused_before_any_
     from pangloss_testing.similar_models import declare
 
     monkeypatch.setattr(core_settings.SETTINGS, "RECONCILE_MOST_UNKNOWNS", 1)
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
     body = asked(ids, ref(ids["Ben"]), {**MENTION, "label": "Hal Unknown"})
@@ -622,7 +624,7 @@ async def test_a_stored_document_with_more_unknowns_than_the_most_answers_for_th
 
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
     stored = await saved(
@@ -662,7 +664,7 @@ async def test_a_stored_document_that_cannot_be_planned_is_a_404_with_its_reason
 
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
     stored = await saved(m, asked(ids))
@@ -743,7 +745,7 @@ async def test_review_s_unreconciled_in_an_unpublished_payload_gets_candidates_b
     from pangloss_vectors.rebuild import rebuild
 
     drop_vector_indexes(db_driver)
-    m = reviewed_models()
+    m = kept(reviewed_models)
     ids = {}
     for name in ["Ada", "Ben", "Cy", "Dee"]:
         ids[name] = str((await m.Person.Create(label=name).save()).id)
@@ -804,7 +806,7 @@ async def test_the_namesake_who_keeps_the_unknown_s_company_shares_the_place_and
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
 
@@ -829,7 +831,7 @@ async def test_reasons_are_cut_to_the_most_those_of_most_documents_first_and_non
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
     # (a third document with Jon and Ada alone)
@@ -869,7 +871,7 @@ async def test_an_unpublished_document_is_no_reason_for_a_reader_who_may_not_see
     from pangloss_reconcile.reasons import shared
     from pangloss_testing.similar_models import declare
 
-    m = declare(reviewed=True, stand_in=True)
+    m = kept(declare, reviewed=True, stand_in=True)
     ids = await built(m, database, published=True)
     hidden = await m.Factoid.Create(
         label="namesake met Ada",
@@ -896,7 +898,7 @@ async def test_an_entity_merged_into_another_counts_as_its_survivor(database, cl
     survivor (as the write would): so the survivor is shared, in the documents of both"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
     ids["Eve"] = str((await m.Person.Create(label="Eve").save()).id)
@@ -928,7 +930,7 @@ async def test_the_stored_route_does_not_count_the_document_itself(database, cli
     is named nowhere else, so counted it would make four entities shared, and three were"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
     ids["Eve"] = str((await m.Person.Create(label="Eve").save()).id)
@@ -987,7 +989,7 @@ async def test_of_two_namesakes_found_equally_by_name_the_one_named_elsewhere_wi
     is first, and with `shared` at 0 he was not"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
     earlier, later = later_of(ids)
@@ -1019,7 +1021,7 @@ async def test_what_is_shared_is_counted_for_every_candidate_found_not_only_thos
     list by what he shares: what is shared is counted before the cut"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
     earlier, later = later_of(ids)
@@ -1048,7 +1050,7 @@ async def test_an_unpublished_document_that_would_be_the_only_one_shared_does_no
     from pangloss_testing.similar_models import declare
     from pangloss_users import see_unpublished
 
-    m = declare(reviewed=True, stand_in=True)
+    m = kept(declare, reviewed=True, stand_in=True)
     ids = await built(m, database, published=True)
     await m.Factoid.Create(
         label="namesake met Ada",
@@ -1088,7 +1090,7 @@ async def test_the_least_score_cuts_the_candidates_of_both_routes(
     alone"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
     stored = await saved(m, asked(ids))
@@ -1139,7 +1141,7 @@ async def test_someone_the_document_names_of_another_name_who_shares_its_other_e
     0.26)"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
 
@@ -1194,7 +1196,7 @@ async def test_a_post_with_one_unknown_runs_its_budget_of_transactions_and_state
 
     monkeypatch.setattr(core_settings.SETTINGS, "RECONCILE_REASONS", reasons)
     monkeypatch.setattr(core_settings.SETTINGS, "RECONCILE_WEIGHTS", weights)
-    m = declare(stand_in=True)
+    m = kept(declare, stand_in=True)
     ids = await built(m, database)
     headers = await bearer(client)
     body = asked(ids)

@@ -27,6 +27,7 @@ from pangloss_models.search import (
     CheckedPattern,
     resolve_search_type,
 )
+from pangloss_testing.kept_models import kept
 
 X = "01a1c564-7def-70f0-bd21-410a35c82ab1"
 Y = "01a1c564-7def-70f0-bd21-410a35c82ab2"
@@ -294,25 +295,28 @@ CASES = {
 }
 
 
+@pytest.mark.kept_models
 @pytest.mark.parametrize("name", list(CASES))
 def test_what_a_pattern_is(name):
-    models()
+    kept(models)
     where, expected = CASES[name]
 
     assert table(analysed(where)) == expected
 
 
+@pytest.mark.kept_models
 def test_a_relation_that_takes_a_stand_in_takes_one():
     """(the case above is of a relation that takes the stand-in: it is one)"""
-    Person, HoldsOffice = models()
+    Person, HoldsOffice = kept(models)
     options = HoldsOffice._meta.fields.relation_fields["employer"].type_options
     assert "Placeholder" in {o.annotated_type.__name__ for o in options}
 
 
+@pytest.mark.kept_models
 def test_what_refers_to_a_document_node_is_far():
     """(`check_match` refuses `$incoming` of a document: what `analyse` does with one is asked of it directly. What
     refers to a document is a head that cites it)"""
-    models()
+    kept(models)
     inner = check_stored(
         SearchPattern({"type": "HoldsOffice", "where": {"employer": {"is": X}}}),
         None,
@@ -332,8 +336,9 @@ def test_what_refers_to_a_document_node_is_far():
     assert table(found) == (FAR, (), False, [])
 
 
+@pytest.mark.kept_models
 def test_mentions_on_a_document_is_no_anchor():
-    models()
+    kept(models)
 
     found = analysed({"$mentions": {"is": X}}, type="HoldsOffice")
 

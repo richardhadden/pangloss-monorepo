@@ -23,6 +23,7 @@ from pangloss_models import (
     literals,
 )
 from pangloss_models.search_where import IncomingFrom, Rel, Text
+from pangloss_testing.kept_models import kept
 from pydantic import ValidationError
 
 MAX = "01a1c564-7def-70f0-bd21-410a35c82ab1"
@@ -81,8 +82,9 @@ SECRETARY = {
 # --- what it is made from ----------------------------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 def test_it_is_made_from_the_json_of_a_search():
-    models()
+    kept(models)
 
     pattern = SearchPattern(SECRETARY)
 
@@ -93,8 +95,9 @@ def test_it_is_made_from_the_json_of_a_search():
     assert repr(pattern).startswith("SearchPattern({'type': 'Person'")
 
 
+@pytest.mark.kept_models
 def test_it_is_made_from_a_where_of_a_model_which_gives_the_type():
-    Person, Monk, Office, HoldsOffice, Described = models()
+    Person, Monk, Office, HoldsOffice, Described = kept(models)
 
     pattern = SearchPattern(
         Person.Where(
@@ -118,8 +121,9 @@ def test_it_is_made_from_a_where_of_a_model_which_gives_the_type():
     assert json.loads(pattern.text()) == pattern.data
 
 
+@pytest.mark.kept_models
 def test_it_is_made_from_a_match_and_from_its_own_text():
-    models()
+    kept(models)
 
     from_match = SearchPattern(Match(type="Person", where={"gender": {"eq": "f"}}))
 
@@ -129,8 +133,9 @@ def test_it_is_made_from_a_match_and_from_its_own_text():
     assert hash(SearchPattern(from_match.text())) == hash(from_match)
 
 
+@pytest.mark.kept_models
 def test_a_where_of_no_condition_is_every_one_of_the_type():
-    models()
+    kept(models)
 
     assert SearchPattern({"type": "Person"}).where == {}
     assert SearchPattern({"type": "Person", "where": None}).where == {}
@@ -150,15 +155,17 @@ def test_a_where_of_no_condition_is_every_one_of_the_type():
         ("[1, 2]", "not a list"),
     ],
 )
+@pytest.mark.kept_models
 def test_what_is_not_a_pattern_is_refused(given, why):
-    models()
+    kept(models)
 
     with pytest.raises(ValueError, match=why):
         SearchPattern(given)
 
 
+@pytest.mark.kept_models
 def test_the_text_is_the_same_for_the_same_pattern_however_it_was_written():
-    models()
+    kept(models)
 
     one = SearchPattern(
         {"type": "Person", "where": {"gender": {"eq": "f"}, "label": {"contains": "a"}}}
@@ -174,8 +181,9 @@ def test_the_text_is_the_same_for_the_same_pattern_however_it_was_written():
 # --- as a field of a model ---------------------------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 def test_it_is_a_literal_type_stored_as_text_and_exported_with_its_format():
-    Person, Monk, Office, HoldsOffice, Described = models()
+    Person, Monk, Office, HoldsOffice, Described = kept(models)
 
     assert literals.is_literal_type(SearchPattern)
     assert literals.codec_for(SearchPattern).describe() == {
@@ -190,8 +198,9 @@ def test_it_is_a_literal_type_stored_as_text_and_exported_with_its_format():
     assert fields["others"]["item"] == {"type": "str", "format": "search-pattern"}
 
 
+@pytest.mark.kept_models
 def test_a_model_takes_it_as_json_as_a_where_or_as_a_pattern():
-    Person, Monk, Office, HoldsOffice, Described = models()
+    Person, Monk, Office, HoldsOffice, Described = kept(models)
 
     as_json = Described.Create(label="D", criteria=SECRETARY)
     as_where = Described.Create(label="D", criteria=Person.Where(gender=Text(eq="f")))
@@ -208,10 +217,11 @@ def test_a_model_takes_it_as_json_as_a_where_or_as_a_pattern():
         Described.Create(label="D", criteria={"where": {}})
 
 
+@pytest.mark.kept_models
 def test_it_is_written_as_text_and_read_back_from_it():
     from pangloss_cypher.values import convert_type_for_writing
 
-    Person, Monk, Office, HoldsOffice, Described = models()
+    Person, Monk, Office, HoldsOffice, Described = kept(models)
 
     written = Described.Create(label="D", criteria=SECRETARY)._to_db_model()
 
@@ -226,8 +236,9 @@ def test_it_is_written_as_text_and_read_back_from_it():
     assert read.others == [SearchPattern(SECRETARY)]
 
 
+@pytest.mark.kept_models
 def test_it_is_json_in_what_the_api_gives_and_in_what_history_keeps():
-    Person, Monk, Office, HoldsOffice, Described = models()
+    Person, Monk, Office, HoldsOffice, Described = kept(models)
 
     view = Described.View(id=MAX, type="Described", label="D", criteria=SECRETARY)
 
@@ -239,8 +250,9 @@ def test_it_is_json_in_what_the_api_gives_and_in_what_history_keeps():
     assert again.criteria == SearchPattern(SECRETARY)
 
 
+@pytest.mark.kept_models
 def test_its_json_schema_says_it_is_an_object_of_this_format():
-    Person, Monk, Office, HoldsOffice, Described = models()
+    Person, Monk, Office, HoldsOffice, Described = kept(models)
 
     schema = Described.Create.model_json_schema()
 
@@ -251,16 +263,18 @@ def test_its_json_schema_says_it_is_an_object_of_this_format():
 # --- what a stored pattern may hold ------------------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 def test_a_pattern_that_fits_the_models_is_checked_to_its_conditions():
-    Person, Monk, Office, HoldsOffice, Described = models()
+    Person, Monk, Office, HoldsOffice, Described = kept(models)
 
     checked = check_stored(SearchPattern(SECRETARY), [Person])
 
     assert len(checked) == 1 and checked[0].kind == "incoming"
 
 
+@pytest.mark.kept_models
 def test_the_type_must_be_one_that_is_described_or_a_class_below_it():
-    Person, Monk, Office, HoldsOffice, Described = models()
+    Person, Monk, Office, HoldsOffice, Described = kept(models)
 
     check_stored(SearchPattern({"type": "Monk"}), [Person])
     check_stored(SearchPattern({"type": "Person"}), [Office, Person])
@@ -287,8 +301,9 @@ def test_the_type_must_be_one_that_is_described_or_a_class_below_it():
         check_stored(SearchPattern({"type": "Certainty"}))
 
 
+@pytest.mark.kept_models
 def test_what_a_search_would_refuse_is_refused_with_the_path_in_the_pattern():
-    Person, Monk, Office, HoldsOffice, Described = models()
+    Person, Monk, Office, HoldsOffice, Described = kept(models)
 
     def refused(where):
         with pytest.raises(PanglossSearchError) as error:
@@ -321,8 +336,9 @@ def test_what_a_search_would_refuse_is_refused_with_the_path_in_the_pattern():
     )
 
 
+@pytest.mark.kept_models
 def test_a_condition_on_the_way_or_on_an_edge_is_allowed_as_in_any_search():
-    Person, Monk, Office, HoldsOffice, Described = models()
+    Person, Monk, Office, HoldsOffice, Described = kept(models)
 
     check_stored(
         SearchPattern(
@@ -388,10 +404,11 @@ def test_a_condition_on_the_way_or_on_an_edge_is_allowed_as_in_any_search():
         ),
     ],
 )
+@pytest.mark.kept_models
 def test_what_only_a_stored_pattern_may_not_hold_is_refused_with_its_path_and_why(
     where, path, key
 ):
-    Person, Monk, Office, HoldsOffice, Described = models()
+    Person, Monk, Office, HoldsOffice, Described = kept(models)
 
     with pytest.raises(
         PanglossSearchError, match=f"^{path}: '\\{key}' cannot be in a stored pattern: "
@@ -399,8 +416,9 @@ def test_what_only_a_stored_pattern_may_not_hold_is_refused_with_its_path_and_wh
         check_stored(SearchPattern({"type": "Person", "where": where}), [Person])
 
 
+@pytest.mark.kept_models
 def test_a_through_that_names_a_wrapper_it_is_evaluated_without_is_refused():
-    Person, Monk, Office, HoldsOffice, Described = models()
+    Person, Monk, Office, HoldsOffice, Described = kept(models)
     through_guess = SearchPattern(
         {
             "type": "Person",
@@ -426,8 +444,9 @@ def test_a_through_that_names_a_wrapper_it_is_evaluated_without_is_refused():
         check_stored(through_guess, [Person], exclude_wrappers=["Person"])
 
 
+@pytest.mark.kept_models
 def test_a_pattern_that_cannot_be_read_as_a_search_says_where():
-    models()
+    kept(models)
 
     with pytest.raises(PanglossSearchError, match="where"):
         check_stored(
@@ -438,8 +457,9 @@ def test_a_pattern_that_cannot_be_read_as_a_search_says_where():
 # --- the ids a pattern names --------------------------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 def test_the_ids_a_pattern_names_are_found_wherever_they_are():
-    models()
+    kept(models)
     pattern = SearchPattern(
         {
             "type": "Person",
@@ -466,8 +486,9 @@ def test_the_ids_a_pattern_names_are_found_wherever_they_are():
     assert ids_named(SearchPattern({"type": "Person"})) == []
 
 
+@pytest.mark.kept_models
 def test_ids_are_replaced_and_a_list_that_names_one_twice_by_it_has_it_once():
-    models()
+    kept(models)
     pattern = SearchPattern(
         {
             "type": "Person",
@@ -495,8 +516,9 @@ def test_ids_are_replaced_and_a_list_that_names_one_twice_by_it_has_it_once():
     assert with_ids(pattern, {}) is pattern
 
 
+@pytest.mark.kept_models
 def test_walking_a_pattern_gives_each_key_with_its_path():
-    models()
+    kept(models)
 
     paths = [path for path, _, _ in walk(SearchPattern(SECRETARY).where)]
 

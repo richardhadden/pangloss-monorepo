@@ -9,8 +9,13 @@ import pytest
 from pangloss_compare.cli import cli
 from pangloss_models.migrations.files import EMPTY_SNAPSHOT, load
 from pangloss_testing.live import run, run_command, run_connected
+from pangloss_testing.kept_models import kept
 
 from test_compare_learn_live import LEARN_FROM, x_and_y
+
+
+# (the tests share their models: `pangloss_testing.kept_models`)
+pytestmark = pytest.mark.kept_models
 
 
 @pytest.fixture(autouse=True)
@@ -34,7 +39,7 @@ def structure(clear_database, command_backend, monkeypatch):
 def judged(db_driver, backend) -> None:
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
 
     async def make():
         await x_and_y(m, db_driver, 10, 10, "two_events", "agree", fresh=False)
@@ -120,7 +125,7 @@ def test_the_command_status_says_what_is_in_use_and_how_many_more_are_needed(
 ):
     from pangloss_testing.similar_models import declare
 
-    declare(compared=True)
+    kept(declare, compared=True)
     empty = run_command(cli, command_backend, "status")
     assert empty.exit_code == 0, empty.output
     assert empty.output.splitlines() == [

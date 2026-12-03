@@ -31,6 +31,7 @@ from pangloss_models.spaces import (
     registered_spaces,
     signature,
 )
+from pangloss_testing.kept_models import kept
 
 CASES = Path(__file__).parent / "space_cases.json"
 
@@ -148,7 +149,8 @@ def declare() -> dict[str, Any]:
 
 @pytest.fixture
 def models():
-    return declare()
+    # (the tests marked `kept_models` share the models of `declare()`: `pangloss_testing.kept_models`)
+    return kept(declare)
 
 
 ENTITIES = {"Person", "Source", "Place", "Legend"}
@@ -627,6 +629,7 @@ def build_cases() -> dict:
 @pytest.mark.parametrize(
     "name, head, written, expected", GROUNDED, ids=[w[0] for w in GROUNDED]
 )
+@pytest.mark.kept_models
 def test_the_walk_from_the_ground(models, name, head, written, expected):
     spaces, grounds = registered_spaces(), registered_grounds()
     if written is None:
@@ -636,6 +639,7 @@ def test_the_walk_from_the_ground(models, name, head, written, expected):
     assert given.as_json() == expected
 
 
+@pytest.mark.kept_models
 def test_what_the_models_say_of_each_ground(models):
     grounds = registered_grounds()
     assert grounds["Charter"] == {
@@ -656,6 +660,7 @@ def test_what_the_models_say_of_each_ground(models):
     assert "Not" not in grounds
 
 
+@pytest.mark.kept_models
 def test_the_grounds_are_read_from_the_models_where_none_are_given(models):
     path = path_of(["Not"], registered_spaces(), "Charter")
     assert signature(path) == Signature(
@@ -671,6 +676,7 @@ def test_the_grounds_are_read_from_the_models_where_none_are_given(models):
     )
 
 
+@pytest.mark.kept_models
 def test_a_head_class_the_grounds_do_not_have_reads_as_its_kind(models):
     """A table of grounds may leave out the head of a path that says nothing: a document is then a claim, an
     entity the record"""
@@ -683,6 +689,7 @@ def test_a_head_class_the_grounds_do_not_have_reads_as_its_kind(models):
     )
 
 
+@pytest.mark.kept_models
 def test_a_path_that_does_not_begin_with_a_head_has_no_ground(models):
     """A part of a path, made by hand: asserted, of no standing"""
     spaces = registered_spaces()
@@ -697,6 +704,7 @@ def test_a_path_that_does_not_begin_with_a_head_has_no_ground(models):
     assert signature(new).grounded_by == GroundedBy(None, "issued_by", "issuedBy")
 
 
+@pytest.mark.kept_models
 def test_a_head_named_that_is_no_head_class_is_refused(models):
     with pytest.raises(UnknownHeadError, match="'Not' has no ground"):
         signature([], head="Not")
@@ -708,11 +716,13 @@ def test_a_head_named_that_is_no_head_class_is_refused(models):
 @pytest.mark.parametrize(
     "name, written, expected", WRITTEN, ids=[w[0] for w in WRITTEN]
 )
+@pytest.mark.kept_models
 def test_the_walk(models, name, written, expected):
     spaces = registered_spaces()
     assert signature(path_of(written, spaces), spaces).as_json() == expected
 
 
+@pytest.mark.kept_models
 def test_the_shared_cases_are_up_to_date(models):
     text = json.dumps(build_cases(), indent=2, ensure_ascii=False) + "\n"
     if os.environ.get("PANGLOSS_WRITE_SPACE_CASES"):
@@ -722,6 +732,7 @@ def test_the_shared_cases_are_up_to_date(models):
     )
 
 
+@pytest.mark.kept_models
 def test_the_shared_cases_need_only_what_the_file_has():
     """As the interface runs them: no model declared, the spaces from the file"""
     built = json.loads(CASES.read_text())
@@ -732,6 +743,7 @@ def test_the_shared_cases_need_only_what_the_file_has():
         assert given == case["expected"], case["name"]
 
 
+@pytest.mark.kept_models
 def test_the_spaces_are_read_from_the_models_where_none_are_given(models):
     path = path_of(["Order", "Ordered", "Not"], registered_spaces())
     assert signature(path) == Signature(
@@ -746,6 +758,7 @@ def test_the_spaces_are_read_from_the_models_where_none_are_given(models):
     )
 
 
+@pytest.mark.kept_models
 def test_what_the_models_say_of_each_space(models):
     spaces = registered_spaces()
     assert spaces["Forbidden"] == {
@@ -860,6 +873,7 @@ def test_two_necessities_of_one_flavour_that_disagree_do_not_commit():
     assert signature(path_of(["Not", "Might"], spaces), spaces).veridical == -1
 
 
+@pytest.mark.kept_models
 def test_the_normalised_steps(models):
     spaces = registered_spaces()
     steps = normalise(
@@ -874,12 +888,14 @@ def test_the_normalised_steps(models):
     ]
 
 
+@pytest.mark.kept_models
 def test_a_space_that_is_not_among_the_models_is_refused(models):
     path = [{"kind": "space", "type": "Rumoured", "id": "x", "field": "contents"}]
     with pytest.raises(UnknownSpaceError, match="'Rumoured'"):
         signature(path)
 
 
+@pytest.mark.kept_models
 def test_the_path_the_models_give_an_instance(models):
     """The paths as the models work them out for what they write, not written by hand"""
     m = models

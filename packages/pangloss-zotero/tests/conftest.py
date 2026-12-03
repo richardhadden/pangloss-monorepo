@@ -2,15 +2,14 @@ import sys
 from pathlib import Path
 
 import pytest
-from pangloss_models import ModelRegistry
+from pangloss_testing.kept_models import registry_for
 
 sys.path.insert(0, str(Path(__file__).parent))
 
 
 @pytest.fixture(autouse=True)
-def reset_model_registry():
-    ModelRegistry._reset()
-    yield
+def reset_model_registry(request):
+    yield from registry_for(request, after=False)
 
 
 @pytest.fixture

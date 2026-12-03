@@ -6,13 +6,18 @@ import collections
 import json
 import typing
 
+import pangloss_core.settings as core_settings
 import pytest
 from pangloss_core import BaseSettings, DatabaseSettings
 from pangloss_models import ModelRegistry, spaces
 from pydantic import AnyHttpUrl, create_model
 
 from pangloss_testing import planted
+from pangloss_testing.kept_models import kept
 from pangloss_testing.similar_models import declare
+
+# (the tests that use `models` share them: `pangloss_testing.kept_models`)
+pytestmark = pytest.mark.kept_models
 
 PAIRED = [case for case in planted.COMPARED if not case.startswith("absence")]
 
@@ -27,9 +32,10 @@ def large():
     return planted.world(seed=2, people=5000, compared=True)
 
 
-@pytest.fixture
-def models():
-    """The models declared for comparison, with settings for the models alone (no connection)"""
+@pytest.fixture(scope="module")
+def settings():
+    """Settings for the models alone (no connection), made once: the same settings, so that the models are kept for
+    the tests that use them (`pangloss_testing.kept_models`); the registry is emptied after the module"""
     Settings: typing.Any = create_model(
         "Settings",
         __base__=BaseSettings,
@@ -46,10 +52,15 @@ def models():
         AUTHJWT_SECRET_KEY=(str, "asdf"),
         ENTITY_BASE_URL=(AnyHttpUrl, AnyHttpUrl("http://test.com/")),
     )
-    Settings()
+    yield Settings()
     ModelRegistry._reset()
-    yield declare(compared=True)
-    ModelRegistry._reset()
+
+
+@pytest.fixture
+def models(settings):
+    """The models declared for comparison, with the settings above"""
+    core_settings.configure(settings)
+    return kept(declare, compared=True)
 
 
 def references(value):

@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 from pangloss_fastrp import maps
 from pangloss_models import hooks
+from pangloss_testing.kept_models import kept
 from pangloss_testing.parts import one_turn
 from pangloss_testing.parts.writes import (
     confirmed,
@@ -36,7 +37,8 @@ from fastrp_live_support import (
     write_shapes,
 )
 
-pytestmark = pytest.mark.asyncio(loop_scope="session")
+# (the tests share the models of `similar_models.declare`: `pangloss_testing.kept_models`)
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.kept_models]
 
 NAMED = ("Ben", "Cy", "Fay")
 
@@ -83,7 +85,7 @@ def suggested(ids: dict[str, str], where: str) -> dict:
 async def test_a_suggestion_changes_no_vector_and_once_confirmed_the_people_it_names_are_joined(
     database, where
 ):
-    m = declare(suggested=True)
+    m = kept(declare, suggested=True)
     ids = await gathered(m, database)
     before = await stored(database)
 
@@ -109,7 +111,7 @@ async def test_with_the_hook_empty_a_suggestion_would_join_the_people_it_names(
 ):
     """(that the test above is not empty: without `hooks.unconfirmed`, as before step 10.5c, the same write moves
     them)"""
-    m = declare(suggested=True)
+    m = kept(declare, suggested=True)
     monkeypatch.setattr(hooks, "unconfirmed", [])
     maps.forget()
     try:
@@ -128,7 +130,7 @@ async def test_with_the_hook_empty_a_suggestion_would_join_the_people_it_names(
 async def test_built_before_suggestions_ended_the_chains_the_status_has_a_rebuild_of_the_graph_part_due(
     database, monkeypatch
 ):
-    m = declare(suggested=True)
+    m = kept(declare, suggested=True)
     await write_shapes(m, database)
     with monkeypatch.context() as patched:
         patched.setattr(hooks, "unconfirmed", [])

@@ -29,6 +29,7 @@ from pangloss_models import (
     ViaEdge,
     initialise,
 )
+from pangloss_testing.kept_models import kept
 
 
 @no_type_check
@@ -838,11 +839,12 @@ def test_a_value_that_is_no_single_plain_value_is_refused(annotation, what):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 @no_type_check
 def test_the_compared_test_models():
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     assert compared_classes() == {
         "Activity": CompareMeta(identifying=["carried_out_by", "participants"]),
         "Attendance": CompareMeta(identifying=["attended_by", "assembly_of"]),
@@ -884,6 +886,7 @@ def test_without_compared_the_test_models_have_no_setting():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 @no_type_check
 def test_the_interface_is_told_which_classes_are_compared():
     """`hooks.definition_extras`, registered when the package is imported: `compared` of each compared class (its
@@ -893,7 +896,7 @@ def test_the_interface_is_told_which_classes_are_compared():
     from pangloss_testing.similar_models import declare
 
     assert definition_extras in hooks.definition_extras
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     for name in ("Birth", "Making", "MakingOfPicture", "Order", "Transfer"):
         assert definition_extras(getattr(m, name)) == {"compared": True}, name
     for name in (
@@ -912,6 +915,7 @@ def test_the_interface_is_told_which_classes_are_compared():
     assert definition_extras(EventJudgement) == {}
 
 
+@pytest.mark.kept_models
 @no_type_check
 def test_a_judgement_is_never_updated_for_the_interface():
     """`hooks.not_updated`, registered with the package: a class below `EventJudgement` is never changed once made, so
@@ -921,6 +925,6 @@ def test_a_judgement_is_never_updated_for_the_interface():
     from pangloss_testing.similar_models import declare
 
     assert never_updated in hooks.not_updated
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     assert not hooks.updatable(m.StatementJudgement)
     assert hooks.updatable(m.Birth) and hooks.updatable(m.Person)

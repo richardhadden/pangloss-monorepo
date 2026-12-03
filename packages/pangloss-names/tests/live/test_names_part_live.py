@@ -13,11 +13,13 @@ from pangloss_names import maths
 from pangloss_names import meta
 from pangloss_names.part import NAME, PART, table_of
 from pangloss_testing.live import run
+from pangloss_testing.kept_models import kept
 from pangloss_testing.parts import PartSuite, differences, one_turn, stored, writes
 from pangloss_testing.parts.suite import drop_vector_indexes
 from pangloss_vectors import Changed, Item, store
 
-pytestmark = pytest.mark.asyncio(loop_scope="session")
+# (the tests share the models they ask `kept` for: `pangloss_testing.kept_models`)
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.kept_models]
 
 DIMENSION = 256
 
@@ -72,6 +74,12 @@ async def by_the_kept_table(db_driver) -> dict[str, Any]:
 class TestTheNamePart(PartSuite):
     parts = {"name": by_the_kept_table}
 
+    def declare(self, **given: Any) -> Any:
+        """(`PartSuite.declare`, the models kept: `pangloss_testing.kept_models`)"""
+        from pangloss_testing.similar_models import declare
+
+        return kept(declare, dated=self.dated, **given)
+
 
 # ---------------------------------------------------------------------------
 # The part's own
@@ -90,7 +98,7 @@ async def built(database) -> tuple[Any, dict[str, str]]:
     from pangloss_testing.similar_models import declare
     from pangloss_vectors.rebuild import rebuild
 
-    m = declare()
+    m = kept(declare)
     ids = await writes.write_shapes(m, database)
     await rebuild()
     await one_turn(database)
@@ -138,7 +146,7 @@ async def test_a_person_renamed_has_the_vector_of_the_new_name_after_one_turn(
 async def test_a_refresh_before_any_rebuild_writes_nothing_and_fails_nothing(database):
     from pangloss_testing.similar_models import declare
 
-    m = declare()
+    m = kept(declare)
     ada = await m.Person.Create(label="Ada").save()
     written = []
 

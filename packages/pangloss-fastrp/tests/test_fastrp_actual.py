@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 import pytest
 from pangloss_models.exceptions import PanglossInitialisationError
+from pangloss_testing.kept_models import kept
 from pangloss_vectors import Changed, Item
 
 from pangloss_fastrp import maths
@@ -24,11 +25,14 @@ from pangloss_fastrp.walk import Walk, shape_of
 
 CLOSE = 1e-5
 
+# (the tests share the models of `compared()`: `pangloss_testing.kept_models`)
+pytestmark = pytest.mark.kept_models
+
 
 def compared() -> Any:
     from pangloss_testing.similar_models import declare
 
-    return declare(compared=True)
+    return kept(declare, compared=True)
 
 
 def entry(kind: str, type: str, field: str, id: str = "x", **more: str) -> dict:
@@ -520,7 +524,7 @@ def test_the_second_part_s_signature_changes_when_a_profile_first_weighs_it_and_
     project_settings(VECTORS_PROFILES=WHO_MET)
     from pangloss_testing.similar_models import declare
 
-    declare()
+    kept(declare)
     assert ACTUAL_PART.signature() != weighed
     # (the graph part's is the maps' alone, weighed or not)
     from pangloss_fastrp.maps import signature

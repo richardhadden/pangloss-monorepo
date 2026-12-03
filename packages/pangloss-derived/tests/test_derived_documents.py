@@ -26,6 +26,7 @@ from pangloss_models import (
     initialise,
 )
 from pangloss_models.export import export_models
+from pangloss_testing.kept_models import kept
 
 from pangloss_derived import (
     DerivedDocument,
@@ -246,8 +247,9 @@ def person(m=None):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 def test_a_document_class_with_the_trait_and_a_derived_from_field_is_one():
-    m = initialised()
+    m = kept(initialised)
     assert is_derived_document(m.DerivedFactoid)
     assert not is_derived_document(m.Factoid) and not is_derived_document(m.Person)
     assert not is_derived_document(DerivedDocument)
@@ -267,8 +269,9 @@ def test_a_document_class_with_the_trait_and_a_derived_from_field_is_one():
     assert list(m.DerivedFactoid.Derive.model_fields) == ["label", "statements"]
 
 
+@pytest.mark.kept_models
 def test_the_settings_have_defaults_and_are_checked():
-    m = initialised()
+    m = kept(initialised)
     assert settings_of(m.DerivedFactoid) == DerivedDocumentMeta()
     assert settings_of(m.DerivedFactoid).max_per_seed == 2_000
     assert DerivedDocumentMeta(converts_to=int).converts_to == (int,)
@@ -427,8 +430,9 @@ def test_a_project_with_no_derived_document_has_no_templates():
     assert DerivedRegistry.documents == {} and DerivedRegistry.order == []
 
 
+@pytest.mark.kept_models
 def test_people_do_not_write_a_derived_document_class():
-    m = initialised()
+    m = kept(initialised)
     assert not hooks.written_by_people(m.DerivedFactoid)
     assert hooks.written_by_people(m.Factoid) and hooks.written_by_people(m.Person)
     exported = export_models()["models"]
@@ -446,8 +450,9 @@ def test_people_do_not_write_a_derived_document_class():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 def test_a_template_is_made_for_every_class_a_derived_document_can_hold():
-    m = initialised()
+    m = kept(initialised)
     made = {
         name
         for name, model in m.items()
@@ -560,8 +565,9 @@ def test_a_rule_that_gives_one_all_the_same_is_refused(stand_ins_for_a_person):
     assert "people[0]: takes a variable, a Template or a reference" in refused(declared)
 
 
+@pytest.mark.kept_models
 def test_a_template_has_the_fields_of_a_create_but_the_citations():
-    m = initialised()
+    m = kept(initialised)
     fields = m.Sibling.Template.model_fields
     assert list(fields) == [
         "label",
@@ -585,17 +591,19 @@ def test_a_template_has_the_fields_of_a_create_but_the_citations():
     assert "derived_by" not in m.DerivedFactoid.Derive.model_fields
 
 
+@pytest.mark.kept_models
 def test_the_template_of_a_subclass_is_one_of_its_parents():
-    m = initialised()
+    m = kept(initialised)
     assert issubclass(m.Sibling.Template, m.Statement.Template)
     assert issubclass(m.ChildOf.Template, m.Statement.Template)
     assert not issubclass(m.Sibling.Template, m.ChildOf.Template)
 
 
+@pytest.mark.kept_models
 def test_a_template_says_what_a_type_checker_is_to_take():
     from pangloss_models.typestubs import stub_annotation
 
-    m = initialised()
+    m = kept(initialised)
 
     def said(model, field, cls="Template"):
         return stub_annotation(getattr(model, cls).model_fields[field])
@@ -662,8 +670,9 @@ def test_an_unknown_or_missing_field_is_said_with_the_rule():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 def test_a_rule_that_derives_a_document_is_checked_and_kept_apart():
-    m = initialised(siblings)
+    m = kept(initialised, siblings)
     assert list(DerivedRegistry.documents) == ["siblings"]
     # (not a rule of edges; a write of what can hold a `ChildOf` leaves work for it all the same)
     assert DerivedRegistry.checked == {}
@@ -698,8 +707,9 @@ def test_a_rule_that_derives_a_document_is_checked_and_kept_apart():
     assert [n.type for n in nodes_of(checked.template)] == ["DerivedFactoid", "Sibling"]
 
 
+@pytest.mark.kept_models
 def test_a_rule_is_explained_with_what_it_writes():
-    initialised(siblings)
+    kept(initialised, siblings)
     assert document("siblings").describe() == (
         "DerivedFactoid{label: 'Siblings', statements: [Sibling{label: 'Siblings', people: [a, b]}]} :-\n"
         "    ChildOf(n_0),\n"
@@ -712,8 +722,9 @@ def test_a_rule_is_explained_with_what_it_writes():
     )
 
 
+@pytest.mark.kept_models
 def test_a_filled_template_is_what_a_create_takes():
-    m = initialised(siblings)
+    m = kept(initialised, siblings)
     a, b = person(), person()
     payload = fill(document("siblings").template, {"a": a, "b": b})
     assert payload == {
@@ -1458,8 +1469,9 @@ def test_the_hash_of_a_rule_of_edges_is_not_changed_by_documents():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 def test_unordered_matches_each_pair_once():
-    initialised(siblings)
+    kept(initialised, siblings)
     text, _ = query("siblings")
     assert "v_a.id < v_b.id" in text
     assert document("siblings").unordered == (("a", "b"),)
@@ -1716,8 +1728,9 @@ def row(**changes):
     }
 
 
+@pytest.mark.kept_models
 def test_each_justification_is_a_document_with_its_sources_and_values():
-    initialised(siblings)
+    kept(initialised, siblings)
     checked = document("siblings")
     found = Found()
     found.add(checked, row())
@@ -1810,10 +1823,11 @@ def cousins(m, **when):
         )
 
 
+@pytest.mark.kept_models
 def test_a_rule_does_not_read_itself_by_the_class_of_its_document():
     """`siblings` reads `ChildOf` and writes a `Sibling`, in a document whose field could hold any statement: by
     class it would read what it writes, and a project with one derived class could have no rule at all"""
-    initialised(siblings)
+    kept(initialised, siblings)
     assert DerivedRegistry.readers == {"siblings": []}
     assert DerivedRegistry.order == ["siblings"]
 
@@ -2160,11 +2174,12 @@ def test_the_nodes_of_a_document_written_by_the_worker_have_ids_worked_out():
     assert free.derived_by == "made"
 
 
+@pytest.mark.kept_models
 @no_type_check
 def test_what_the_worker_leaves_on_the_head_of_a_document():
     from pangloss_derived.documents import CONTENT, head_properties
 
-    m = initialised(siblings)
+    m = kept(initialised, siblings)
     assert head_properties(m.DerivedFactoid) == {}
     with writing_derived("siblings", published=False, content="abc"):
         assert head_properties(m.DerivedFactoid) == {"published": False, CONTENT: "abc"}
@@ -2319,24 +2334,26 @@ def test_the_references_of_derived_documents_do_not_count():
     assert hooks.uncounted_classes() == ["DerivedFactoid"]
 
 
+@pytest.mark.kept_models
 @no_type_check
 def test_which_classes_a_citation_is_looked_at_for():
     from pangloss_derived.citing import classes_inside, is_derived
 
-    initialised(siblings)
+    kept(initialised, siblings)
     # (the derived classes and what the templates write: a citation of anything else makes no read)
     assert classes_inside() == {"DerivedFactoid", "Sibling"}
     assert is_derived("DerivedFactoid") and not is_derived("Factoid")
     assert not is_derived(None) and not is_derived("Nothing")
 
 
+@pytest.mark.kept_models
 @no_type_check
 def test_a_citation_of_what_no_rule_writes_is_not_resolved_and_nothing_is_read():
     import asyncio
 
     from pangloss_derived import resolve_citation
 
-    initialised(siblings)
+    kept(initialised, siblings)
     # (no database here: a read would fail)
     assert asyncio.run(resolve_citation("Factoid", uuid.uuid4(), None)) is None
     assert asyncio.run(resolve_citation("ChildOf", uuid.uuid4(), None)) is None

@@ -3,8 +3,8 @@ import typing
 import pytest
 from pangloss_core import BaseSettings, DatabaseSettings
 from pangloss_core.settings import configure
-from pangloss_models import ModelRegistry
 from pydantic import AnyHttpUrl, create_model
+from pangloss_testing.kept_models import registry_for
 
 # (the apps `pangloss_testing.similar_models` is declared with, as the name part's tests)
 APPS = ["pangloss_derived", "pangloss_library", "pangloss_criteria"]
@@ -30,11 +30,10 @@ def make_settings(**more: typing.Any) -> typing.Any:
 
 
 @pytest.fixture(autouse=True)
-def reset_models():
-    ModelRegistry._reset()
-    yield
+def reset_models(request):
     # (and after: a class a test means to fail is not left for a test of another package in this worker)
-    ModelRegistry._reset()
+    # (unless the test is marked `kept_models`: `pangloss_testing.kept_models`)
+    yield from registry_for(request)
 
 
 @pytest.fixture(scope="module", autouse=True)

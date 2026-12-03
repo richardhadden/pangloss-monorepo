@@ -16,22 +16,33 @@ from pangloss_models import (
     Document,
     Entity,
     Modal,
-    ModelRegistry,
     PanglossModelError,
     PanglossWriteRefused,
     SemanticSpace,
     initialise,
 )
+from pangloss_testing.kept_models import kept, registry_for
+
+
+@pytest.fixture(scope="module")
+def client_settings():
+    """(models initialised with a database module that needs no database) Made once, so that the tests marked
+    `kept_models` are given models initialised for the same settings: `pangloss_testing.kept_models`"""
+    saved = core_settings.__dict__.get("SETTINGS")
+    made = ClientSettings(INSTALLED_APPS=[], STORAGE="pangloss_sdk.storage:api")
+    yield made
+    if saved is None:
+        core_settings.__dict__.pop("SETTINGS", None)
+    else:
+        core_settings.SETTINGS = saved
 
 
 @pytest.fixture(autouse=True)
-def clear_registry():
-    # (models initialised with a database module that needs no database)
+def clear_registry(request, client_settings):
     saved = core_settings.__dict__.get("SETTINGS")
-    ClientSettings(INSTALLED_APPS=[], STORAGE="pangloss_sdk.storage:api")
-    ModelRegistry._reset()
-    yield
-    ModelRegistry._reset()
+    core_settings.SETTINGS = client_settings
+    # (emptied before and after, unless the test is marked `kept_models`)
+    yield from registry_for(request)
     if saved is None:
         core_settings.__dict__.pop("SETTINGS", None)
     else:
@@ -119,9 +130,10 @@ def cited(kind: str = "Attendance", id=None) -> dict:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 @no_type_check
 def test_a_class_with_both_citing_fields_initialises_with_every_field_and_its_defaults():
-    m = declared()
+    m = kept(declared)
     assert m.Expectation._meta.abstract is True
     assert not m.NegativeExpectation._meta.abstract
     fields = set(m.NegativeExpectation.Create.model_fields)
@@ -141,11 +153,12 @@ def test_a_class_with_both_citing_fields_initialises_with_every_field_and_its_de
     assert (made.computed_how_expected, made.computed_grounds) == (None, [])
 
 
+@pytest.mark.kept_models
 @no_type_check
 def test_how_expected_is_one_of_five_steps_and_how_defeated_one_of_three():
     from pangloss_library.expectations import HOW_DEFEATED, HOW_EXPECTED
 
-    m = declared()
+    m = kept(declared)
     assert HOW_EXPECTED == ("impossible", "unlikely", "possible", "likely", "expected")
     assert HOW_DEFEATED == ("ground_failed", "exception", "not_said")
     for step in HOW_EXPECTED:
@@ -281,12 +294,13 @@ def test_an_abstract_class_below_it_declares_nothing_and_a_project_s_class_below
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 @no_type_check
 def test_the_interface_is_told_which_classes_an_expectation_may_cite_and_which_are_expectations():
     from pangloss_library import expectations
     from pangloss_models import hooks
 
-    m = declared()
+    m = kept(declared)
     assert expectations.definition_extras in hooks.definition_extras
     assert expectations.classes_citing(m.Attendance) == ["NegativeExpectation"]
     assert expectations.definition_extras(m.Attendance) == {
@@ -304,11 +318,12 @@ def test_the_interface_is_told_which_classes_an_expectation_may_cite_and_which_a
     assert expectations.definition_extras(m.Expectation) == {}
 
 
+@pytest.mark.kept_models
 @no_type_check
 def test_the_computed_fields_are_not_asked_in_a_form():
     from pangloss_interface.meta import resolved_meta
 
-    m = declared()
+    m = kept(declared)
     hidden = resolved_meta(m.NegativeExpectation)["hideOnForms"]
     assert {"computed_how_expected", "computed_grounds"} <= set(hidden)
 
@@ -364,10 +379,11 @@ def entry(kind: str, type: str, field: str | None = None) -> dict:
         ),
     ],
 )
+@pytest.mark.kept_models
 def test_what_a_statement_s_path_says_decides_whether_it_can_be_expected(path, refused):
     from pangloss_library.expectations import Stored, what_it_says
 
-    declared()
+    kept(declared)
     said = what_it_says(
         Stored(id=str(uuid7()), type="Attendance", label="Ada at the diet", path=path)
     )
@@ -377,12 +393,13 @@ def test_what_a_statement_s_path_says_decides_whether_it_can_be_expected(path, r
         assert refused in said
 
 
+@pytest.mark.kept_models
 @no_type_check
 @pytest.mark.asyncio
 async def test_a_write_of_an_asserted_statement_is_refused_in_words(monkeypatch):
     from pangloss_library import expectations
 
-    m = declared()
+    m = kept(declared)
     statement = str(uuid7())
 
     async def stored(id):
@@ -407,6 +424,7 @@ async def test_a_write_of_an_asserted_statement_is_refused_in_words(monkeypatch)
     assert refused.value.field == "statement"
 
 
+@pytest.mark.kept_models
 @no_type_check
 @pytest.mark.asyncio
 async def test_a_ground_that_is_the_statement_itself_is_refused():
@@ -427,6 +445,7 @@ async def test_a_ground_that_is_the_statement_itself_is_refused():
     assert refused.value.field == "grounds"
 
 
+@pytest.mark.kept_models
 @no_type_check
 @pytest.mark.asyncio
 async def test_what_the_proposers_give_is_kept_whatever_the_write_sent(
@@ -434,7 +453,7 @@ async def test_what_the_proposers_give_is_kept_whatever_the_write_sent(
 ):
     from pangloss_library import expectations
 
-    declared()
+    kept(declared)
     statement, ground = str(uuid7()), str(uuid7())
     asked = []
 

@@ -15,6 +15,7 @@ from typing import no_type_check
 
 import numpy as np
 import pytest
+from pangloss_testing.kept_models import kept
 from pangloss_testing.live import run
 from pangloss_testing.parts import PartSuite, one_turn
 from pangloss_testing.parts.writes import (
@@ -35,7 +36,8 @@ from fastrp_live_support import (
     write_shapes,
 )
 
-pytestmark = pytest.mark.asyncio(loop_scope="session")
+# (the tests share the models of `similar_models.declare`: `pangloss_testing.kept_models`)
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.kept_models]
 
 
 @pytest.fixture
@@ -116,6 +118,12 @@ class TestTheGraphPartAndTheClassPartBesideIt(PartSuite):
             seen = step == "published" or graph_sees() == "logged_in"
             assert (ids["secret"] in await stored(database)) is seen
 
+    def declare(self, **given):
+        """(the suite's models, shared with the other tests of this module: `pangloss_testing.kept_models`)"""
+        from pangloss_testing.similar_models import declare
+
+        return kept(declare, **({"dated": True} if self.dated else {}), **given)
+
 
 # ---------------------------------------------------------------------------
 # The graph part's own
@@ -128,7 +136,7 @@ async def test_the_criteria_worker_s_new_candidate_is_joined_after_one_turn(data
     from pangloss_fastrp import maps, maths
     from pangloss_fastrp.cypher_reader import reading
 
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     graph = maps.graph_maps()
 
@@ -162,7 +170,7 @@ async def test_past_the_cap_a_hub_s_new_document_has_a_close_vector_counted_stal
     """A person in sixty transfers (a hub), and a cap of 50: the factoid saved with a transfer from the hub has a
     graph vector of cosine 0.9 or more with the exact one, and so has its statement; `stale` counts them; a rebuild
     brings equality, and 0"""
-    m = declare()
+    m = kept(declare)
     hub = await m.Person.Create(label="Hub").save()
     others = [await m.Person.Create(label=f"Other {n}").save() for n in range(20)]
     for n in range(60):
@@ -227,7 +235,7 @@ async def test_a_batch_past_the_cap_is_refreshed_in_groups_and_only_what_is_past
     transfer from the hub and eleven each between two people of their own (four stops each, 44 together): the
     eleven's stops and the people they name have the vectors a rebuild gives, the hub's factoid and its statement
     are approximate, and the part's state counts those two stale, not the batch"""
-    m = declare()
+    m = kept(declare)
     hub = await m.Person.Create(label="Hub").save()
     others = [await m.Person.Create(label=f"Other {n}").save() for n in range(20)]
     for n in range(60):
@@ -283,7 +291,7 @@ async def test_a_batch_with_a_head_removed_and_a_reference_dropped_refreshed_in_
     of it does alone: it is refreshed in groups, and nothing is stale"""
     from pangloss_fastrp import maths
 
-    m = declare()
+    m = kept(declare)
     ids = await built(m, database)
     monkeypatch.setattr(settings, "FASTRP_REFRESH_CAP", CAP_THAT_SPLITS)
     refresh = maths.refresh

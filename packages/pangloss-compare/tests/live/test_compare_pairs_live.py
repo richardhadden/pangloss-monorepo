@@ -11,6 +11,7 @@ import pytest
 from pangloss_compare.pairs import Pairs, by_rule, pairs_of
 from pangloss_models import hooks
 from pangloss_testing.live import run
+from pangloss_testing.kept_models import kept
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -117,13 +118,14 @@ async def settled(db_driver) -> tuple[int, int, int]:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_statement_pairs_with_another_that_names_an_entity_in_the_same_field_and_not_in_another(
     clear_database, db_driver
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await entities(m)
     await factoid(m, "one", activity("Ada met Ben", ids["ada"], ids["ben"]))
     await factoid(m, "two", activity("Cy met Ben", ids["cy"], ids["ben"]))
@@ -136,6 +138,7 @@ async def test_a_statement_pairs_with_another_that_names_an_entity_in_the_same_f
     assert found(db_driver, await pairs(db_driver, "Ben met Dee")) == {}
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_related_classes_pair_and_unrelated_ones_do_not(
     clear_database, db_driver
@@ -144,7 +147,7 @@ async def test_related_classes_pair_and_unrelated_ones_do_not(
     neither above nor below"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await entities(m)
     await factoid(m, "a making", {"type": "Making", "label": "made", "made_by": ref(ids["maker"]), "made": ref(ids["picture"], "Picture")})  # fmt: skip
     await factoid(m, "a painting", {"type": "MakingOfPicture", "label": "painted", "made_by": ref(ids["maker"]), "picture_made": ref(ids["picture"], "Picture")})  # fmt: skip
@@ -156,11 +159,12 @@ async def test_related_classes_pair_and_unrelated_ones_do_not(
     assert found(db_driver, await pairs(db_driver, "born")) == {}
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_two_statements_of_one_factoid_pair(clear_database, db_driver):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await entities(m)
     await factoid(
         m,
@@ -177,12 +181,13 @@ async def test_two_statements_of_one_factoid_pair(clear_database, db_driver):
     }
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_wrapper_s_own_relation_pairs_nothing(clear_database, db_driver):
     """Two gatherings at the mill (`InRole.at`) of other people: the place of a role is not a participant"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await entities(m)
     await factoid(m, "one", activity("Ada met Ben at the mill", ids["ada"], role(ids["ben"], at=ids["mill"])))  # fmt: skip
     await factoid(m, "two", activity("Cy met Dee at the mill", ids["cy"], role(ids["dee"], at=ids["mill"])))  # fmt: skip
@@ -204,6 +209,7 @@ def giving(label: str, by: str, to: str, kind: str = "Person") -> dict:
     return {"type": "Transfer", "label": label, "given_by": ref(by), "given_to": ref(to, kind)}  # fmt: skip
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_what_is_prescribed_also_pairs_with_what_names_whom_it_is_prescribed_to_in_any_identifying_field(
     clear_database, db_driver
@@ -213,7 +219,7 @@ async def test_what_is_prescribed_also_pairs_with_what_names_whom_it_is_prescrib
     that is not related"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await entities(m)
     await factoid(m, "an order", order(ids, "the order", giving("to give", ids["doer"], ids["receiver"])))  # fmt: skip
     await factoid(m, "what came of it", giving("gave", ids["doer"], ids["receiver"]))
@@ -238,13 +244,14 @@ async def test_what_is_prescribed_also_pairs_with_what_names_whom_it_is_prescrib
     }
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_at_most_so_many_pairs_those_of_the_most_reasons_first_then_by_id(
     clear_database, db_driver
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await entities(m)
     await factoid(m, "asked", activity("Ada met Ben", ids["ada"], ids["ben"]))
     # (one with two reasons, and four with one)
@@ -365,6 +372,7 @@ async def test_a_stand_in_never_pairs(clear_database, db_driver):
         hooks.stand_ins.remove(stand_in)
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_suggestion_not_confirmed_never_pairs_and_does_once_confirmed(
     clear_database, db_driver
@@ -374,7 +382,7 @@ async def test_a_suggestion_not_confirmed_never_pairs_and_does_once_confirmed(
     from pangloss_testing.parts.writes import confirmed, in_role, suggestion
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True, suggested=True)
+    m = kept(declare, compared=True, suggested=True)
     ids = await entities(m)
     guessed = await factoid(
         m,
@@ -461,6 +469,7 @@ async def test_other_entities_are_never_found_below_a_suggestion_not_confirmed_n
     }
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_an_entity_merged_into_another_pairs_as_the_one_kept_both_ways(
     clear_database, db_driver
@@ -471,7 +480,7 @@ async def test_an_entity_merged_into_another_pairs_as_the_one_kept_both_ways(
     directions"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await entities(m)
     double = str((await m.Person.Create(label="Ben's double").save()).id)
     await factoid(m, "one", activity("Ada met Ben", ids["ada"], ids["ben"]))
@@ -508,13 +517,14 @@ async def test_an_entity_merged_into_another_pairs_as_the_one_kept_both_ways(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_an_unpublished_factoid_is_paired_only_for_a_reader_who_may_see_it(
     clear_database, db_driver
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True, reviewed=True)
+    m = kept(declare, compared=True, reviewed=True)
     ids = await entities(m)
     await factoid(m, "published", activity("Ada met Ben", ids["ada"], ids["ben"]), published=True)  # fmt: skip
     await factoid(m, "not published", activity("Cy met Ben", ids["cy"], ids["ben"]), published=False)  # fmt: skip
@@ -552,11 +562,12 @@ async def world(m) -> dict[str, str]:
 ASKED = ["to give", "gave", "Ada met Ben", "made", "painted"]
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_nothing_is_written(clear_database, db_driver):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     await world(m)
     before = await settled(db_driver)
 
@@ -580,6 +591,7 @@ PAIRS_OF_BUDGET = {
 }
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_pairs_of_runs_its_budget_of_transactions_and_statements(
     clear_database, db_driver
@@ -587,7 +599,7 @@ async def test_pairs_of_runs_its_budget_of_transactions_and_statements(
     from pangloss_testing.conformance.test_query_costs import recorded
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     await world(m)
     await settled(db_driver)
     took = {}
@@ -600,6 +612,7 @@ async def test_pairs_of_runs_its_budget_of_transactions_and_statements(
     assert took == PAIRS_OF_BUDGET
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_finding_the_pairs_does_no_more_work_when_the_database_has_more_in_it(
     clear_database, db_driver
@@ -617,7 +630,7 @@ async def test_finding_the_pairs_does_no_more_work_when_the_database_has_more_in
     )
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     await world(m)
     asked = {label: stored(db_driver, label) for label in ASKED}
 

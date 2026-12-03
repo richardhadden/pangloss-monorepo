@@ -31,6 +31,21 @@ from 163 s to 83 s on two. Docker's memory is the other limit (a Memgraph is abo
 Memgraph and Neo4j shards are not run at the same time. A run that was killed can leave its containers:
 `docker rm -f $(docker ps -q --filter name=pangloss-test-)`.
 
+**Models built once for the tests that share them** (2026-12-03, `pangloss_testing.kept_models`). Every test starts
+from an empty `ModelRegistry`, and most declare and initialise their models: measured with a plugin that timed each
+`initialise()`, it took 1,014 s of the 1,647 s of the tests without a database and 1,219 s of the 2,115 s of those with
+one, four fifths of it on models the same file had already built (one of `similar_models.declare`'s worlds takes about
+three seconds alone, up to fourteen on a busy machine; the live tests that make an application built theirs twice,
+the second time in `create_app()`). A test marked `kept_models` (a module may be marked as a whole) asks for its models
+with `kept(build, *args)`, built only when the registry is not still what the last `kept` left (the same classes and
+settings object, nothing declared, reset or initialised since); an `initialise()` of them, unchanged, is not done
+again during the test; the marked tests of a module are kept on one xdist worker (the root `conftest.py`). The
+module's docstring says what a marked test must not do (change the models, or monkeypatch a setting that
+`initialise()` reads: the settings object is compared, not its content). About 40 files are marked; after:
+`initialise()` 534 s and 481 s, the run without a database 1:48 → 1:25, the one with a database on four workers 9:08
+→ 5:52, the same 7,769 tests. What is left is mostly tests that each build a world of their own
+(`test_derived_documents.py` declares its classes inside each test).
+
 **What the operations cost** (`conformance/test_query_costs.py`, both backends, 2026-11-12): the transactions and
 statements of each common read and write, against a budget of what they take now (every read is one transaction of one
 or two statements; a create seven statements, an update ten, eleven on Neo4j, a delete five, whatever the size of the
@@ -99,5 +114,5 @@ longer there, or does not mention a package of `packages/`.
 
 ## Tips
 
-- Tests call `ModelRegistry._reset()` before each test, so classes defined inside a test function do not leak into others. Do the same in scratch scripts if you re-define classes.
+- Tests call `ModelRegistry._reset()` before each test (through `pangloss_testing.kept_models.registry_for`), so classes defined inside a test function do not leak into others, unless the test is marked `kept_models` (above, under Tests). Do the same in scratch scripts if you re-define classes.
 - To set the acting user for a write, use the context variable: `current_request_username.set("john_smith")`. The `PGUser` node must exist in the database.

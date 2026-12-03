@@ -19,6 +19,7 @@ from pangloss_core import backend
 from pangloss_models import hooks
 from pangloss_models.migrations.files import EMPTY_SNAPSHOT, load
 from pangloss_testing.live import apply_changes, run
+from pangloss_testing import kept_models
 from pangloss_testing.parts import drop_vector_indexes
 from pangloss_users import service
 from test_reconcile_worker_live import (
@@ -36,6 +37,9 @@ from test_reconcile_worker_live import (
 )
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
+
+# (the tests marked `kept_models` share the models they ask `kept_models.kept` for: `pangloss_testing.kept_models`;
+# not the one that declares a second class of stand-in while it adds one to `hooks.stand_ins`)
 
 PASSWORD = "correct horse"
 ROUTE = "/api/reconcile/suggest"
@@ -173,11 +177,12 @@ def woken():
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_the_heads_holding_a_stand_in_are_marked_and_no_others(database, woken):
     from pangloss_derived.documents import writing_derived
     from pangloss_reconcile.suggesting import Marked
 
-    m = trigger_models()
+    m = kept_models.kept(trigger_models)
     ada = await m.Person.Create(label="Ada").save()
     paris = await m.Place.Create(label="Paris").save()
     holding = await letter(m, mention(), mention("Xavier Quux"), person(ada.id))
@@ -207,13 +212,14 @@ async def test_the_heads_holding_a_stand_in_are_marked_and_no_others(database, w
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_head_already_marked_keeps_its_token_and_its_claim_and_twice_marks_once(
     database, woken
 ):
     from pangloss_cypher import pending
     from pangloss_reconcile.suggesting import Marked
 
-    m = trigger_models()
+    m = kept_models.kept(trigger_models)
     waiting = await letter(m, mention(), instructions={"suggest": True})
     other = await letter(m, mention())
 
@@ -238,8 +244,9 @@ async def test_a_head_already_marked_keeps_its_token_and_its_claim_and_twice_mar
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_classes_narrow_it_to_those_and_the_classes_below_them(database):
-    m = trigger_models()
+    m = kept_models.kept(trigger_models)
     plain = await letter(m, mention())
     card = await letter(m, mention(), kind="Postcard")
     diary = await m.Diary.Create(label="a diary", about=[mention()]).save()
@@ -257,12 +264,13 @@ async def test_classes_narrow_it_to_those_and_the_classes_below_them(database):
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_class_that_can_hold_no_stand_in_or_no_class_is_refused_with_those_that_can(
     database,
 ):
     from pangloss_reconcile.suggesting import NotSuggestible
 
-    m = trigger_models()
+    m = kept_models.kept(trigger_models)
     await letter(m, mention())
     for asked in (["PlaceNote"], ["Nothing"], ["Letter", "Person"], ["Summary"]):
         with pytest.raises(NotSuggestible) as refused:
@@ -272,10 +280,11 @@ async def test_a_class_that_can_hold_no_stand_in_or_no_class_is_refused_with_tho
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_it_goes_in_pages_and_misses_no_head(database):
     from pangloss_reconcile import suggesting
 
-    m = trigger_models()
+    m = kept_models.kept(trigger_models)
     made = [str((await letter(m, mention(), mention())).id) for _ in range(5)]
     made.append(str((await m.Diary.Create(label="d", about=[mention()]).save()).id))
     pages = []
@@ -332,12 +341,13 @@ async def test_with_two_classes_of_stand_in_the_pages_miss_no_head(database):
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_a_stand_in_tried_is_skipped_unless_again_forgets_it(
     database, monkeypatch
 ):
     from pangloss_reconcile import candidates
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     asked = []
     real = candidates.candidates_of
@@ -371,12 +381,13 @@ async def test_a_stand_in_tried_is_skipped_unless_again_forgets_it(
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_after_a_bulk_load_nothing_is_marked_until_it_is_asked_and_a_drain_then_suggests(
     database,
 ):
     from pangloss_models.bulk_upload import upload
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     records = [
         (
@@ -426,12 +437,13 @@ async def test_after_a_bulk_load_nothing_is_marked_until_it_is_asked_and_a_drain
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_the_status_counts_what_waits_what_was_tried_and_what_is_suggested(
     database,
 ):
     from pangloss_reconcile.suggesting import status
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     await factoid(m, ids)
     await settle(database)
@@ -481,10 +493,11 @@ async def bearer(client, username: str, admin: bool) -> dict:
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_the_route_is_for_admins_and_answers_what_it_marked_and_the_status(
     database,
 ):
-    m = trigger_models()
+    m = kept_models.kept(trigger_models)
     plain = await letter(m, mention(), mention())
     card = await letter(m, mention(), kind="Postcard")
     async with httpx.AsyncClient(
@@ -565,12 +578,13 @@ async def test_the_route_is_for_admins_and_answers_what_it_marked_and_the_status
 
 
 @no_type_check
+@pytest.mark.kept_models
 async def test_the_admin_job_marks_every_class_with_its_counts(database, tmp_path):
     from pangloss_admin.kinds import job_kinds
     from pangloss_admin.runner import run_job
     from pangloss_admin.store import JobStore
 
-    m = trigger_models()
+    m = kept_models.kept(trigger_models)
     made = [
         str((await letter(m, mention())).id),
         str((await letter(m, mention(), kind="Postcard")).id),

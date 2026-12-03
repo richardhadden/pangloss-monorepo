@@ -22,11 +22,13 @@ from pangloss_fastrp.cypher_reader import (
     used_properties,
 )
 from pangloss_fastrp.maths import pair
+from pangloss_testing.kept_models import kept
 from pangloss_testing.similar_models import declare
 
 from fastrp_live_support import make_model_indexes, plan_of, scans_in, write_shapes
 
-pytestmark = pytest.mark.asyncio(loop_scope="session")
+# (the tests share the models of `similar_models.declare`: `pangloss_testing.kept_models`)
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.kept_models]
 
 
 @pytest.fixture
@@ -92,7 +94,7 @@ SHAPES = {
 
 @no_type_check
 async def test_load_all_and_the_reader_give_the_same_nodes_and_edges(shapes):
-    m = declare()
+    m = kept(declare)
     ids = await write_shapes(m, shapes)
     graph = maps.graph_maps()
     everything = await load_all(graph, page=7)
@@ -147,7 +149,7 @@ def touching(starts: list[str]) -> dict[tuple[str, str], float]:
 
 @no_type_check
 async def test_the_joins_of_the_whole_graph_are_those_of_the_rules(shapes):
-    m = declare()
+    m = kept(declare)
     ids = await write_shapes(m, shapes)
     assert await joins_read() == by_hand(ids, SHAPES)
 
@@ -178,7 +180,7 @@ async def test_the_joins_of_the_whole_graph_are_those_of_the_rules(shapes):
 async def test_the_joins_of_each_shape_read_through_the_reader_are_those_of_the_rules(
     shapes, starts
 ):
-    m = declare()
+    m = kept(declare)
     ids = await write_shapes(m, shapes)
     assert await joins_read([ids[name] for name in starts]) == by_hand(
         ids, touching(starts)
@@ -189,7 +191,7 @@ async def test_the_joins_of_each_shape_read_through_the_reader_are_those_of_the_
 async def test_a_stop_on_negative_ends_the_chain_and_the_statement_in_it_keeps_its_own_joins(
     shapes, monkeypatch
 ):
-    m = declare()
+    m = kept(declare)
     ids = await write_shapes(m, shapes)
     rules = maps.build_maps()
     assert rules.kinds["Negative"] == "through"
@@ -209,7 +211,7 @@ async def test_a_stop_on_negative_ends_the_chain_and_the_statement_in_it_keeps_i
 async def test_a_merged_entity_is_out_and_its_survivor_is_joined_in_its_place(shapes):
     """Eve into Dee: the meeting's reference to Eve is moved to Dee (one join, at the larger weight); the claim that
     they are one still names Eve, who is out"""
-    m = declare()
+    m = kept(declare)
     ids = await write_shapes(m, shapes)
     await m.Person.merge(absorb=ids["Eve"], into=ids["Dee"])
     wanted = {k: w for k, w in SHAPES.items() if "Eve" not in k}
@@ -225,7 +227,7 @@ async def test_a_merged_entity_is_out_and_its_survivor_is_joined_in_its_place(sh
 async def test_a_nested_node_takes_deleted_from_its_head_and_is_out_when_its_head_is(
     shapes,
 ):
-    m = declare()
+    m = kept(declare)
     ids = await write_shapes(m, shapes)
     await m.Factoid.delete(ids["meeting"])
     graph = maps.graph_maps()
@@ -256,7 +258,7 @@ async def test_an_unpublished_document_is_in_the_graph_only_when_the_graph_sees_
 ):
     pytest.importorskip("pangloss_review")
     graph_sees(sees)
-    m = declare(reviewed=True)
+    m = kept(declare, reviewed=True)
     ids = await write_shapes(m, shapes, published=True)
     secret = await m.Factoid.Create(
         label="secret",
@@ -314,7 +316,7 @@ QUERIES = {
 @no_type_check
 async def test_no_query_of_the_reader_scans_a_label_or_every_node(shapes, name):
     """On the shapes, with the indexes of the models made (`PGCitation(target_id)` is one)"""
-    m = declare()
+    m = kept(declare)
     await write_shapes(m, shapes)
     await make_model_indexes(shapes)
     query, parameters = QUERIES[name]

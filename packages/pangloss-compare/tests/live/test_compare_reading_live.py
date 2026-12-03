@@ -16,6 +16,7 @@ from pangloss_compare import maths
 from pangloss_compare.reading import read
 from pangloss_compare.rules import rules
 from pangloss_testing.live import run
+from pangloss_testing.kept_models import kept
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -254,13 +255,14 @@ async def read_all(ids) -> dict[str, maths.Told]:
     return await go()
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_stored_statement_reads_as_statements_of_makes_its_payload(
     clear_database, db_driver
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     written, _, stored = await written_world(m, db_driver)
     want = expected(written, stored)
     # (two births, two makings, two gatherings, two orders and the rule, and what each of the three prescribes, and
@@ -275,13 +277,14 @@ async def test_a_stored_statement_reads_as_statements_of_makes_its_payload(
         assert got[told.id] == told, label
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_the_verdict_on_the_stored_pairs_is_the_planted_truth(
     clear_database, db_driver
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     _, _, stored = await written_world(m, db_driver)
     got = await read_all(list(stored.values()))
 
@@ -290,12 +293,13 @@ async def test_the_verdict_on_the_stored_pairs_is_the_planted_truth(
         assert (found.relation, found.fields) == (relation, fields), (a, b)
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_what_is_not_a_compared_statement_is_not_read(clear_database, db_driver):
     """An id that is not there, an entity, a factoid, a space, a statement of a class that is not compared"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     _, ids, stored = await written_world(m, db_driver)
     member = await m.Factoid.Create(
         label="A member",

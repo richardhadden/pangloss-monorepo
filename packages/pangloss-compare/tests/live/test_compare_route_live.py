@@ -14,6 +14,7 @@ import pytest
 from pangloss_api import create_app
 from pangloss_testing.live import run
 from pangloss_users import service
+from pangloss_testing.kept_models import kept
 
 from test_compare_pairs_live import (
     activity,
@@ -102,13 +103,14 @@ def cite(db_driver, label: str, kind: str) -> dict:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_the_route_gives_a_statement_s_pairs_with_their_relations(
     clear_database, db_driver
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await world(m)
 
     async with client() as api:
@@ -155,6 +157,7 @@ async def test_the_route_gives_a_statement_s_pairs_with_their_relations(
         assert entry["reported"] is False and entry["superseded"] is False
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_each_statement_says_whose_claim_it_is_and_whether_it_prescribes(
     clear_database, db_driver
@@ -163,7 +166,7 @@ async def test_each_statement_says_whose_claim_it_is_and_whether_it_prescribes(
     other, has it as a chip, or null where its factoid has none; and says whether it prescribes its contents"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await world(m)
     annals = str((await m.Source.Create(label="the annals").save()).id)
     await m.Factoid.Create(
@@ -196,6 +199,7 @@ async def test_each_statement_says_whose_claim_it_is_and_whether_it_prescribes(
     assert by_label(ordered)["gave"]["other"]["prescription"] is None
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_the_pairs_are_strongest_first_and_two_events_last(
     clear_database, db_driver
@@ -203,7 +207,7 @@ async def test_the_pairs_are_strongest_first_and_two_events_last(
     """A gathering told again by its host with other guests (two events), and told again as it was (agree)"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await entities(m)
     await factoid(m, "one", activity("Ada met Ben", ids["ada"], ids["ben"]))
     await factoid(m, "two", activity("Ada met Ben too", ids["ada"], ids["ben"]))
@@ -223,13 +227,14 @@ async def test_the_pairs_are_strongest_first_and_two_events_last(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_judgement_overrides_and_what_was_worked_out_is_kept(
     clear_database, db_driver
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     await world(m)
     first = cite(db_driver, "Ada is born", "Birth")
     again = cite(db_driver, "Ada is born, again", "Birth")
@@ -257,13 +262,14 @@ async def test_a_judgement_overrides_and_what_was_worked_out_is_kept(
     assert judgement["changedSinceCited"] is False
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_the_newest_of_two_judgements_wins_both_are_listed_and_either_order_counts(
     clear_database, db_driver
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     await world(m)
     first = cite(db_driver, "Ada is born", "Birth")
     again = cite(db_driver, "Ada is born, again", "Birth")
@@ -289,6 +295,7 @@ async def test_the_newest_of_two_judgements_wins_both_are_listed_and_either_orde
         assert whens == sorted(whens, reverse=True)
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_judgement_of_a_statement_changed_since_it_was_cited_still_overrides_and_says_so(
     clear_database, db_driver
@@ -296,7 +303,7 @@ async def test_a_judgement_of_a_statement_changed_since_it_was_cited_still_overr
     from pangloss_models.exceptions import PanglossCitedError
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await world(m)
     first = cite(db_driver, "Ada is born", "Birth")
     again = cite(db_driver, "Ada is born, again", "Birth")
@@ -328,6 +335,7 @@ async def test_a_judgement_of_a_statement_changed_since_it_was_cited_still_overr
         assert judgement["changedSinceCited"] is True
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_the_three_verdicts_added_are_recorded_and_shown(
     clear_database, db_driver
@@ -336,7 +344,7 @@ async def test_the_three_verdicts_added_are_recorded_and_shown(
     by the ordinary create, is the entry's relation and is listed with the pair"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await entities(m)
     await factoid(m, "a prohibition", order(ids, "forbade", giving("not to give", ids["doer"], ids["receiver"]), space="Forbidden"))  # fmt: skip
     await factoid(m, "kept to it", giving("gave nothing", ids["doer"], ids["receiver"]))
@@ -375,6 +383,7 @@ async def test_the_three_verdicts_added_are_recorded_and_shown(
     assert answers["to give to Gus"]["statement"]["prescription"] == "order"
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_another_class_citing_the_same_statements_is_no_judgement(
     clear_database, db_driver
@@ -383,7 +392,7 @@ async def test_another_class_citing_the_same_statements_is_no_judgement(
     another class) is not taken for a judgement of the pair"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     await world(m)
     first = cite(db_driver, "Ada is born", "Birth")
     again = cite(db_driver, "Ada is born, again", "Birth")
@@ -400,6 +409,7 @@ async def test_another_class_citing_the_same_statements_is_no_judgement(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_judgement_is_never_edited_and_may_be_deleted(
     clear_database, db_driver
@@ -409,7 +419,7 @@ async def test_a_judgement_is_never_edited_and_may_be_deleted(
     from pangloss_models import PanglossWriteRefused
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     await world(m)
     first = cite(db_driver, "Ada is born", "Birth")
     again = cite(db_driver, "Ada is born, again", "Birth")
@@ -441,13 +451,14 @@ async def test_a_judgement_is_never_edited_and_may_be_deleted(
     assert answer["pairs"][0]["judgements"] == []
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_judgement_of_one_statement_twice_or_of_fields_neither_has_is_refused(
     clear_database, db_driver
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     await world(m)
     first = cite(db_driver, "Ada is born", "Birth")
     again = cite(db_driver, "Ada is born, again", "Birth")
@@ -490,6 +501,7 @@ async def test_a_judgement_of_one_statement_twice_or_of_fields_neither_has_is_re
     assert neither.json()["detail"][0]["msg"].startswith("'eyes', 'ears' are not fields of Birth or Transfer:")  # fmt: skip
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_judgement_s_fields_are_taken_in_camel_case_stored_as_python_s_and_given_back_in_camel_case(
     clear_database, db_driver
@@ -499,7 +511,7 @@ async def test_a_judgement_s_fields_are_taken_in_camel_case_stored_as_python_s_a
     models, Python's; what the read gives, sent back, is stored as Python's again"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await entities(m)
     await factoid(m, "one", activity("Ada met Ben", ids["ada"], ids["ben"]))
     await factoid(m, "two", activity("Ada met Ben too", ids["ada"], ids["ben"]))
@@ -531,6 +543,7 @@ async def test_a_judgement_s_fields_are_taken_in_camel_case_stored_as_python_s_a
     assert (await m.StatementJudgement.get(made["id"])).fields == ["carried_out_by", "participants"]  # fmt: skip
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_narrowed_field_is_stored_and_given_back_by_the_name_the_verdict_gives_it(
     clear_database, db_driver
@@ -540,7 +553,7 @@ async def test_a_narrowed_field_is_stored_and_given_back_by_the_name_the_verdict
     tests, `test_compare_judgement_model.py`"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await entities(m)
     for label in ("painted", "painted again"):
         await factoid(m, f"fac {label}", {"type": "MakingOfPicture", "label": label, "made_by": ref(ids["maker"]), "picture_made": ref(ids["picture"], "Picture")})  # fmt: skip
@@ -561,13 +574,14 @@ async def test_a_narrowed_field_is_stored_and_given_back_by_the_name_the_verdict
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_an_unpublished_factoid_s_statement_is_compared_only_for_a_reader_who_may_see_it(
     clear_database, db_driver
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True, reviewed=True)
+    m = kept(declare, compared=True, reviewed=True)
     ids = await entities(m)
     await factoid(m, "published", activity("Ada met Ben", ids["ada"], ids["ben"]), published=True)  # fmt: skip
     await factoid(m, "not published", activity("Cy met Ben", ids["cy"], ids["ben"]), published=False)  # fmt: skip
@@ -586,15 +600,16 @@ async def test_an_unpublished_factoid_s_statement_is_compared_only_for_a_reader_
     assert [e["other"]["label"] for e in ann_hidden.json()["pairs"]] == ["Ada met Ben"]
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_judgement_the_reader_may_not_see_does_not_show(
     clear_database, db_driver
 ):
-    """`StatementJudgement` is reviewed with `declare(reviewed=True)`: one saved unpublished is seen only by a reader
+    """`StatementJudgement` is reviewed with `kept(declare, reviewed=True)`: one saved unpublished is seen only by a reader
     who may see what is not published; a deleted one by no one"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True, reviewed=True)
+    m = kept(declare, compared=True, reviewed=True)
     ids = await entities(m)
     await factoid(m, "a birth", birth("Ada is born", ids["ada"], ids["mill"]), published=True)  # fmt: skip
     await factoid(m, "a birth again", birth("Ada is born, again", ids["ada"], ids["mill"]), published=True)  # fmt: skip
@@ -627,13 +642,14 @@ async def test_a_judgement_the_reader_may_not_see_does_not_show(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_what_there_is_no_comparison_of_is_a_404_the_same_for_each(
     clear_database, db_driver
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True, reviewed=True)
+    m = kept(declare, compared=True, reviewed=True)
     ids = await entities(m)
     hidden_fac = await factoid(m, "not published", activity("Cy met Ben", ids["cy"], ids["ben"]), published=False)  # fmt: skip
     hidden = stored(db_driver, "Cy met Ben")
@@ -669,13 +685,14 @@ async def test_what_there_is_no_comparison_of_is_a_404_the_same_for_each(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_nothing_is_written_by_a_lookup_on_the_error_paths_too(
     clear_database, db_driver
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await world(m)
     first = cite(db_driver, "Ada is born", "Birth")
     again = cite(db_driver, "Ada is born, again", "Birth")
@@ -699,13 +716,14 @@ async def test_nothing_is_written_by_a_lookup_on_the_error_paths_too(
     assert counts(db_driver) == before
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_judgement_that_cites_what_is_no_statement_is_refused_by_the_ordinary_write(
     clear_database, db_driver
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await world(m)
     first = cite(db_driver, "Ada is born", "Birth")
     async with client() as api:
@@ -757,6 +775,7 @@ COMPARE_BUDGET = {
 }
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_a_lookup_runs_its_budget_of_transactions_and_statements(
     clear_database, db_driver
@@ -765,7 +784,7 @@ async def test_a_lookup_runs_its_budget_of_transactions_and_statements(
     from pangloss_testing.conformance.test_query_costs import recorded
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await world(m)
     await factoid(m, "by herself", activity("alone", ids["eve"], ids["fay"]))
     async with client() as api:
@@ -783,6 +802,7 @@ async def test_a_lookup_runs_its_budget_of_transactions_and_statements(
     assert took == COMPARE_BUDGET
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_one_pair_is_given_whether_found_or_not(clear_database, db_driver):
     """`?other=ID` (the page of two side by side): the entry of the two whatever the rule finds (a birth and a
@@ -793,7 +813,7 @@ async def test_one_pair_is_given_whether_found_or_not(clear_database, db_driver)
     from pangloss_testing.conformance.test_query_costs import recorded
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await world(m)
     await factoid(m, "Ben's birth", birth("Ben is born", ids["ben"], ids["mill"]))
     birth_id = stored(db_driver, "Ada is born")
@@ -883,6 +903,7 @@ async def test_one_pair_asked_of_what_the_reader_may_not_see_or_is_not_compared_
         assert answer["pairs"] == [] and answer["statement"]["id"] == shown, answer
 
 
+@pytest.mark.kept_models
 @no_type_check
 async def test_several_pairs_are_given_at_once(clear_database, db_driver):
     """`?others=ID,ID,...` ("Similar" of step 7.6): an entry for each statement asked, found or not, in the order
@@ -893,7 +914,7 @@ async def test_several_pairs_are_given_at_once(clear_database, db_driver):
     from pangloss_testing.conformance.test_query_costs import recorded
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids = await world(m)
     await factoid(m, "Ben's birth", birth("Ben is born", ids["ben"], ids["mill"]))
     birth_id = stored(db_driver, "Ada is born")

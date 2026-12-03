@@ -12,10 +12,13 @@ from pangloss_names import NotBuilt, meta, search, vector_of
 from pangloss_names.by_name import profile_for
 from pangloss_names.cli import cli
 from pangloss_testing.live import run_command, run_connected
+from pangloss_testing import kept_models
 from pangloss_testing.parts import drop_vector_indexes, one_turn
 
 # (each async test is marked by itself: the command's test is not async)
 on_the_loop = pytest.mark.asyncio(loop_scope="session")
+# (the tests share the models they ask `kept_models.kept` for: `pangloss_testing.kept_models`)
+pytestmark = pytest.mark.kept_models
 
 PEOPLE = {
     "john": "John Smith",
@@ -77,7 +80,7 @@ async def built(database, reviewed: bool = False):
     from pangloss_testing.similar_models import declare
     from pangloss_vectors.rebuild import rebuild
 
-    m = declare(reviewed=reviewed)
+    m = kept_models.kept(declare, reviewed=reviewed)
     ids = await saved_people(m)
     group = await m.Group.Create(label="The Smith guild").save()
     ids["group"] = str(group.id)
@@ -169,7 +172,7 @@ async def test_a_merged_entity_is_not_a_hit_and_its_survivor_is(database):
 async def test_before_any_rebuild_a_search_says_to_run_one(database):
     from pangloss_testing.similar_models import declare
 
-    m = declare()
+    m = kept_models.kept(declare)
     await m.Person.Create(label="John Smith").save()
     with pytest.raises(NotBuilt, match="pangloss vectors rebuild"):
         await vector_of("John Smith")
@@ -215,7 +218,7 @@ def test_the_command_prints_the_hits(database, command_backend, factoids_with_na
     from pangloss_testing.similar_models import declare
     from pangloss_vectors.rebuild import rebuild
 
-    m = declare(reviewed=True)
+    m = kept_models.kept(declare, reviewed=True)
 
     async def made():
         ids = await saved_people(m)

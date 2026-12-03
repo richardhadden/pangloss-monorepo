@@ -36,6 +36,7 @@ from pangloss_models import (
     initialise,
 )
 from pangloss_models.spaces import Signature
+from pangloss_testing.kept_models import kept
 
 
 def said(veridical, lean=None, fit="describes") -> Signature:
@@ -144,13 +145,6 @@ def declare(
     return DerivedRegistry.checked["bought_from"]
 
 
-@pytest.fixture(autouse=True)
-def fresh():
-    ModelRegistry._reset()
-    yield
-    ModelRegistry._reset()
-
-
 def entry(kind: str, type: str, id: str, field: str = "contents") -> dict:
     return {"kind": kind, "type": type, "id": id, "field": field}
 
@@ -168,8 +162,9 @@ def row(checked, path, *, buyer_through=()):
     return {"walks": [["p", path, "Purchase"]], "ways": ways}
 
 
+@pytest.mark.kept_models
 def test_the_status_of_a_row_is_the_walk_over_the_stored_path():
-    checked = declare()
+    checked = kept(declare)
     assert status_of_row(checked, row(checked, [FACTOID])) == "asserted"
     in_not = [FACTOID, entry("space", "Not", "n")]
     assert status_of_row(checked, row(checked, in_not)) == "denied"
@@ -181,17 +176,19 @@ def test_the_status_of_a_row_is_the_walk_over_the_stored_path():
     )
 
 
+@pytest.mark.kept_models
 def test_a_path_stored_as_json_text_is_read_as_the_list():
     import json
 
-    checked = declare()
+    checked = kept(declare)
     path = json.dumps([FACTOID, entry("space", "Not", "n")])
     assert status_of_row(checked, row(checked, path)) == "denied"
     assert status_of_row(checked, row(checked, None)) == "asserted"
 
 
+@pytest.mark.kept_models
 def test_a_space_on_a_relation_is_walked_from_the_statement_it_starts_at():
-    checked = declare()
+    checked = kept(declare)
     through = [("Not", "n2")]
     assert (
         status_of_row(checked, row(checked, [FACTOID], buyer_through=through))
@@ -209,8 +206,9 @@ def test_a_space_on_a_relation_is_walked_from_the_statement_it_starts_at():
     )
 
 
+@pytest.mark.kept_models
 def test_what_a_wrapper_s_derived_meta_says_wins_over_the_walk():
-    checked = declare()
+    checked = kept(declare)
     assert checked.forced == {"Disputed"}
     assert "Aside" in checked.transparent
     disputed = [FACTOID, entry("space", "Disputed", "d")]

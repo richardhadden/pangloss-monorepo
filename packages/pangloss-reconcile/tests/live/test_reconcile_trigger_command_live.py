@@ -9,10 +9,14 @@ from typing import no_type_check
 import pytest
 from pangloss_models.migrations.files import EMPTY_SNAPSHOT, load
 from pangloss_reconcile.cli import cli
+from pangloss_testing import kept_models
 from pangloss_testing.live import run_command, run_connected
 from pangloss_testing.parts import drop_vector_indexes
 from test_reconcile_trigger_live import letter, mention, tokens, trigger_models
 from test_reconcile_worker_live import marks
+
+# (the tests share the models they ask `kept_models.kept` for: `pangloss_testing.kept_models`)
+pytestmark = pytest.mark.kept_models
 
 
 @pytest.fixture
@@ -23,7 +27,7 @@ def made(db_driver, clear_database, command_backend):
     from pangloss_testing.live import apply_changes
 
     drop_vector_indexes(db_driver)
-    m = trigger_models()
+    m = kept_models.kept(trigger_models)
 
     async def make():
         for name in ["0001_initial", "0002_models", "0003_suggested", "0004_by_label"]:

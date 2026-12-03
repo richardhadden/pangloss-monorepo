@@ -30,6 +30,7 @@ from pangloss_compare import fits, learning, maths
 from pangloss_core import backend
 from pangloss_models.migrations.files import EMPTY_SNAPSHOT, load
 from pangloss_testing.live import apply_changes, run
+from pangloss_testing.kept_models import kept
 
 from test_compare_pairs_live import (
     activity,
@@ -43,7 +44,8 @@ from test_compare_pairs_live import (
 from test_compare_reading_live import day
 from test_compare_route_live import bearer, client
 
-pytestmark = pytest.mark.asyncio(loop_scope="session")
+# (the tests share their models: `pangloss_testing.kept_models`)
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.kept_models]
 
 LEARN_FROM = 20
 
@@ -164,7 +166,7 @@ def entry(answer: dict, label: str) -> dict:
 async def test_with_no_judgement_nothing_is_fitted_or_written_and_it_says_so(db_driver):
     from pangloss_testing.similar_models import declare
 
-    declare(compared=True)
+    kept(declare, compared=True)
     learnt = await fits.learn()
     assert learnt.judgements == 0 and learnt.fits is None and learnt.id is None
     assert learnt.lines() == [
@@ -181,7 +183,7 @@ async def test_too_few_judgements_make_a_fit_that_is_written_not_in_use_and_the_
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids, _ = await x_and_y(m, db_driver, 10, 10, "two_events", "agree")
     learnt = await fits.learn()
     assert learnt.examples == {maths.ONE_EVENT: 20, maths.ANSWERS_IT: 0}
@@ -211,7 +213,7 @@ async def test_a_fit_in_use_is_what_the_route_answers_with_and_it_says_so(
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids, _ = await x_and_y(m, db_driver, 10, 10, "two_events", "agree")
     before = await compared(ids["xfresha"])
     assert before["model"] is None
@@ -252,7 +254,7 @@ async def test_a_fit_worse_than_the_hand_set_score_is_written_and_refused(
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     await x_and_y(m, db_driver, 18, 2, "agree", "two_events", fresh=False)
     learnt = await fits.learn()
     assert not learnt.in_use
@@ -274,7 +276,7 @@ async def test_a_second_fit_in_use_takes_the_place_of_the_first_and_a_refused_on
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids, _ = await x_and_y(m, db_driver, 10, 10, "two_events", "agree")
     first = await fits.learn()
     # (one judgement more: something new)
@@ -306,7 +308,7 @@ async def test_a_fit_of_another_signature_is_not_used(
     from pangloss_compare import rules as rules_module
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids, _ = await x_and_y(m, db_driver, 10, 10, "two_events", "agree")
     learnt = await fits.learn()
     assert learnt.in_use
@@ -341,7 +343,7 @@ async def test_use_puts_an_earlier_fit_in_use_or_none(
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids, _ = await x_and_y(m, db_driver, 10, 10, "two_events", "agree")
     first = await fits.learn()
     await judge(m, ids["xfresha"], ids["xfreshb"], "two_events")
@@ -369,7 +371,7 @@ async def test_use_puts_an_earlier_fit_in_use_or_none(
 async def test_a_dry_run_writes_nothing(db_driver, learn_from):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     await x_and_y(m, db_driver, 10, 10, "two_events", "agree", fresh=False)
     before = await settled(db_driver)
     learnt = await fits.learn(dry_run=True)
@@ -392,7 +394,7 @@ async def test_a_judgement_of_a_statement_changed_since_it_was_cited_is_left_out
 ):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids, made = await x_and_y(m, db_driver, 3, 0, "agree", "agree", fresh=False)
     (row,) = run(
         db_driver,
@@ -421,7 +423,7 @@ async def test_a_judgement_of_a_statement_changed_since_it_was_cited_is_left_out
 async def test_a_deleted_judgement_is_not_read_and_one_not_published_is(db_driver):
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True, reviewed=True)
+    m = kept(declare, compared=True, reviewed=True)
     ids = await entities(m)
     for label in ("a", "b"):
         await factoid(m, f"fac {label}", activity(label, ids["ada"]), published=True)
@@ -446,7 +448,7 @@ async def test_the_admin_job_learns_with_its_counts_and_its_report(
     assert kinds["compare_learn"].checked_options({}) == {"dry_run": "no"}
     with pytest.raises(ValueError, match="dry_run must be one of no, yes"):
         kinds["compare_learn"].checked_options({"dry_run": "maybe"})
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     await x_and_y(m, db_driver, 10, 10, "two_events", "agree", fresh=False)
 
     jobs = JobStore(tmp_path / "jobs")
@@ -483,7 +485,7 @@ async def test_with_nothing_new_since_the_newest_fit_nothing_is_written(db_drive
     judgement deleted, or one more, is something new; so is another signature"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids, made = await x_and_y(m, db_driver, 10, 10, "two_events", "agree")
     first = await fits.learn()
     again = await fits.learn()
@@ -516,7 +518,7 @@ async def test_an_answers_model_in_use_and_a_fit_that_would_lose_it_is_written_n
     not put in use, and says why (`learn`, `status`); `use` still puts it in use"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids, _ = await x_and_y(m, db_driver, 10, 10, "two_events", "agree", fresh=False)
     answered = await orders_answered(m, db_driver, ids, LEARN_FROM + 2)
     first = await fits.learn()
@@ -572,7 +574,7 @@ async def test_two_runs_of_learn_at_once_each_write_a_fit_and_one_is_in_use(db_d
     fit in use, the newest of those marked"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids, _ = await x_and_y(m, db_driver, 10, 10, "two_events", "agree")
     runs = await asyncio.gather(fits.learn(), fits.learn())
     ids_written = {f["id"] for f in written(db_driver)}
@@ -594,7 +596,7 @@ async def test_two_fits_marked_in_use_are_settled_to_the_newest(db_driver, learn
     hand, as such a pair of writes would leave them): the next settling leaves only the newest marked"""
     from pangloss_testing.similar_models import declare
 
-    m = declare(compared=True)
+    m = kept(declare, compared=True)
     ids, _ = await x_and_y(m, db_driver, 10, 10, "two_events", "agree")
     first = await fits.learn()
     await judge(m, ids["xfresha"], ids["xfreshb"], "two_events")

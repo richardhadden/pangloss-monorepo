@@ -47,6 +47,11 @@ uv run pytest e2e
   is in the xdist group `db`, run serially; `run_tests.sh` sets `PANGLOSS_TEST_DATABASE_PER_WORKER=1` instead, and
   each worker has a database of its own (`pangloss_testing.backends`; `implementation_docs/development.md`). A new
   test that uses a database outside these conftests must be marked too, or it runs beside the others on theirs.
+- **Building models is most of the tests' time.** Tests of a module that build the same models share them: mark
+  them `kept_models` and ask `pangloss_testing.kept_models.kept(declare, compared=True)` instead of calling
+  `declare(...)` (its docstring says what a marked test must not change). A package's reset fixture goes through
+  `kept_models.registry_for(request)`; a fixture of a test file that calls `ModelRegistry._reset()` itself
+  silently undoes the sharing.
 - `conformance/test_query_costs.py` holds the transactions, statements and `PROFILE` work of the common operations
   to budgets: a change that adds a round trip or makes a read scan fails there. Raise a budget only on purpose.
 - The fixtures start a Memgraph (and, for the Neo4j runs, a Neo4j) in Docker if none is reachable, and **empty the

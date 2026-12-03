@@ -19,6 +19,7 @@ from pangloss_models import ToolchainRun
 from pangloss_models.utils import editable
 from pangloss_review import identify, reconcile
 from pangloss_testing.live import run
+from pangloss_testing import kept_models
 from pangloss_users import service
 from test_reconcile_worker_live import (
     NAME,
@@ -35,7 +36,8 @@ from test_reconcile_worker_live import (
     world,
 )
 
-pytestmark = pytest.mark.asyncio(loop_scope="session")
+# (the tests share the models they ask `kept_models.kept` for: `pangloss_testing.kept_models`)
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.kept_models]
 
 # (the worker's tests' fixtures: the database emptied, the package's migrations applied, a new worker for each test,
 # a setting changed for one test, history recording)
@@ -113,7 +115,7 @@ def signatures(record: dict[str, Any]) -> dict[str, Any]:
 async def test_confirmed_as_one_of_its_alternatives_makes_one_example_of_what_the_worker_saw_and_its_record_goes(
     database, setting
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     # (both Jon Smyths among the alternatives)
     setting("RECONCILE_SUGGEST_WITHIN", 0.0)
@@ -141,7 +143,7 @@ async def test_confirmed_as_one_of_its_alternatives_makes_one_example_of_what_th
 async def test_a_suggestion_of_one_candidate_confirmed_as_it_is_makes_an_example_that_takes_it(
     database,
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     # (the witness's place takes one person: the best alone)
     made = await m.Factoid.Create(
@@ -168,7 +170,7 @@ async def test_a_suggestion_of_one_candidate_confirmed_as_it_is_makes_an_example
 async def test_confirmed_as_someone_else_by_a_form_s_save_makes_an_example_that_takes_none_not_direct(
     database,
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made, id, record = await suggested(m, database, ids)
     # (made after the worker asked: in none of its rows)
@@ -204,7 +206,7 @@ async def test_confirmed_as_someone_else_by_a_form_s_save_makes_an_example_that_
 async def test_an_entity_merged_since_the_worker_asked_is_taken_as_the_row_it_was(
     database,
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made, id, _ = await suggested(m, database, ids)
     elder = (await m.Person.Create(label=NAME).save()).id
@@ -227,7 +229,7 @@ async def test_an_entity_merged_since_the_worker_asked_is_taken_as_the_row_it_wa
 async def test_confirmed_as_it_is_with_alternatives_still_open_makes_no_example_and_its_record_stays(
     database, setting
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     setting("RECONCILE_SUGGEST_WITHIN", 0.0)
     made, id, record = await suggested(m, database, ids)
@@ -250,7 +252,7 @@ async def test_confirmed_with_alternatives_open_then_collapsed_to_one_by_a_save_
     record goes at the sweep. A person who means one confirms as that one"""
     from pangloss_reconcile import decisions
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     setting("RECONCILE_SUGGEST_WITHIN", 0.0)
     made, id, _ = await suggested(m, database, ids)
@@ -273,7 +275,7 @@ async def test_a_suggestion_edited_away_makes_no_example_and_the_sweep_removes_i
 ):
     from pangloss_reconcile import decisions
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made, _, _ = await suggested(m, database, ids)
     other, _, _ = await suggested(m, database, ids, label="Ada again")
@@ -291,7 +293,7 @@ async def test_a_suggestion_edited_away_makes_no_example_and_the_sweep_removes_i
 
 @no_type_check
 async def test_an_outside_toolchain_s_suggestion_confirmed_makes_nothing(database):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     await service.create_toolchain("extractor")
     made = await m.Factoid.Create(
@@ -327,7 +329,7 @@ async def test_the_worker_s_own_later_write_of_the_document_makes_no_example(
     stand-ins, and writes what a person confirmed as it is: `was` is then not a suggestion), and review tells nothing
     of a write by a toolchain anyway: so its write here raises no `hooks.confirmed`, and this is all that can be shown
     of it. The first suggestion is in the document it writes again, and still makes no example"""
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made, id, _ = await suggested(m, database, ids)
     # (a person adds a witness, saying suggest=true: the worker writes the document again, the first suggestion in it)
@@ -362,7 +364,7 @@ async def test_confirmed_then_swept_the_example_stays_and_restored_to_before_the
 
     from pangloss_reconcile import decisions
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     store = history()
     made, id, _ = await suggested(m, database, ids)
@@ -402,7 +404,7 @@ async def test_learn_reads_no_suggestion_until_a_person_confirms_it_then_counts_
 ):
     from pangloss_reconcile import fits
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made, id, _ = await suggested(m, database, ids)
     other, _, _ = await suggested(m, database, ids, label="Ada again")
@@ -443,7 +445,7 @@ async def test_learn_reads_no_suggestion_until_a_person_confirms_it_then_counts_
 async def test_with_keep_decisions_off_the_worker_keeps_no_record_and_a_confirmation_makes_nothing(
     database, setting
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     setting("RECONCILE_KEEP_DECISIONS", False)
     made, id, record = await suggested(m, database, ids)
@@ -462,7 +464,7 @@ async def test_reconcile_s_listener_failing_is_logged_and_the_confirmation_is_ma
 ):
     from pangloss_reconcile import decisions
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made, id, record = await suggested(m, database, ids)
 
@@ -509,7 +511,7 @@ async def restored_to_the_suggestion(m, db_driver, ids, store) -> tuple[Any, str
 async def test_restored_to_the_suggestion_and_confirmed_again_by_another_the_example_is_replaced_from_its_own_rows(
     database, history, setting
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     setting("RECONCILE_SUGGEST_WITHIN", 0.0)
     store = history()
@@ -535,7 +537,7 @@ async def test_restored_to_the_suggestion_and_confirmed_again_by_another_the_exa
 async def test_restored_to_the_suggestion_and_confirmed_again_with_alternatives_open_the_example_goes(
     database, history, setting
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     setting("RECONCILE_SUGGEST_WITHIN", 0.0)
     store = history()
@@ -557,7 +559,7 @@ async def test_a_restore_over_the_suggestion_to_the_confirmed_version_makes_no_e
     from pangloss_history import listener
     from pangloss_history.restore import restore
 
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     store = history()
     made, id, before = await restored_to_the_suggestion(m, database, ids, store)
@@ -583,7 +585,7 @@ async def test_a_restore_over_the_suggestion_to_the_confirmed_version_makes_no_e
 async def test_a_confirmation_by_no_person_makes_no_example_and_says_so(
     database, caplog, who
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     made, id, record = await suggested(m, database, ids)
     if who == "a toolchain":
@@ -613,7 +615,7 @@ async def test_a_confirmation_by_no_person_makes_no_example_and_says_so(
 async def test_two_rows_merged_since_into_the_entity_confirmed_make_no_example(
     database, caplog
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     # (the namesake among the rows, not among the alternatives: a document that names both cannot have them merged)
     made, id, record = await suggested(m, database, ids)
@@ -635,7 +637,7 @@ async def test_two_rows_merged_since_into_the_entity_confirmed_make_no_example(
 async def test_the_others_confirmed_along_with_it_are_examples_too_not_direct(
     database,
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     _, first, _ = await suggested(m, database, ids)
     _, second, _ = await suggested(m, database, ids, label="Ada again")
@@ -655,7 +657,7 @@ async def test_the_others_confirmed_along_with_it_are_examples_too_not_direct(
 
 @no_type_check
 async def test_given_to_others_they_are_examples_not_direct(database):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     _, mine, _ = await suggested(m, database, ids)
     _, other, _ = await suggested(m, database, ids, label="Ada again")
@@ -683,7 +685,7 @@ async def test_given_to_others_they_are_examples_not_direct(database):
 async def test_confirmed_as_an_entity_a_reconciled_mention_names_it_is_an_example_not_direct(
     database,
 ):
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     _, id, _ = await suggested(m, database, ids)
 
@@ -706,7 +708,7 @@ async def test_kept_with_keep_decisions_on_and_confirmed_with_it_off_makes_none(
 ):
     """The setting is read at the confirmation: off then, nothing is written (the worker's record stays, for the
     sweep)"""
-    m = worker_models()
+    m = kept_models.kept(worker_models)
     ids = await world(m, database)
     _, id, record = await suggested(m, database, ids)
     assert record is not None

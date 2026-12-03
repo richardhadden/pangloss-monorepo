@@ -16,6 +16,7 @@ from typing import Any, no_type_check
 import pytest
 from pangloss_models import hooks
 from pangloss_testing.parts import drop_vector_indexes, one_turn
+from pangloss_testing.kept_models import kept
 from pangloss_testing.parts.writes import (
     confirmed,
     in_role,
@@ -24,7 +25,8 @@ from pangloss_testing.parts.writes import (
 )
 from pangloss_testing.similar_models import declare, mention_stand_in
 
-pytestmark = pytest.mark.asyncio(loop_scope="session")
+# (the tests share the models they ask `kept` for: `pangloss_testing.kept_models`)
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.kept_models]
 
 NAME = "Jon Smyth"
 MENTION = {"type": "Mention", "label": NAME, "mentioned_type": "Person"}
@@ -127,7 +129,7 @@ def suggested(ids: dict[str, str], where: str) -> dict:
 async def test_a_stored_suggestion_changes_no_candidate_s_score_nor_what_it_shares_and_once_confirmed_it_counts(
     database, where
 ):
-    m = declare(stand_in=True, suggested=True)
+    m = kept(declare, stand_in=True, suggested=True)
     ids = await world(m, database)
     before = await asked_of(ids)
     assert {ids[n] for n in NAMESAKES} <= set(before)
@@ -155,7 +157,7 @@ async def test_with_the_hook_empty_what_a_suggestion_names_would_be_shared(
     from pangloss_reconcile.reasons import shared
     from pangloss_reconcile.stored import stored_plan
 
-    m = declare(stand_in=True, suggested=True)
+    m = kept(declare, stand_in=True, suggested=True)
     ids = await world(m, database)
     await participants_added(m, ids["gathering"], suggested(ids, "in a role"))
     plan = await stored_plan(ids["mention"])
@@ -177,7 +179,7 @@ async def test_what_the_document_asked_about_suggests_is_not_among_its_entities_
     from pangloss_cypher.write_functions import checked_create
     from pangloss_reconcile.reasons import shared
 
-    m = declare(stand_in=True, suggested=True)
+    m = kept(declare, stand_in=True, suggested=True)
     ids = await world(m, database)
 
     def payload(kind: str) -> dict:
