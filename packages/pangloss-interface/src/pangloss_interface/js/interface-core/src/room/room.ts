@@ -1,6 +1,6 @@
 // The room of a head that is being edited (implementation_docs/live-editing-plan.md, step 2.2): held in the memory of
 // the interface's server, never in a browser. It has the saved version the editing is based on (the *base*), the
-// unsaved *draft*, and who is in it; it is the one thing that orders their changes. Nothing here knows of a request,
+// unsaved *draft*, and who is in it (and whether each is here or away: step 3.1); it is the one thing that orders their changes. Nothing here knows of a request,
 // a cookie or a feed: the API is asked through a `RoomApi` that each member brings (theirs: the API answers as it
 // would that person), so that this is tried with a made-up one. The server functions and the feed are the
 // application's (step 2.3).
@@ -56,6 +56,21 @@ export interface RoomConflict {
   by: string | null;
 }
 
+/**
+ * One who is in the room, as the others are told of them (step 3.1): a person with the form open twice is two of
+ * these. `member` is theirs for as long as they are in the room, and is not the token their calls carry
+ */
+export interface RoomPresence {
+  member: string;
+  /** The name of the user, and the full name the API has for them, if any */
+  user: string;
+  name: string | null;
+  /** Their tab cannot be seen: their place is kept (for `awayMs`), and what they had claimed is let go */
+  away: boolean;
+  /** The place in the draft that is theirs for now, by the ids of the nodes on the way (`findAnchored`) */
+  claim?: AnchoredStep[];
+}
+
 /** A room as its members are sent it: all of it, each time */
 export interface RoomSnapshot {
   /** Counts up with everything that changes what is sent: a change answers with the serial that has it */
@@ -69,6 +84,8 @@ export interface RoomSnapshot {
   editors: string[];
   /** How many are in the room, a person with the form open twice counted twice: the last one out is asked before leaving */
   members: number;
+  /** Each of them, in the order they came in */
+  present: RoomPresence[];
   /** How long a draft with changes is kept after the last one left, in ms */
   keepMs: number;
   /** Those who have changed the draft since the base was saved */
@@ -126,17 +143,28 @@ export interface RoomOptions {
   pollMs?: number;
   /** How long a draft with changes is kept after the last member left */
   keepMs?: number;
+  /** How long the place of a member who is away, and whose feed is closed, is kept: after it they have left */
+  awayMs?: number;
   /** The time now, in ms (a test says its own) */
   now?: () => number;
 }
 
-const DEFAULTS: Required<RoomOptions> = { pollMs: 2000, keepMs: 30 * 60 * 1000, now: () => Date.now() };
+const DEFAULTS: Required<RoomOptions> = { pollMs: 2000, keepMs: 30 * 60 * 1000, awayMs: 30 * 60 * 1000, now: () => Date.now() };
 // (a note that runs out within this is asked for again at its person's next change: a save may be a while off)
 const NOTE_MARGIN_MS = 60 * 60 * 1000;
 
 interface Member {
+  /** What the others know them by (`RoomPresence.member`) */
+  key: string;
   user: string;
+  name: string | null;
   api: RoomApi;
+  away: boolean;
+  /** Whether a feed is sending them the room: not so while a tab that is away has closed its own */
+  connected: boolean;
+  claim?: AnchoredStep[];
+  /** What takes them out, if they do not come back */
+  leaving?: ReturnType<typeof setTimeout>;
   /** The draft they found when they came into a room with no one in it */
   kept?: KeptDraft;
 }
@@ -221,6 +249,13 @@ export class Room {
       changed: this.changed,
       editors: [...new Set([...this.members.values()].map((member) => member.user))],
       members: this.members.size,
+      present: [...this.members.values()].map((member) => ({
+        member: member.key,
+        user: member.user,
+        name: member.name,
+        away: member.away,
+        ...(member.claim && { claim: copy(member.claim) }),
+      })),
       keepMs: this.options.keepMs,
       contributors: [...this.contributors],
       ...(this.saved && { saved: { ...this.saved } }),
@@ -260,13 +295,13 @@ export class Room {
    * Lets `user` in, who asks the API through `api`; gives the token their later calls carry. (That they may edit the
    * item is for whoever calls this to have asked the API: `Rooms.join`)
    */
-  join(user: string, api: RoomApi): string {
+  join(user: string, api: RoomApi, name: string | null = null): string {
     if (!this.open) throw new RoomError("ended");
     const token = newKey();
     // (the first one into a room that was left with changes is told whose they were)
     const kept = this.members.size === 0 && this.changed ? this.left : undefined;
     this.left = undefined;
-    this.members.set(token, { user, api, ...(kept && { kept }) });
+    this.members.set(token, { key: newKey(), user, name, api, away: false, connected: true, ...(kept && { kept }) });
     if (this.keeping !== undefined) clearTimeout(this.keeping);
     this.keeping = undefined;
     this.startPolling();
@@ -280,6 +315,65 @@ export class Room {
     return kept && { by: [...kept.by], since: kept.since };
   }
 
+  /** What the others know the member by (`RoomPresence.member`): told to the member too, who is then told who they are */
+  memberKey(token: string): string | undefined {
+    return this.members.get(token)?.key;
+  }
+
+  /**
+   * Says that the member's tab cannot be seen (`away`), or can again. Being away lets go of what they had claimed.
+   * Nothing else changes: they are in the room as before, and their changes are taken
+   */
+  attend(token: string, away: boolean): void {
+    const member = this.member(token);
+    if (member.away === away) return;
+    member.away = away;
+    if (away) delete member.claim;
+    this.bump();
+  }
+
+  /**
+   * Says which place in the draft is the member's for now, or (with none) that none is. Only told to the others so
+   * far: that the room refuses a change in someone else's place is step 3.3
+   */
+  claim(token: string, steps?: AnchoredStep[]): void {
+    const member = this.member(token);
+    if (steps === undefined ? member.claim === undefined : member.claim && keyOf(member.claim) === keyOf(steps)) return;
+    if (steps === undefined) delete member.claim;
+    else {
+      member.claim = copy(steps);
+      member.away = false;
+    }
+    this.bump();
+  }
+
+  /**
+   * The member's feed was closed. One who had said they were away (a tab that cannot be seen closes its feed, so as
+   * not to hold a connection) keeps their place for `awayMs`, to come back to (`resume`); anyone else has left
+   */
+  disconnect(token: string): void {
+    const member = this.members.get(token);
+    if (!member) return;
+    if (!member.away || !this.open) return this.leave(token);
+    member.connected = false;
+    if (member.leaving !== undefined) clearTimeout(member.leaving);
+    member.leaving = setTimeout(() => this.leave(token), this.options.awayMs);
+  }
+
+  /**
+   * A member who was away, with their feed closed, is back with a new one: whether there was such a member, and of
+   * that user. (Not while their feed is open: one member is one feed)
+   */
+  resume(token: string, user: string, api: RoomApi, name: string | null = null): boolean {
+    const member = this.members.get(token);
+    if (!this.open || !member || member.user !== user || member.connected) return false;
+    if (member.leaving !== undefined) clearTimeout(member.leaving);
+    delete member.leaving;
+    Object.assign(member, { api, name, connected: true, away: false });
+    this.bump();
+    return true;
+  }
+
   /** A member's way to the API as it is now (their cookies were renewed) */
   renew(token: string, api: RoomApi): void {
     this.member(token).api = api;
@@ -290,7 +384,10 @@ export class Room {
    * kept for `keepMs`, for whoever comes next. Leaving twice is nothing
    */
   leave(token: string): void {
-    if (!this.members.delete(token)) return;
+    const member = this.members.get(token);
+    if (!member) return;
+    if (member.leaving !== undefined) clearTimeout(member.leaving);
+    this.members.delete(token);
     if (this.members.size === 0) {
       this.polling?.abort();
       this.polling = undefined;
@@ -309,6 +406,7 @@ export class Room {
     this.dropped = true;
     this.polling?.abort();
     if (this.keeping !== undefined) clearTimeout(this.keeping);
+    for (const member of this.members.values()) if (member.leaving !== undefined) clearTimeout(member.leaving);
     this.members.clear();
     this.bump();
     this.onDrop(this);
@@ -553,16 +651,27 @@ export class Rooms {
    * through `api`, the joiner's own, every time: the API decides who may edit, and what goes wrong there is thrown.
    * If it is a newer version than the room's base, the room takes it in
    */
-  async join(id: string, user: string, api: RoomApi): Promise<{ room: Room; token: string }> {
+  async join(
+    id: string,
+    user: string,
+    api: RoomApi,
+    /** `name`: their full name. `token`: the one they had, if they were away and are back (`Room.resume`) */
+    as: { name?: string | null; token?: string } = {},
+  ): Promise<{ room: Room; token: string }> {
     const view = await api.editView();
+    const name = as.name ?? null;
     let room = this.rooms.get(id);
+    if (room?.open && as.token !== undefined) {
+      if (view.meta.version > room.snapshot().version) room.takeIn(view);
+      if (room.resume(as.token, user, api, name)) return { room, token: as.token };
+    }
     if (!room?.open) {
       room = new Room(this.definitions, view, this.options, (dropped) => {
         if (this.rooms.get(id) === dropped) this.rooms.delete(id);
       });
       this.rooms.set(id, room);
     } else if (view.meta.version > room.snapshot().version) room.takeIn(view);
-    return { room, token: room.join(user, api) };
+    return { room, token: room.join(user, api, name) };
   }
 
   /** The room of the item, if there is one that is open */

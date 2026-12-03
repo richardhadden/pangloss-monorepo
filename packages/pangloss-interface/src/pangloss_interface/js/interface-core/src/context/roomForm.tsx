@@ -62,7 +62,10 @@ export interface RoomFormOptions extends Pick<ItemFormOptions, "fill" | "binder"
 }
 
 /** What the room says beside the draft */
-export type RoomState = Omit<RoomSnapshot, "draft">;
+export type RoomState = Omit<RoomSnapshot, "draft"> & {
+  /** Which of `present` this browser's connection is */
+  member: string;
+};
 
 export interface RoomFormState extends ItemFormState {
   /** The room as the feed last said it (reactive): who is in it, the version, what was saved, what was set aside, whether it ended */

@@ -18,7 +18,7 @@ function server() {
   const rooms = new Rooms(definitions, { pollMs: 0 });
   const open = async (user: string, more: Partial<RoomFormOptions> & { delay?: () => Promise<unknown>; late?: () => Promise<unknown> } = {}) => {
     const closing = new AbortController();
-    const feed = followAsMember({ rooms, id: "f1", who: async () => user, api: api.as(user), signal: closing.signal, wait: never });
+    const feed = followAsMember({ rooms, id: "f1", who: async () => ({ user, name: null }), api: api.as(user), signal: closing.signal, wait: never });
     const first = (await feed.next()).value!;
     const calls: unknown[][] = [];
     const refused: ChangeRefused[] = [];
@@ -212,7 +212,7 @@ test("a feed that came back has a new token: a change refused with the old one i
   const api = madeUpApi();
   const rooms = new Rooms(definitions, { pollMs: 0 });
   const closing = new AbortController();
-  const feeds = [0, 1].map(() => followAsMember({ rooms, id: "f1", who: async () => "ann", api: api.as("ann"), signal: closing.signal, wait: never }));
+  const feeds = [0, 1].map(() => followAsMember({ rooms, id: "f1", who: async () => ({ user: "ann", name: null }), api: api.as("ann"), signal: closing.signal, wait: never }));
   const first = (await feeds[0]!.next()).value!;
   let comeBack!: () => void;
   const back = new Promise<void>((resolve) => (comeBack = resolve));
@@ -480,7 +480,7 @@ test("a save with the token of a feed that was closed is sent again with the tok
   const api = madeUpApi();
   const rooms = new Rooms(definitions, { pollMs: 0 });
   const closing = new AbortController();
-  const feeds = [0, 1].map(() => followAsMember({ rooms, id: "f1", who: async () => "ann", api: api.as("ann"), signal: closing.signal, wait: never }));
+  const feeds = [0, 1].map(() => followAsMember({ rooms, id: "f1", who: async () => ({ user: "ann", name: null }), api: api.as("ann"), signal: closing.signal, wait: never }));
   const first = (await feeds[0]!.next()).value!;
   let comeBack!: () => void;
   const back = new Promise<void>((resolve) => (comeBack = resolve));
@@ -527,7 +527,7 @@ test("a save is not asked for when the feed does not come back: it is not sent",
   const api = madeUpApi();
   const rooms = new Rooms(definitions, { pollMs: 0 });
   const closing = new AbortController();
-  const feed = followAsMember({ rooms, id: "f1", who: async () => "ann", api: api.as("ann"), signal: closing.signal, wait: never });
+  const feed = followAsMember({ rooms, id: "f1", who: async () => ({ user: "ann", name: null }), api: api.as("ann"), signal: closing.signal, wait: never });
   const first = (await feed.next()).value!;
   let state!: RoomFormState;
   const dispose = createRoot((dispose) => {

@@ -1,7 +1,7 @@
 # Editing together: implementation plan ⏳
 
 *Written 2026-12-02 at the user's request. **Stage 1 is built** (steps 1.1 to 1.6; "As built" notes below),
-**stage 2 is built** (steps 2.1 to 2.9), and
+**stage 2 is built** (steps 2.1 to 2.9), **stage 3 is being built** (step 3.1), and
 **stage 0 is done** (a spike and two measurements: "What stage 0 found", which changes steps 2.1, 2.3 and 2.4); the
 rest is not. It answers the questions that the first
 specification, [live-editing.md](live-editing.md), left open, and sets out the steps. That page stays as written.*
@@ -648,6 +648,38 @@ This mends the worker problem by itself, for one editor.
 ### Stage 3: who is here, and where
 
 - **3.1** Presence in the room: user, name, connected or away, the path they have claimed. Sent with the feed.
+
+  **As built (2026-12-03).**
+  - **What is sent.** `RoomSnapshot.present`: one `RoomPresence` for each member, in the order they came in:
+    `{ member, user, name, away, claim? }`. `member` is a key the room gives each member, not their token (a token
+    is told to its own feed only), and the feed's answer says which one its reader is (`RoomFeedAnswer.member`, in
+    the form as `state.room().member`). A person with the form open twice is there twice: showing them once is
+    3.2's. `name` is the full name the API has (`/users/me`), or null. `editors` and `members` are as they were.
+  - **Away is a hidden tab.** The room's feed is now connected only while its tab can be seen (`whileVisible`,
+    pitfall 11), as every other feed is. So that closing it is not leaving the room, the tab first says it is away
+    (the server function `attendRoom(id, token, away)`, `Room.attend`) and waits for the answer; a feed that closes
+    after that keeps its member's place (`Room.disconnect`). The feed the tab opens when it is seen again carries
+    the token (`roomFeed(type, id, token?)`), and is the same member again (`Room.resume`: same token, same key,
+    only for the user the token was given to, and only while that member has no feed). In the browser this is
+    core's `roomSource`, between `createFeedReader` and the feed. A tab seen again before the room has heard keeps
+    its feed and says it is here. **A tab says it is away only once it has been hidden for two seconds**
+    (`roomSource`'s `hiddenMs`): a tab that is closed, or goes to another page, is hidden for a moment first, and
+    one that said "away" then was kept in the room as a ghost (found by the browser test of leaving).
+  - **A feed that closes with nothing said is a leaving, as before**: a closed tab, a reload, a page left, a
+    dropped connection. (A grace for a dropped connection is 3.3's and 4.1's.) So is one put out by the API.
+  - **Someone away is in the room in every other way**: their changes are taken (what was typed as the tab was
+    hidden still goes up), the draft is not discarded under them, and the last one out is not the last while they
+    are there. This is what a hidden tab was before, when its feed stayed open.
+  - **A place is kept for thirty minutes** (`RoomOptions.awayMs`; my choice: the plan gave no time, and it is how
+    long a draft outlives its editors). After it the member has left, as anyone does, and a tab that comes back
+    later joins anew.
+  - **A tab opened in the background** joins when it is first seen, and shows the spinner until then.
+  - **The claim is only held and told so far**: `Room.claim(token, steps?)` keeps one place for a member, by the
+    ids of the nodes on the way (as a conflict's), and lets it go when they are away. No browser calls it, and
+    nothing is refused by it: 3.3.
+  - Tests: Vitest (`room.test.ts`, `member.test.ts`, `roomSource.test.ts`), and two browsers
+    (`e2e/test_editing_together.py`): one tab hidden, told nothing meanwhile, seen again with what was changed,
+    and saving as the member it was. Nothing is drawn of presence yet (3.2).
 - **3.2** The editors in the console of the edit page: initials, the name on hover, linked through `userHref`. One
   person in two tabs is shown once. (The look is to be agreed: open point 5.)
 - **3.3** Claims. A row of the form claims its field on focus and lets go on blur; the room refuses a change inside

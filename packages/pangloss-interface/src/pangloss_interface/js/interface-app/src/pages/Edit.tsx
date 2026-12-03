@@ -13,6 +13,7 @@ import {
   references,
   RequireLogin,
   RoomFormProvider,
+  roomSource,
   useComponent,
   useModels,
   useModules,
@@ -28,7 +29,7 @@ import { useNavigate, useSearchParams } from "@solidjs/router";
 import type { RouteProps } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, Errored, Loading, onSettled, refresh, Show, untrack } from "solid-js";
 import { apiClient, renewSession } from "../api";
-import { changeRoom, discardRoom, roomFeed, saveRoom, settleRoom } from "../room";
+import { attendRoom, changeRoom, discardRoom, roomFeed, saveRoom, settleRoom } from "../room";
 import { revalidateAll } from "../queries";
 import { useLeaveGuard } from "../leaving";
 import { ScrollToNested } from "../ScrollToNested";
@@ -213,7 +214,16 @@ function EditTogether(props: { loaded: HeadView; show: string | undefined; onRel
   const loaded = untrack(() => props.loaded);
   const read = createFeedReader<RoomFeedAnswer>(
     // (typed as the server's function, which answers a promise; in the browser, where this runs, it is the feed itself)
-    (signal) => invoke(roomFeed, { signal }, loaded.type, loaded.id) as unknown as LiveSource<RoomFeedAnswer>,
+    // (connected only while the tab can be seen: hidden, the person is away, and comes back to their place)
+    (signal) =>
+      roomSource(
+        (connection, token) =>
+          (token === undefined
+            ? invoke(roomFeed, { signal: connection }, loaded.type, loaded.id)
+            : invoke(roomFeed, { signal: connection }, loaded.type, loaded.id, token)) as unknown as LiveSource<RoomFeedAnswer>,
+        (token, away) => attendRoom(loaded.id, token, away),
+        signal,
+      ),
     apiClient(),
   );
   const definitions = useModels();

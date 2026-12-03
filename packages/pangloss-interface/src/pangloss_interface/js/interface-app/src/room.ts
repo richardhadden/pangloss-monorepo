@@ -30,11 +30,13 @@ const refuse = (detail: string) => respond({ detail }, { status: 400 });
  * (the API says who they are and whether they may edit: what it refuses ends the feed with its error), left when it
  * is closed. Each answer is the whole room (`RoomSnapshot`) and `token`, which the calls below carry. A cookie that
  * ran out ends the feed with the API's 401, and the browser opens it again with a new one (`createFeedReader`): a
- * new joining, and a new token.
+ * new joining, and a new token. `token`: the one the browser's feed had before it closed it because its tab could
+ * not be seen (`attendRoom`, `roomSource`): the same member again, if their place is still kept.
  */
-export const roomFeed = live(async function* (type: string, id: string) {
+export const roomFeed = live(async function* (type: string, id: string, token?: string) {
   "use server";
   if (!given(type) || !given(id)) throw refuse("a type and an id are needed");
+  if (token !== undefined && !given(token)) throw refuse("the token is not one");
   const event = getRequestEvent();
   // (a page elsewhere could not read the answer, but would have put its visitor in the room)
   if (event?.request.headers.get("sec-fetch-site") === "cross-site") {
@@ -44,7 +46,11 @@ export const roomFeed = live(async function* (type: string, id: string) {
   yield* followAsMember({
     rooms: rooms(),
     id,
-    who: async () => (await client.get<User>("/users/me")).username,
+    who: async () => {
+      const user = await client.get<User>("/users/me");
+      return { user: user.username, name: user.fullName || null };
+    },
+    token,
     api: roomApiOf(client, type, id),
     signal: event?.request.signal,
   });
@@ -58,6 +64,19 @@ export async function changeRoom(id: string, token: string, changes: unknown[]):
   "use server";
   if (!given(id) || !given(token) || !Array.isArray(changes)) throw refuse("an id, a token and changes are needed");
   return inRoom(rooms(), id, (room) => room.apply(token, changes));
+}
+
+/**
+ * Says that the caller's tab cannot be seen (`away`), or can again: the others see them as away, and a feed closed
+ * while away keeps their place in the room
+ */
+export async function attendRoom(id: string, token: string, away: boolean): Promise<{ away: boolean } | RoomGone> {
+  "use server";
+  if (!given(id) || !given(token) || typeof away !== "boolean") throw refuse("an id, a token and whether away are needed");
+  return inRoom(rooms(), id, (room) => {
+    room.attend(token, away);
+    return { away };
+  });
 }
 
 /** Ends a conflict with the draft's value kept ("Keep mine"); `steps` as the room sent them */

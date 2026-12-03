@@ -579,3 +579,111 @@ test("a save the API refuses for its notes is made once more with new ones from 
   await expect(room.save(bob)).rejects.toMatchObject({ status: 422 });
   expect(api.sent).toHaveLength(3);
 });
+
+test("the room says who is in it: each member, with their name, here or away (step 3.1)", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const ann = await all.join("f1", "ann", api.as("ann"), { name: "Ann Lee" });
+  const bob = await all.join("f1", "bob", api.as("bob"));
+  const again = await all.join("f1", "ann", api.as("ann"), { name: "Ann Lee" });
+  const { room } = ann;
+  const present = room.snapshot().present;
+  expect(present).toMatchObject([
+    { user: "ann", name: "Ann Lee", away: false },
+    { user: "bob", name: null, away: false },
+    { user: "ann", name: "Ann Lee", away: false },
+  ]);
+  // (each has a key of their own, which is not their token)
+  expect(new Set(present.map((each) => each.member)).size).toBe(3);
+  expect(present.map((each) => each.member)).toEqual([ann, bob, again].map((each) => room.memberKey(each.token)));
+  for (const each of [ann, bob, again]) expect(JSON.stringify(room.snapshot())).not.toContain(each.token);
+
+  const before = room.snapshot().serial;
+  room.attend(bob.token, true);
+  expect(room.snapshot()).toMatchObject({ serial: before + 1, members: 3, editors: ["ann", "bob"] });
+  expect(room.snapshot().present[1]).toMatchObject({ user: "bob", away: true });
+  // (said twice: nothing is sent)
+  room.attend(bob.token, true);
+  expect(room.snapshot().serial).toBe(before + 1);
+  // (away, they are in the room still: their changes are taken, and no one else discards under them)
+  expect(await room.apply(bob.token, [set(["text"], "two")])).toHaveProperty("serial");
+  expect(await room.discard(ann.token)).toEqual({ discarded: false, others: ["bob"] });
+  room.attend(bob.token, false);
+  expect(room.snapshot().present[1]).toMatchObject({ user: "bob", away: false });
+  room.leave(bob.token);
+  expect(room.snapshot().present.map((each) => each.user)).toEqual(["ann", "ann"]);
+  expect(() => room.attend(bob.token, true)).toThrow(RoomError);
+});
+
+test("a claimed place is told with its member, and let go when they are away", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const { room, token: ann } = await all.join("f1", "ann", api.as("ann"));
+  const steps = ["statements", { id: "a1" }, "place"];
+  const before = room.snapshot().serial;
+  room.claim(ann, steps);
+  expect(room.snapshot()).toMatchObject({ serial: before + 1, present: [{ user: "ann", claim: steps }] });
+  room.claim(ann, steps);
+  expect(room.snapshot().serial).toBe(before + 1);
+  room.claim(ann, ["text"]);
+  expect(room.snapshot().present[0]!.claim).toEqual(["text"]);
+  room.attend(ann, true);
+  expect(room.snapshot().present[0]).not.toHaveProperty("claim");
+  // (claiming is being here)
+  room.claim(ann, ["text"]);
+  expect(room.snapshot().present[0]).toMatchObject({ away: false, claim: ["text"] });
+  room.claim(ann);
+  expect(room.snapshot().present[0]).not.toHaveProperty("claim");
+});
+
+test("a feed that closes is a leaving, but for one who was away: their place is kept a while, and they come back to it", async () => {
+  vi.useFakeTimers();
+  const api = madeUpApi();
+  const all = new Rooms(definitions, { pollMs: 0, awayMs: 60_000 });
+  const ann = await all.join("f1", "ann", api.as("ann"));
+  const bob = await all.join("f1", "bob", api.as("bob"));
+  const { room } = ann;
+  const bobKey = room.memberKey(bob.token);
+  // (not away: gone at once)
+  room.disconnect(ann.token);
+  expect(room.snapshot().present.map((each) => each.user)).toEqual(["bob"]);
+
+  room.attend(bob.token, true);
+  room.disconnect(bob.token);
+  expect(room.snapshot()).toMatchObject({ members: 1, present: [{ user: "bob", away: true }] });
+  // (the token is theirs alone, and only while their feed is closed)
+  expect(room.resume(bob.token, "ann", api.as("ann"))).toBe(false);
+  await vi.advanceTimersByTimeAsync(59_000);
+  const back = await all.join("f1", "bob", api.as("bob"), { name: "Bob", token: bob.token });
+  expect(back).toEqual({ room, token: bob.token });
+  expect(room.snapshot().present).toEqual([{ member: bobKey, user: "bob", name: "Bob", away: false }]);
+  expect(room.resume(bob.token, "bob", api.as("bob"))).toBe(false);
+  // (back: the time that would have taken them out no longer runs)
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(room.snapshot().members).toBe(1);
+
+  // (away for longer than their place is kept: they have left, and what they changed is kept as for anyone who leaves)
+  await room.apply(bob.token, [set(["text"], "two")]);
+  room.attend(bob.token, true);
+  room.disconnect(bob.token);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(room.snapshot()).toMatchObject({ members: 0, present: [], changed: true });
+  expect(room.open).toBe(true);
+  // (and a feed with their old token is a new member, who is told of the draft that was left)
+  const anew = await all.join("f1", "bob", api.as("bob"), { token: bob.token });
+  expect(anew.room).toBe(room);
+  expect(anew.token).not.toBe(bob.token);
+  expect(room.keptFor(anew.token)).toMatchObject({ by: ["bob"] });
+});
+
+test("one who comes back finds what was saved while they were away", async () => {
+  const api = madeUpApi();
+  const all = rooms();
+  const ann = await all.join("f1", "ann", api.as("ann"));
+  ann.room.attend(ann.token, true);
+  ann.room.disconnect(ann.token);
+  api.outside("worker", { text: "saved meanwhile" });
+  const back = await all.join("f1", "ann", api.as("ann"), { token: ann.token });
+  expect(back.token).toBe(ann.token);
+  expect(ann.room.snapshot()).toMatchObject({ version: 2, draft: { text: "saved meanwhile" }, present: [{ user: "ann", away: false }] });
+});

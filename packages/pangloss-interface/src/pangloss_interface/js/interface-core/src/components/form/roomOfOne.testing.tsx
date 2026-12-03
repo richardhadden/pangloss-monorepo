@@ -80,12 +80,13 @@ export function roomOfOne(
       throw error;
     }
   };
-  const first = { token, ...room.snapshot(), ...(kept && { kept }) };
+  const member = room.memberKey(token) ?? "";
+  const first = { token, member, ...room.snapshot(), ...(kept && { kept }) };
   const link: RoomLink = {
     first,
     rest: async function* () {
       for await (const snapshot of room.follow(closing.signal)) {
-        if (snapshot.serial > first.serial) yield { token, ...snapshot };
+        if (snapshot.serial > first.serial) yield { token, member, ...snapshot };
       }
     },
     change: (with_, changes) => asked(() => room.apply(with_, changes)),

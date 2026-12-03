@@ -4,12 +4,16 @@
 // functions themselves are the application's (`interface-app/src/room.ts`): what is here knows of no request.
 import { ApiError, apiStatusOf } from "../api/client";
 import { pause } from "../api/poll";
+import { whileVisible } from "../api/whileVisible";
+import type { LiveSource } from "../api/whileVisible";
 import { RoomError } from "./room";
 import type { KeptDraft, Room, RoomApi, RoomSnapshot, Rooms } from "./room";
 
 /** What the feed sends: the room, and the token that this connection's calls carry (a new one for each connection) */
 export interface RoomFeedAnswer extends RoomSnapshot {
   token: string;
+  /** Which of `present` this connection is */
+  member: string;
   /**
    * The room had been left with changes not saved and no one in it, and this connection is the first into it since:
    * whose they were and since when. (A feed that comes back after its connection dropped finds the draft so too: the
@@ -18,12 +22,25 @@ export interface RoomFeedAnswer extends RoomSnapshot {
   kept?: KeptDraft;
 }
 
+export interface RoomWho {
+  user: string;
+  name: string | null;
+}
+
 export interface FollowAsMember {
   rooms: Rooms;
   /** The id of the head */
   id: string;
-  /** Who is asking, by the API (`/users/me` with their cookies): the name of the user; refused if no one is logged in */
-  who: () => Promise<string>;
+  /**
+   * Who is asking, by the API (`/users/me` with their cookies): the name of the user, and their full name if they
+   * have one; refused if no one is logged in
+   */
+  who: () => Promise<RoomWho>;
+  /**
+   * The token this browser's last connection had, if it closed it because its tab could not be seen: the person
+   * comes back to their place, if it is still kept (`Room.resume`), and is otherwise let in anew
+   */
+  token?: string;
   /** The API for the item, asked as that person */
   api: RoomApi;
   /** Aborted when the connection is closed: the person then leaves the room */
@@ -42,7 +59,9 @@ const putOut = (error: unknown) => {
 
 /**
  * Lets the person into the room of the item and yields it to them, now and after each thing that changes it, until
- * `signal` is aborted: they are a member for as long as this runs, and leave when it ends, however it ends.
+ * `signal` is aborted: they are a member for as long as this runs, and leave when it ends, however it ends (but for
+ * one who said they were away first, `Room.attend`: their place is kept a while, and a later call with `token` is
+ * them again).
  *
  * The API decides who they are and whether they may edit (`who`, and the edit view that `Rooms.join` reads): what it
  * refuses is thrown, and nothing is joined. It is asked who they are again every `checkMs`; when it no longer knows
@@ -52,8 +71,8 @@ const putOut = (error: unknown) => {
  */
 export async function* followAsMember(options: FollowAsMember): AsyncGenerator<RoomFeedAnswer> {
   const wait = options.wait ?? pause;
-  const user = await options.who();
-  const { room, token } = await options.rooms.join(options.id, user, options.api);
+  const { user, name } = await options.who();
+  const { room, token } = await options.rooms.join(options.id, user, options.api, { name, token: options.token });
   const stop = new AbortController();
   const closed = () => stop.abort();
   options.signal?.addEventListener("abort", closed, { once: true });
@@ -64,7 +83,7 @@ export async function* followAsMember(options: FollowAsMember): AsyncGenerator<R
       await wait(options.checkMs ?? 60_000, stop.signal);
       if (stop.signal.aborted) return;
       try {
-        if ((await options.who()) === user) continue;
+        if ((await options.who()).user === user) continue;
         refusal = new ApiError(401, "Not the user who joined");
       } catch (error) {
         if (!putOut(error)) continue;
@@ -75,13 +94,52 @@ export async function* followAsMember(options: FollowAsMember): AsyncGenerator<R
   })();
   try {
     const kept = room.keptFor(token);
-    for await (const snapshot of room.follow(stop.signal)) yield { token, ...snapshot, ...(kept && { kept }) };
+    const member = room.memberKey(token) ?? "";
+    for await (const snapshot of room.follow(stop.signal)) yield { token, member, ...snapshot, ...(kept && { kept }) };
   } finally {
     stop.abort();
     options.signal?.removeEventListener("abort", closed);
-    room.leave(token);
+    // (put out: gone. A connection that closed: gone too, unless they had said they were away)
+    if (refusal !== undefined) room.leave(token);
+    else room.disconnect(token);
   }
   if (refusal !== undefined) throw refusal;
+}
+
+/**
+ * In the browser: the feed of a room, connected only while the tab can be seen (`whileVisible`: a feed holds one of
+ * the browser's few connections to the host). A tab that stays hidden first says that its reader is away (`attend`), so
+ * that closing the feed is not leaving the room, and the feed it opens when it is seen again carries the token of the
+ * one before, which is the same member if their place was kept. `open` is given that token, or none the first time
+ */
+export function roomSource(
+  open: (signal: AbortSignal, token: string | undefined) => AsyncIterable<RoomFeedAnswer> | PromiseLike<AsyncIterable<RoomFeedAnswer>>,
+  attend: (token: string, away: boolean) => unknown,
+  signal: AbortSignal,
+  /**
+   * How long the tab is hidden before it says so (2000). A tab that is closed, or goes to another page, is hidden
+   * for a moment first: it never gets this far, its feed closes with nothing said, and its person has left
+   */
+  hiddenMs = 2000,
+): LiveSource<RoomFeedAnswer> {
+  let token: string | undefined;
+  const visible = whileVisible((connection) => open(connection, token), signal, {
+    hiding: async () => {
+      await pause(hiddenMs, signal);
+      if (document.hidden && !signal.aborted && token !== undefined) await attend(token, true);
+    },
+    stayed: () => token !== undefined && void Promise.resolve(attend(token, false)).catch(() => undefined),
+  });
+  const source: LiveSource<RoomFeedAnswer> = {
+    async *[Symbol.asyncIterator]() {
+      for await (const answer of visible) {
+        token = answer.token;
+        yield answer;
+      }
+    },
+  };
+  visible.onstatus = (state, error) => source.onstatus?.(state, error);
+  return source;
 }
 
 /**
