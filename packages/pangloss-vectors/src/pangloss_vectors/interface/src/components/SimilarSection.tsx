@@ -46,7 +46,15 @@ function Row(props: { result: SimilarResult; labelled: boolean; label: () => JSX
       data-similarity={String(props.result.similarity)}
     >
       <span class="min-w-0">
-        <ReferenceChip type={props.result.type} label={props.result.label} href={resultHref(props.result)} />
+        {/* (a document inside another: in the bands of the spaces it is in, and marked by what its path says of it,
+            as a list shows it. A statement that is denied is not read as one that is asserted) */}
+        <ReferenceChip
+          type={props.result.type}
+          label={props.result.label}
+          href={resultHref(props.result)}
+          spaces={props.result.meta?.semanticSpaces}
+          path={props.result.meta?.path}
+        />
       </span>
       {/* (slate only: a colour here would mean nothing) */}
       <span

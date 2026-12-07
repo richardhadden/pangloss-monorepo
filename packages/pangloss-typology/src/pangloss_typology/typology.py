@@ -28,6 +28,8 @@ from pangloss_models import (
     PanglossMetaError,
     Protection,
     RelationConfig,
+    before_create,
+    before_update,
     create_validator,
     hooks,
     update_validator,
@@ -308,18 +310,21 @@ def interface_meta() -> dict[str, Any]:
     }
 
 
-def refers_to(value: Any, id: Any) -> bool:
-    """Whether a reference to the entity `id` is in what a field holds: itself, in a list, or in what a reified
-    relation or a conjunction holds"""
+def referred(value: Any) -> set[str]:
+    """The ids of the entities referred to in what a field holds: itself, in a list, or in what a reified relation
+    or a conjunction holds"""
     if isinstance(value, (list, tuple)):
-        return any(refers_to(item, id) for item in value)
+        return {id for item in value for id in referred(item)}
     if not isinstance(value, BaseModel):
-        return False
+        return set()
     if isinstance(value, (_ReferenceSetBase, _ReferenceViewBase)):
-        return str(getattr(value, "id", None)) == str(id)
-    return any(
-        refers_to(getattr(value, name, None), id) for name in type(value).model_fields
-    )
+        id = getattr(value, "id", None)
+        return {str(id)} if id is not None else set()
+    return {
+        id
+        for name in type(value).model_fields
+        for id in referred(getattr(value, name, None))
+    }
 
 
 @create_validator
@@ -328,9 +333,37 @@ def not_its_own_type(self: Any) -> Any:
     """A type that is also an entity of a class that has types (`also=Office`, with `Office.has_type`) is not a type
     of itself: that says nothing, and a search for what has the type would find the type"""
     id = getattr(self, "id", None)
-    if id is not None and refers_to(getattr(self, HAS_TYPE, None), id):
+    if id is not None and str(id) in referred(getattr(self, HAS_TYPE, None)):
         raise ValueError(f"{self.label} cannot be a type of itself")
     return self
+
+
+async def not_in_its_own_line(self: Any) -> None:
+    """Nor of one of its supertypes or subtypes (a secretary that is a kind of clerk and of the type clerk; a clerk of
+    the type secretary), as it is written, and as a move (an update of the type moved) leaves it and what is below
+    it: `service.check_types_of_a_written_type`. Asked only of a type that can have types"""
+    from pangloss_typology import service
+
+    typology = typology_of(type(self)._owner)
+    if typology is None or HAS_TYPE not in type(self).model_fields:
+        return
+    parents = referred(getattr(self, IS_SUBTYPE_OF, None))
+    await service.check_types_of_a_written_type(
+        typology,
+        str(self.id),
+        next(iter(parents), None),
+        referred(getattr(self, HAS_TYPE, None)),
+    )
+
+
+@before_create
+async def type_not_in_its_own_line_when_made(self: Any) -> None:
+    await not_in_its_own_line(self)
+
+
+@before_update
+async def type_not_in_its_own_line_when_changed(self: Any, previous: Any) -> None:
+    await not_in_its_own_line(self)
 
 
 def make_entity(typology: type[Typology], meta: TypologyMeta) -> type[Entity]:
@@ -363,6 +396,11 @@ def make_entity(typology: type[Typology], meta: TypologyMeta) -> type[Entity]:
             protected.append(IS_CONCRETE)
     namespace["__annotations__"] = annotations
     namespace["not_its_own_type"] = not_its_own_type
+    for check in (
+        type_not_in_its_own_line_when_made,
+        type_not_in_its_own_line_when_changed,
+    ):
+        namespace[check.__name__] = check
     namespace.update(interface_meta())
     if meta.also is not None:
         namespace["__typology_values__"] = values_for_also(

@@ -249,6 +249,28 @@ async def is_below(
     return bool(found and found["found"])
 
 
+async def typed_types(label: str) -> set[tuple[str, str]]:
+    """The pairs `(a type, a type it has as its type)` of the vocabulary: a type that is also an entity of a class
+    that has types (`also=Role`, with `Role.has_type`) may have another type as its own, itself or in a reified
+    relation (a node of its own: `head_node_id`)"""
+    database = _database()
+
+    @database.read_transaction
+    async def read(tx: Transaction) -> set[tuple[str, str]]:
+        result = await tx.run(
+            f"""
+            MATCH (b:{label})<-[r:{HAS_TYPE}]-(n)
+            WHERE {backend.current().fragments.forward("r")} AND {not_deleted("b")}
+            WITH b, CASE WHEN n:{label} THEN n.id ELSE n.head_node_id END AS head
+            MATCH (a:{label} {{id: head}}) WHERE {not_deleted("a")}
+            RETURN DISTINCT a.id AS a, b.id AS b
+            """
+        )
+        return {(str(record["a"]), str(record["b"])) async for record in result}
+
+    return await read()
+
+
 async def uses(label: str, id: str) -> list[dict[str, Any]]:
     """What refers to the type other than as a type or in the hierarchy: the entities that have it as a type (`has_type`),
     and anything that has it by another relation (it is also a `Role`, and a role is held). Each is

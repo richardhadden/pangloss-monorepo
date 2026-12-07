@@ -80,3 +80,40 @@ def nested(rows: Rows) -> list[dict[str, Any]]:
 
     roots = [r for r in rows.values() if r.parent is None or r.parent not in rows]
     return [node(r) for r in sorted(roots, key=sort_key)]
+
+
+def in_line(rows: Rows, id: str, other: str) -> bool:
+    """Whether `other` is the type itself, one of its supertypes or one of its subtypes"""
+    if id == other:
+        return True
+    return other in {r.id for r in ancestors(rows, id)} or id in {
+        r.id for r in ancestors(rows, other)
+    }
+
+
+def typed_in_line(rows: Rows, typed: set[tuple[str, str]]) -> set[tuple[str, str]]:
+    """Of the pairs `(a type, a type it has as its type)`, those where the second is the first, above it or below it:
+    a secretary that is of the type clerk and a kind of clerk says the same thing twice, and a clerk of the type
+    secretary is a kind of what it is the kind of. (Pairs with a type that is not in `rows` are left out)"""
+    return {(a, b) for a, b in typed if a in rows and b in rows and in_line(rows, a, b)}
+
+
+def moved(rows: Rows, id: str, to: str | None) -> Rows:
+    """The rows as they are once `id` is below `to` (a root, for `None`). (The rows given are not changed)"""
+    if id not in rows:
+        return rows
+    row = rows[id]
+    return {**rows, id: Row(row.id, row.label, to, row.properties)}
+
+
+def merged(rows: Rows, source: str, into: str) -> Rows:
+    """The rows as they are once `source` is merged into `into`: `into` takes the place of `source` if it was below
+    it, the subtypes of `source` are those of `into`, and `source` is gone"""
+    after = dict(rows)
+    if into in {r.id for r in descendants(rows, source)}:
+        after = moved(after, into, rows[source].parent)
+    for child in children_of(after, source):
+        if child.id != into:
+            after = moved(after, child.id, into)
+    del after[source]
+    return after

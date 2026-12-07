@@ -127,6 +127,24 @@ const definitions: ModelDefinitions = {
       [],
       { colour: "violet", listPage: null, itemPage: null, viewCard: null, editCard: null, collapse: true },
     ),
+    AtPage: model(
+      "AtPage",
+      "ReifiedRelation",
+      [field("page", "page"), field("target", "target", "relation")],
+      [],
+      { colour: null, listPage: null, itemPage: null, viewCard: null, editCard: null, collapse: true, headless: true } as ModelDefinition["interfaceMeta"],
+    ),
+    Gloss: model("Gloss", "Document", [
+      // (all it can hold, one, and it must: the relation is shown without its head)
+      {
+        ...field("source", "source", "relation"),
+        required: true,
+        many: false,
+        options: [{ kind: "reifiedRelation", type: "AtPage", edgeModel: null, params: {} }],
+      } as unknown as FieldDefinition,
+      // (one of several: it has its head, and folds)
+      { ...field("cites", "cites", "relation"), many: true, options: [{ kind: "reifiedRelation", type: "AtPage", edgeModel: null, params: {} }] } as unknown as FieldDefinition,
+    ]),
     Place: model(
       "Place",
       "Entity",
@@ -1171,4 +1189,15 @@ test("in an item's own fields a chip is a link, whatever it is for", () => {
   const host = show({ ...activity, id: "p1" });
   expect(host.querySelector('a[href="/Place/p1"]')).not.toBeNull();
   expect(host.querySelector("[aria-current=page]")).toBeNull();
+});
+
+test("a relation shown without its head is not folded as well: there is no marker, and its fields are rows", () => {
+  const atPage = (id: string) => ({ id, type: "AtPage", page: "12", target: [smith] });
+  const host = show({ id: "g1", type: "Gloss", label: "A gloss", source: atPage("s1"), cites: [] });
+  expect(host.querySelector("button[aria-label='Show the whole AtPage']")).toBeNull();
+  expect(host.querySelector('a[href="/Person/p1"]')).toBeTruthy();
+  expect(host.textContent).toContain("12");
+  // (where it has its head, in a list, it folds as it says)
+  const listed = show({ id: "g2", type: "Gloss", label: "A gloss", source: atPage("s2"), cites: [atPage("s3")] });
+  expect(listed.querySelectorAll("button[aria-label='Show the whole AtPage']").length).toBe(1);
 });

@@ -11,7 +11,11 @@ from typing import Any
 from uuid import UUID
 
 from pangloss_core import storage_of
-from pangloss_models import ModelRegistry, PanglossVersionConflictError
+from pangloss_models import (
+    ModelRegistry,
+    PanglossVersionConflictError,
+    PanglossWriteRefused,
+)
 from pydantic import BaseModel
 
 from pangloss_typology import graph, tree
@@ -142,6 +146,51 @@ def check_no_namesake(
             )
 
 
+def has_types(typology: type[Typology]) -> bool:
+    """Whether a type of the typology can have types itself: it is also an entity of a class that has them"""
+    return HAS_TYPE in typology.Type.model_fields
+
+
+def names(rows: Rows, pairs: set[tuple[str, str]]) -> str:
+    """The pairs as a sentence can list them: "Secretary has the type Clerk" """
+    said = sorted(f"{rows[a].label} has the type {rows[b].label}" for a, b in pairs)
+    return ", ".join(said[:5]) + (f" and {len(said) - 5} more" if len(said) > 5 else "")
+
+
+def newly_in_line(
+    before: tuple[Rows, set[tuple[str, str]]], after: tuple[Rows, set[tuple[str, str]]]
+) -> set[tuple[str, str]]:
+    """The pairs `(a type, a type it has)` that a change would put in one line of the hierarchy (the one above the
+    other, or the same), and that were not so before it: what is wrong already is not this change's to refuse"""
+    return tree.typed_in_line(*after) - tree.typed_in_line(*before)
+
+
+async def check_types_of_a_written_type(
+    typology: type[Typology], id: str, parent: str | None, typed: set[str]
+) -> None:
+    """Before a type is written (made, changed, or moved, which is an update of it) below `parent` with the types
+    `typed`: refuse if that would make a type the type of one above or below it, the type written or another (a
+    move changes what is above everything below it)"""
+    rows = await rows_of(typology)
+    pairs = await graph.typed_types(label_of(typology))
+    after_rows = (
+        tree.moved(rows, id, parent)
+        if id in rows
+        else {**rows, id: Row(id, "This type", parent)}
+    )
+    after_pairs = {(a, b) for a, b in pairs if a != id} | {(id, b) for b in typed}
+    wrong = newly_in_line((rows, pairs), (after_rows, after_pairs))
+    wrong = {
+        (a, b) for a, b in wrong if a != b
+    }  # (itself: `typology.not_its_own_type` says)
+    if wrong:
+        raise PanglossWriteRefused(
+            "A type is not the type of one of its own supertypes or subtypes: "
+            + names(after_rows, wrong),
+            field=HAS_TYPE,
+        )
+
+
 async def create(
     typology: type[Typology],
     label: str,
@@ -168,7 +217,10 @@ async def create(
             raise NotFound(f"There is no {name} {supertype}")
         values[IS_SUBTYPE_OF] = [{"type": name, "id": str(supertype)}]
     check_no_namesake(rows, str(supertype) if supertype is not None else None, label)
-    made = await typology.Type.Create(**values).save()
+    try:
+        made = await typology.Type.Create(**values).save()
+    except PanglossWriteRefused as refused:
+        raise Refused(str(refused)) from refused
     return await get(typology, made.id)
 
 
@@ -192,7 +244,10 @@ async def move(
         )
     if target != row.parent:
         check_no_namesake(rows, target, row.label, but=row.id)
-    await move_type(typology, row.id, target)
+    try:
+        await move_type(typology, row.id, target)
+    except PanglossWriteRefused as refused:
+        raise Refused(str(refused)) from refused
     return await get(typology, id)
 
 
@@ -331,6 +386,21 @@ async def merge_counted(
     _, target = await row_of(typology, into)
     name = label_of(typology)
     operations = storage_of().operations
+    if has_types(typology):
+        # (what had the one as its type has the other, whose line is now both: refused if that makes a type the type
+        # of one above or below it, or of itself)
+        pairs = await graph.typed_types(name)
+        after_pairs = {
+            (a, target.id if b == source.id else b) for a, b in pairs if a != source.id
+        }
+        wrong = newly_in_line(
+            (rows, pairs), (tree.merged(rows, source.id, target.id), after_pairs)
+        )
+        if wrong:
+            raise Refused(
+                f"Merging {source.label} into {target.label} would make a type the type of itself or of one of "
+                f"its own supertypes or subtypes: {names(rows, wrong)}"
+            )
     # (if `into` is below the other, it first takes the other's place, so that there is no loop)
     if target.id in {r.id for r in tree.descendants(rows, source.id)}:
         await move_type(typology, target.id, source.parent)

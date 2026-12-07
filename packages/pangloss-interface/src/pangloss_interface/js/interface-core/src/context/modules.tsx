@@ -17,6 +17,7 @@ import type {
   ListLabelsProps,
   ModelDefinition,
   ModuleManifest,
+  NotOfferedAsked,
   NewItemActionProps,
   PartActionProps,
   ResultMarkProps,
@@ -56,6 +57,8 @@ interface ModulesValue {
   jsonLinkTaken(): boolean;
   /** Where a person's name links to, if a module has a page for it (`userHref`) */
   userHref(username: string): string | undefined;
+  /** The ids the modules say a relation's search does not offer (`notOffered`), of them all; one that fails says none */
+  notOffered(asked: NotOfferedAsked): Promise<string[]>;
   /** The parts modules add to a named place (`slots`), in the order of the modules (each lazy; the same each time) */
   slot(name: string): Component[];
   /**
@@ -130,6 +133,7 @@ const NONE: ModulesValue = {
   partActions: () => [],
   jsonLinkTaken: () => false,
   userHref: () => undefined,
+  notOffered: async () => [],
   slot: () => [],
   listLabels: () => [],
   incomingViews: () => [],
@@ -284,6 +288,17 @@ export function ModulesProvider(props: ParentProps<{ modules: readonly ModuleMan
     },
     userHref(username) {
       return modules.find((module) => module.userHref)?.userHref?.(username);
+    },
+    async notOffered(asked) {
+      const answers = modules.map(async (module) => {
+        try {
+          return (await module.notOffered?.(asked)) ?? [];
+        } catch (error) {
+          console.error(`'notOffered' of the interface module '${module.name}' failed, and leaves nothing out:`, error);
+          return [];
+        }
+      });
+      return (await Promise.all(answers)).flat();
     },
     listFilters() {
       if (filters) return filters;

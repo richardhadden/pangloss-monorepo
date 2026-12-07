@@ -341,6 +341,67 @@ async def test_a_type_is_not_a_type_of_itself(clear_database):
     assert [str(t.id) for t in saved.has_type] == [str(clerk.id)]
 
 
+async def give_type(RoleTypology, type_, *others):
+    edit = await RoleTypology.Type.get_for_edit(type_.id)
+    data = edit.model_dump(by_alias=False)
+    data["has_type"] = [{"type": "RoleType", "id": str(o.id)} for o in others]
+    await RoleTypology.Type.Update(**data).save(expected_version=edit.meta.version)
+
+
+@no_type_check
+async def test_a_type_is_not_a_type_of_its_supertype_or_subtype(clear_database):
+    Role, Person, RoleTypology = roles()
+    clerk = await RoleTypology.create("Clerk")
+    secretary = await RoleTypology.create("Secretary", supertype=clerk.id)
+    scribe = await RoleTypology.create("Scribe", supertype=secretary.id)
+    advisor = await RoleTypology.create("Advisor")
+    with pytest.raises(Exception, match="Scribe has the type Clerk"):
+        await give_type(RoleTypology, scribe, clerk)
+    with pytest.raises(Exception, match="Clerk has the type Scribe"):
+        await give_type(RoleTypology, clerk, scribe)
+    # (of a type in another line, it may be)
+    await give_type(RoleTypology, scribe, advisor)
+
+    # A move that would put the two in one line is refused, whichever is moved, and what is below it too
+    with pytest.raises(Refused, match="Scribe has the type Advisor"):
+        await RoleTypology.move(advisor.id, scribe.id)
+    with pytest.raises(Refused, match="Scribe has the type Advisor"):
+        await RoleTypology.move(clerk.id, advisor.id)
+    await RoleTypology.move(scribe.id, None)
+    assert (await RoleTypology.Type.get(scribe.id)).is_subtype_of == []
+
+    # A new type is not made below the type it has
+    with pytest.raises(Exception, match="has the type Advisor"):
+        await RoleTypology.create(
+            "Counsel",
+            supertype=advisor.id,
+            has_type=[{"type": "RoleType", "id": str(advisor.id)}],
+        )
+
+
+@no_type_check
+async def test_a_merge_that_would_put_a_type_in_the_line_of_its_type_is_refused(
+    clear_database,
+):
+    Role, Person, RoleTypology = roles()
+    clerk = await RoleTypology.create("Clerk")
+    secretary = await RoleTypology.create("Secretary", supertype=clerk.id)
+    advisor = await RoleTypology.create("Advisor")
+    counsel = await RoleTypology.create("Counsel")
+    await give_type(RoleTypology, secretary, advisor)
+    # (what had Advisor as its type would have Clerk: Secretary, which is below Clerk)
+    with pytest.raises(Refused, match="Secretary has the type Clerk"):
+        await RoleTypology.merge(advisor.id, clerk.id)
+    # (and Counsel, of the type Advisor, would be of the type Counsel)
+    await give_type(RoleTypology, counsel, advisor)
+    with pytest.raises(Refused, match="Counsel has the type Counsel"):
+        await RoleTypology.merge(advisor.id, counsel.id)
+    await give_type(RoleTypology, counsel)
+    await RoleTypology.merge(advisor.id, counsel.id)
+    saved = await RoleTypology.Type.get(secretary.id)
+    assert [str(t.id) for t in saved.has_type] == [str(counsel.id)]
+
+
 @no_type_check
 async def test_a_type_used_as_a_role_is_not_switched_off(clear_database):
     Role, Person, RoleTypology = roles()

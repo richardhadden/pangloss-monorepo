@@ -39,8 +39,8 @@ export function EntityPicker(props: {
   placeholder?: string;
   /** The field the box is for has something in it already: nothing is asked for until the box is gone into */
   filled?: boolean;
-  /** The id of one that is never offered: the entity the form is of, which is not related to itself */
-  exclude?: string;
+  /** The ids of those never offered: the entity the form is of, which is not related to itself, and what the modules say */
+  exclude?: readonly string[];
 }) {
   const api = useApi();
   const definitions = useModels();
@@ -123,6 +123,7 @@ export function EntityPicker(props: {
     props.onPick(result);
   };
   const blank = () => text().trim() === "";
+  const offered = (entity: Summary) => !props.exclude?.includes(entity.id);
   const recentShown = () =>
     matchingEntities(
       definitions,
@@ -137,13 +138,11 @@ export function EntityPicker(props: {
     // (the answer for what is typed: none while it is being asked for the first time)
     const answer = found();
     const rest = blank() ? top() : answer.q === text().trim() ? answer.results : [];
-    return [...first, ...rest.filter((entity) => !ids.has(entity.id))].filter(
-      (entity) => entity.id !== props.exclude,
-    );
+    return [...first, ...rest.filter((entity) => !ids.has(entity.id))].filter(offered);
   };
   // (as they are listed: without the one left out, which may be among those picked lately)
   const isRecent = (index: number) =>
-    index < recentShown().filter((entity) => entity.id !== props.exclude).length;
+    index < recentShown().filter(offered).length;
   const showing = () => open() && !blank();
   const listed = () => open() && options().length > 0;
   // ("Nothing found" only once the search for what is typed has answered)

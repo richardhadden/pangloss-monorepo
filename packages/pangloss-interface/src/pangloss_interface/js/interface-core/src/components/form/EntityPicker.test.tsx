@@ -44,7 +44,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function show(client: ApiClient, picked: Summary[] = [], exclude?: string) {
+function show(client: ApiClient, picked: Summary[] = [], exclude?: string[]) {
   const container = document.createElement("div");
   document.body.append(container);
   dispose = render(
@@ -254,7 +254,7 @@ test("the most used that could not be had are asked for again when a box is gone
 test("the entity the form is of is not offered, and Enter chooses the first of the rest", async () => {
   const { client, answer } = slowClient();
   const picked: Summary[] = [];
-  const box = show(client, picked, "1");
+  const box = show(client, picked, ["1"]);
   box.focus();
   type(box, "smi");
   await settle(300);

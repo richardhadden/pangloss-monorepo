@@ -261,8 +261,10 @@ function ObjectValue(props: {
   const isAnnotated = () =>
     type() === undefined && props.field?.kind === "annotatedValue";
   // (a reified relation or a conjunction that holds one thing can be shown folded into it: view only)
+  // (not one shown without its head, which is as little already: what it holds and its own fields. Folded it would
+  // show the same, with a marker to unfold it and nothing to fold it again)
   const collapsed = () =>
-    isChip() || props.asChip
+    isChip() || props.asChip || headless()
       ? undefined
       : collapsedView(props.value, definitions, modules.collapseRule);
   const [whole, setWhole] = createSignal(false);

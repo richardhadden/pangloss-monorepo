@@ -35,6 +35,9 @@ On the model, as `InterfaceMeta(collapse=...)`, inherited the same way as the ot
   interface module manifest (`defineModule({ ..., collapseRules: { name: fn } })`). It decides *whether* to
   collapse. *How* stays the same: one held item, then the other filled fields.
 - `collapse=False`: turns off the setting a parent gives.
+- Where the model is shown without its head (`headless=True`, in a field that holds one of it and nothing else), it
+  is not folded as well (2026-12-07): that is as little already, and folded it showed the same, with a marker to
+  unfold it and nothing to fold it again. It folds where it has its head (in a list, or beside other types).
 
 Only a `ReifiedRelation` or a `Conjunction` may set it (`export_definitions` raises otherwise). `pangloss interface
 check` reports a named rule that no module provides.

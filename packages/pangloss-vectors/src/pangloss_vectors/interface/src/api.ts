@@ -1,4 +1,4 @@
-import type { ApiClient, QueryParams } from "@pangloss/interface-core";
+import type { ApiClient, PathEntry, QueryParams } from "@pangloss/interface-core";
 
 // What the routes of pangloss_vectors send (pangloss_vectors/api.py), and the one route of pangloss_admin this module
 // calls (it may not import another module's files: its own small call)
@@ -16,6 +16,10 @@ export interface SimilarResult {
     isHeadNode?: boolean;
     headNodeId?: string | null;
     headNodeType?: string | null;
+    /** (of a document inside another) The types of the semantic spaces it is in, outermost first */
+    semanticSpaces?: string[];
+    /** (of a document inside another) The nodes it is nested in, from the head down */
+    path?: PathEntry[] | null;
   } | null;
 }
 

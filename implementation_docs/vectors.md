@@ -494,7 +494,7 @@ job is declared; its counts are those of each part and profile, and what was ski
 **The section "Similar"** (`itemSections.Similar`), after the contents of the page of every document and entity, a
 head's and a nested document's. It reads `GET /api/{type}/{id}/similar?limit=10` (with `profile` and `type` once
 chosen) itself, in a memo under the boundary `ItemSections` gives each section, and again on login and logout
-(`useSessionKey`).
+(`useSessionKey`). A document inside another is shown as a list shows it (2026-12-07): its chip in the bands of the semantic spaces it is in, and marked by what its path says of it (`meta.semanticSpaces`, `meta.path`, which the route's reference views have always had), so a statement that is denied is not read as one asserted.
 
 | The answer | Shown |
 |---|---|

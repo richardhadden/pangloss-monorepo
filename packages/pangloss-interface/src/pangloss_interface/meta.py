@@ -181,7 +181,8 @@ class InterfaceMeta:
     collapse: bool | Collapse | ComponentRef | None = None
     # (a ReifiedRelation or a SemanticSpace only) Shown without its head bar, as only what it holds and its own
     # fields, where it is the only thing a field can hold and the field holds one of it, and must: its type says
-    # nothing there, and it is never added or removed. In the view and the form (a space keeps its band in the view)
+    # nothing there, and it is never added or removed. In the view and the form (a space keeps its band in the view).
+    # Where it is shown so, `collapse` does nothing: it is not folded as well
     headless: bool | None = None
     # Fields the forms of the model do not show (the item's page still does; what a form loaded of them is sent back
     # as it was): their names, or a function of the class (a subclass's own, when it is exported) that gives them, for

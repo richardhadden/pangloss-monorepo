@@ -243,6 +243,18 @@ export interface PartActionProps {
   Row?: Component<{ name: string; children?: JSX.Element }>;
 }
 
+/** What `notOffered` is asked: of which item's form, and where in it the relation is */
+export interface NotOfferedAsked {
+  /** The API's client (core's `ApiClient`: what `useApi()` gives) */
+  api: { get<T>(path: string, query?: Record<string, never>): Promise<T> };
+  /** The item the form is of: its own type, its model and its id */
+  type: string;
+  model: ModelDefinition;
+  id: string;
+  /** Where the relation is in the form: the keys from the item down (`["hasType"]`, `["hasType", 0, "target"]`) */
+  path: readonly (string | number)[];
+}
+
 /**
  * What a module says of the items another module lists on an item's page (`listLabels`): a label at the end of the
  * row of each item it has one for, and filters over the list ("Similar", which `pangloss_vectors` draws, labelled by
@@ -409,6 +421,15 @@ export interface ModuleManifest {
   incomingViews?: Record<string, IncomingView>;
   /** Where a person's name links to, for someone logged in (the first module that says; none, and it is not a link) */
   userHref?: (username: string) => string;
+  /**
+   * The entities that the search of a relation does not offer, on the form of an item that exists, beside the item
+   * itself, which is never offered (`NotOfferedAsked`): their ids, or nothing where the module has nothing to say of
+   * the field (it is asked of every relation of every form: answer at once, and fetch only where it has). A typology
+   * leaves out, as the type of a type, what is above and below it. Asked in the browser, once for each field; until
+   * it answers, and if it fails, nothing more is left out. What is not offered can still be sent: refusing that is
+   * the server's
+   */
+  notOffered?: (asked: NotOfferedAsked) => Promise<string[]> | undefined;
   /** Labels and filters of the items another module lists (`ListLabeller`): by name, in the order of the modules */
   listLabels?: Record<string, ListLabeller>;
   /** Controls in the console of every list that narrow the list (`ListFilterControl`), in the order of the modules */

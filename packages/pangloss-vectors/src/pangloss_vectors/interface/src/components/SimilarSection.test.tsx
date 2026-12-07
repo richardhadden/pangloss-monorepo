@@ -135,6 +135,16 @@ describe("SimilarSection", () => {
     expect(rows(root)).toEqual([]);
   });
 
+  it("shows a statement inside a semantic space in the band of that space, as a list does", async () => {
+    const denied = { id: "s2", type: "Statement", label: "It was not so", similarity: 0.4 };
+    const meta = { isHeadNode: false, headNodeId: "f1", headNodeType: "Factoid", semanticSpaces: ["Denied"] };
+    const root = show(vi.fn(async () => answer({ results: [{ ...denied, meta }, { ...denied, id: "s3" }] })));
+    await settle();
+    const [inSpace, plain] = rows(root);
+    expect(inSpace.textContent).toContain("Denied");
+    expect(plain.textContent).not.toContain("Denied");
+  });
+
   it("lists the results nearest first, each a chip, a bar and the figure", async () => {
     const root = show(vi.fn(async () => listed));
     await settle();

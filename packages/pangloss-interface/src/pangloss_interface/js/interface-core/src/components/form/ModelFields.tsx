@@ -923,6 +923,7 @@ function RelationEditor(props: {
 }) {
   const form = useItemForm();
   const definitions = useModels();
+  const notOffered = useNotOffered(() => props.path());
   const { t } = useTranslations();
   const options = createMemo(() => resolveOptions(props.field.options, props.env));
   // (what an item's "not" toggle makes is not in the menu: `formMenuGroups`)
@@ -1060,7 +1061,7 @@ function RelationEditor(props: {
               types={searched()}
               filled={items().length > 0}
               // (the entity the form is of is not offered: a type is not its own type, nor a place a part of itself)
-              exclude={form.headId}
+              exclude={notOffered()}
               context={() => creationContext(form.plain(), props.path())}
               onPick={(entity) => {
                 const found = { type: entity.type, id: entity.id, label: entity.label };
@@ -1229,6 +1230,7 @@ function RelationItem(props: {
 }) {
   const form = useItemForm();
   const definitions = useModels();
+  const notOffered = useNotOffered(() => props.path());
   const ReferenceChip = useComponent("ReferenceChip");
   const { t, modelName } = useTranslations();
   const value = () => {
@@ -1395,7 +1397,7 @@ function RelationItem(props: {
             fallback={
               <PickOrCreate
                 types={[type()]}
-                exclude={form.headId}
+                exclude={notOffered()}
                 context={() => creationContext(form.plain(), props.path())}
                 onPick={(entity) =>
                   form.set(props.path(), {
@@ -1998,6 +2000,26 @@ function EntityCreateForm(props: {
 }
 
 /**
+ * The ids of the entities that the search of the relation at `path` does not offer: the entity the form is of
+ * (nothing is related to itself), and what the modules say of the field (`notOffered`: asked once, in the browser)
+ */
+function useNotOffered(path: () => Path): () => readonly string[] {
+  const form = useItemForm();
+  const api = useApi();
+  const definitions = useModels();
+  const modules = useModules();
+  const [more, setMore] = createSignal<string[]>([]);
+  const id = form.headId;
+  onSettled(() => {
+    const type = form.get(["type"]);
+    const model = typeof type === "string" ? getModel(definitions, type) : undefined;
+    if (!id || typeof type !== "string" || !model) return;
+    void modules.notOffered({ api, type, model, id, path: untrack(path) }).then(setMore);
+  });
+  return () => (id ? [id, ...more()] : more());
+}
+
+/**
  * Finds an entity of one of `types`, or makes a new one: a + button joined on to the end of the
  * search opens a dialog that shows the types (when there are several) and then the form for the
  * entity; the entity made is chosen as if it had been found. With `onRemove`, a remove button is
@@ -2023,8 +2045,8 @@ export function PickOrCreate(props: {
   context?: () => CreationContext | null;
   /** The field it is for has something in it already (see `EntityPicker`) */
   filled?: boolean;
-  /** The id of one that is never offered (see `EntityPicker`) */
-  exclude?: string;
+  /** The ids of those never offered (see `EntityPicker`) */
+  exclude?: readonly string[];
 }) {
   const definitions = useModels();
   const { t } = useTranslations();

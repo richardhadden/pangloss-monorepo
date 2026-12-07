@@ -198,15 +198,25 @@ def test_a_type_that_is_used_as_the_other_class_cannot_be_switched_off(
     expect(switch).to_be_checked()
 
 
-def test_a_type_that_is_also_an_entity_with_types_is_not_offered_itself_as_its_type(logged_in: Page, types):
-    """`RoleType` is also a `Role`, which has types: on the form of Secretary the search for a type finds the other
-    types, not Secretary (nothing is related to itself: the form of an entity never offers that entity; a write that says it all the
-    same is refused by the typology: its live tests)"""
+def test_a_type_that_is_also_an_entity_with_types_is_not_offered_its_own_line_as_its_type(logged_in: Page, types):
+    """`RoleType` is also a `Role`, which has types: on the form of a type the search for its type finds the types
+    beside it, not itself (nothing is related to itself: the form of an entity never offers that entity), nor what is
+    above or below it (the typology's module says: `notOffered`). A write that says it all the same is refused by the
+    typology: its live tests"""
     page = logged_in
     page.goto(f"/{PATH}/{types.type_id('Secretary')}/edit")
     hydrated(page)
     box = page.get_by_role("combobox").first
-    box.fill("e")
     options = page.get_by_role("option")
-    expect(options.filter(has_text="Clerk")).to_have_count(1)
+    box.fill("r")
+    expect(options.filter(has_text="Advisor")).to_have_count(1)
     expect(options.filter(has_text="Secretary")).to_have_count(0)
+    expect(options.filter(has_text="Clerk")).to_have_count(0)
+
+    page.goto(f"/{PATH}/{types.type_id('Clerk')}/edit")
+    hydrated(page)
+    box = page.get_by_role("combobox").first
+    box.fill("r")
+    expect(options.filter(has_text="Advisor")).to_have_count(1)
+    expect(options.filter(has_text="Secretary")).to_have_count(0)
+    expect(options.filter(has_text="Clerk")).to_have_count(0)
