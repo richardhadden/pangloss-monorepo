@@ -6,6 +6,7 @@ import type { ReferenceChipProps } from "../types";
 import { Customised } from "./Customised";
 import { AssertionMark, SpaceBands } from "./SpaceBands";
 import { typeChipClass } from "./form/styles";
+import { usePageEntity } from "./nesting";
 
 // (a chip has them only in a form: a chip on any other page does not need the clipboard's code)
 const ClipButtons = lazy(() => import("./form/ClipButtons"));
@@ -15,8 +16,10 @@ const ClipButtons = lazy(() => import("./form/ClipButtons"));
  * the colour of its model, and framed in it, as the type at the head of a block is) and its label
  * on the right, as tall as the head of a block. A link if it has an `href`. The
  * properties of the edge to it, if any, are its end: each a part of the chip, as its edge model writes it.
+ * For the entity whose page it is, in the list of what refers to it, it is not a link, and is all in its colour.
  */
 export function ReferenceChip(props: ReferenceChipProps) {
+  const here = useHere(props);
   // (a card of an interface module that the model names is used instead)
   return (
     <Customised
@@ -26,12 +29,21 @@ export function ReferenceChip(props: ReferenceChipProps) {
       props={{
         type: props.type,
         label: props.label,
-        href: props.href,
+        href: here() ? undefined : props.href,
         context: "reference",
       }}
       fallback={<DefaultReferenceChip {...props} />}
     />
   );
+}
+
+// (whether the chip leads to the page it is on: by its address, as a chip is given no id)
+function useHere(props: ReferenceChipProps): () => boolean {
+  const entity = usePageEntity();
+  return () => {
+    const id = entity();
+    return id !== undefined && props.href?.split(/[?#]/)[0] === `/${props.type}/${encodeURIComponent(id)}`;
+  };
 }
 
 /**
@@ -42,6 +54,7 @@ export function DefaultReferenceChip(props: ReferenceChipProps) {
   const definitions = useModels();
   const { t, modelName } = useTranslations();
   const model = () => getModel(definitions, props.type);
+  const here = useHere(props);
   const { fieldName } = useTranslations();
   // (a value with a unit is the value and the unit, `19%`; another, its field's name and the value)
   const properties = () => {
@@ -70,7 +83,18 @@ export function DefaultReferenceChip(props: ReferenceChipProps) {
       >
         {modelName(props.type)}
       </span>
-      <span class="min-w-0 truncate border-y-[0.5px] border-slate-400/70 px-2 py-1 text-sm">{props.label}</span>
+      <span
+        class={[
+          "min-w-0 truncate border-y-[0.5px] px-2 py-1 text-sm",
+          here() ? "font-semibold" : "border-slate-400/70",
+          here() ? kindTint(model()?.kind, model()?.interfaceMeta?.colour) : "",
+          here() ? kindRule(model()?.kind, model()?.interfaceMeta?.colour) : "",
+        ]}
+        aria-current={here() ? "page" : undefined}
+        title={here() ? t("chip_this_page", "The page you are on") : undefined}
+      >
+        {props.label}
+      </span>
       {/* (what its path says of it, where that is not simply that it is so: a part of the chip, after the label) */}
       <AssertionMark path={props.path} class="flex shrink-0 items-center border-y-[0.5px] border-slate-400/70 pr-2" />
     </>
@@ -84,7 +108,7 @@ export function DefaultReferenceChip(props: ReferenceChipProps) {
         {/* (the remove button is the end of the chip, so the link is inside the frame, not the frame itself) */}
         <span class={frame}>
           <Show
-            when={props.href !== undefined}
+            when={props.href !== undefined && !here()}
             fallback={<span class="flex min-w-0 items-stretch">{body()}</span>}
           >
             <a

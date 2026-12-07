@@ -502,7 +502,9 @@ test("what refers to an item through a reified relation is shown with the field,
   expect(dd.textContent).toContain("involves");
   expect(dd.textContent).toContain("high");
   expect(dd.textContent).toContain("Negative");
-  expect(dd.querySelector('a[href="/Place/p1"]')).toBeTruthy();
+  // (the item itself: where the reader is, not a link)
+  expect(dd.querySelector('a[href="/Place/p1"]')).toBeNull();
+  expect(dd.querySelector("[aria-current=page]")?.textContent).toBe("Rome");
 });
 
 // (a reified relation with a card of its own, which says whether it was told it is in a list of what refers to an item)
@@ -1141,4 +1143,32 @@ test("what refers to other entities included with the item is in the same rows, 
   await later();
   expect(links()).toEqual(["/Office/o1"]);
   expect(marked()).toEqual([]);
+});
+
+test("in what refers to an entity, a chip for the entity itself is marked, and not a link; others are links", () => {
+  const host = show({
+    id: "w1",
+    type: "Witness",
+    label: "Alice",
+    aboutReverse: [
+      {
+        id: "a9",
+        type: "Activity",
+        label: "A meeting",
+        places: [
+          { id: "w1", type: "Witness", label: "Alice" },
+          { id: "w2", type: "Witness", label: "Bob" },
+        ],
+      },
+    ],
+  });
+  expect([...host.querySelectorAll("[aria-current=page]")].map((each) => each.textContent)).toEqual(["Alice"]);
+  expect(host.querySelector('a[href="/Witness/w1"]')).toBeNull();
+  expect(host.querySelector('a[href="/Witness/w2"]')).not.toBeNull();
+});
+
+test("in an item's own fields a chip is a link, whatever it is for", () => {
+  const host = show({ ...activity, id: "p1" });
+  expect(host.querySelector('a[href="/Place/p1"]')).not.toBeNull();
+  expect(host.querySelector("[aria-current=page]")).toBeNull();
 });

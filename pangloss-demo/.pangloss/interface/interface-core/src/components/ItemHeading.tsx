@@ -64,7 +64,8 @@ export function ItemHeading(props: { text: string }) {
     return () => observer.disconnect();
   });
   return (
-    <div class="mb-6">
+    // (more room below the button, which is small, than below the rule)
+    <div class={cut() || open() ? "mb-10" : "mb-8"}>
       <div class="border-b-[0.5px] border-slate-400/70 pt-1 pb-2">
         <h1 id={id} ref={heading} class={["font-semibold wrap-break-word", headingSize(props.text), { "line-clamp-5": !open() }]}>
           {props.text}

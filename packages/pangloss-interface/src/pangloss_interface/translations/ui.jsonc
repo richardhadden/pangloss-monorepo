@@ -298,6 +298,7 @@
   },
   "incoming_read_all": { "en": "Read them all", "de": "Alle laden", "fr": "Tout charger" },
   // (what is said of other entities shown with the item: "Said of [Person Karolus]")
+  "chip_this_page": { "en": "The page you are on", "de": "Die Seite, auf der Sie sind", "fr": "La page où vous êtes" },
   "incoming_said_of": { "en": "Said of", "de": "Ausgesagt über", "fr": "Dit de" },
   "incoming_others_failed": { "en": "What is said of these could not be read:", "de": "Was über diese ausgesagt wird, konnte nicht gelesen werden:", "fr": "Ce qui est dit de celles-ci n’a pas pu être lu :" },
   "label_worked_out": { "en": "Worked out from what is filled in", "de": "Aus dem Ausgefüllten gebildet", "fr": "Formé à partir de ce qui est rempli" },

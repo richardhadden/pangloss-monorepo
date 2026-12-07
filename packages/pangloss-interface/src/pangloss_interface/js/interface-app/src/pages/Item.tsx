@@ -175,13 +175,14 @@ function consoleItem(shown: Shown | undefined): { type: string; id: string } | u
 
 // Under a head's title: what its ground says of what it holds, in one small line. The mark of a ground that does not
 // assert it (a rumour), and whose claim it is where the ground names someone ("According to" and each as a chip, of
-// the field its `by` names); nothing for what is asserted by no one, as an entity's own relations are
+// the field its `by` names), unless the field has its own row below; nothing for what is asserted by no one, as an entity's own relations are
 function HeadGround(props: { item: Record<string, unknown> }) {
   const definitions = useModels();
   const ReferenceChip = useComponent("ReferenceChip");
   const { t } = useTranslations();
   const type = () => String(props.item.type ?? "");
-  const sources = () => accordingTo(definitions, props.item);
+  // (only in place of the field's row: where that is drawn, because it says more, a page of the source, it says this too)
+  const sources = () => (accordingToField(definitions, props.item) ? accordingTo(definitions, props.item) : []);
   const marked = () =>
     Object.hasOwn(groundFacts(definitions), type()) &&
     markOf(signatureOf([], spaceFacts(definitions), groundFacts(definitions), type())) !== undefined;

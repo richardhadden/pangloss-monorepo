@@ -657,7 +657,7 @@ function TitleBox(props: {
         </div>
       </Show>
       <Show when={long()}>
-        <div class="mt-1 flex">
+        <div class="mt-1 mb-4 flex">
           <LabelToggle
             open={open()}
             onToggle={() => {

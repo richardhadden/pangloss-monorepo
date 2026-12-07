@@ -15,7 +15,7 @@ import { getModel } from "../schema";
 import type { IncludedEntity, IncomingEntry, ModelDefinition } from "../types";
 import { buttonClass, Spinner } from "../primitives";
 import { fieldGridClass, fieldRuleClass } from "./form/styles";
-import { InIncomingProvider } from "./nesting";
+import { InIncomingProvider, PageEntityProvider } from "./nesting";
 import { VirtualRows } from "./VirtualRows";
 
 type Data = Record<string, unknown>;
@@ -385,7 +385,7 @@ function IncomingRows(props: {
   });
   const virtual = () => entries().length >= INCOMING_VIRTUAL_FROM;
   return (
-    <>
+    <PageEntityProvider value={() => page().id}>
       <Show when={rows().length > 0}>
         <dl class={[fieldGridClass, { "mt-5": props.afterFields }]} data-testid="incoming-by-field">
           <VirtualRows
@@ -456,7 +456,7 @@ function IncomingRows(props: {
           </Errored>
         )}
       </Show>
-    </>
+    </PageEntityProvider>
   );
 }
 

@@ -50,3 +50,13 @@ const IncomingContext = createContext(false);
 
 export const useInIncoming = () => useContext(IncomingContext);
 export const InIncomingProvider = IncomingContext;
+
+/**
+ * The id of the entity whose page it is, for what is drawn in the list of what refers to it (`IncomingRelations`, a
+ * module's view of it too): a chip for the entity itself there is where the reader is, not somewhere to go
+ * (`ReferenceChip`). Undefined anywhere else
+ */
+const PageEntityContext = createContext<() => string | undefined>(() => undefined);
+
+export const usePageEntity = () => useContext(PageEntityContext);
+export const PageEntityProvider = PageEntityContext;

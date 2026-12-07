@@ -483,7 +483,8 @@ mark of a list's row (`SpaceBands.tsx`) and the library's reading of identity cl
 grounds, so the marks in lists follow a head's ground. Its Vitest test reads `pangloss-models/tests/space_cases.json`
 where it is (a case of the head itself has `head`, and `grounds` stand beside `spaces`), and passes every case. How a
 ground is **shown** ✅ (7.4): a page's head says "According to" with its source as a chip, under the title
-(`accordingTo` in the core's `schema/spaces.ts`, `Item.tsx`).
+(`accordingTo` in the core's `schema/spaces.ts`, `Item.tsx`), in place of the field's row; a field that says more
+(a page of the source) keeps its row, and "According to" is left out.
 
 **Who reads the ground** ✅. The identity clusters do (`pangloss_library.clusters`, with
 `registered_grounds()`): a claim of identity in a document whose ground leaves what it holds neither asserted nor
