@@ -1059,6 +1059,8 @@ function RelationEditor(props: {
             <PickOrCreate
               types={searched()}
               filled={items().length > 0}
+              // (the entity the form is of is not offered: a type is not its own type, nor a place a part of itself)
+              exclude={form.headId}
               context={() => creationContext(form.plain(), props.path())}
               onPick={(entity) => {
                 const found = { type: entity.type, id: entity.id, label: entity.label };
@@ -1393,6 +1395,7 @@ function RelationItem(props: {
             fallback={
               <PickOrCreate
                 types={[type()]}
+                exclude={form.headId}
                 context={() => creationContext(form.plain(), props.path())}
                 onPick={(entity) =>
                   form.set(props.path(), {
@@ -2020,6 +2023,8 @@ export function PickOrCreate(props: {
   context?: () => CreationContext | null;
   /** The field it is for has something in it already (see `EntityPicker`) */
   filled?: boolean;
+  /** The id of one that is never offered (see `EntityPicker`) */
+  exclude?: string;
 }) {
   const definitions = useModels();
   const { t } = useTranslations();
@@ -2027,7 +2032,13 @@ export function PickOrCreate(props: {
   const groups = createMemo(() => menuGroups(definitions, typeOptions(props.createTypes ?? props.types)));
   return (
     <div class="w-full min-w-0">
-      <EntityPicker types={props.types} onPick={props.onPick} placeholder={props.placeholder} filled={props.filled}>
+      <EntityPicker
+        types={props.types}
+        onPick={props.onPick}
+        placeholder={props.placeholder}
+        filled={props.filled}
+        exclude={props.exclude}
+      >
         <Show when={choicesOf(groups()).length > 0}>
           <button
             type="button"

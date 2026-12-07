@@ -52,7 +52,7 @@ Background patterns at low res look bloody awful -- change to something else!
 
 Quick Search result chips are not constrained with text size (flow off side of page)
 
-Typology type can be a type of itself??
+[x] Typology type can be a type of itself??
 
 Chip content when very long just fits on page, but is too long when nav bar pinned open, causing page overflow
 

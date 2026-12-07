@@ -28,8 +28,15 @@ from pangloss_models import (
     PanglossMetaError,
     Protection,
     RelationConfig,
+    create_validator,
     hooks,
+    update_validator,
 )
+from pangloss_models.model_bases.base_models import (
+    _ReferenceSetBase,
+    _ReferenceViewBase,
+)
+from pydantic import BaseModel
 from pydantic.fields import FieldInfo
 
 HAS_TYPE = "has_type"
@@ -301,6 +308,31 @@ def interface_meta() -> dict[str, Any]:
     }
 
 
+def refers_to(value: Any, id: Any) -> bool:
+    """Whether a reference to the entity `id` is in what a field holds: itself, in a list, or in what a reified
+    relation or a conjunction holds"""
+    if isinstance(value, (list, tuple)):
+        return any(refers_to(item, id) for item in value)
+    if not isinstance(value, BaseModel):
+        return False
+    if isinstance(value, (_ReferenceSetBase, _ReferenceViewBase)):
+        return str(getattr(value, "id", None)) == str(id)
+    return any(
+        refers_to(getattr(value, name, None), id) for name in type(value).model_fields
+    )
+
+
+@create_validator
+@update_validator
+def not_its_own_type(self: Any) -> Any:
+    """A type that is also an entity of a class that has types (`also=Office`, with `Office.has_type`) is not a type
+    of itself: that says nothing, and a search for what has the type would find the type"""
+    id = getattr(self, "id", None)
+    if id is not None and refers_to(getattr(self, HAS_TYPE, None), id):
+        raise ValueError(f"{self.label} cannot be a type of itself")
+    return self
+
+
 def make_entity(typology: type[Typology], meta: TypologyMeta) -> type[Entity]:
     """The entity of a typology, made as if it had been declared"""
     annotations: dict[str, Any] = {
@@ -330,6 +362,7 @@ def make_entity(typology: type[Typology], meta: TypologyMeta) -> type[Entity]:
             namespace["__labels_unmanaged__"] = unmanaged_labels(meta.also)
             protected.append(IS_CONCRETE)
     namespace["__annotations__"] = annotations
+    namespace["not_its_own_type"] = not_its_own_type
     namespace.update(interface_meta())
     if meta.also is not None:
         namespace["__typology_values__"] = values_for_also(

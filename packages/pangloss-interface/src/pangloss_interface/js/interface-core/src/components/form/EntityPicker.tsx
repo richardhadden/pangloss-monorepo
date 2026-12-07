@@ -28,7 +28,8 @@ interface Found {
  * once the API has said it is still there: the browser outlives a database made again); before
  * anything is typed those are offered, and then the ones most used (asked for as soon as the box is
  * drawn, once for all the boxes of the same types: `mostUsed`; for a field that is `filled`, which is
- * less likely to be added to, when the box is first gone into). `children` are joined on to the right end of the box (the button to make a new one).
+ * less likely to be added to, when the box is first gone into). The entity the form is of (`exclude`) is never
+ * offered: nothing is related to itself. `children` are joined on to the right end of the box (the button to make a new one).
  */
 export function EntityPicker(props: {
   types: string[];
@@ -38,6 +39,8 @@ export function EntityPicker(props: {
   placeholder?: string;
   /** The field the box is for has something in it already: nothing is asked for until the box is gone into */
   filled?: boolean;
+  /** The id of one that is never offered: the entity the form is of, which is not related to itself */
+  exclude?: string;
 }) {
   const api = useApi();
   const definitions = useModels();
@@ -134,9 +137,13 @@ export function EntityPicker(props: {
     // (the answer for what is typed: none while it is being asked for the first time)
     const answer = found();
     const rest = blank() ? top() : answer.q === text().trim() ? answer.results : [];
-    return [...first, ...rest.filter((entity) => !ids.has(entity.id))];
+    return [...first, ...rest.filter((entity) => !ids.has(entity.id))].filter(
+      (entity) => entity.id !== props.exclude,
+    );
   };
-  const isRecent = (index: number) => index < recentShown().length;
+  // (as they are listed: without the one left out, which may be among those picked lately)
+  const isRecent = (index: number) =>
+    index < recentShown().filter((entity) => entity.id !== props.exclude).length;
   const showing = () => open() && !blank();
   const listed = () => open() && options().length > 0;
   // ("Nothing found" only once the search for what is typed has answered)

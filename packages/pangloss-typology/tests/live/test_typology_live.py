@@ -321,6 +321,27 @@ async def test_a_type_that_is_switched_on_is_a_role(clear_database, db_driver):
 
 
 @no_type_check
+async def test_a_type_is_not_a_type_of_itself(clear_database):
+    Role, Person, RoleTypology = roles()
+    secretary = await RoleTypology.create("Secretary")
+    clerk = await RoleTypology.create("Clerk")
+    edit = await RoleTypology.Type.get_for_edit(secretary.id)
+    data = edit.model_dump(by_alias=False)
+    own = {"type": "RoleType", "id": str(secretary.id)}
+    with pytest.raises(Exception, match="Secretary cannot be a type of itself"):
+        await RoleTypology.Type.Update(**{**data, "has_type": [own]}).save(
+            expected_version=edit.meta.version
+        )
+    # (of another type, it may be)
+    other = {"type": "RoleType", "id": str(clerk.id)}
+    await RoleTypology.Type.Update(**{**data, "has_type": [other]}).save(
+        expected_version=edit.meta.version
+    )
+    saved = await RoleTypology.Type.get(secretary.id)
+    assert [str(t.id) for t in saved.has_type] == [str(clerk.id)]
+
+
+@no_type_check
 async def test_a_type_used_as_a_role_is_not_switched_off(clear_database):
     Role, Person, RoleTypology = roles()
     secretary = await RoleTypology.create("Secretary")

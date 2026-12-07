@@ -176,6 +176,9 @@ read its output after clicking through what you changed. The browser tests fail 
   "Use", "Confirm as this one"), **the chip is not a link** (no `href`: one does not leave a list one is choosing
   from) **and the button that chooses it is a part of the chip**: given as its `actions`, with `chipActionClass`
   (core), never a button beside it.
+- **The form of an entity never offers that entity** in the searches of its relations (`EntityPicker exclude`, given
+  `form.headId` by `ModelFields`): nothing is related to itself. Only the interface: the API refuses it where a
+  package says so (a typology's type is not its own type).
 - **A search in a form looks as the search for an entity does** (`EntityPicker`: as tall as a field, the results
   rows in a list that drops under the box, a button joined on to its right end). The homepage's search is reused
   there as `GlobalSearch inForm` with a `placeholder` that says what it finds (the citation picker); "Quick search"
