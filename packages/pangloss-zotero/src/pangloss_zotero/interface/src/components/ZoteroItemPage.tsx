@@ -1,4 +1,5 @@
 import {
+  ItemHeading,
   fieldGridClass,
   fieldRowClass,
   ItemSections,
@@ -38,9 +39,7 @@ export default function ZoteroItemPage(props: ItemPageProps) {
   );
   return (
     <>
-      <h1 class="mb-6 border-b-[0.5px] border-slate-400/70 pt-1 pb-2 text-2xl font-semibold">
-        {String(props.item.label ?? props.item.id)}
-      </h1>
+      <ItemHeading text={String(props.item.label ?? props.item.id)} />
       {/* (what comes next is another list, whose first row has no rule: it is ruled off here as a row is, if it shows any) */}
       <div
         class="@container mb-5 w-full min-w-0 [&+*:has(dt)]:border-t [&+*:has(dt)]:border-slate-500/15 [&+*:has(dt)]:pt-5"

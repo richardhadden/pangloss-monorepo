@@ -12,6 +12,7 @@ import {
   preload,
   getModel,
   groundFacts,
+  ItemHeading,
   ItemSections,
   markOf,
   signatureOf,
@@ -329,9 +330,7 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
                   )}
                 </Show>
                 <ContextFrames path={path()}>
-                <h1 class="mb-6 border-b-[0.5px] border-slate-400/70 pt-1 pb-2 text-2xl font-semibold">
-                  {item().label ?? item().id}
-                </h1>
+                <ItemHeading text={item().label ?? item().id} />
                 {/* (a head's ground: the page of a nested item has its one mark in "Contained in" above) */}
                 <Show when={!head()}>
                   <HeadGround item={item()} />

@@ -7,6 +7,8 @@ export * from "./ClipboardBar";
 export * from "./bottomBar";
 export * from "./ClipboardBarWhenNeeded";
 export * from "./PageTitle";
+// (for the pages of interface modules too)
+export { ItemHeading } from "./ItemHeading";
 export * from "./NotFound";
 export * from "./Toasts";
 export * from "./TypeInfoPopup";

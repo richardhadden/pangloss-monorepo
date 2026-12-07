@@ -1,4 +1,4 @@
-import { ApiError, badgeClass, ConsoleButton, getItem, numberBadgeClass, PageTitle, RequireLogin, useApi, useComponent, useModels, useTranslations, PageFrame } from "@pangloss/interface-core";
+import { ApiError, badgeClass, ConsoleButton, getItem, ItemHeading, numberBadgeClass, PageTitle, RequireLogin, useApi, useComponent, useModels, useTranslations, PageFrame } from "@pangloss/interface-core";
 import { useNavigate } from "@solidjs/router";
 import type { RouteProps } from "@solidjs/router";
 import { createMemo, Errored, For, Loading, onSettled, Show } from "solid-js";
@@ -197,9 +197,9 @@ function Loaded(props: { type: string; id: string }) {
           </svg>
         </ConsoleButton>
       </Console>
-      <h1 class="mb-6 border-b-[0.5px] border-slate-400/70 pt-1 pb-2 text-2xl font-semibold">
-        {t("history_page_title", "History of {label}", { label: (item()?.label as string | undefined) ?? props.id })}
-      </h1>
+      <ItemHeading
+        text={t("history_page_title", "History of {label}", { label: (item()?.label as string | undefined) ?? props.id })}
+      />
       <Compare type={props.type} contents={contents()} now={item() as Content | undefined} />
     </>
   );

@@ -80,6 +80,7 @@ import type {
 } from "../../types";
 import { ApiError, createItem, createWithCompanions } from "../../api";
 import type { Summary } from "../../api";
+import { headingSize, LABEL_LINES, LabelToggle } from "../ItemHeading";
 import { CITATION, CITED_BASIS, CitationChips, CitationPicker, CitedBasisChips, UNPROTECTED_CITATION } from "../Citation";
 import { EntityPicker } from "./EntityPicker";
 import { EditItemFields, NewItemFields } from "./NewItemActions";
@@ -541,6 +542,8 @@ function LabelLock(props: { automatic: boolean; onChange: (automatic: boolean) =
  * time as a long label wraps (to the width of the page, and again when that changes). A label is
  * one line of text, only wrapped: Enter makes no new line, and the line breaks of what is pasted
  * are spaces. What was found wrong with it is shown as at a row: the rule and what it says red.
+ * A long label is in smaller type, and no more than five lines high (the rest is scrolled to)
+ * until it is opened, as on the item's page (`ItemHeading`).
  */
 function TitleBox(props: {
   value: string;
@@ -559,11 +562,23 @@ function TitleBox(props: {
   const problems = useRowProblems(() => props.path);
   const bad = () => problems().some(isWrong);
   let box: HTMLTextAreaElement | undefined;
-  // (as tall as what is in it: first none, so that it can shrink too)
+  const [long, setLong] = createSignal(false);
+  // (plain, beside the signal: the box is sized in the click that opens it)
+  let whole = false;
+  const [open, setOpen] = createSignal(false);
+  // (as tall as what is in it: first none, so that it can shrink too. A long label, as tall as its first lines)
   const fit = () => {
     if (!box) return;
     box.style.height = "auto";
-    box.style.height = `${box.scrollHeight}px`;
+    const all = box.scrollHeight;
+    const style = getComputedStyle(box);
+    // (without the room below the text, where the top of the next line would show)
+    const most = LABEL_LINES * parseFloat(style.lineHeight) + parseFloat(style.paddingTop);
+    // (not a number where there is no layout: then it is not long)
+    const tooLong = all > most + parseFloat(style.paddingBottom) + 1;
+    setLong(tooLong);
+    box.style.height = `${tooLong && !whole ? most : all}px`;
+    box.style.overflowY = tooLong && !whole ? "auto" : "hidden";
   };
   // (sized with the DOM, before the page is painted. A label set by code, not typed, may not be in the box yet when
   // this runs: it is put there first, or the box is measured with the old one)
@@ -573,6 +588,11 @@ function TitleBox(props: {
       if (box && box.value !== value) box.value = value;
       fit();
     },
+  );
+  // (again once its type is larger or smaller)
+  createEffect(
+    () => headingSize(props.value),
+    () => fit(),
   );
   onSettled(() => {
     fit();
@@ -597,7 +617,8 @@ function TitleBox(props: {
         rows={1}
         readonly={props.readOnly}
         class={[
-          "block w-full min-w-0 resize-none overflow-hidden border-b-[0.5px] bg-transparent pt-1 pb-2 text-2xl leading-snug font-semibold placeholder:font-normal focus:outline-none",
+          "block w-full min-w-0 resize-none overflow-hidden border-b-[0.5px] bg-transparent pt-1 pb-2 leading-snug font-semibold placeholder:font-normal focus:outline-none",
+          headingSize(props.value),
           {
             // (room for the lock at the right)
             "pr-9": !!props.lockable,
@@ -633,6 +654,18 @@ function TitleBox(props: {
       <Show when={props.lockable}>
         <div class="absolute top-1.5 right-0">
           <LabelLock automatic={!!props.readOnly} onChange={(auto) => props.onLock?.(auto)} />
+        </div>
+      </Show>
+      <Show when={long()}>
+        <div class="mt-1 flex">
+          <LabelToggle
+            open={open()}
+            onToggle={() => {
+              whole = !whole;
+              setOpen(whole);
+              fit();
+            }}
+          />
         </div>
       </Show>
       <FieldProblems problems={problems()} path={props.path} />

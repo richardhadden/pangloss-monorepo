@@ -344,3 +344,37 @@ def much_refers_to(page: Page, philip: str) -> None:
     page.get_by_role("button", name="Sort by date").click()
     expect(offices).to_have_count(27)
     expect(more).to_have_count(0)
+
+
+def test_a_very_long_label_is_folded_to_five_lines(logged_in: Page, data):
+    """On the item's page and in its form: no taller than five lines, until "Show all" """
+    page = logged_in
+    label = "The man whose name is told at length " * 60
+    status, made = data.api.send("POST", "/api/Person", {"label": label.strip(), "has_role": []})
+    assert status < 300, made
+
+    def height(locator) -> float:
+        return locator.bounding_box()["height"]
+
+    for address, text in (
+        (f"/Person/{made['id']}", page.locator("main h1")),
+        (f"/Person/{made['id']}/edit", page.locator("main form textarea").first),
+    ):
+        page.goto(address)
+        hydrated(page)
+        toggle = page.locator("main").get_by_role("button", name="Show all")
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        folded = height(text)
+        assert folded < 140
+        toggle.click()
+        less = page.locator("main").get_by_role("button", name="Show less")
+        expect(less).to_be_visible()
+        assert height(text) > 2 * folded
+        less.click()
+        expect(toggle).to_be_visible()
+        assert height(text) == folded
+    # (a label that fits has no button)
+    page.goto(f"/Person/{data.marie}")
+    hydrated(page)
+    expect(page.locator("main h1")).to_have_text("Marie of Burgundy")
+    expect(page.get_by_test_id("label-toggle")).to_have_count(0)

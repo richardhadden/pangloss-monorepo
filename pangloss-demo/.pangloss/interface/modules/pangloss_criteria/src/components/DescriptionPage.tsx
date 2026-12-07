@@ -1,4 +1,5 @@
 import {
+  ItemHeading,
   ItemSections,
   Pager,
   tableCellClass,
@@ -167,9 +168,7 @@ export default function DescriptionPage(props: ItemPageProps) {
   const loggedIn = createMemo(() => userIsLoggedIn());
   return (
     <>
-      <h1 class="mb-6 border-b-[0.5px] border-slate-400/70 pt-1 pb-2 text-2xl font-semibold">
-        {String(props.item.label ?? props.item.id)}
-      </h1>
+      <ItemHeading text={String(props.item.label ?? props.item.id)} />
       <Reveal>
         <Loading fallback={null}>
           <Intro first={first()} criteria={criteria()} />

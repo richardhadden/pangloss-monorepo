@@ -1,4 +1,4 @@
-import { ItemSections, useComponent, useTranslations } from "@pangloss/interface-core";
+import { ItemHeading, ItemSections, useComponent, useTranslations } from "@pangloss/interface-core";
 import type { ItemPageProps } from "@pangloss/interface-core";
 import { createMemo, For, Reveal, Show } from "solid-js";
 import { aboutOf, hrefOf, paragraphsOf } from "../notes";
@@ -18,7 +18,7 @@ export default function NotePage(props: ItemPageProps) {
     typeof props.item.label === "string" && props.item.label ? props.item.label : modelName(props.type);
   return (
     <>
-      <h1 class="mb-6 border-b-[0.5px] border-slate-400/70 pt-1 pb-2 text-2xl font-semibold">{title()}</h1>
+      <ItemHeading text={title()} />
       <Show when={about().length > 0}>
         <div class="mb-6 flex flex-wrap items-center gap-1.5" data-testid="note-about">
           <span class="mr-1.5 shrink-0 text-xs font-semibold text-slate-500 uppercase select-none">

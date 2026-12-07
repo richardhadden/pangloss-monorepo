@@ -10047,12 +10047,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Birth",
               "field": "born",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Birth",
               "field": "born",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10063,12 +10063,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Activity",
               "field": "carried_out_by",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Activity",
               "field": "carried_out_by",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10079,12 +10079,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "ChildOf",
               "field": "child",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "ChildOf",
               "field": "child",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10095,12 +10095,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Childhood",
               "field": "child",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Childhood",
               "field": "child",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10111,12 +10111,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Commendation",
               "field": "vassal",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Commendation",
               "field": "vassal",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10143,16 +10143,11 @@ export const definitions: ModelDefinitions = {
             {
               "model": "CreationOfArtwork",
               "field": "created_by",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "CreationOfArtwork",
               "field": "created_by",
-              "viaReified": false
-            },
-            {
-              "model": "CreationOfPainting",
-              "field": "created_by",
               "viaReified": true
             },
             {
@@ -10161,7 +10156,7 @@ export const definitions: ModelDefinitions = {
               "viaReified": false
             },
             {
-              "model": "CreationOfPhysicalObject",
+              "model": "CreationOfPainting",
               "field": "created_by",
               "viaReified": true
             },
@@ -10169,6 +10164,11 @@ export const definitions: ModelDefinitions = {
               "model": "CreationOfPhysicalObject",
               "field": "created_by",
               "viaReified": false
+            },
+            {
+              "model": "CreationOfPhysicalObject",
+              "field": "created_by",
+              "viaReified": true
             }
           ]
         },
@@ -10179,12 +10179,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Coronation",
               "field": "crowned",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Coronation",
               "field": "crowned",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10195,12 +10195,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Death",
               "field": "died",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Death",
               "field": "died",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10211,12 +10211,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Partition",
               "field": "divided_by",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Partition",
               "field": "divided_by",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10262,11 +10262,6 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Grant",
               "field": "given_by",
-              "viaReified": false
-            },
-            {
-              "model": "Grant",
-              "field": "given_by",
               "viaReified": true
             },
             {
@@ -10275,42 +10270,7 @@ export const definitions: ModelDefinitions = {
               "viaReified": true
             },
             {
-              "model": "Transfer",
-              "field": "given_by",
-              "viaReified": true
-            },
-            {
-              "model": "Transfer",
-              "field": "given_by",
-              "viaReified": true
-            },
-            {
-              "model": "Transfer",
-              "field": "given_by",
-              "viaReified": true
-            },
-            {
-              "model": "Transfer",
-              "field": "given_by",
-              "viaReified": true
-            },
-            {
-              "model": "Transfer",
-              "field": "given_by",
-              "viaReified": true
-            },
-            {
-              "model": "Transfer",
-              "field": "given_by",
-              "viaReified": true
-            },
-            {
-              "model": "Transfer",
-              "field": "given_by",
-              "viaReified": true
-            },
-            {
-              "model": "Transfer",
+              "model": "Grant",
               "field": "given_by",
               "viaReified": false
             },
@@ -10323,6 +10283,46 @@ export const definitions: ModelDefinitions = {
               "model": "Transfer",
               "field": "given_by",
               "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": false
             }
           ]
         },
@@ -10333,12 +10333,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Gendering",
               "field": "gendered",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Gendering",
               "field": "gendered",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10349,12 +10349,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Partition",
               "field": "heirs",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Partition",
               "field": "heirs",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10365,12 +10365,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "HoldingOffice",
               "field": "holder",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "HoldingOffice",
               "field": "holder",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10381,12 +10381,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Illness",
               "field": "ill",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Illness",
               "field": "ill",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10458,17 +10458,17 @@ export const definitions: ModelDefinitions = {
             {
               "model": "MemberOf",
               "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
               "viaReified": false
-            },
-            {
-              "model": "MemberOf",
-              "field": "member",
-              "viaReified": true
-            },
-            {
-              "model": "MemberOf",
-              "field": "member",
-              "viaReified": true
             }
           ]
         },
@@ -10479,12 +10479,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Naming",
               "field": "named",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Naming",
               "field": "named",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10530,17 +10530,17 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Order",
               "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
               "viaReified": false
-            },
-            {
-              "model": "Order",
-              "field": "ordered_by",
-              "viaReified": true
-            },
-            {
-              "model": "Order",
-              "field": "ordered_by",
-              "viaReified": true
             }
           ]
         },
@@ -10551,12 +10551,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "ChildOf",
               "field": "parent",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "ChildOf",
               "field": "parent",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10594,12 +10594,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Coronation",
               "field": "crowned_by",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Coronation",
               "field": "crowned_by",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10610,12 +10610,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "PresenceAt",
               "field": "present",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "PresenceAt",
               "field": "present",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10661,11 +10661,6 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Grant",
               "field": "given_to",
-              "viaReified": false
-            },
-            {
-              "model": "Grant",
-              "field": "given_to",
               "viaReified": true
             },
             {
@@ -10684,42 +10679,7 @@ export const definitions: ModelDefinitions = {
               "viaReified": true
             },
             {
-              "model": "Transfer",
-              "field": "given_to",
-              "viaReified": true
-            },
-            {
-              "model": "Transfer",
-              "field": "given_to",
-              "viaReified": true
-            },
-            {
-              "model": "Transfer",
-              "field": "given_to",
-              "viaReified": true
-            },
-            {
-              "model": "Transfer",
-              "field": "given_to",
-              "viaReified": true
-            },
-            {
-              "model": "Transfer",
-              "field": "given_to",
-              "viaReified": true
-            },
-            {
-              "model": "Transfer",
-              "field": "given_to",
-              "viaReified": true
-            },
-            {
-              "model": "Transfer",
-              "field": "given_to",
-              "viaReified": true
-            },
-            {
-              "model": "Transfer",
+              "model": "Grant",
               "field": "given_to",
               "viaReified": false
             },
@@ -10742,6 +10702,46 @@ export const definitions: ModelDefinitions = {
               "model": "Transfer",
               "field": "given_to",
               "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": false
             }
           ]
         },
@@ -10752,12 +10752,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Commendation",
               "field": "lord",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Commendation",
               "field": "lord",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10803,17 +10803,17 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Order",
               "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
               "viaReified": false
-            },
-            {
-              "model": "Order",
-              "field": "ordered_to",
-              "viaReified": true
-            },
-            {
-              "model": "Order",
-              "field": "ordered_to",
-              "viaReified": true
             }
           ]
         },
@@ -10824,12 +10824,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Sibling",
               "field": "people",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Sibling",
               "field": "people",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -10886,12 +10886,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "SameEntity[Person]",
               "field": "target",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "SameEntity[Person]",
               "field": "target",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -17048,12 +17048,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "ResearchNote",
               "field": "about",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "ResearchNote",
               "field": "about",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -17080,12 +17080,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Activity",
               "field": "carried_out_by",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Activity",
               "field": "carried_out_by",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -17144,12 +17144,12 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Confirmation",
               "field": "confirmed_by",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Confirmation",
               "field": "confirmed_by",
-              "viaReified": false
+              "viaReified": true
             }
           ]
         },
@@ -17264,21 +17264,6 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Grant",
               "field": "given_by",
-              "viaReified": true
-            },
-            {
-              "model": "Grant",
-              "field": "given_by",
-              "viaReified": true
-            },
-            {
-              "model": "Grant",
-              "field": "given_by",
-              "viaReified": true
-            },
-            {
-              "model": "Grant",
-              "field": "given_by",
               "viaReified": false
             },
             {
@@ -17292,17 +17277,17 @@ export const definitions: ModelDefinitions = {
               "viaReified": true
             },
             {
-              "model": "Transfer",
+              "model": "Grant",
               "field": "given_by",
               "viaReified": true
             },
             {
-              "model": "Transfer",
+              "model": "Grant",
               "field": "given_by",
               "viaReified": true
             },
             {
-              "model": "Transfer",
+              "model": "Grant",
               "field": "given_by",
               "viaReified": true
             },
@@ -17330,6 +17315,21 @@ export const definitions: ModelDefinitions = {
               "model": "Transfer",
               "field": "given_by",
               "viaReified": false
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_by",
+              "viaReified": true
             },
             {
               "model": "Transfer",
@@ -17414,22 +17414,22 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Inference",
               "field": "involves",
-              "viaReified": true
+              "viaReified": false
             },
             {
               "model": "Inference",
               "field": "involves",
-              "viaReified": false
-            },
-            {
-              "model": "Statement",
-              "field": "involves",
               "viaReified": true
             },
             {
               "model": "Statement",
               "field": "involves",
               "viaReified": false
+            },
+            {
+              "model": "Statement",
+              "field": "involves",
+              "viaReified": true
             }
           ]
         },
@@ -17460,22 +17460,22 @@ export const definitions: ModelDefinitions = {
             {
               "model": "MemberOf",
               "field": "member",
-              "viaReified": true
-            },
-            {
-              "model": "MemberOf",
-              "field": "member",
-              "viaReified": true
-            },
-            {
-              "model": "MemberOf",
-              "field": "member",
-              "viaReified": true
-            },
-            {
-              "model": "MemberOf",
-              "field": "member",
               "viaReified": false
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
+            },
+            {
+              "model": "MemberOf",
+              "field": "member",
+              "viaReified": true
             },
             {
               "model": "MemberOf",
@@ -17532,22 +17532,22 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Order",
               "field": "ordered_by",
-              "viaReified": true
-            },
-            {
-              "model": "Order",
-              "field": "ordered_by",
-              "viaReified": true
-            },
-            {
-              "model": "Order",
-              "field": "ordered_by",
-              "viaReified": true
-            },
-            {
-              "model": "Order",
-              "field": "ordered_by",
               "viaReified": false
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_by",
+              "viaReified": true
             },
             {
               "model": "Order",
@@ -17673,21 +17673,6 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Grant",
               "field": "given_to",
-              "viaReified": true
-            },
-            {
-              "model": "Grant",
-              "field": "given_to",
-              "viaReified": true
-            },
-            {
-              "model": "Grant",
-              "field": "given_to",
-              "viaReified": true
-            },
-            {
-              "model": "Grant",
-              "field": "given_to",
               "viaReified": false
             },
             {
@@ -17701,17 +17686,17 @@ export const definitions: ModelDefinitions = {
               "viaReified": true
             },
             {
-              "model": "Transfer",
+              "model": "Grant",
               "field": "given_to",
               "viaReified": true
             },
             {
-              "model": "Transfer",
+              "model": "Grant",
               "field": "given_to",
               "viaReified": true
             },
             {
-              "model": "Transfer",
+              "model": "Grant",
               "field": "given_to",
               "viaReified": true
             },
@@ -17749,6 +17734,21 @@ export const definitions: ModelDefinitions = {
               "model": "Transfer",
               "field": "given_to",
               "viaReified": false
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
+            },
+            {
+              "model": "Transfer",
+              "field": "given_to",
+              "viaReified": true
             },
             {
               "model": "Transfer",
@@ -17805,22 +17805,22 @@ export const definitions: ModelDefinitions = {
             {
               "model": "Order",
               "field": "ordered_to",
-              "viaReified": true
-            },
-            {
-              "model": "Order",
-              "field": "ordered_to",
-              "viaReified": true
-            },
-            {
-              "model": "Order",
-              "field": "ordered_to",
-              "viaReified": true
-            },
-            {
-              "model": "Order",
-              "field": "ordered_to",
               "viaReified": false
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
+            },
+            {
+              "model": "Order",
+              "field": "ordered_to",
+              "viaReified": true
             },
             {
               "model": "Order",

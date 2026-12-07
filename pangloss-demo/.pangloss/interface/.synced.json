@@ -70,6 +70,8 @@
   "interface-core/src/components/IncomingRelations.tsx",
   "interface-core/src/components/ItemContents.test.tsx",
   "interface-core/src/components/ItemContents.tsx",
+  "interface-core/src/components/ItemHeading.test.tsx",
+  "interface-core/src/components/ItemHeading.tsx",
   "interface-core/src/components/ItemSections.tsx",
   "interface-core/src/components/LoginForm.test.tsx",
   "interface-core/src/components/LoginForm.tsx",
