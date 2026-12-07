@@ -7,10 +7,12 @@ union looks at the input once, and goes straight to the member that it is for.
 
 `type` alone is not enough to tell the member: a reference to a `Person` (`{type, id}`), a new `Person` and
 an update of a `Person` are all `Person`. So the tag is worked out from what is given: the members with the `type`
-that was given, and of them the one that has the most of the fields it requires, then the most of the
-fields given that it knows, then the first in the union. Only the names of the keys are looked at, never
-what is below them, so the choice costs nothing however deep the input is. If what is given is wrong, the errors
-are those of the member that it was closest to."""
+that was given, and of them the one that has the most of the fields it requires, then the fewest keys given that
+it would refuse (a reference as a read gives it, `merged_into` and all, is a reference, and not a new entity
+written with its document, which has no such field), then the most of the fields given that it knows or takes out
+before it checks (the fields a reference's view shows), then the first in the union. Only the names of the keys are
+looked at, never what is below them, so the choice costs nothing however deep the input is. If what is given is
+wrong, the errors are those of the member that it was closest to."""
 
 from collections.abc import Mapping
 from types import NoneType, UnionType
@@ -19,7 +21,7 @@ from typing import Any, Literal, Union, get_args, get_origin
 from pydantic import BaseModel, GetCoreSchemaHandler
 from pydantic.fields import FieldInfo
 
-from pangloss_models.model_bases.base_models import _CreateDBBase
+from pangloss_models.model_bases.base_models import _CreateDBBase, dropped_keys
 from pydantic_core import core_schema
 
 
@@ -57,6 +59,12 @@ class MemberShape:
         # (the keys a field may be given by, and whether `None` is a value for it)
         self.required: list[tuple[set[str], bool]] = []
         self.known: set[str] = set()
+        # (the keys it takes out before it checks, if it refuses a key it has no field for: else None)
+        self.dropped: set[str] | None = (
+            dropped_keys(member)
+            if member.model_config.get("extra") == "forbid"
+            else None
+        )
         makes_id = issubclass(member, _CreateDBBase)
         for name, field in member.model_fields.items():
             keys = keys_of(name, field)
@@ -74,9 +82,21 @@ class MemberShape:
             )
         )
 
-    def recognised(self, given: Mapping[str, Any]) -> int:
+    def refused(self, given: Mapping[str, Any]) -> int:
+        """How many of the keys given it would refuse: those it has no field for and does not take out"""
+        if self.dropped is None:
+            return 0
         return sum(
-            1 for key, value in given.items() if key in self.known and value is not None
+            1 for key in given if key not in self.known and key not in self.dropped
+        )
+
+    def recognised(self, given: Mapping[str, Any]) -> int:
+        # (a key it takes out counts as known: a reference with the fields its view shows is as much a reference)
+        taken = self.dropped or ()
+        return sum(
+            1
+            for key, value in given.items()
+            if value is not None and (key in self.known or key in taken)
         )
 
 
@@ -115,7 +135,12 @@ class TaggedUnion:
             indexes = list(range(len(shapes)))
         best = min(
             indexes,
-            key=lambda i: (shapes[i].missing(value), -shapes[i].recognised(value), i),
+            key=lambda i: (
+                shapes[i].missing(value),
+                shapes[i].refused(value),
+                -shapes[i].recognised(value),
+                i,
+            ),
         )
         return self.tags[best]
 

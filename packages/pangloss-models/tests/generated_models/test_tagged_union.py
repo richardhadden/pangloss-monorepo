@@ -312,3 +312,59 @@ def test_a_mistake_far_down_is_found_and_said_where_it_is():
     assert len(errors) == 1, errors
     assert errors[0]["loc"][-1] == "note"
     assert errors[0]["loc"].count("contents") == 12
+
+
+@no_type_check
+def test_a_reference_as_a_read_gives_it_is_a_reference_and_not_a_new_entity():
+    """A reference to an entity that a document may also make (`create_inline`), sent back as a read gave it: with
+    the fields its `ReferenceView` shows, which the new entity has too, and `merged_into`, which it has not"""
+
+    class Source(Entity):
+        _meta = Entity.Meta(
+            create_inline=True,
+            create_with_id=True,
+            reference_view_extra_fields=["siglum"],
+        )
+        siglum: str | None = None
+        author: str | None = None
+
+    class Statement(Document):
+        one: Source
+        many: list[Source]
+
+    initialise()
+
+    def as_read() -> dict:
+        return Source.ReferenceView(
+            id=uuid7(), label="Annals", siglum="ARF"
+        ).model_dump()
+
+    assert "merged_into" in as_read()
+    for kind in (Statement.Create, Statement.Update):
+        given = {"label": "S", "one": as_read(), "many": [as_read()]}
+        if kind is Statement.Update:
+            given["id"] = uuid7()
+        made = kind(**given)
+        assert type(made.one) is Source.ReferenceSet, kind
+        assert type(made.many[0]) is Source.ReferenceSet, kind
+        # (and in the API's JSON, camelCase)
+        in_json = {**as_read(), "mergedInto": None}
+        del in_json["merged_into"]
+        assert type(kind(**{**given, "one": in_json}).one) is Source.ReferenceSet
+
+    # (a new source, with a field only the entity has, is still made with the document)
+    new = {
+        "type": "Source",
+        "id": uuid7(),
+        "label": "Annals",
+        "author": "Einhard",
+        "create_new": True,
+    }
+    made = Statement.Create(label="S", one=new, many=[])
+    assert type(made.one) is Source.Create
+    # (and what a reference shows with no more is a reference: a new entity given an id says `create_new`)
+    plain = {"type": "Source", "id": uuid7(), "label": "Annals", "siglum": "ARF"}
+    made = Statement.Create(label="S", one=plain, many=[])
+    assert type(made.one) is Source.ReferenceSet
+    made = Statement.Create(label="S", one={**plain, "create_new": True}, many=[])
+    assert type(made.one) is Source.Create

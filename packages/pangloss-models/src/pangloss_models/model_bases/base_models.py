@@ -258,12 +258,10 @@ def with_aliases(names: Iterable[str]) -> set[str]:
     return found
 
 
-def without_server_keys(cls: type[_ActionClass], data: Any) -> Any:
-    """`data` without the keys a read of the owner gives that a client cannot set (see above)"""
-    if not isinstance(data, dict):
-        return data
+def server_keys(cls: type[_ActionClass]) -> set[str]:
+    """The keys a read of the owner gives that a client cannot set (see above)"""
     definitions = cls._owner._meta.field_definitions
-    drop = (
+    return (
         SERVER_KEYS
         | with_aliases(definitions.incoming_fields)
         | with_aliases(
@@ -272,9 +270,38 @@ def without_server_keys(cls: type[_ActionClass], data: Any) -> Any:
             if field.db_field or is_computed(field)
         )
     )
+
+
+def without_server_keys(cls: type[_ActionClass], data: Any) -> Any:
+    """`data` without the keys a read of the owner gives that a client cannot set (see above)"""
+    if not isinstance(data, dict):
+        return data
+    drop = server_keys(cls)
     if drop.isdisjoint(data):
         return data
     return {key: value for key, value in data.items() if key not in drop}
+
+
+def view_keys(cls: type[_ActionClass]) -> set[str]:
+    """The keys the owner's `ReferenceView` shows that a reference to it has no field for"""
+    view = getattr(cls._owner, "ReferenceView", None)
+    if view is None:
+        return set()
+    return with_aliases(
+        name for name in view.model_fields if name not in cls.model_fields
+    )
+
+
+def dropped_keys(cls: type) -> set[str]:
+    """The keys the generated model `cls` takes out of what it is given before anything is checked: none for a
+    model that takes none out. (The choice of a member of a union counts with them: `tagged_union.py`)"""
+    if not isinstance(cls, type) or getattr(cls, "_owner", None) is None:
+        return set()
+    if issubclass(cls, _ReferenceSetBase):
+        return view_keys(cls)
+    if issubclass(cls, (_CreateBase, _UpdateBase)):
+        return server_keys(cls)
+    return set()
 
 
 class _ReferenceSetBase(_ActionClass):
@@ -295,12 +322,7 @@ class _ReferenceSetBase(_ActionClass):
         the reference: what it shows beyond the reference is taken out"""
         if not isinstance(data, dict):
             return data
-        view = getattr(cls._owner, "ReferenceView", None)
-        if view is None:
-            return data
-        drop = with_aliases(
-            name for name in view.model_fields if name not in cls.model_fields
-        )
+        drop = view_keys(cls)
         if drop.isdisjoint(data):
             return data
         return {key: value for key, value in data.items() if key not in drop}

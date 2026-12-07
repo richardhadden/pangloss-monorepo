@@ -63,6 +63,20 @@ def models():
         carried_out_by: list[Person]
         signed_by: list[Official]
 
+    class Source(Entity):
+        """A source a document may also make (`create_inline`), whose reference shows its siglum"""
+
+        _meta = Entity.Meta(
+            create_inline=True,
+            create_with_id=True,
+            reference_view_extra_fields=["siglum"],
+        )
+        siglum: str | None = None
+
+    class Report(Document):
+        source: Source
+        carried_out_by: list[Person]
+
     initialise()
     return Person, Place, Activity, Witnessing
 
@@ -175,6 +189,47 @@ async def test_a_description_is_resolved_in_its_place_as_a_new_version(
     # (resolved once: it is no longer there to be resolved)
     again = await client.post(path, json=body, headers=admin)
     assert again.status_code == 404, again.text
+
+
+@no_type_check
+async def test_a_reference_beside_the_description_is_written_again_as_a_reference(
+    client, clear_database
+):
+    """The document is written again from what was read: a reference that shows a field of its entity (a source's
+    siglum), to an entity the document could also make (`create_inline`), is still a reference"""
+    admin = await bearer(client)
+    ids = await people(client, admin)
+    source = str(uuid.uuid7())
+    made = await client.post(
+        "/api/Source",
+        json={"id": source, "label": "Annals", "siglum": "ARF", "createNew": True},
+        headers=admin,
+    )
+    assert made.status_code == 201, made.text
+    response = await client.post(
+        "/api/Report",
+        json={
+            "label": "A report",
+            "source": {"type": "Source", "id": source},
+            "carriedOutBy": [description()],
+        },
+        headers=admin,
+    )
+    assert response.status_code == 201, response.text
+    report = response.json()["id"]
+    await run_pending()
+    read = (await client.get(f"/api/Report/{report}", headers=admin)).json()
+    assert read["source"]["siglum"] == "ARF"
+
+    path, body = resolving(read["carriedOutBy"][0]["id"], ids["Serntein"])
+    response = await client.post(path, json=body, headers=admin)
+    assert response.status_code == 200, response.text
+    read = (await client.get(f"/api/Report/{report}", headers=admin)).json()
+    assert (read["source"]["id"], read["source"]["siglum"]) == (source, "ARF")
+    assert [c["id"] for c in read["carriedOutBy"]] == [ids["Serntein"]]
+    # (the source itself was not written: still its first version)
+    kept = (await client.get(f"/api/Source/{source}", headers=admin)).json()
+    assert kept["meta"]["version"] == 1
 
 
 @no_type_check
