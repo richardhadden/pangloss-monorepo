@@ -184,7 +184,6 @@
   "modules/pangloss_library/src/components/ExpectationsSection.test.tsx",
   "modules/pangloss_library/src/components/ExpectationsSection.tsx",
   "modules/pangloss_library/src/components/IdentityCluster.tsx",
-  "modules/pangloss_library/src/components/IdentityIncluded.tsx",
   "modules/pangloss_library/src/components/IdentitySection.tsx",
   "modules/pangloss_library/src/components/ImpossibleDenial.test.tsx",
   "modules/pangloss_library/src/components/ImpossibleDenial.tsx",

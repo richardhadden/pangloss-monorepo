@@ -17,11 +17,9 @@ export default defineModule({
     Identity: () => import("./components/IdentitySection"),
     ImpossibleDenial: () => import("./components/ImpossibleDenial"),
   },
-  // (after them, if the page's address asks: what is said of the other entities of its cluster)
-  // (and, on a statement that a class of expectation may cite: how expected it was, as people judged it; on an
+  // (after them, on a statement that a class of expectation may cite: how expected it was, as people judged it; on an
   // entity's: the denied statements naming it that were likely or expected, "Expected, and not there")
   itemSections: {
-    IdentityIncluded: () => import("./components/IdentityIncluded"),
     Expectations: () => import("./components/ExpectationsSection"),
     NotableAbsences: () => import("./components/NotableAbsences"),
   },

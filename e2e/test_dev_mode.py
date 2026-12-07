@@ -894,20 +894,17 @@ def test_the_cluster_of_an_entity_and_what_is_said_of_the_others(page: Page, dat
     cluster = page.get_by_test_id("identity-cluster")
     expect(cluster.get_by_test_id("identity-further")).to_have_count(1)
     expect(cluster.get_by_test_id("identity-dispute")).to_have_count(1)
-    menu = page.get_by_role("combobox", name="What is said of the entities said to be the same")
-    for value, count in (("all", 2), ("one", 1)):
-        menu.click()
-        page.locator(f"[id='{menu.get_attribute('aria-controls')}']").locator(f'[role="option"][data-value="{value}"]').click()
-        expect(page.get_by_test_id("identity-included-of")).to_have_count(count)
+    choices = page.get_by_role("radiogroup", name="What is said of the entities said to be the same")
+    court = page.get_by_test_id("incoming-of-other").filter(has_text="Court at Ghent")
+    for value, count in (("all", 1), ("one", 0), ("all", 1)):
+        choices.locator(f"[data-value='{value}']").click()
+        expect(court).to_have_count(count)
     # (and from the server, with the choice in the address)
     page.goto(f"{dev_url}/Person/{data.maximilian}?same=all")
     hydrated(page)
-    expect(page.get_by_test_id("identity-included-of")).to_have_count(2)
-    expect(page.get_by_test_id("identity-included").get_by_role("link", name="Court at Ghent")).to_be_visible()
-    menu = page.get_by_role("combobox", name="What is said of the entities said to be the same")
-    menu.click()
-    page.locator(f"[id='{menu.get_attribute('aria-controls')}']").locator('[role="option"][data-value="off"]').click()
-    expect(page.get_by_test_id("identity-included")).to_have_count(0)
+    expect(court).to_be_visible()
+    choices.locator("[data-value='off']").click()
+    expect(page.get_by_test_id("incoming-of-other")).to_have_count(0)
     expect(page.locator("main")).not_to_contain_text(SOLID_ERROR)
     assert errors == []
 

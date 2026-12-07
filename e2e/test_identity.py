@@ -155,9 +155,9 @@ def chain(data) -> SimpleNamespace:
 
 
 def choose_included(page: Page, value: str) -> None:
-    menu = page.get_by_role("combobox", name="What is said of the entities said to be the same")
-    pick(menu, value)
-    expect(menu).to_have_attribute("data-value", value)
+    choice = page.get_by_role("radiogroup", name="What is said of the entities said to be the same").locator(f"[data-value='{value}']")
+    choice.click()
+    expect(choice).to_have_attribute("aria-checked", "true")
 
 
 def test_the_cluster_of_an_entity_and_what_is_said_of_the_others(page: Page, chain):
@@ -183,27 +183,27 @@ def test_the_cluster_of_an_entity_and_what_is_said_of_the_others(page: Page, cha
     expect(cluster.get_by_test_id("identity-truncated")).to_have_count(0)
 
     # What is said of the others is not on the page until it is asked for
-    expect(page.get_by_test_id("identity-included")).to_have_count(0)
-    # (the section "Similar" after the contents lists other items too)
-    expect(outside_similar(page.locator("main").get_by_text("Court at Dijon"))).to_have_count(0)
+    marked = page.get_by_test_id("incoming-of-other")
+    dijon = outside_similar(page.locator("main").get_by_role("link", name=re.compile("Court at Dijon")))
     hydrated(page)
+    expect(page.get_by_role("radio", name="No", exact=True)).to_have_attribute("aria-checked", "true")
+    expect(marked).to_have_count(0)
+    # (the section "Similar" after the contents lists other items too)
+    expect(dijon).to_have_count(0)
     choose_included(page, "all")
     expect(page).to_have_url(re.compile(r"\?same=all$"))
-    included = page.get_by_test_id("identity-included")
-    expect(included).to_contain_text("It is not said of this one")
-    expect(included.get_by_test_id("identity-included-of")).to_have_count(2)
-    of_philip = included.locator(f"[data-testid='identity-included-of'][data-id='{chain.philip}']")
-    # (each under the entity it is said of, and how that one is reached)
-    expect(of_philip.get_by_role("link", name=re.compile("Philip the Good")).first).to_have_attribute("href", f"/Person/{chain.philip}")
-    expect(of_philip).to_contain_text("through")
-    expect(of_philip.get_by_role("link", name=re.compile("Court at Dijon"))).to_be_visible()
-    of_charles = included.locator(f"[data-testid='identity-included-of'][data-id='{chain.charles}']")
-    expect(of_charles.get_by_role("link", name=re.compile("Court at Dijon"))).to_have_count(0)
-    # (the warning is repeated where the others' relations are read)
-    expect(included.get_by_test_id("identity-dispute")).to_have_count(1)
-    # (it is below the entity's own contents, and what is said of Marie, who is in no cluster, is nowhere)
-    assert box(included)["y"] > box(page.locator("main").get_by_text("has role", exact=False).first)["y"]
-    # (but for the section "Similar", which lists what is like him, whoever it is said of)
+    expect(page.get_by_test_id("identity-included-note")).to_contain_text("marked with whom it is said of")
+    # (in the one list of what refers to him, each marked with whom it is said of)
+    expect(page.get_by_test_id("incoming-by-field")).to_have_count(1)
+    of_philip = marked.filter(has_text="Court at Dijon")
+    expect(of_philip).to_have_count(1)
+    expect(of_philip.get_by_test_id("said-of").get_by_role("link")).to_have_attribute("href", f"/Person/{chain.philip}")
+    # (what names two of the others is there once, with both; what names Maximilian himself is his, and not marked)
+    alias = marked.filter(has_text="Charles alias Philip")
+    expect(alias).to_have_count(1)
+    expect(alias.get_by_test_id("said-of").get_by_role("link")).to_have_count(2)
+    expect(marked.filter(has_text="Ledger of Ghent")).to_have_count(0)
+    # (what is said of Marie, who is in no cluster, is nowhere, but for the section "Similar")
     expect(outside_similar(page.locator("main").get_by_text("Court at Ghent"))).to_have_count(0)
     if os.environ.get("PANGLOSS_SHOTS"):
         page.screenshot(path=f"{os.environ['PANGLOSS_SHOTS']}/identity-cluster.png", full_page=True)
@@ -211,19 +211,18 @@ def test_the_cluster_of_an_entity_and_what_is_said_of_the_others(page: Page, cha
     # One step only: Charles, whom a statement names with Maximilian, and not Philip
     choose_included(page, "one")
     expect(page).to_have_url(re.compile(r"\?same=one$"))
-    expect(included.get_by_test_id("identity-included-of")).to_have_count(1)
-    expect(of_charles).to_be_visible()
-    expect(outside_similar(page.locator("main").get_by_text("Court at Dijon"))).to_have_count(0)
+    expect(dijon).to_have_count(0)
+    expect(alias.get_by_test_id("said-of").get_by_role("link")).to_have_attribute("href", f"/Person/{chain.charles}")
     # (the section above still shows the whole cluster)
     expect(cluster.get_by_test_id("identity-further")).to_have_count(1)
 
-    # The address is the choice: the page comes from the server with it, and "No" takes it away
+    # The address is the choice: "No" takes it away
     page.goto(f"/Person/{chain.maximilian}?same=all")
-    expect(page.get_by_test_id("identity-included").get_by_role("link", name=re.compile("Court at Dijon"))).to_be_visible()
+    expect(dijon).to_be_visible()
     hydrated(page)
     choose_included(page, "off")
     expect(page).to_have_url(re.compile(rf"/Person/{chain.maximilian}$"))
-    expect(page.get_by_test_id("identity-included")).to_have_count(0)
+    expect(marked).to_have_count(0)
 
     # From Philip's page the same cluster, the other way: Maximilian through Charles
     page.goto(f"/Person/{chain.philip}")
@@ -233,7 +232,7 @@ def test_the_cluster_of_an_entity_and_what_is_said_of_the_others(page: Page, cha
     page.goto(f"/Person/{chain.marie}?same=all")
     hydrated(page)
     expect(page.get_by_test_id("identity-cluster")).to_have_count(0)
-    expect(page.get_by_test_id("identity-included")).to_have_count(0)
+    expect(page.get_by_test_id("incoming-of-other")).to_have_count(0)
 
 
 def test_a_large_cluster_is_warned_of(page: Page, chain):

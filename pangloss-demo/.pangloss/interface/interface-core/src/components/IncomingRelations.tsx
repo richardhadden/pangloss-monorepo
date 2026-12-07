@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, Errored, Loading, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 import type { ParentProps } from "solid-js";
 import { Dynamic } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
@@ -11,7 +11,8 @@ import {
   useModules,
   useTranslations,
 } from "../context";
-import type { IncomingEntry, ModelDefinition } from "../types";
+import { getModel } from "../schema";
+import type { IncludedEntity, IncomingEntry, ModelDefinition } from "../types";
 import { buttonClass, Spinner } from "../primitives";
 import { fieldGridClass, fieldRuleClass } from "./form/styles";
 import { InIncomingProvider } from "./nesting";
@@ -39,6 +40,33 @@ const ROW_GAP = 20;
 // (a row rendered on its own, out of the grid of the fields: the same columns as the grid, see `fieldGridClass`)
 const ownRowClass = "grid grid-cols-[10rem_minmax(0,1fr)] gap-x-6 @max-md:grid-cols-1";
 
+function EntityChip(props: { entity: IncludedEntity }) {
+  const ReferenceChip = useComponent("ReferenceChip");
+  return (
+    <ReferenceChip
+      type={props.entity.type}
+      label={props.entity.label}
+      href={`/${encodeURIComponent(props.entity.type)}/${encodeURIComponent(props.entity.id)}`}
+    />
+  );
+}
+
+/**
+ * Beside something that refers not to the item of the page but to others shown with it (`IncomingEntry.of`): whom it
+ * is about, each a chip, so that it is not taken for something said of the item. Nothing without any
+ */
+export function SaidOf(props: { entities?: IncludedEntity[] }) {
+  const { t } = useTranslations();
+  return (
+    <Show when={props.entities?.length}>
+      <span class="inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5" data-testid="said-of">
+        <span class="shrink-0 text-xs font-semibold text-slate-500 uppercase select-none">{t("incoming_said_of", "Said of")}</span>
+        <For each={props.entities}>{(entity) => <EntityChip entity={entity} />}</For>
+      </span>
+    </Show>
+  );
+}
+
 export interface IncomingRelationsProps {
   /**
    * The item, as the API sends it: its incoming fields hold what was read with it (all of it, or the first of each
@@ -65,6 +93,9 @@ export interface IncomingRelationsProps {
  * a `Reveal` with the modules' sections: they show after it, not before it and then lower down.) A row that has more
  * ends in "and N more" (`MoreIncoming`), and a module's view says how many it is without (`ReadAllIncoming`). Many
  * rows are rendered only as they come on show (`INCOMING_VIRTUAL_FROM`).
+ *
+ * An interface module can have what refers to other entities shown with it (`useIncomingView().include`: those the item
+ * is said to be the same as): in the same rows, or in the same view, each marked with whom it is about (`SaidOf`).
  */
 export function IncomingRelations(props: IncomingRelationsProps) {
   return (
@@ -118,13 +149,110 @@ function FetchedIncoming(props: IncomingRelationsProps) {
   );
 }
 
+/** One that refers to the item of the page (`of` empty), or to others included with it (`of`: which) */
+interface RowItem {
+  item: Data;
+  of: IncludedEntity[];
+}
+
 /** A row of what refers to the item by one field: the field's name, and the items it has now */
 interface FieldRow {
   key: string;
   name: string;
-  items: Data[];
+  items: RowItem[];
   /** Whether the row can read more of the field (by field; a module's view reads for all at once) */
   more: boolean;
+}
+
+const sameEntities = (a: IncludedEntity[], b: IncludedEntity[]) =>
+  a.length === b.length && a.every((entity, at) => entity.id === b[at]!.id);
+const sameRow = (a: FieldRow, b: FieldRow) =>
+  a.name === b.name &&
+  a.more === b.more &&
+  a.items.length === b.items.length &&
+  a.items.every(({ item, of }, at) => item === b.items[at]!.item && sameEntities(of, b.items[at]!.of));
+
+/** An entity whose incoming relations are shown: the item of the page (`entity` undefined), or one included with it */
+interface Source {
+  entity?: IncludedEntity;
+  type: string;
+  id: string;
+  itemsOf: (key: string) => Data[];
+  /** How many of a field there are that have not been read */
+  leftOf: (key: string) => number;
+}
+
+/** What was read of an entity included with the item of the page */
+interface Extra {
+  entity: IncludedEntity;
+  counts: Record<string, number>;
+  fields: Data;
+}
+
+/** Runs `work` for each, a few at a time (a cluster can have two hundred entities, an entity a hundred fields) */
+async function aFewAtATime<T>(all: readonly T[], work: (one: T) => Promise<void>): Promise<void> {
+  const waiting = [...all];
+  const next = async (): Promise<void> => {
+    const one = waiting.shift();
+    if (one === undefined) return;
+    await work(one);
+    return next();
+  };
+  await Promise.all(Array.from({ length: 6 }, next));
+}
+
+/**
+ * Reads what refers to the other entities shown with the item of the page (`IncomingViewState.include`), in the browser
+ * once they are asked for: what refers to the item itself is on show meanwhile. Says that it is reading, and of which
+ * it could not. `again`: read again when it changes (what a reader may see is not the same after logging in)
+ */
+function ReadOthers(props: { entities: IncludedEntity[]; again: unknown; onRead: (extras: Extra[]) => void }) {
+  const api = useApi();
+  const { t } = useTranslations();
+  const [failed, setFailed] = createSignal<IncludedEntity[]>([]);
+  const [reading, setReading] = createSignal(true);
+  createEffect(
+    () => ({ entities: props.entities, again: props.again, onRead: props.onRead }),
+    ({ entities, onRead }) => {
+      let stale = false;
+      const found = new Map<string, Extra>();
+      const without: IncludedEntity[] = [];
+      setReading(true);
+      void aFewAtATime(entities, async (entity) => {
+        if (stale) return;
+        try {
+          const read = await getIncomingFields(api, entity.type, entity.id, INCOMING_SHOWN);
+          found.set(entity.id, { entity, counts: read.counts, fields: read.fields });
+        } catch {
+          without.push(entity);
+        }
+      }).then(() => {
+        if (stale) return;
+        // (in the order they were given, whichever came first)
+        onRead(entities.flatMap((entity) => found.get(entity.id) ?? []));
+        setFailed(without);
+        setReading(false);
+      });
+      return () => {
+        stale = true;
+      };
+    },
+  );
+  return (
+    <>
+      <Show when={reading()}>
+        <p class="mt-5 text-slate-500" data-testid="incoming-others-loading">
+          <Spinner class="size-5" />
+        </p>
+      </Show>
+      <Show when={failed().length > 0}>
+        <p class="mt-5 flex flex-wrap items-center gap-2 text-sm text-red-800" role="alert">
+          {t("incoming_others_failed", "What is said of these could not be read:")}
+          <For each={failed()}>{(entity) => <EntityChip entity={entity} />}</For>
+        </p>
+      </Show>
+    </>
+  );
 }
 
 function IncomingRows(props: {
@@ -144,23 +272,81 @@ function IncomingRows(props: {
   const page = () => ({ type: String(props.item.type), id: String(props.item.id) });
   // What has been read since (forgotten when what was read with the item is read again)
   const [read, setRead] = createSignal<Read>(() => (void props.initial, {}));
-  const itemsOf = (key: string): Data[] => read()[key] ?? asItems(props.initial[key]);
-  // (how many of a field the page does not have)
-  const leftOf = (key: string) => Math.max(0, (props.counts?.[key] ?? 0) - itemsOf(key).length);
+  const ownItems = (key: string): Data[] => read()[key] ?? asItems(props.initial[key]);
+  // (the other entities shown with the item, if any, and what was read of them)
+  const included = () => incoming.included(page().id);
+  const [extrasRead, setExtrasRead] = createSignal<Extra[]>([]);
+  const extras = createMemo(() => {
+    const wanted = new Set(included().map((entity) => entity.id));
+    return extrasRead().filter((extra) => wanted.has(extra.entity.id));
+  });
+  const sources = createMemo<Source[]>(() => [
+    {
+      ...page(),
+      itemsOf: ownItems,
+      leftOf: (key) => Math.max(0, (props.counts?.[key] ?? 0) - ownItems(key).length),
+    },
+    ...extras().map((extra) => ({
+      entity: extra.entity,
+      type: extra.entity.type,
+      id: extra.entity.id,
+      itemsOf: (key: string) => asItems(extra.fields[key]),
+      leftOf: (key: string) => Math.max(0, (extra.counts[key] ?? 0) - asItems(extra.fields[key]).length),
+    })),
+  ]);
+  const leftOf = (key: string) => sources().reduce((sum, source) => sum + source.leftOf(key), 0);
+  const onRead = (found: { id: string; fields: Read }[]) => {
+    for (const { id, fields } of found) {
+      if (id === page().id) setRead((before) => ({ ...before, ...fields }));
+      else {
+        setExtrasRead((all) =>
+          all.map((one) => (one.entity.id === id ? { ...one, fields: { ...one.fields, ...fields } } : one)),
+        );
+      }
+    }
+  };
+  // (the item's own incoming fields; then those only an entity included with it has, one of another class)
+  const fields = createMemo(() => {
+    const found = new Map<string, string>();
+    for (const type of new Set([props.model.name, ...extras().map((extra) => extra.entity.type)])) {
+      for (const field of (type === props.model.name ? props.model : getModel(definitions, type))?.incoming ?? []) {
+        if (!found.has(field.key)) found.set(field.key, incomingName(type, field.name));
+      }
+    }
+    return [...found].map(([key, name]) => ({ key, name }));
+  });
+  // (what refers to the item first. One that refers to several of them is there once: as the item's, if it is)
+  const itemsOf = (key: string): RowItem[] => {
+    const found = new Map<unknown, RowItem>();
+    for (const source of sources()) {
+      for (const item of source.itemsOf(key)) {
+        const known = found.get(item.id ?? item);
+        if (!known) found.set(item.id ?? item, { item, of: source.entity ? [source.entity] : [] });
+        else if (source.entity && known.of.length > 0) known.of.push(source.entity);
+      }
+    }
+    return [...found.values()];
+  };
+  // (what the page does not have, of each entity and field)
   const partial = createMemo(() =>
-    (props.model.incoming ?? [])
-      .filter((field) => leftOf(field.key) > 0)
-      .map((field) => ({ key: field.key, items: itemsOf(field.key) })),
-  );
-  const entries = createMemo<IncomingEntry[]>(() =>
-    (props.model.incoming ?? []).flatMap((field) =>
-      itemsOf(field.key).map((item) => ({
-        key: field.key,
-        name: incomingName(props.model.name, field.name),
-        item,
-      })),
+    sources().flatMap((source) =>
+      fields()
+        .filter((field) => source.leftOf(field.key) > 0)
+        .map((field) => ({ source, key: field.key, left: source.leftOf(field.key) })),
     ),
   );
+  // (an entry that is as it was is the same object: what a view has drawn of it stays when others come or go)
+  const entries = createMemo<IncomingEntry[]>((before) => {
+    const had = new Map<string, IncomingEntry>();
+    for (const entry of before ?? []) had.set(`${entry.key} ${String(entry.item.id)}`, entry);
+    return fields().flatMap(({ key, name }) =>
+      itemsOf(key).map(({ item, of }) => {
+        const was = had.get(`${key} ${String(item.id)}`);
+        if (was && was.item === item && was.name === name && sameEntities(was.of ?? [], of)) return was;
+        return of.length > 0 ? { key, name, item, of } : { key, name, item };
+      }),
+    );
+  });
   // (the views that have something to show)
   const offered = createMemo(() =>
     views.length > 0 ? views.filter((view) => entries().some((entry) => view.takes(entry.item, definitions))) : [],
@@ -176,25 +362,26 @@ function IncomingRows(props: {
     return chosen ? entries().filter((entry) => chosen.takes(entry.item, definitions)) : [];
   });
   // The rows: every field that has something; with a view, only what it does not take, by the field it is in
-  const rows = createMemo<FieldRow[]>(() => {
+  const rows = createMemo<FieldRow[]>((before) => {
+    // (and so is a row)
+    const had = new Map((before ?? []).map((row) => [row.key, row]));
+    const asItWas = (row: FieldRow): FieldRow => {
+      const was = had.get(row.key);
+      return was && sameRow(was, row) ? was : row;
+    };
     if (!view()) {
-      return (props.model.incoming ?? [])
-        .filter((field) => itemsOf(field.key).length > 0)
-        .map((field) => ({
-          key: field.key,
-          name: incomingName(props.model.name, field.name),
-          items: itemsOf(field.key),
-          more: true,
-        }));
+      return fields()
+        .map(({ key, name }) => asItWas({ key, name, items: itemsOf(key), more: true }))
+        .filter((row) => row.items.length > 0);
     }
     const groups = new Map<string, FieldRow>();
     for (const entry of entries()) {
       if (taken().includes(entry)) continue;
       const group = groups.get(entry.key) ?? { key: entry.key, name: entry.name, items: [], more: false };
-      group.items.push(entry.item);
+      group.items.push({ item: entry.item, of: entry.of ?? [] });
       groups.set(entry.key, group);
     }
-    return [...groups.values()];
+    return [...groups.values()].map(asItWas);
   });
   const virtual = () => entries().length >= INCOMING_VIRTUAL_FROM;
   return (
@@ -213,14 +400,23 @@ function IncomingRows(props: {
             {(row, index) => (
               <IncomingRow name={row.name} ruled={props.afterFields || index() > 0}>
                 {/* (what is drawn in it is in a list of what refers to the item: a card a model names is told so) */}
-                <InIncomingProvider value={true}>{props.chips(row.items)}</InIncomingProvider>
+                <InIncomingProvider value={true}>
+                  {props.chips(row.items.filter(({ of }) => of.length === 0).map(({ item }) => item))}
+                  <For each={row.items.filter(({ of }) => of.length > 0)}>
+                    {({ item, of }) => (
+                      <span class="inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5" data-testid="incoming-of-other">
+                        {props.chips([item])}
+                        <SaidOf entities={of} />
+                      </span>
+                    )}
+                  </For>
+                </InIncomingProvider>
                 <Show when={row.more && leftOf(row.key) > 0}>
                   <MoreIncoming
-                    page={page()}
+                    sources={sources().filter((source) => source.leftOf(row.key) > 0)}
                     field={row.key}
-                    items={row.items}
                     left={leftOf(row.key)}
-                    onRead={(items) => setRead((before) => ({ ...before, [row.key]: items }))}
+                    onRead={onRead}
                   />
                 </Show>
               </IncomingRow>
@@ -230,11 +426,13 @@ function IncomingRows(props: {
       </Show>
       <Show when={view() && partial().length > 0}>
         <ReadAllIncoming
-          page={page()}
           fields={partial()}
-          left={partial().reduce((sum, field) => sum + leftOf(field.key), 0)}
-          onRead={(found) => setRead((before) => ({ ...before, ...found }))}
+          left={partial().reduce((sum, field) => sum + field.left, 0)}
+          onRead={onRead}
         />
+      </Show>
+      <Show when={included().length > 0}>
+        <ReadOthers entities={included()} again={props.initial} onRead={setExtrasRead} />
       </Show>
       <Show when={view()}>
         {(chosen) => (
@@ -287,25 +485,30 @@ function IncomingRow(props: ParentProps<{ name: string; ruled: boolean }>) {
  * which reads the next of them (a hundred at a time, by label, as the first were) and gives the row what it has now.
  */
 function MoreIncoming(props: {
-  page: { type: string; id: string };
+  /** The entities that have more of the field: the item of the page, or those included with it */
+  sources: Source[];
   field: string;
-  /** What the row has */
-  items: Data[];
-  /** How many it does not have */
+  /** How many the row does not have */
   left: number;
-  onRead: (items: Data[]) => void;
+  onRead: (found: { id: string; fields: Read }[]) => void;
 }) {
   const api = useApi();
   const { t } = useTranslations();
   const [reading, setReading] = createSignal(false);
   const read = async () => {
+    const field = props.field;
+    const found: { id: string; fields: Read }[] = [];
     setReading(true);
     try {
-      // (whole pages from the start: what the row has of the page it is in is read again with the rest of it)
-      const page = Math.floor(props.items.length / INCOMING_PAGE) + 1;
-      const kept = props.items.slice(0, (page - 1) * INCOMING_PAGE);
-      const answer = await getIncoming(api, props.page.type, props.page.id, props.field, page);
-      props.onRead([...kept, ...answer.results]);
+      await aFewAtATime(props.sources, async (source) => {
+        // (whole pages from the start: what the row has of the page it is in is read again with the rest of it)
+        const items = source.itemsOf(field);
+        const page = Math.floor(items.length / INCOMING_PAGE) + 1;
+        const kept = items.slice(0, (page - 1) * INCOMING_PAGE);
+        const answer = await getIncoming(api, source.type, source.id, field, page);
+        found.push({ id: source.id, fields: { [field]: [...kept, ...answer.results] } });
+      });
+      props.onRead(found);
     } finally {
       setReading(false);
     }
@@ -329,20 +532,19 @@ function MoreIncoming(props: {
  * missing, and reads them all when asked.
  */
 function ReadAllIncoming(props: {
-  page: { type: string; id: string };
-  /** The fields that have more than was read, by key, with what each has */
-  fields: { key: string; items: Data[] }[];
+  /** The fields that have more than was read, by key, each with the entity it is of */
+  fields: { source: Source; key: string }[];
   left: number;
   /** (once, with every field: the view is laid out again for each change of what it has) */
-  onRead: (read: Read) => void;
+  onRead: (found: { id: string; fields: Read }[]) => void;
 }) {
   const api = useApi();
   const { t } = useTranslations();
   const [reading, setReading] = createSignal(false);
-  const all = async (key: string): Promise<Data[]> => {
+  const all = async (source: Source, key: string): Promise<Data[]> => {
     let items: Data[] = [];
     for (let page = 1; ; page++) {
-      const answer = await getIncoming(api, props.page.type, props.page.id, key, page, 500);
+      const answer = await getIncoming(api, source.type, source.id, key, page, 500);
       items = [...items, ...answer.results];
       if (answer.results.length === 0 || items.length >= answer.count) return items;
     }
@@ -350,17 +552,12 @@ function ReadAllIncoming(props: {
   const read = async () => {
     setReading(true);
     try {
-      const keys = props.fields.map((field) => field.key);
-      const found: Read = {};
-      // (a few fields at a time: an entity can have a hundred)
-      const next = async (): Promise<void> => {
-        const key = keys.shift();
-        if (key === undefined) return;
-        found[key] = await all(key);
-        return next();
-      };
-      await Promise.all(Array.from({ length: 6 }, next));
-      props.onRead(found);
+      const found = new Map<string, Read>();
+      await aFewAtATime(props.fields, async ({ source, key }) => {
+        const items = await all(source, key);
+        found.set(source.id, { ...found.get(source.id), [key]: items });
+      });
+      props.onRead([...found].map(([id, fields]) => ({ id, fields })));
     } finally {
       setReading(false);
     }

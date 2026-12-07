@@ -1,8 +1,8 @@
-import { MenuSelect, useComponent, useTranslations } from "@pangloss/interface-core";
+import { segmentClass, segmentedClass, useComponent, useIncomingView, useTranslations } from "@pangloss/interface-core";
 import type { ApiClient } from "@pangloss/interface-core";
 import { useSearchParams } from "@solidjs/router";
-import { For, Show } from "solid-js";
-import { clusterClaimHref, disputes, further, hasCluster, saidDifferent, stepsOf } from "../identity";
+import { createEffect, For, Show } from "solid-js";
+import { clusterClaimHref, disputes, further, hasCluster, included as includedOf, saidDifferent, stepsOf } from "../identity";
 import type { Cluster, Ref, Steps } from "../identity";
 
 const refHref = (ref: Ref) => `/${encodeURIComponent(ref.type)}/${encodeURIComponent(ref.id)}`;
@@ -89,13 +89,27 @@ export function ClusterWarnings(props: { cluster: Cluster }) {
 /**
  * Under what an entity is said to be the same as: those it is the same as only through others ("C, through B"),
  * how many entities the statements join in all, what to be warned of, and the choice to have what is said of the
- * others on this page too (kept in the page's address, `?same=all` or `?same=one`; `IdentityIncluded` shows it)
+ * others on this page too (kept in the page's address, `?same=all` or `?same=one`): the page then shows it among what
+ * is said of this one, in the same rows or the same timeline, each thing marked with whom it is said of
  */
 export function ClusterPart(props: { cluster: Cluster | null }) {
   const ReferenceChip = useComponent("ReferenceChip");
   const { t } = useTranslations();
   const [search, setSearch] = useSearchParams();
   const included = () => stepsOf(search.same) ?? "off";
+  const incoming = useIncomingView();
+  createEffect(
+    () => {
+      const steps = stepsOf(search.same);
+      return steps && hasCluster(props.cluster) ? { id: props.cluster.entity.id, others: includedOf(props.cluster, steps) } : null;
+    },
+    (wanted) => (wanted ? incoming.include(wanted.id, wanted.others) : undefined),
+  );
+  const choices = () => [
+    { value: "off", label: t("identity_include_off", "No") },
+    { value: "all", label: t("identity_include_all", "Of all of them") },
+    { value: "one", label: t("identity_include_one", "Only of those named directly") },
+  ];
   return (
     <Show when={hasCluster(props.cluster) && props.cluster}>
       {(cluster) => (
@@ -128,19 +142,31 @@ export function ClusterPart(props: { cluster: Cluster | null }) {
           <ClusterWarnings cluster={cluster()} />
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-sm text-slate-700">{t("identity_include", "Show what is said of them on this page:")}</span>
-            <MenuSelect
-              label={t("identity_include_label", "What is said of the entities said to be the same")}
-              look="small"
-              class="w-56"
-              value={included()}
-              options={[
-                { value: "off", label: t("identity_include_off", "No") },
-                { value: "all", label: t("identity_include_all", "Of all of them") },
-                { value: "one", label: t("identity_include_one", "Only of those named directly") },
-              ]}
-              onChoose={(value) => setSearch({ same: value === "off" ? undefined : value }, { replace: true, scroll: false })}
-            />
+            <div role="radiogroup" aria-label={t("identity_include_label", "What is said of the entities said to be the same")} class={segmentedClass}>
+              <For each={choices()}>
+                {(choice) => (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={included() === choice.value ? "true" : "false"}
+                    data-value={choice.value}
+                    class={segmentClass(included() === choice.value, true)}
+                    onClick={() => setSearch({ same: choice.value === "off" ? undefined : choice.value }, { replace: true, scroll: false })}
+                  >
+                    {choice.label}
+                  </button>
+                )}
+              </For>
+            </div>
           </div>
+          <Show when={included() !== "off"}>
+            <p class="text-sm text-slate-700" data-testid="identity-included-note">
+              {t(
+                "identity_included_note",
+                "It is shown below with what is said of this one. What is said of another is marked with whom it is said of.",
+              )}
+            </p>
+          </Show>
         </div>
       )}
     </Show>

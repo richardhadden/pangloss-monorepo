@@ -1079,3 +1079,66 @@ test("a value of a URL field is a link only if the browser can go to it", () => 
     definitions.models.Person!.fields = original;
   }
 });
+
+test("what refers to other entities included with the item is in the same rows, each marked with whom it is said of", async () => {
+  localStorage.clear();
+  const office = (n: number) => ({ id: `o${n}`, type: "Office", label: `Office ${n}` });
+  // (w2 has 3 offices, of which 2 are read; the first is the item's too. w4 cannot be read)
+  const read: Record<string, unknown> = {
+    "/Witness/w2/incoming": { fields: { heldReverse: [office(1), office(2)] }, counts: { heldReverse: 3 } },
+    "/Witness/w3/incoming": { fields: { heldReverse: [office(2)] }, counts: { heldReverse: 1 } },
+    "/Witness/w2/incoming/heldReverse": { field: "heldReverse", count: 3, page: 1, pageSize: 100, results: [office(1), office(2), office(3)] },
+  };
+  const client = {
+    get: async (path: string) => {
+      if (!(path in read)) throw new Error("down");
+      return read[path];
+    },
+  } as unknown as ApiClient;
+  const item = { id: "w1", type: "Witness", label: "A witness", heldReverse: [office(1)], incomingCounts: { heldReverse: 1 } };
+  const host = showWithApi(item, client, [offices]);
+  const entity = (id: string) => ({ type: "Witness", id, label: `Witness ${id}` });
+  const later = async () => {
+    await settle();
+    flush();
+    await settle();
+    flush();
+  };
+  const links = () => [...host.querySelectorAll('a[href^="/Office/"]')].map((a) => a.getAttribute("href"));
+  const marked = () =>
+    [...host.querySelectorAll("[data-testid=incoming-of-other]")].map((one) => [
+      one.querySelector('a[href^="/Office/"]')?.getAttribute("href"),
+      ...[...one.querySelectorAll("[data-testid=said-of] a")].map((a) => a.getAttribute("href")),
+    ]);
+  // (for another item: nothing)
+  const elsewhere = incoming.include("w9", [entity("w2")]);
+  await later();
+  expect(links()).toEqual(["/Office/o1"]);
+  elsewhere();
+
+  const done = incoming.include("w1", [entity("w2"), entity("w3"), entity("w4")]);
+  await later();
+  expect(host.querySelectorAll("[data-testid=incoming-by-field] dt")).toHaveLength(1);
+  // (the item's own first, unmarked though w2 has it too; one said of two is there once, with both)
+  expect(links()).toEqual(["/Office/o1", "/Office/o2"]);
+  expect(marked()).toEqual([["/Office/o2", "/Witness/w2", "/Witness/w3"]]);
+  expect(host.querySelector("[role=alert]")?.textContent).toContain("Witness w4");
+  // (more of the others is read with the row)
+  const more = host.querySelector<HTMLButtonElement>("[data-testid=incoming-more]")!;
+  expect(more.textContent).toBe("and 1 more");
+  more.click();
+  await later();
+  expect(marked()).toEqual([
+    ["/Office/o2", "/Witness/w2", "/Witness/w3"],
+    ["/Office/o3", "/Witness/w2"],
+  ]);
+  // (a module's view has them as well)
+  incoming.choose("offices:Held");
+  await vi.waitFor(() => expect(host.querySelector("[data-testid=held]")?.textContent).toBe("Witness/w1: Office 1, Office 2, Office 3"));
+  incoming.choose(undefined);
+  await later();
+  done();
+  await later();
+  expect(links()).toEqual(["/Office/o1"]);
+  expect(marked()).toEqual([]);
+});

@@ -174,6 +174,18 @@ export interface IncomingEntry {
   key: string;
   name: string;
   item: Record<string, unknown>;
+  /**
+   * For one that refers not to the item of the page but to others shown with it (`IncomingViewState.include`): those
+   * others, which a view is to name beside it (`SaidOf`)
+   */
+  of?: IncludedEntity[];
+}
+
+/** An entity whose incoming relations are shown with those of the item of the page */
+export interface IncludedEntity {
+  type: string;
+  id: string;
+  label: string;
 }
 
 /**

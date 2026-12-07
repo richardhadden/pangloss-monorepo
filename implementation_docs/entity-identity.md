@@ -588,13 +588,16 @@ derived rule the key is refused when the rule is compiled (a cluster is not a pa
   N entities"; and the warnings: a large group, more than was followed, each statement that says two members are
   different ("are both in this group, though a statement says they are different", `saidDifferent`), and each
   statement in a space that neither asserts nor denies it that is about two members, with its chip. Claims and cluster are asked for together and waited for as one.
-- **The toggle** is a menu there, "Show what is said of them on this page": No, Of all of them, Only of those named
-  directly. The choice is in the page's address (`?same=all`, `?same=one`), so the page can be linked to with it.
-- With it on, an `itemSections` entry (`IdentityIncluded`) shows, after the entity's own contents, **what refers to
-  each other member under that member's chip** (and how it is reached), with a line saying that it is not said of
-  this entity, and the warnings again. It is by entity, not mixed into this entity's rows: nothing said of another
-  can be taken for something said of this one. The others' relations are read in the browser (on the server they
-  would be a third wait in a row).
+- **The toggle** is a row of radio buttons there, "Show what is said of them on this page": No, Of all of them, Only of
+  those named directly. The choice is in the page's address (`?same=all`, `?same=one`), so the page can be linked to
+  with it.
+- With it on, what refers to the other members is shown **among what refers to this entity** (2026-12-07; before, under
+  each member's chip in a section of its own): in the same rows by field, or the same timeline. Each thing said of
+  another is marked with whom ("Said of" and their chips, `SaidOf`), so that nothing said of another is taken for
+  something said of this one; one that names this entity too is this entity's, and not marked; one that names several
+  of the others is there once, with each. It is a general hook of the core: `useIncomingView().include(id, entities)`,
+  which `IncomingRelations` follows, and `of` on the entries a view is given (`IncomingEntry`). The others' relations
+  are read in the browser.
 
 **Not built, or different:**
 

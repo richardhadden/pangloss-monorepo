@@ -320,6 +320,13 @@ export function stepsOf(value: unknown): Steps | null {
   return said === "all" || said === "one" ? said : null;
 }
 
+/** The others of the cluster whose relations are to be shown: all of them, or those a statement names with the entity itself */
+export function included(cluster: Cluster, steps: Steps): Ref[] {
+  return cluster.members
+    .filter((member) => steps === "all" || member.distance === 1)
+    .map(({ type, id, label }) => ({ type, id, label: label || id }));
+}
+
 const memberRef = (cluster: Cluster, id: string): Ref => {
   const found = id === cluster.entity.id ? cluster.entity : cluster.members.find((member) => member.id === id);
   return { id, type: found?.type ?? "", label: found?.label || id };

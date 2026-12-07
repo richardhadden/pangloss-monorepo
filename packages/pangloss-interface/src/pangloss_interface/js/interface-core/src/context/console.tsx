@@ -1,5 +1,6 @@
 import { createContext, createSignal, onSettled, useContext } from "solid-js";
 import type { Accessor, ParentProps, Setter } from "solid-js";
+import type { IncludedEntity } from "../types";
 
 interface ConsoleMount {
   /** The element of the console bar that a `Console` renders into (once the bar is in the page) */
@@ -25,7 +26,16 @@ export interface IncomingViewState {
   offered: (name: string) => boolean;
   /** The page calls this while it has; the function it returns, when it has not */
   offer: (name: string) => () => void;
+  /**
+   * Has what refers to `entities` shown among what refers to the item `id` on its page, each marked with whom it is
+   * about (an interface module: the entities it is said to be the same as), until the function it returns is called
+   */
+  include: (id: string, entities: IncludedEntity[]) => () => void;
+  /** The entities included for the item `id` (reactive) */
+  included: (id: string) => IncludedEntity[];
 }
+
+const NONE: IncludedEntity[] = [];
 
 const INCOMING_VIEW_KEY = "pangloss.incomingView";
 
@@ -34,6 +44,7 @@ const INCOMING_VIEW_KEY = "pangloss.incomingView";
 function createIncomingView(): IncomingViewState {
   const [chosen, setChosen] = createSignal<string>();
   const [offers, setOffers] = createSignal<Record<string, number>>({});
+  const [including, setIncluding] = createSignal<{ id: string; entities: IncludedEntity[] }[]>([]);
   onSettled(() => {
     try {
       setChosen(localStorage.getItem(INCOMING_VIEW_KEY) ?? undefined);
@@ -58,6 +69,15 @@ function createIncomingView(): IncomingViewState {
     offer: (name) => {
       count(name, 1);
       return () => count(name, -1);
+    },
+    include: (id, entities) => {
+      const one = { id, entities };
+      setIncluding((all) => [...all, one]);
+      return () => setIncluding((all) => all.filter((each) => each !== one));
+    },
+    included: (id) => {
+      const found = including().filter((each) => each.id === id);
+      return found.length === 0 ? NONE : found.length === 1 ? found[0]!.entities : found.flatMap((each) => each.entities);
     },
   };
 }
@@ -106,4 +126,6 @@ const BY_FIELD: IncomingViewState = {
   choose: () => {},
   offered: () => false,
   offer: () => () => {},
+  include: () => () => {},
+  included: () => NONE,
 };

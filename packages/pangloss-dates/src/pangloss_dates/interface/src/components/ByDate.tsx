@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import type { Accessor } from "solid-js";
-import { fieldRuleClass, ItemValue, SectionBar, useTranslations, VirtualRows } from "@pangloss/interface-core";
+import { fieldRuleClass, ItemValue, SaidOf, SectionBar, useTranslations, VirtualRows } from "@pangloss/interface-core";
 import type { IncomingEntry, IncomingViewProps, VirtualRowsControls } from "@pangloss/interface-core";
 import { arrangeByDate, byYear, dateInWords, yearSpan } from "../dating";
 import { Timeline } from "./Timeline";
@@ -21,6 +21,9 @@ type Line =
   | { kind: "unknown" }
   | { kind: "undated"; entry: IncomingEntry };
 
+// (an entry is dated or not as it is: the object says which line it is)
+const lineKey = (line: Line): unknown => ("entry" in line ? line.entry : line.kind === "year" ? line.year : line.kind);
+
 /**
  * What refers to the item and can have a date (the view `incomingViews.ByDate`, chosen by `SortByDate` in the
  * console), a section of its own after the item's facts: in order of date under the year it is in, each with its date
@@ -33,16 +36,26 @@ export default function ByDate(props: IncomingViewProps) {
   const arranged = createMemo(() => arrangeByDate(props.entries));
   const span = createMemo(() => yearSpan(arranged().dated));
   const years = createMemo(() => byYear(arranged().dated));
-  const counts = createMemo(() => years().map(([year, group]): [number, number] => [year, group.length]));
-  const lines = createMemo<Line[]>(() => {
+  // (a year whose count is as it was is the same pair: its bar stays)
+  const counts = createMemo<[number, number][]>((before) => {
+    const had = new Map((before ?? []).map((pair) => [pair[0], pair]));
+    return years().map(([year, group]) => {
+      const was = had.get(year);
+      return was && was[1] === group.length ? was : [year, group.length];
+    });
+  });
+  // (a line that is as it was is the same object, so that what is drawn of it stays when entries come or go)
+  const lines = createMemo<Line[]>((before) => {
+    const had = new Map((before ?? []).map((line) => [lineKey(line), line]));
     const made: Line[] = [];
+    const add = (line: Line) => made.push(had.get(lineKey(line)) ?? line);
     for (const [year, group] of years()) {
-      made.push({ kind: "year", year });
-      for (const entry of group) made.push({ kind: "dated", entry });
+      add({ kind: "year", year });
+      for (const entry of group) add({ kind: "dated", entry });
     }
     if (arranged().unknown.length > 0) {
-      made.push({ kind: "unknown" });
-      for (const entry of arranged().unknown) made.push({ kind: "undated", entry });
+      add({ kind: "unknown" });
+      for (const entry of arranged().unknown) add({ kind: "undated", entry });
     }
     return made;
   });
@@ -202,6 +215,8 @@ function DatedRow(props: { entry: IncomingEntry; date?: string; undated?: boolea
       </div>
       <div class="flex min-w-0 flex-wrap items-center gap-2">
         <ItemValue value={props.entry.item} depth={0} asChip />
+        {/* (said of another entity shown with this one: whom) */}
+        <SaidOf entities={props.entry.of} />
       </div>
     </div>
   );
