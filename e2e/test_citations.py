@@ -78,9 +78,12 @@ def test_a_citation_is_made_by_finding_the_document_and_choosing_a_part(logged_i
     page.get_by_role("textbox", name="Label").fill("Another gloss")
     page.get_by_role("button", name=re.compile("^Add")).first.click()
     picker = page.locator("[data-citation-picker]")
-    picker.get_by_role("combobox").or_(picker.get_by_role("searchbox")).or_(picker.get_by_role("textbox")).first.fill(
-        "Deed of Ghent"
-    )
+    # (the box of a field, which says what it finds: "Quick search" is the homepage's)
+    expect(picker.get_by_role("searchbox")).to_have_attribute("placeholder", re.compile("^Cite a Provision"))
+    picker.get_by_role("searchbox").fill("Deed of Ghent")
+    # (what is found is a row to choose, under the box: nothing in it leads away from the form)
+    expect(picker.locator("li[data-item-id]")).to_have_text(re.compile("Deed of Ghent"))
+    expect(picker.get_by_role("link")).to_have_count(0)
     picker.get_by_text("Deed of Ghent").first.click()
     # The parts of it that can be cited here: both provisions, not the deed itself
     expect(picker.get_by_role("button", name=re.compile("^Cite “"))).to_have_count(2)

@@ -36,7 +36,7 @@ Statement *
 
 How expectation failed: these things need better and more explatory labels
 
-"Cite a Statement" quick lookup box is fine, but style is wrong for form --- and shouldn't say "QUICK SEARCH" -- this is label for front page only (even if fine to reuse the mechanism)
+[x] "Cite a Statement" quick lookup box is fine, but style is wrong for form --- and shouldn't say "QUICK SEARCH" -- this is label for front page only (even if fine to reuse the mechanism)
 
 Similar: default/all types dropdowns should be in bar, and properly styled
 

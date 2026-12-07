@@ -176,6 +176,10 @@ read its output after clicking through what you changed. The browser tests fail 
   "Use", "Confirm as this one"), **the chip is not a link** (no `href`: one does not leave a list one is choosing
   from) **and the button that chooses it is a part of the chip**: given as its `actions`, with `chipActionClass`
   (core), never a button beside it.
+- **A search in a form looks as the search for an entity does** (`EntityPicker`: as tall as a field, the results
+  rows in a list that drops under the box, a button joined on to its right end). The homepage's search is reused
+  there as `GlobalSearch inForm` with a `placeholder` that says what it finds (the citation picker); "Quick search"
+  and the tall box are the homepage's and the popup's only.
 - **What a nested item's path says of it** (the walk, ported to `schema/spaces.ts`: `signatureOf`, `statusOf`,
   `markOf`, which pass the models' `space_cases.json`) is marked by `AssertionMark` (in `SpaceBands.tsx`). Where an
   item is shown away from the document that holds it, give its `meta.path` to `ReferenceChip` or `ResultButton` as

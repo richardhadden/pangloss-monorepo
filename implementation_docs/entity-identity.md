@@ -422,7 +422,7 @@ of codec cannot make a citation look changed; `cited_hash` is kept as a record o
 **The interface** (in the core: `Citation.tsx`). A citation is shown as the cited document's chip, in the bands of
 its spaces, linked to its place (`?show=`), with its document as a second chip, and "changed since cited" or "removed
 since cited". In a form it is chosen, never typed: a search of every document (documents only, `?documents=true`:
-an entity is never offered, nor a class of entity as a type chip; 2026-11-13), then the parts of the one found that
+an entity is never offered, nor a class of entity as a type chip; 2026-11-13), in the box of a field (`GlobalSearch inForm`: as the search for an entity looks, what is found a list of rows under it; 2026-12-07), then the parts of the one found that
 may be cited here, less what the part of the form that holds the citation cites already, in that field or another of
 its own (`citedIn`: an expectation's statement is not offered as its ground, nor a ground twice, which the save would
 refuse; 2026-12-07). `PGCitation` is kept out of the navigation bar. (Not built: offering the statements an entity typed

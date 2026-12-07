@@ -32,6 +32,11 @@ interface TypeChip {
  * in a list under the box, and the rest of the first is shown in grey after it: Tab takes it, the arrows choose another. With no types on offer, the arrows go through the results, and Enter opens the one chosen (or the first). Nothing is asked until words or a type are typed; a type alone shows the most connected of it. (See
  * implementation_docs/homepage-and-pages.md.) As the search of a list, it is kept in the address (`?q=&type=`), and read from there on
  * the server: see `SearchAddress`.
+ *
+ * `inForm`: the same search as the box of a field of a form, which looks as the search for an entity does
+ * (`EntityPicker`): as tall as a field, the results in a list that drops under it while the box has the focus, each a
+ * row to choose and not a link, and nothing that leads away from the form. It says what it finds (`placeholder`),
+ * and is not called the quick search, which is the homepage's.
  */
 export function GlobalSearch(props: {
   limit?: number;
@@ -43,6 +48,12 @@ export function GlobalSearch(props: {
   arrange?: (results: () => JSX.Element) => JSX.Element;
   /** Documents only, and only their types offered: no entities (what a citation is chosen from) */
   documentsOnly?: boolean;
+  /** The box of a field of a form (see above): what is found is chosen with `onPick` */
+  inForm?: boolean;
+  /** What the box says before anything is typed, and is called (by default, that it is the quick search) */
+  placeholder?: string;
+  /** (in a form) Joined on to the right end of the box, as a button is to the search for an entity */
+  children?: JSX.Element;
 }) {
   const api = useApi();
   const definitions = useModels();
@@ -52,6 +63,10 @@ export function GlobalSearch(props: {
   const onPick = untrack(() => props.onPick);
   const arrange = untrack(() => props.arrange);
   const documentsOnly = untrack(() => props.documentsOnly === true);
+  const inForm = untrack(() => props.inForm === true);
+  // (in a form: the list under the box is there while the box has the focus)
+  const [open, setOpen] = createSignal(false);
+  const name = () => props.placeholder ?? t("search_everything", "Quick search");
   const [local, setLocal] = createSignal<EverythingSearch>({ q: "" });
   // (a type in the address that the search cannot be narrowed to is no type)
   const known = (type: string | undefined) =>
@@ -109,6 +124,8 @@ export function GlobalSearch(props: {
   let lastAsked = keyOf(initial);
   onCleanup(() => clearTimeout(timer));
   onSettled(() => {
+    // (in a form the box is gone into by whoever wants it: a form may open with several)
+    if (inForm) return;
     box?.setSelectionRange(box.value.length, box.value.length);
     box?.focus({ preventScroll: true });
   });
@@ -254,18 +271,63 @@ export function GlobalSearch(props: {
   };
 
   const resultsView = () => (
-      <Loading fallback={<Spinner class="size-5 text-slate-500" />}>
+      <Loading fallback={inForm ? null : <Spinner class="size-5 text-slate-500" />}>
       <Show when={found()}>
         {(result) => (
       <Show
         when={result().page}
-        fallback={<p class="text-sm text-red-800">{t("search_failed", "The search failed")}</p>}
+        fallback={
+          <p class={["text-sm text-red-800", { "px-3 py-2": inForm }]} role={inForm ? "alert" : undefined}>
+            {t("search_failed", "The search failed")}
+          </p>
+        }
       >
         {(page) => (
           <Show
             when={page().results.length > 0}
-            fallback={<p class="text-sm text-slate-500">{t("nothing_found", "Nothing found")}</p>}
+            fallback={
+              <p class={["text-sm text-slate-500", { "px-3 py-2 italic": inForm }]}>
+                {t("nothing_found", "Nothing found")}
+              </p>
+            }
           >
+            <Show
+              when={!inForm}
+              fallback={
+                // (as the list of the search for an entity: rows to choose, not links)
+                <ul ref={results} class="max-h-72 overflow-y-auto">
+                  <For each={page().results} keyed={(item) => item.id}>
+                    {(item, index) => (
+                      <li
+                        data-item-type={item().type}
+                        data-item-id={item().id}
+                        data-item-label={item().label}
+                        aria-current={activeResult() === index() ? "true" : undefined}
+                        class={[
+                          "flex cursor-pointer items-center gap-3 border-t-[0.5px] border-slate-400/30 px-3 py-1.5 text-sm first:border-t-0",
+                          { "bg-slate-400/25": activeResult() === index() },
+                        ]}
+                        // (the box keeps the focus, so the list is not closed before the click)
+                        onMouseDown={(event) => event.preventDefault()}
+                        onMouseMove={() => chooseResult(index())}
+                        onClick={(event) => pick(event.currentTarget, event.metaKey || event.ctrlKey)}
+                      >
+                        <span
+                          data-type-info={item().type}
+                          class={[
+                            "shrink-0 rounded-xs px-1.5 py-0.5 text-xs font-semibold uppercase select-none",
+                            kindTint(chipModel(item().type)?.kind, chipModel(item().type)?.interfaceMeta?.colour),
+                          ]}
+                        >
+                          {modelName(item().type)}
+                        </span>
+                        <span class="min-w-0 flex-1 truncate">{item().label}</span>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              }
+            >
             <div class="flex flex-col gap-4">
             <ul
               ref={(element) => {
@@ -314,6 +376,7 @@ export function GlobalSearch(props: {
                 </For>
               </div>
             </div>
+            </Show>
           </Show>
         )}
       </Show>
@@ -322,13 +385,76 @@ export function GlobalSearch(props: {
       </Loading>
   );
   const below = () => (arrange ? arrange(resultsView) : resultsView());
+  // (in a form: whether there is anything to list under the box, the types on offer or what was asked for)
+  const panel = () => inForm && open() && (offer() !== undefined || asked().q !== "" || asked().type !== undefined);
+  const typeOptions = () => (
+        <Show when={offer()}>
+          {(shown) => (
+            <ul
+              id="search-type-options"
+              role="listbox"
+              aria-label={t("search_type_options", "Types")}
+              class={
+                inForm
+                  ? "flex flex-wrap gap-1.5 border-b-[0.5px] border-slate-400/30 px-3 py-1.5"
+                  : "absolute top-full left-0 z-20 mt-1 flex w-96 max-w-full flex-col rounded-xs border-[0.5px] border-slate-400/70 bg-white py-1 shadow-[0_1px_3px_rgb(0_0_0/0.08)]"
+              }
+            >
+              <For each={shown().suggestions} keyed={(suggestion) => suggestion.model}>
+                {(suggestion, index) => (
+                  <li
+                    id={`search-type-option-${index()}`}
+                    role="option"
+                    aria-selected={active() === index() ? "true" : "false"}
+                    // (not a click: the box must not lose the focus first)
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      takeSuggestion(suggestion());
+                    }}
+                    onMouseEnter={() => choose(index())}
+                    class={[
+                      "cursor-pointer",
+                      inForm ? "rounded-xs" : "px-2 py-1",
+                      inForm ? { "ring-2 ring-blue-400": active() === index() } : { "bg-slate-200": active() === index() },
+                    ]}
+                  >
+                    <span
+                      data-type-info={suggestion().model}
+                      class={[
+                        "inline-block rounded-xs border-[0.5px] px-2 py-0.5 text-xs font-semibold uppercase select-none",
+                        kindTint(chipModel(suggestion().model)?.kind, chipModel(suggestion().model)?.interfaceMeta?.colour),
+                        kindRule(chipModel(suggestion().model)?.kind, chipModel(suggestion().model)?.interfaceMeta?.colour),
+                      ]}
+                    >
+                      {suggestion().name}
+                    </span>
+                  </li>
+                )}
+              </For>
+            </ul>
+          )}
+        </Show>
+  );
 
   return (
-    <div class="flex flex-col gap-4">
-      <div class="relative flex h-16 items-center rounded-xs border-[0.5px] border-slate-400/70 bg-white shadow-sm focus-within:border-slate-600">
+    <div class={inForm ? "w-full min-w-0" : "flex flex-col gap-4"}>
+      <div
+        class={
+          inForm
+            ? [
+                "relative flex w-full items-stretch border-[0.5px] border-slate-400/70 bg-white/80 focus-within:border-slate-600",
+                panel() ? "rounded-t-xs" : "rounded-xs",
+              ]
+            : "relative flex h-16 items-center rounded-xs border-[0.5px] border-slate-400/70 bg-white shadow-sm focus-within:border-slate-600"
+        }
+      >
         <svg
           viewBox="0 0 24 24"
-          class="ml-4 size-5 shrink-0 translate-y-px select-none fill-none stroke-slate-500 stroke-[1.5]"
+          class={
+            inForm
+              ? "ml-2.5 size-3.5 shrink-0 self-center select-none fill-none stroke-slate-400 stroke-2"
+              : "ml-4 size-5 shrink-0 translate-y-px select-none fill-none stroke-slate-500 stroke-[1.5]"
+          }
           stroke-linecap="square"
           aria-hidden="true"
         >
@@ -342,7 +468,8 @@ export function GlobalSearch(props: {
               data-type-info={shown().model}
               data-selected={chipSelected() ? "" : undefined}
               class={[
-                "ml-3 shrink-0 rounded-xs border-[0.5px] px-2.5 py-0.5 text-sm font-semibold uppercase select-none",
+                "shrink-0 rounded-xs border-[0.5px] font-semibold uppercase select-none",
+                inForm ? "ml-2 self-center px-1.5 py-px text-xs" : "ml-3 px-2.5 py-0.5 text-sm",
                 { "ring-2": chipSelected(), "ring-blue-400": chipSelected() },
                 kindTint(chipModel(shown().model)?.kind, chipModel(shown().model)?.interfaceMeta?.colour),
                 kindRule(chipModel(shown().model)?.kind, chipModel(shown().model)?.interfaceMeta?.colour),
@@ -352,12 +479,15 @@ export function GlobalSearch(props: {
             </span>
           )}
         </Show>
-        <div class="relative h-full min-w-0 flex-1">
+        <div class={["relative min-w-0 flex-1", { "h-full": !inForm }]}>
           <Show when={completion()}>
             <div
               data-testid="search-type-completion"
               aria-hidden="true"
-              class="pointer-events-none absolute inset-0 flex items-center overflow-hidden px-3 text-xl whitespace-pre select-none"
+              class={[
+                "pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre select-none",
+                inForm ? "px-2 text-sm" : "px-3 text-xl",
+              ]}
             >
               <span class="invisible">{draft()}</span>
               <span class="text-slate-400">{completion()}</span>
@@ -367,13 +497,15 @@ export function GlobalSearch(props: {
           type="search"
           ref={box}
           value={startingText}
-          aria-label={t("search_everything", "Quick search")}
-          placeholder={t("search_everything", "Quick search")}
+          aria-label={name()}
+          placeholder={name()}
           aria-autocomplete="both"
           aria-controls="search-type-options"
           aria-activedescendant={active() >= 0 ? `search-type-option-${active()}` : undefined}
           onInput={typed}
+          onFocus={() => setOpen(true)}
           onBlur={() => {
+            setOpen(false);
             showOffer(undefined);
             selectWhole(false);
             chooseResult(-1);
@@ -419,6 +551,14 @@ export function GlobalSearch(props: {
                 return;
               }
             }
+            if (inForm && event.key === "Escape") {
+              // (the browser would empty the box; only the list is closed, and a dialog the form is in stays open)
+              event.preventDefault();
+              if (panel()) event.stopPropagation();
+              setOpen(false);
+              return;
+            }
+            if (inForm && !open()) setOpen(true);
             if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !pending()) {
               const rows = resultRows();
               if (rows.length > 0) {
@@ -436,6 +576,8 @@ export function GlobalSearch(props: {
               event.preventDefault();
               turnBackChip();
             } else if (event.key === "Enter") {
+              // (never the form's submit: Enter in the search chooses, or does nothing)
+              if (inForm) event.preventDefault();
               // (what was chosen, or the first of what is on show, once it is of what is in the box)
               if (pending()) return;
               const row = resultRows()[Math.max(chosenResult, 0)] as HTMLElement | undefined;
@@ -445,57 +587,31 @@ export function GlobalSearch(props: {
               } else row?.querySelector("a")?.click();
             }
           }}
-          class="relative h-full w-full bg-transparent px-3 text-sm outline-none not-placeholder-shown:text-xl placeholder:text-sm placeholder:font-semibold placeholder:text-slate-500 placeholder:uppercase"
+          class={
+            inForm
+              ? "relative w-full min-w-0 bg-transparent px-2 py-1.5 text-sm outline-none [&::-webkit-search-cancel-button]:appearance-none"
+              : "relative h-full w-full bg-transparent px-3 text-sm outline-none not-placeholder-shown:text-xl placeholder:text-sm placeholder:font-semibold placeholder:text-slate-500 placeholder:uppercase"
+          }
         />
         </div>
         {/* (reading this waits for the first answer, so it has a boundary of its own, or the box would wait with it) */}
         <Loading fallback={null}>
           <Show when={pending()}>
-            <span class="pr-4">
+            <span class={inForm ? "flex items-center pr-2" : "pr-4"}>
               <Spinner />
             </span>
           </Show>
         </Loading>
-        <Show when={offer()}>
-          {(shown) => (
-            <ul
-              id="search-type-options"
-              role="listbox"
-              aria-label={t("search_type_options", "Types")}
-              class="absolute top-full left-0 z-20 mt-1 flex w-96 max-w-full flex-col rounded-xs border-[0.5px] border-slate-400/70 bg-white py-1 shadow-[0_1px_3px_rgb(0_0_0/0.08)]"
-            >
-              <For each={shown().suggestions} keyed={(suggestion) => suggestion.model}>
-                {(suggestion, index) => (
-                  <li
-                    id={`search-type-option-${index()}`}
-                    role="option"
-                    aria-selected={active() === index() ? "true" : "false"}
-                    // (not a click: the box must not lose the focus first)
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                      takeSuggestion(suggestion());
-                    }}
-                    onMouseEnter={() => choose(index())}
-                    class={["cursor-pointer px-2 py-1", { "bg-slate-200": active() === index() }]}
-                  >
-                    <span
-                      data-type-info={suggestion().model}
-                      class={[
-                        "inline-block rounded-xs border-[0.5px] px-2 py-0.5 text-xs font-semibold uppercase select-none",
-                        kindTint(chipModel(suggestion().model)?.kind, chipModel(suggestion().model)?.interfaceMeta?.colour),
-                        kindRule(chipModel(suggestion().model)?.kind, chipModel(suggestion().model)?.interfaceMeta?.colour),
-                      ]}
-                    >
-                      {suggestion().name}
-                    </span>
-                  </li>
-                )}
-              </For>
-            </ul>
-          )}
+        <Show when={!inForm}>{typeOptions()}</Show>
+        {props.children}
+        <Show when={panel()}>
+          <div class="absolute inset-x-0 top-full z-20 -mt-px overflow-hidden rounded-b-xs border-[0.5px] border-slate-600 bg-white shadow-lg">
+            {typeOptions()}
+            {resultsView()}
+          </div>
         </Show>
       </div>
-      {below()}
+      <Show when={!inForm}>{below()}</Show>
     </div>
   );
 }

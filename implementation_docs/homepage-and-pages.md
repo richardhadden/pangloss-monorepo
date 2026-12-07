@@ -41,6 +41,13 @@ neutral, in `pangloss-cypher`; behaviour fixed by a conformance test.
 `documents=true` leaves out entities (the citation picker's search: `GlobalSearch documentsOnly`, which offers only
 document types as chips too).
 
+**In a form** (2026-12-07). `GlobalSearch inForm` is the same search as the box of a field: as tall as a field and
+looking as the search for an entity does (`EntityPicker`), named by its `placeholder` ("Quick search" is the
+homepage's and the popup's name only), without taking the focus, the types on offer and the results in one list that
+drops under the box while it has the focus, each result a row that `onPick` is given (not a link, and no "More …"
+links: nothing leads away from the form); Enter never submits, Escape closes the list. `children` are joined on to the
+right end of the box. The citation picker is the one use.
+
 **Type names.** The database holds one name for a type; the browser already has every language's (`modelNames`, used by
 the nav filter). The browser recognises the word and sends the model's name.
 

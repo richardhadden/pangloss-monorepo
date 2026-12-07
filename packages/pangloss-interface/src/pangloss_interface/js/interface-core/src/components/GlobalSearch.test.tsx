@@ -387,3 +387,80 @@ test("typing over everything selected replaces the chip too; an arrow only unsel
   expect(box.value).toBe("j");
 });
 
+
+function setupInForm(results = [{ id: "7", type: "Certificate", label: "Deed of Ghent" }]) {
+  const get = vi.fn(async () => ({ results, count: results.length }));
+  const picked = vi.fn();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const components = { ReferenceChip: (props: { label: string }) => <a>{props.label}</a> } as never;
+  dispose = render(
+    () => (
+      <ComponentsProvider components={components}>
+        <ApiProvider client={{ get } as unknown as ApiClient}>
+          <ModelsProvider definitions={definitions}>
+            <SearchAddressProvider value={null}>
+              <GlobalSearch documentsOnly inForm placeholder="Find the document…" onPick={picked}>
+                <button type="button">joined</button>
+              </GlobalSearch>
+            </SearchAddressProvider>
+          </ModelsProvider>
+        </ApiProvider>
+      </ComponentsProvider>
+    ),
+    host,
+  );
+  const box = host.querySelector("input")!;
+  const type = async (text: string) => {
+    box.focus();
+    box.dispatchEvent(new FocusEvent("focus"));
+    box.value = text;
+    box.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    flush();
+  };
+  const press = (name: string) => {
+    const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
+    box.dispatchEvent(event);
+    flush();
+    return event;
+  };
+  return { get, picked, host, box, type, press };
+}
+
+test("in a form it is called what it finds, not the quick search, and does not take the focus", () => {
+  const { box, host } = setupInForm();
+  expect(box.getAttribute("placeholder")).toBe("Find the document…");
+  expect(box.getAttribute("aria-label")).toBe("Find the document…");
+  expect(document.activeElement).not.toBe(box);
+  expect(host.textContent).toContain("joined");
+});
+
+test("in a form the results are rows under the box, not links, and a click chooses one", async () => {
+  const { picked, host, type } = setupInForm();
+  await type("ghent");
+  const row = host.querySelector<HTMLElement>("li[data-item-id='7']")!;
+  expect(row.textContent).toContain("Deed of Ghent");
+  expect(host.querySelector("a")).toBeNull();
+  expect(host.querySelector("[data-testid=search-more]")).toBeNull();
+  row.click();
+  expect(picked).toHaveBeenCalledWith({ type: "Certificate", id: "7", label: "Deed of Ghent" }, false);
+});
+
+test("in a form Enter chooses and never submits, and the list is gone when the box is left or on Escape", async () => {
+  const { picked, host, box, type, press } = setupInForm();
+  await type("ghent");
+  expect(host.querySelector("li[data-item-id]")).not.toBeNull();
+  expect(press("Escape").defaultPrevented).toBe(true);
+  expect(host.querySelector("li[data-item-id]")).toBeNull();
+  expect(box.value).toBe("ghent");
+  press("ArrowDown");
+  expect(host.querySelector("li[data-item-id]")).not.toBeNull();
+  box.dispatchEvent(new FocusEvent("blur"));
+  flush();
+  expect(host.querySelector("li[data-item-id]")).toBeNull();
+  box.dispatchEvent(new FocusEvent("focus"));
+  flush();
+  expect(press("Enter").defaultPrevented).toBe(true);
+  expect(picked).toHaveBeenCalledWith({ type: "Certificate", id: "7", label: "Deed of Ghent" }, false);
+});

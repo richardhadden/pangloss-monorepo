@@ -589,7 +589,7 @@
   "citation_derivation_changed": { "en": "this derivation has changed since cited", "de": "diese Ableitung hat sich seit dem Zitieren geändert", "fr": "cette déduction a changé depuis la citation" },
   "citation_derivation_seen_help": { "en": "Keep the citations as they are: the mark goes when this is saved", "de": "Die Zitate so belassen: die Markierung verschwindet beim Speichern", "fr": "Garder les citations telles quelles : la marque disparaît à l’enregistrement" },
   "citation_seen_help": { "en": "Cite it as it is now: the mark goes when this is saved", "de": "In der jetzigen Fassung zitieren: Die Markierung verschwindet beim Speichern", "fr": "Citer l’état actuel : la marque disparaît à l’enregistrement" },
-  "citation_pick": { "en": "Cite a {types}: find the document it is in", "de": "{types} zitieren: Suchen Sie das Dokument, in dem es steht", "fr": "Citer un élément ({types}) : cherchez le document qui le contient" },
+  "citation_pick": { "en": "Cite a {types}: find the document it is in…", "de": "{types} zitieren: Dokument suchen, in dem es steht…", "fr": "Citer un élément ({types}) : cherchez le document qui le contient…" },
   "citation_another": { "en": "Another document", "de": "Anderes Dokument", "fr": "Un autre document" },
   "citation_nothing": { "en": "Nothing in this document can be cited here.", "de": "Nichts in diesem Dokument kann hier zitiert werden.", "fr": "Rien dans ce document ne peut être cité ici." },
   "citation_cite": { "en": "Cite", "de": "Zitieren", "fr": "Citer" },

@@ -14,7 +14,7 @@ import { badgeClass, buttonClass } from "../primitives";
 import { CITATION, CITED_BASIS, getModel, isCitation, UNPROTECTED_CITATION } from "../schema";
 export { CITED_BASIS };
 import type { ModelDefinitions } from "../types";
-import { chipActionClass } from "./form/styles";
+import { chipActionClass, joinedRemoveClass } from "./form/styles";
 import { GlobalSearch } from "./GlobalSearch";
 
 // (the classes of a citation are the schema's: `align` asks too)
@@ -312,33 +312,34 @@ export function CitationPicker(props: {
       changedSinceCited: false,
     });
   return (
-    <div
-      class="flex w-full min-w-0 flex-col gap-3 rounded-xs border-[0.5px] border-slate-400/70 p-3"
-      data-citation-picker
-    >
-      <div class="flex items-center justify-between gap-3">
-        <span class="text-sm text-slate-700">
-          {t("citation_pick", "Cite a {types}: find the document it is in", {
-            types: props.cites.map((name) => modelName(name)).join(", "),
-          })}
-        </span>
-        <Show when={props.onRemove}>
-          <button type="button" class={buttonClass("ordinary", "sm")} onClick={() => props.onRemove?.()}>
-            {t("cancel", "Cancel")}
-          </button>
-        </Show>
-      </div>
+    <div class="flex w-full min-w-0 flex-col gap-3" data-citation-picker>
       <Show
         when={chosen()}
         fallback={
           // (its search is its own: not the address of the page, which the form is at)
           <SearchAddressProvider value={null}>
-            {/* (documents only: an entity is never cited) */}
+            {/* (documents only: an entity is never cited; as the search of a field, with its button joined on) */}
             <GlobalSearch
               limit={8}
               documentsOnly
+              inForm
+              placeholder={t("citation_pick", "Cite a {types}: find the document it is in…", {
+                types: props.cites.map((name) => modelName(name)).join(", "),
+              })}
               onPick={(item) => setChosen({ type: item.type, id: item.id, label: item.label })}
-            />
+            >
+              <Show when={props.onRemove}>
+                <button
+                  type="button"
+                  class={joinedRemoveClass}
+                  aria-label={t("cancel", "Cancel")}
+                  title={t("cancel", "Cancel")}
+                  onClick={() => props.onRemove?.()}
+                >
+                  ✕
+                </button>
+              </Show>
+            </GlobalSearch>
           </SearchAddressProvider>
         }
       >
@@ -347,6 +348,11 @@ export function CitationPicker(props: {
           <button type="button" class={buttonClass("ordinary", "sm")} onClick={() => setChosen(undefined)}>
             {t("citation_another", "Another document")}
           </button>
+          <Show when={props.onRemove}>
+            <button type="button" class={buttonClass("ordinary", "sm")} onClick={() => props.onRemove?.()}>
+              {t("cancel", "Cancel")}
+            </button>
+          </Show>
         </div>
         <Errored
           fallback={(error) => (
