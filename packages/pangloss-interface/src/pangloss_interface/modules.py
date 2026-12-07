@@ -76,6 +76,8 @@ class Manifest:
     part_actions: tuple[str, ...] = ()
     list_labels: tuple[str, ...] = ()
     """What it says of the items another module lists (`listLabels`: labels and filters of "Similar")"""
+    list_filters: tuple[str, ...] = ()
+    """The controls it adds to the console of a list, which narrow the list (`listFilters`)"""
     slots: tuple[str, ...] = ()
     """The parts it adds to named places (`slots`), of any place"""
 
@@ -97,6 +99,7 @@ class Manifest:
             result_marks=tuple(data.get("resultMarks", [])),
             part_actions=tuple(data.get("partActions", [])),
             list_labels=tuple(data.get("listLabels", [])),
+            list_filters=tuple(data.get("listFilters", [])),
             slots=tuple(key for keys in data.get("slots", {}).values() for key in keys),
         )
 
@@ -114,6 +117,7 @@ class Manifest:
             + self.result_marks
             + self.part_actions
             + self.list_labels
+            + self.list_filters
             + self.slots
         )
 
@@ -350,7 +354,7 @@ def _disabled(
     manifests: Mapping[str, Manifest], exported: Mapping[str, Any]
 ) -> list[str]:
     """What a project disables is something a module adds: `app:key`, a key of its `consoleActions`, `newItemActions`,
-    `newItemFields`, `editItemFields`, `itemSections`, `itemNotices`, `incomingViews`, `resultMarks`, `partActions`, `listLabels` or `slots`"""
+    `newItemFields`, `editItemFields`, `itemSections`, `itemNotices`, `incomingViews`, `resultMarks`, `partActions`, `listLabels`, `listFilters` or `slots`"""
     found = []
     for name in exported.get("disabled") or []:
         app, _, key = name.partition(":")
@@ -362,7 +366,7 @@ def _disabled(
         elif key not in manifest.contributions:
             found.append(
                 f"InterfaceConfig(disabled=...) {name!r}: {key!r} is not in the consoleActions, newItemActions, "
-                f"newItemFields, editItemFields, itemSections, itemNotices, incomingViews, resultMarks, partActions, listLabels or slots of {app} ({', '.join(manifest.contributions) or 'none'})"
+                f"newItemFields, editItemFields, itemSections, itemNotices, incomingViews, resultMarks, partActions, listLabels, listFilters or slots of {app} ({', '.join(manifest.contributions) or 'none'})"
             )
     return found
 

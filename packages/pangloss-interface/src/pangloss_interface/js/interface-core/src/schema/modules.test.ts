@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { defineModule, findLoader, navSections, orderModules, slotOf } from "./index";
+import { defineModule, findLoader, listFiltersOf, navSections, orderModules, slotOf } from "./index";
 import type { ModelDefinition, ModelDefinitions } from "../types";
 
 const loader = () => Promise.resolve({ default: () => null });
@@ -114,4 +114,21 @@ test("a link that needs a login is marked so", () => {
     },
   });
   expect(sections.at(-1)!.entries[0]).toMatchObject({ href: "/mine", requiresLogin: true });
+});
+
+test("what narrows a list is the address's values of the parameters the modules' controls set", () => {
+  const controls = [
+    { params: ["review_status"], loggedIn: true },
+    { params: ["by", "q"] },
+  ];
+  const address = { review_status: "published", by: ["ann", "bob"], q: "rome", other: "x", order: "recent" };
+  // (in the order of the names; a parameter given twice is the first; one the list page has itself is never a filter)
+  expect(Object.entries(listFiltersOf(address, controls, true))).toEqual([
+    ["by", "ann"],
+    ["review_status", "published"],
+  ]);
+  // (a control for someone logged in says nothing for anyone else)
+  expect(listFiltersOf(address, controls, false)).toEqual({ by: "ann" });
+  expect(listFiltersOf({ by: "", review_status: undefined }, controls, true)).toEqual({});
+  expect(listFiltersOf(address, [], true)).toEqual({});
 });

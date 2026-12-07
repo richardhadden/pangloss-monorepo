@@ -86,14 +86,36 @@ def published(head: str | HeadOf) -> str:
     return f"coalesce({head}.published, true)"
 
 
+def written_by(head: str) -> str:
+    """A condition: the user `$by` made the head node `head` (a variable) or has changed it: a record of its creation
+    or of an update of it names them (`created_by`, `updated_by`, or `updated_with`: someone else saved what they had
+    changed too). False of a variable that is null. It costs what the head node has records; nothing is scanned"""
+    return (
+        f"EXISTS {{ MATCH ({head})<-[:is_creation_of|is_update_of]-()"
+        "-[:created_by|updated_by|updated_with]->(:PGUser {username: $by}) }"
+    )
+
+
 def visible(
-    node: str, head: str | HeadOf | None = None, *, filters: bool = False
+    node: str,
+    head: str | HeadOf | None = None,
+    *,
+    filters: bool = False,
+    by: bool = False,
 ) -> str:
     """A condition: the reader sees `node`.
 
     With no `head`, `node` is a head node (a document or an entity). With `head` (an expression for the head node of
     `node`, or `node` itself if it is one: a `HeadOf`), `node` may be any node, and if it is an entity only whether it
-    is deleted counts. `filters`: also what a list asks for, by `$published` and `$review_status`."""
+    is deleted counts. `filters`: also what a list asks for, by `$published` and `$review_status`. `by`: and only
+    what the user `$by` made or has changed (`written_by`; apart from `filters`, and in the text only when asked for,
+    as it reads the records of every node it tests)."""
+    if by:
+        rest = visible(node, head, filters=filters)
+        if isinstance(head, HeadOf):
+            # (the head node, or the node itself where it is one: the other of the two is null)
+            return f"{rest}\nAND ({written_by(head.name)} OR {written_by(node)})"
+        return f"{rest}\nAND {written_by(head or node)}"
     if head is None:
         return f"{not_deleted(node)} AND ($see_unpublished OR {published(node)})"
     lines = [
@@ -186,12 +208,16 @@ def not_merged(node: str) -> str:
 
 
 def listed(
-    node: str, head: str | HeadOf | None = None, *, filters: bool = False
+    node: str,
+    head: str | HeadOf | None = None,
+    *,
+    filters: bool = False,
+    by: bool = False,
 ) -> str:
     """A condition: `node` is among what a reader looks through (a list, a search, what is offered while typing, what
     refers to an entity): the reader sees it (`visible`, with the same arguments), and it is not an entity that has
     been merged into another"""
-    return f"{visible(node, head, filters=filters)}\nAND {not_merged(node)}"
+    return f"{visible(node, head, filters=filters, by=by)}\nAND {not_merged(node)}"
 
 
 def counted(holder: str) -> str:

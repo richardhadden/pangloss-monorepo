@@ -28,6 +28,11 @@
   "found_more": { "en": "Found, and more: narrow the search", "de": "Gefunden, und mehr: Suche eingrenzen", "fr": "Trouvés, et d’autres encore : affinez la recherche" },
   "show_all": { "en": "Show all", "de": "Alle zeigen", "fr": "Tout afficher" },
   "show_used": { "en": "Show used", "de": "Verwendete zeigen", "fr": "Afficher les utilisés" },
+  // The button of the order of a list: it says the order the list is in
+  "order_made": { "en": "Order: newest made first", "de": "Reihenfolge: zuletzt Angelegtes zuerst", "fr": "Ordre : les derniers créés d’abord" },
+  "order_recent": { "en": "Order: last made or changed first", "de": "Reihenfolge: zuletzt Angelegtes oder Geändertes zuerst", "fr": "Ordre : les derniers créés ou modifiés d’abord" },
+  "order_oldest": { "en": "Order: last made or changed last", "de": "Reihenfolge: zuletzt Angelegtes oder Geändertes zuletzt", "fr": "Ordre : les derniers créés ou modifiés en dernier" },
+  "order_searched": { "en": "Order: of what was searched for", "de": "Reihenfolge: die der Suche", "fr": "Ordre : celui de la recherche" },
   "use_count": { "en": "Referred to by {count}", "de": "Verwendet von {count}", "fr": "Utilisé par {count}" },
   "deep_search": { "en": "Deep search", "de": "Tiefensuche", "fr": "Recherche approfondie" },
   "deep_search_run": { "en": "Run deep search (Enter)", "de": "Tiefensuche starten (Eingabe)", "fr": "Lancer la recherche approfondie (Entrée)" },

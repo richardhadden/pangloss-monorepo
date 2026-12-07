@@ -6,7 +6,7 @@ An entity class also has the routes of a merge (`pangloss_api.routes.merges`), a
 
 | | | |
 |-|-|-|
-| `GET`    | `/api/NAME`                       | list (`q`, `deep`, `used_only`, `use_counts`, `page`, `page_size`) |
+| `GET`    | `/api/NAME`                       | list (`q`, `deep`, `used_only`, `use_counts`, `order`, `by`, `page`, `page_size`) |
 | `GET`    | `/api/NAME/{id}`         | the `HeadView` (an entity: `incoming_limit` cuts what refers to it, 0 leaves it out; `extras=false` leaves out what apps add) |
 | `GET`    | `/api/NAME/{id}/incoming` | an entity: what refers to it, the first `limit` of every relation, with the counts |
 | `GET`    | `/api/NAME/{id}/incoming/{field}` | an entity: what refers to it by one relation (`page`, `page_size`) |
@@ -53,6 +53,7 @@ from pangloss_models import (
     Document,
     Entity,
     ModelRegistry,
+    PanglossSearchError,
     PanglossWriteRefused,
     create_heads,
     PanglossInitialisationError,
@@ -72,6 +73,7 @@ from pangloss_models.creators import (
 )
 from pangloss_models.model_bases.base_models import _ListItems
 from pangloss_models.protection import changed_fields
+from pangloss_models.search import ListOrder
 from pangloss_models.utils import get_concrete_types, get_listed_types
 from pangloss_core import storage_of
 from pangloss_users import User, current_request_is_admin
@@ -674,21 +676,44 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
             bool,
             Query(description="With how many things refer to each (`useCounts`)"),
         ] = False,
+        order: Annotated[
+            ListOrder | None,
+            Query(
+                description="By when each was last made or changed: the latest first (`recent`) or last "
+                "(`oldest`). Without it the newest made is first. Not with `q`"
+            ),
+        ] = None,
+        by: Annotated[
+            str | None,
+            Query(description="Only what the user of this name made or has changed"),
+        ] = None,
         page: Annotated[int | None, Query(ge=1)] = None,
         page_size: Annotated[int | None, Query(ge=1, le=MAX_PAGE_SIZE)] = None,
     ):
-        return await called(
-            model.list(  # type: ignore[call-arg]
-                search_terms=q,
-                page_number=page,
-                page_size=page_size,
-                deep_search=deep,
-                published=published,
-                review_status=review_status,
-                used_only=used_only,
-                use_counts=use_counts,
+        # (given only when asked for: a storage that has neither is not sent a word it does not know)
+        ordered = {
+            key: value
+            for key, value in (("order", order), ("by", by))
+            if value is not None
+        }
+        try:
+            return await called(
+                model.list(  # type: ignore[call-arg]
+                    search_terms=q,
+                    page_number=page,
+                    page_size=page_size,
+                    deep_search=deep,
+                    published=published,
+                    review_status=review_status,
+                    used_only=used_only,
+                    use_counts=use_counts,
+                    **ordered,
+                )
             )
-        )
+        except PanglossSearchError as error:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)
+            ) from error
 
     if creatable:
 

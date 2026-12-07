@@ -586,6 +586,25 @@ Done afterwards (2026-10-29):
   `applies` throws, or that lacks `lists`, `applies` or `component`, does not apply, said once in the console. Can be
   disabled (`app:key`); `Manifest.list_labels` in Python (the keys only: `pangloss interface check` checks the shape
   of no contribution, this one neither). Tested by core's `listLabels.test.tsx` and vectors' `SimilarSection.test.tsx`.
+- **`listFilters` (2026-12-07).** ✅ Controls in the console of every list that **narrow the list**: `listFilters:
+  { Name: { params: ["review_status"], loggedIn: true, component: () => import(...) } }` (`ListFilterControl`). `params`
+  are parameters of the list by the names the API takes them; the list page (`pages/List.tsx`) keeps them in the
+  address by those names and sends them with every read of the list, to `GET /api/NAME` and, while the search form is
+  in use, in the body of `POST /api/search` (`ListParams.filters`, `SearchPattern.filters`): so the API has to take a
+  parameter in both, as it takes `review_status` and `by`. The component is given `ListFilterProps` (`type`, `model`,
+  the `values` of its own parameters, `set(changes)`, where `null` takes one out; the list then starts at the top), and
+  is drawn by `Console` after the search, in the order of the modules, each in its own boundary (one that fails shows
+  nothing, said in the browser's console). `loggedIn`: drawn only for someone logged in, its code fetched by no one
+  else, and its parameters in the address then not sent (`listFiltersOf`, in `schema`, which the route's preload uses
+  too, as for someone logged in). A parameter that is the list page's own (`RESERVED_LIST_PARAMS`) or that an earlier
+  control sets is left out of a control's, said once in the console. `useModules().listFilters()` gives them with their
+  components made. A control that has a menu uses `MenuSelect` with `over`: the console's bar clips what is inside it,
+  so the list is drawn over the page (a `Portal`, at the box). Two traps met while building it: who is logged in
+  cannot be read in a click (no owner: read it in the component's body, `useSessionKey()`), and what a control reads
+  of its props in a click must not lead to such a read either (the list page's values are a memo for that reason).
+  Can be disabled (`app:key`). The two there are: `pangloss_review`'s `Status` and `pangloss_users`' `By`. Tested by
+  core's `listFilters.test.tsx` and `schema/modules.test.ts`, each module's own tests, and in the browser
+  (`test_review.py`, `test_users.py`, the dev build in `test_dev_mode.py`).
 - **`resultMarks` (2026-11-09, for [review](review.md#the-interface-the-review-panel-and-the-queue-plan-of-2026-11-03-built)).** ✅ `resultMarks: { Name: Component }`, drawn by the default `ResultButton` inside the row's link, at its right end, given `ResultMarkProps` (`type`, and `item` as the list sends it). A component, not a loader, as `collapseRules` are: small, and on every row of every list, so no `lazy` boundary in each row. A model's own `viewCard` replaces the row, marks included. Can be disabled (`app:key`); `Manifest.result_marks` in Python.
 - **`itemSections` and `incomingViews` (2026-11-05, [interface-features.md#interface-hooks-the-timeline-in-pangloss-dates-the-derived-section-in-pangloss-derived](interface-features.md#interface-hooks-the-timeline-in-pangloss-dates-the-derived-section-in-pangloss-derived)).** `itemSections: { Name:
   () => import(...) }` are drawn after the contents of every item page by `ItemSections` (exported, so that a model's own `itemPage`

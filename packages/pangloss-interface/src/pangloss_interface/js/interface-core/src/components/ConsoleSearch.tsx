@@ -90,6 +90,15 @@ export function ConsoleSearch(props: ConsoleSearchProps) {
     !props.pending &&
     box?.value === (props.query ?? "") &&
     (props.structured || (props.deep ?? false) === deepOn());
+  // (what is found is in the order of how well it fits, or the search form's: the list's order waits)
+  const searched = () => (props.query ?? "") !== "" || !!props.structured;
+  // (the button says the order the list is in; pressing it goes on to the next)
+  const orderLabel = () => {
+    if (searched()) return t("order_searched", "Order: of what was searched for");
+    if (props.order === "recent") return t("order_recent", "Order: last made or changed first");
+    if (props.order === "oldest") return t("order_oldest", "Order: last made or changed last");
+    return t("order_made", "Order: newest made first");
+  };
   // (a count that is not all there is says so: the search has to be narrowed)
   const foundTitle = () => {
     if (props.truncated)
@@ -199,6 +208,30 @@ export function ConsoleSearch(props: ConsoleSearchProps) {
             <path d="M4 20.5h16" />
             <Show when={props.structured}>
               <circle cx="20.5" cy="3.5" r="2.5" class="fill-current stroke-none" data-in-use="" />
+            </Show>
+          </svg>
+        </ConsoleButton>
+      </Show>
+      <Show when={props.onCycleOrder}>
+        <ConsoleButton
+          label={orderLabel()}
+          pressed={props.order !== undefined && !searched()}
+          disabled={searched()}
+          onClick={() => props.onCycleOrder?.()}
+        >
+          {/* (a list: lines; in an order of time, an arrow beside them, down for the latest first, up for the latest last) */}
+          <svg
+            viewBox="0 0 24 24"
+            class="size-5 select-none fill-none stroke-current stroke-[1.5]"
+            stroke-linecap="square"
+            aria-hidden="true"
+            data-order={props.order ?? "made"}
+          >
+            <Show when={props.order !== undefined} fallback={<path d="M4 7h16M4 12h16M4 17h16" />}>
+              <path d="M4 7h9M4 12h7M4 17h5" />
+              <Show when={props.order === "recent"} fallback={<path d="M18 19V5M14.5 8.5L18 5l3.5 3.5" />}>
+                <path d="M18 5v14M14.5 15.5L18 19l3.5-3.5" />
+              </Show>
             </Show>
           </svg>
         </ConsoleButton>

@@ -7,7 +7,7 @@ finds some of what is tested in another way, for its planner (`Dialect.search_co
 
 from typing import Any, LiteralString, cast
 
-from pangloss_models import AnyOf, Document, Entity, Not
+from pangloss_models import AnyOf, Document, Entity, Not, hooks
 from pangloss_models.search import (
     WRAPPER_LABELS,
     CheckedCondition,
@@ -617,13 +617,22 @@ def build_search_query(
     order: list[CheckedOrder] | None = None,
     used_only: bool = False,
     exclude_wrappers: tuple[str, ...] = (),
+    review_status: str | None = None,
+    by: str | None = None,
 ) -> tuple[LiteralString, dict]:
-    """`exclude_wrappers`: the wrappers no relation of the search passes through (`Match.exclude_wrappers`, checked)"""
+    """`exclude_wrappers`: the wrappers no relation of the search passes through (`Match.exclude_wrappers`, checked).
+    `review_status`, `by`: as a list's: only what is in that status of review, only what that user made or changed"""
     params: dict = {
         "page": page_number,
         "page_size": page_size,
         "see_unpublished": unpublished_visible(),
     }
+    narrowing = []
+    if review_status is not None:
+        params["review_status"] = hooks.review_status_name(review_status)
+        narrowing.append("n.review_status = $review_status")
+    if by is not None:
+        params["by"] = by
     compiler: Compiler = dialect().search_compiler(params)
     compiler.excluded = tuple(exclude_wrappers)
     tests = compiler.all_of(conditions, "n")
@@ -631,7 +640,12 @@ def build_search_query(
 
     kind = "HeadNode" if issubclass(model, Document) else "Entity"
     where = " AND ".join(
-        [fragments.listed("n"), tests, *compiler.root_allowed(model, "n")]
+        [
+            fragments.listed("n", by=by is not None),
+            *narrowing,
+            tests,
+            *compiler.root_allowed(model, "n"),
+        ]
     )
     prelude = "\n    ".join(text for text, _ in compiler.preludes)
     query = f"""

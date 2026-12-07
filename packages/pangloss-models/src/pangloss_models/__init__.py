@@ -66,6 +66,7 @@ lazy from pangloss_models.literals import (
 )
 lazy from pangloss_models.search import (
     AnyOf,
+    ListOrder,
     Match,
     Not,
     OrderBy,
@@ -216,6 +217,7 @@ __all__ = [
     "ModelRegistry",
     "NonHeritableTrait",
     "Not",
+    "ListOrder",
     "OrderBy",
     "PanglossAwaitingInitialisation",
     "PanglossBulkLoadError",

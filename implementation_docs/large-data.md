@@ -151,6 +151,51 @@ itself is milliseconds, the DOM is the cost. Now:
 
 Structured searches ([Structured search](structured-search.md#step-5-measured)) on the same data: every search tried takes under 600 ms with the indexes Pangloss makes, `$mentions` (a reference anywhere in a document) the longest. A label index for the class searched makes a search of a class three times faster, and an index on a property 100 times faster for an equality; edge indexes make no difference. `search_benchmark.py` in `pangloss-demo/` repeats the measurements.
 
+## The order of a plain list (2026-12-07)
+
+A list with no search has **the newest first**. It is the order of the ids, descending: an id Pangloss makes is a
+UUID 7, which begins with the time it was made at (an id the writer gave, `create_with_id`, has the place of its
+text). It was the order of the ids ascending. Either way the class is read twice (to count, and to order) and all
+of it sorted, and **the sort is what may cost more descending**: for `Person` nothing, for `Factoid` 12 to 17 ms of a
+page (the sort alone, `MATCH (n:Factoid) WITH n ORDER BY n.id DESC LIMIT 50`: 48 ms against 26 ms ascending; for
+`Person` 17 ms against 18 ms). Why one class and not the other was not found; a scan gives both mostly in ascending
+order already (97% and 87% of the steps). The exact order, by the record of the creation
+(`PGCreation.created_when`), is a join for every node of the class before the page is cut, and was not taken. A page
+of 50 with its facets, the median of 7, on the scratch Memgraph of the identity work (the demo's models, 792,907
+nodes):
+
+| | id ascending (before) | id descending (now) | `created_when` descending |
+|---|---|---|---|
+| `Person`, 59,994: page 1 | 59 ms | 55 ms | 74 ms |
+| `Person`: page 400 | 55 ms | 55 ms | 72 ms |
+| `Factoid` and its subclasses, 77,184: page 1 | 78 ms | 89 ms | 108 ms |
+| `Factoid`: page 400 | 76 ms | 93 ms | 108 ms |
+
+**By when each was last made or changed** (`order="recent"`, `"oldest"`: the console's button of the order) the
+records are read for every node of the class: the newest `PGUpdate` of its head node, or its `PGCreation`. With one
+update for each person and factoid and three for a fifth of them (192,415 records planted for the measuring, and taken
+away), the median of 9:
+
+| | id descending (the list's own) | last made or changed, from the records | by a date kept on the head node |
+|---|---|---|---|
+| `Person`: page 1 and page 400 | 57 ms | 95 ms | 74 ms |
+| `Factoid`: page 1 and page 400 | 90 ms | 124 ms | 100 ms |
+
+(With next to no updates in the database, 82 ms and 124 ms. Heads with many updates each were not measured. The last
+column is a stand-in property set for the measuring: a date every write would keep on the head node is cheaper, and
+was not built: it needs the writes changed and the stored data filled in. As built, the text counts and cuts the page
+in one read of the class, sliced, the same on both backends; the timings above are of a `SKIP`/`LIMIT` form.)
+
+**Only what one user made or changed** (`by`) tests each node of the class by the records of its head node
+(`fragments.written_by`), and costs no more than the list without it: `Person` 66 ms for a user who made all 59,994
+(59 ms without `by`), 46 ms for one who changed 40, 32 ms for one who made none; `Factoid` 83 ms (77 ms without), 45 ms
+for none; with `order="recent"` as well, 90 ms and 119 ms. (The median of 7, the same database. Starting from the user
+would be faster for a user with little, and was not built: the condition is the same in every kind of list.)
+
+Memgraph does not take a variable in `SKIP`, so the page cannot be cut from the end of an ascending sort in the same
+query. Not measured on Neo4j, whose text sorts the ids of the class and slices them either way. A reader who walks
+every page while others write may now be given an item twice, where before a new item came at the end.
+
 ## Repeating it
 
 ```bash

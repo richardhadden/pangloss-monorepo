@@ -32,10 +32,12 @@ export function listItems(
   params: ListParams = {},
 ): Promise<Page<Summary>> {
   return client.get(`/${segment(type)}`, {
+    ...params.filters,
     q: params.q,
     deep: params.deep || undefined,
     used_only: params.usedOnly || undefined,
     use_counts: params.useCounts || undefined,
+    order: params.order,
     page: params.page,
     page_size: params.pageSize,
   });
@@ -322,6 +324,7 @@ export function searchEverything(
 
 export function searchItems(client: ApiClient, pattern: SearchPattern): Promise<Page<Summary>> {
   return client.post("/search", {
+    ...pattern.filters,
     type: pattern.type,
     where: pattern.where,
     order_by: pattern.orderBy,

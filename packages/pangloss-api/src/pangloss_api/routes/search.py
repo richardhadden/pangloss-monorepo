@@ -49,6 +49,15 @@ async def search(request: SearchRequest):
                 page_size=request.page_size,
                 used_only=request.used_only,
                 use_counts=request.use_counts,
+                # (given only when asked for: a storage that has neither is not sent a word it does not know)
+                **{
+                    key: value
+                    for key, value in (
+                        ("review_status", request.review_status),
+                        ("by", request.by),
+                    )
+                    if value is not None
+                },
             )
         )
     except (PanglossUnknownTypeError, PanglossSearchError) as error:

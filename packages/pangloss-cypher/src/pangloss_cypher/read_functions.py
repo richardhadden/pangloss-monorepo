@@ -31,6 +31,7 @@ from pangloss_models.model_bases.entity import (
     _EntityReferenceViewBase,
 )
 from pangloss_models.search import (
+    ListOrder,
     check_field_types,
     check_excluded,
     check_match,
@@ -138,9 +139,13 @@ async def list_items(
     review_status: str | None = None,
     used_only: bool = False,
     use_counts: bool = False,
+    order: ListOrder | None = None,
+    by: str | None = None,
 ) -> _ListItems[_DocumentReferenceViewBase | _EntityReferenceViewBase]:
     """`used_only`: only what something the reader sees refers to. `use_counts`: how many things refer to each item of
-    the page (`use_counts` of the page, by id)"""
+    the page (`use_counts` of the page, by id). `order`: a list that is not searched has the newest made first; `"recent"`
+    has what was last made or changed first, `"oldest"` last (slower: `list_query._ordered_page`). With words to search
+    for it raises `PanglossSearchError`. `by`: only what the user of that name made or has changed"""
     hit_limit = getattr(current().settings, "SEARCH_HIT_LIMIT", DEFAULT_HIT_LIMIT)
     query, params = build_generic_list_query(
         cls,
@@ -152,6 +157,8 @@ async def list_items(
         review_status=review_status,
         hit_limit=hit_limit,
         used_only=used_only,
+        order=order,
+        by=by,
     )
 
     # (with the classes that fulfil it: their nodes have its label, and are given as their own type)
@@ -217,10 +224,12 @@ async def search(
     order_by: list[OrderBy | str] | None = None,
     used_only: bool = False,
     use_counts: bool = False,
+    review_status: str | None = None,
+    by: str | None = None,
 ) -> _ListItems[_DocumentReferenceViewBase | _EntityReferenceViewBase]:
     """The head documents (or entities) of the class, and its subclasses, that fit the pattern (a `Match`, or a
     `Where`; all of them, without one), as a page of reference views, like `list_items`. A pattern that cannot be
-    made raises `PanglossSearchError`."""
+    made raises `PanglossSearchError`. `review_status`, `by`: as `list_items` takes them."""
     match = search_match(cls, pattern, order_by)
     conditions = check_match(cls, match)
     # (what a package's own key stands for, read before the query is made: the entities of a `$same_as`)
@@ -233,6 +242,8 @@ async def search(
         check_order(cls, match.order_by),
         used_only,
         check_excluded(match),
+        review_status,
+        by,
     )
     result = await tx.run(query, **params)
     rows = await result.value()

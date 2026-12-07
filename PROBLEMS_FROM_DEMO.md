@@ -3,13 +3,13 @@ Clicking THIS IS on Matches Criteria and selecting person and clicking this is t
 
 Similar not displaying with semantic space (http://localhost:3000/Activity/01a23c8d-7947-77e1-b0e8-86f004215bc8)
 
-"Said to be the same" view option: view all should be combined views (*one* timeline/grouping, not separate per person); the "Show what is said of them on this page:" should be a radio button instead (appropriately styled)
+[x] "Said to be the same" view option: view all should be combined views (*one* timeline/grouping, not separate per person); the "Show what is said of them on this page:" should be a radio button instead (appropriately styled)
 
 Divide meta statements (said to be the same etc.) from actual statements
 
 Similarity view: only show on documents page; or entity, if really high probability (useful to see duplicates??)
 
-When viewing expanded reified relation on entity page, the entity that *is* the page being viewed should be highlighted and not a link
+[x] When viewing expanded reified relation on entity page, the entity that *is* the page being viewed should be highlighted and not a link
 
 Statements compared do not need "cited version
 1
@@ -44,7 +44,7 @@ A bad id in an item's URL (e.g. one character short, /Factoid/01a23dfa-7cea-745c
 
 Excepted and not there is weird to view from Entity page, remove: http://localhost:3000/Group/01a23c8d-74ff-74c3-9428-d5a944e53f3d
 
-List view page should be ordered by most recently created
+[x] List view page should be ordered by most recently created
 
 Move Cited as Evidence box collapsed by default
 
@@ -56,6 +56,6 @@ Typology type can be a type of itself??
 
 Chip content when very long just fits on page, but is too long when nav bar pinned open, causing page overflow
 
-Should reduce font size for very long labels: http://localhost:3000/Factoid/01a23dfa-7cea-745c-88b2-4895f2a63573?show=01a23dfa-7cef-735e-bb92-593d44870fb3
+[x] Should reduce font size for very long labels: http://localhost:3000/Factoid/01a23dfa-7cea-745c-88b2-4895f2a63573?show=01a23dfa-7cef-735e-bb92-593d44870fb3
 
 Labels should allow and display line breaks

@@ -1,7 +1,14 @@
 from typing import no_type_check
 
 import pytest
-from pangloss_models import Document, Entity, ReifiedRelation, SemanticSpace, initialise
+from pangloss_models import (
+    Document,
+    Entity,
+    PanglossSearchError,
+    ReifiedRelation,
+    SemanticSpace,
+    initialise,
+)
 from pangloss_models.model_bases.base_models import _ListItems
 from pangloss_testing.under_test.database import current
 from pangloss_users import see_unpublished
@@ -83,6 +90,237 @@ async def test_list_basic_and_search(clear_database):
 
     result: _ListItems = await SubFactoid.list("wank off")
     assert result.count == 0
+
+
+@no_type_check
+async def test_a_plain_list_has_the_newest_first(clear_database):
+    """A list with no search is in the order of making, the newest first, page after page, and so is the list of only
+    what something refers to"""
+
+    class Person(Entity):
+        pass
+
+    class Letter(Document):
+        to: list[Person]
+
+    initialise()
+
+    # (written in an order that is not the order of the labels)
+    made = [
+        (await Person.Create(label=label).save()).id
+        for label in "delta alpha charlie bravo echo".split()
+    ]
+    newest_first = list(reversed(made))
+
+    pages = [await Person.list(page_size=2, page_number=n) for n in (1, 2, 3)]
+    assert [r.id for page in pages for r in page.results] == newest_first
+
+    await Letter.Create(
+        label="A letter", to=[{"type": "Person", "id": id} for id in made[:4]]
+    ).save()
+    used = [
+        await Person.list(used_only=True, page_size=3, page_number=n) for n in (1, 2)
+    ]
+    assert [r.id for page in used for r in page.results] == newest_first[1:]
+
+
+@no_type_check
+async def test_a_list_can_be_in_the_order_of_what_was_last_made_or_changed(
+    clear_database,
+):
+    """`order="recent"`: what was last written first, an update counting as its creation does; `"oldest"`: the same
+    from the other end. A part of a document is where its document is; only what is used can be asked for with it"""
+
+    class Person(Entity):
+        pass
+
+    class Note(Document):
+        text: str
+
+    class Letter(Document):
+        to: list[Person]
+        notes: list[Note]
+
+    initialise()
+
+    made = {}
+    for label in "alpha bravo charlie delta".split():
+        made[label] = (await Person.Create(label=label).save()).id
+
+    async def labels(model=Person, **asked):
+        pages = [await model.list(page_size=3, page_number=n, **asked) for n in (1, 2)]
+        assert {page.count for page in pages} == {pages[0].count}
+        return [r.label for page in pages for r in page.results]
+
+    assert await labels() == ["delta", "charlie", "bravo", "alpha"]
+    assert await labels(order="recent") == ["delta", "charlie", "bravo", "alpha"]
+    assert await labels(order="oldest") == ["alpha", "bravo", "charlie", "delta"]
+
+    # (changed, and changed again: the last change is what counts)
+    await Person.Update(id=made["bravo"], label="bravo").save()
+    await Person.Update(id=made["alpha"], label="alpha").save()
+    await Person.Update(id=made["bravo"], label="bravo").save()
+    assert await labels() == ["delta", "charlie", "bravo", "alpha"]
+    assert await labels(order="recent") == ["bravo", "alpha", "delta", "charlie"]
+    assert await labels(order="oldest") == ["charlie", "delta", "alpha", "bravo"]
+
+    # (deleted: not there, whichever way)
+    await Person.delete(made["delta"])
+    assert await labels(order="recent") == ["bravo", "alpha", "charlie"]
+
+    # (only what something refers to)
+    first = await Letter.Create(
+        label="First",
+        to=[{"type": "Person", "id": made[name]} for name in ("alpha", "charlie")],
+        notes=[{"type": "Note", "label": "Note of the first", "text": "a"}],
+    ).save()
+    assert await labels(order="oldest", used_only=True) == ["charlie", "alpha"]
+
+    # (a part of a document is as new as the document)
+    await Letter.Create(
+        label="Second",
+        to=[],
+        notes=[{"type": "Note", "label": "Note of the second", "text": "b"}],
+    ).save()
+    assert await labels(Note, order="recent") == [
+        "Note of the second",
+        "Note of the first",
+    ]
+    await Letter.Update(
+        id=first.id,
+        label="First",
+        to=[],
+        notes=[{"type": "Note", "label": "Note of the first", "text": "a"}],
+    ).save()
+    assert await labels(Note, order="recent") == [
+        "Note of the first",
+        "Note of the second",
+    ]
+    assert await labels(Letter, order="oldest") == ["Second", "First"]
+
+
+@no_type_check
+async def test_a_searched_list_is_not_put_in_an_order(clear_database):
+    class Person(Entity):
+        pass
+
+    initialise()
+    await Person.Create(label="Ada").save()
+
+    for asked in (
+        {"search_terms": "ada"},
+        {"search_terms": "ada", "deep_search": True},
+    ):
+        with pytest.raises(PanglossSearchError, match="only when it is not searched"):
+            await Person.list(order="recent", **asked)
+    with pytest.raises(PanglossSearchError, match="'recent' or 'oldest'"):
+        await Person.list(order="newest")
+    # (words that are no words search for nothing)
+    assert (await Person.list("  ", order="recent")).count == 1
+
+
+@no_type_check
+async def test_a_list_can_be_of_what_one_user_made_or_changed(
+    clear_database, db_driver
+):
+    """`by`: only what that user made or has changed (an update of a document counts for its parts), in every kind of
+    list, and in a structured search"""
+    from pangloss_users import current_request_username
+
+    class Person(Entity):
+        pass
+
+    class Note(Document):
+        text: str
+
+    class Letter(Document):
+        to: list[Person]
+        notes: list[Note]
+
+    initialise()
+    for name in ("ann", "bob", "cat"):
+        db_driver.execute_query(
+            "MERGE (:PGUser {username: $username})",
+            parameters_={"username": name},
+            database=DATABASE_NAME,
+        )
+
+    class As:
+        def __init__(self, name):
+            self.name = name
+
+        def __enter__(self):
+            self.token = current_request_username.set(self.name)
+
+        def __exit__(self, *_):
+            current_request_username.reset(self.token)
+
+    with As("ann"):
+        ada = (await Person.Create(label="Ada Smith").save()).id
+        abe = (await Person.Create(label="Abe Smith").save()).id
+        letter = await Letter.Create(
+            label="Ann's letter",
+            to=[{"type": "Person", "id": ada}],
+            notes=[{"type": "Note", "label": "Ann's note of smiths", "text": "a"}],
+        ).save()
+    with As("bob"):
+        bea = (await Person.Create(label="Bea Smith").save()).id
+        # (bob changes one of ann's)
+        await Person.Update(id=abe, label="Abe Smith").save()
+        await Letter.Create(
+            label="Bob's letter",
+            to=[{"type": "Person", "id": bea}],
+            notes=[{"type": "Note", "label": "Bob's note", "text": "b"}],
+        ).save()
+
+    async def labels(model=Person, *terms, **asked):
+        found = await model.list(*terms, **asked)
+        assert found.count == len(found.results)
+        return [r.label for r in found.results]
+
+    assert await labels() == ["Bea Smith", "Abe Smith", "Ada Smith"]
+    assert await labels(by="ann") == ["Abe Smith", "Ada Smith"]
+    assert await labels(by="bob") == ["Bea Smith", "Abe Smith"]
+    assert await labels(by="cat") == [] and await labels(by="nobody") == []
+    # (a page past the end still counts)
+    past = await Person.list(by="ann", page_number=4, page_size=1)
+    assert past.results == [] and past.count == 2
+
+    # (with an order, with only what is used, with words, deeply)
+    assert await labels(by="ann", order="oldest") == ["Ada Smith", "Abe Smith"]
+    assert await labels(by="ann", order="recent") == ["Abe Smith", "Ada Smith"]
+    assert await labels(by="ann", used_only=True) == ["Ada Smith"]
+    assert sorted(await labels(Person, "smith", by="bob")) == ["Abe Smith", "Bea Smith"]
+    assert await labels(Person, "ada", by="bob") == []
+    assert await labels(Letter, "smiths", by="ann", deep_search=True) == [
+        "Ann's letter"
+    ]
+    assert await labels(Letter, "smiths", by="bob", deep_search=True) == []
+    assert await labels(Person, "letter", by="bob", deep_search=True) == ["Bea Smith"]
+
+    # (a part of a document is its document's)
+    assert await labels(Note, by="ann") == ["Ann's note of smiths"]
+    assert await labels(Letter, by="bob") == ["Bob's letter"]
+    with As("bob"):
+        await Letter.Update(
+            id=letter.id,
+            label="Ann's letter",
+            to=[],
+            notes=[{"type": "Note", "label": "Ann's note of smiths", "text": "a"}],
+        ).save()
+    assert sorted(await labels(Note, by="bob")) == [
+        "Ann's note of smiths",
+        "Bob's note",
+    ]
+    assert await labels(Letter, by="ann") == ["Ann's letter"]
+
+    # (a structured search)
+    pattern = Person.Where(label={"contains": "smith"})
+    found = await Person.search(pattern, by="ann")
+    assert sorted(r.label for r in found.results) == ["Abe Smith", "Ada Smith"]
+    assert found.count == 2
+    assert (await Person.search(by="cat")).count == 0
+    assert (await Letter.search(by="bob")).count == 2
 
 
 @no_type_check
@@ -474,8 +712,8 @@ async def test_list_with_nothing_in_it_or_a_page_past_the_end(clear_database):
     assert past_the_end.next_page is None
 
     # (a deleted one is not counted)
-    first = (await Person.list(page_size=1)).results[0]
-    await Person.delete(first.id)
+    one = next(r for r in (await Person.list()).results if r.label == "One")
+    await Person.delete(one.id)
     assert (await Person.list(page_number=9)).count == 2
 
     # With search terms, nothing found is nothing ...

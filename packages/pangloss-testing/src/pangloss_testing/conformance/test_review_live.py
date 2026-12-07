@@ -336,6 +336,8 @@ async def test_lists_and_searches_carry_the_state_and_can_be_filtered(
     assert labels(await Letter.list(published=True)) == ["Right"]
     assert labels(await Letter.list(published=False)) == ["Waiting", "Wrong"]
     assert labels(await Letter.list(review_status="errors_found")) == ["Wrong"]
+    # (a structured search takes the status as a list does)
+    assert labels(await Letter.search(review_status="errors_found")) == ["Wrong"]
     assert labels(await Letter.list(published=False, review_status="unchecked")) == [
         "Waiting"
     ]

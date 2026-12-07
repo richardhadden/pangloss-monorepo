@@ -3,6 +3,12 @@
   "users": { "en": "Users", "de": "Benutzer", "fr": "Utilisateurs" },
   "users_user": { "en": "User", "de": "Benutzer", "fr": "Utilisateur" },
   "users_no_items": { "en": "Nothing made or changed yet", "de": "Noch nichts erstellt oder geändert", "fr": "Rien de créé ou de modifié pour l’instant" },
+  // The controls of a list's console that show only what one user made or changed
+  "users_by_me": { "en": "Made or changed by me", "de": "Von mir angelegt oder geändert", "fr": "Créé ou modifié par moi" },
+  "users_by": { "en": "Made or changed by", "de": "Angelegt oder geändert von", "fr": "Créé ou modifié par" },
+  "users_by_anyone": { "en": "Anyone", "de": "Alle", "fr": "Tout le monde" },
+  "users_by_people": { "en": "People", "de": "Personen", "fr": "Personnes" },
+  "users_by_toolchains": { "en": "Toolchains", "de": "Toolchains", "fr": "Chaînes d’outils" },
   "users_new_toolchain": { "en": "New toolchain", "de": "Neue Toolchain", "fr": "Nouvelle chaîne d’outils" },
   "users_toolchain_help": { "en": "A program that makes data, named as its creator. It cannot log in.", "de": "Ein Programm, das Daten erzeugt und als deren Ersteller genannt wird. Es kann sich nicht anmelden.", "fr": "Un programme qui produit des données et en est nommé créateur. Il ne peut pas se connecter." },
   "users_toolchain_name": { "en": "Name", "de": "Name", "fr": "Nom" },

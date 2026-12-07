@@ -500,6 +500,11 @@ def search_match(
     return match
 
 
+ListOrder = Literal["recent", "oldest"]
+"""An order a plain list can be asked for, other than its own (the newest made first, by id): by when each item was last
+written, made or changed, the latest first (`"recent"`) or last (`"oldest"`)"""
+
+
 class SearchRequest(Match):
     """The body of `POST /api/search`: a pattern and the page wanted"""
 
@@ -508,6 +513,9 @@ class SearchRequest(Match):
     # (only what something refers to; how many things refer to each item of the page)
     used_only: bool = False
     use_counts: bool = False
+    # (as a list takes them: only what is in that status of review; only what that user made or has changed)
+    review_status: str | None = None
+    by: str | None = None
 
 
 class FieldTypesRequest(BaseModel):

@@ -250,3 +250,58 @@ test("a list that cannot has no such button", () => {
   dispose = render(() => <ConsoleSearch />, host);
   expect([...host.querySelectorAll("button")].some((b) => /Show/.test(b.textContent ?? ""))).toBe(false);
 });
+
+test("the button of the order says the order the list is in, and asks for the next", () => {
+  const [order, setOrder] = createSignal<"recent" | "oldest" | undefined>(undefined);
+  let cycled = 0;
+  const host = document.createElement("div");
+  document.body.append(host);
+  dispose = render(() => <ConsoleSearch order={order()} onCycleOrder={() => cycled++} />, host);
+  const button = () => [...host.querySelectorAll("button")].find((b) => /^Order/.test(b.getAttribute("aria-label") ?? ""))!;
+  expect(button().getAttribute("aria-label")).toBe("Order: newest made first");
+  expect(button().getAttribute("aria-pressed")).toBe("false");
+  expect(button().querySelector("svg")!.dataset.order).toBe("made");
+  button().click();
+  expect(cycled).toBe(1);
+  setOrder("recent");
+  flush();
+  expect(button().getAttribute("aria-label")).toBe("Order: last made or changed first");
+  expect(button().getAttribute("aria-pressed")).toBe("true");
+  setOrder("oldest");
+  flush();
+  expect(button().getAttribute("aria-label")).toBe("Order: last made or changed last");
+  expect(button().querySelector("svg")!.dataset.order).toBe("oldest");
+});
+
+test("the order cannot be changed while something is searched for", () => {
+  const [query, setQuery] = createSignal("");
+  const [structured, setStructured] = createSignal(false);
+  const host = document.createElement("div");
+  document.body.append(host);
+  dispose = render(
+    () => <ConsoleSearch order="recent" query={query()} structured={structured()} onCycleOrder={() => {}} />,
+    host,
+  );
+  const button = () => [...host.querySelectorAll("button")].find((b) => /^Order/.test(b.getAttribute("aria-label") ?? ""))!;
+  expect(button().disabled).toBe(false);
+  setQuery("rome");
+  flush();
+  expect(button().disabled).toBe(true);
+  expect(button().getAttribute("aria-label")).toBe("Order: of what was searched for");
+  expect(button().getAttribute("aria-pressed")).toBe("false");
+  setQuery("");
+  setStructured(true);
+  flush();
+  expect(button().disabled).toBe(true);
+  setStructured(false);
+  flush();
+  expect(button().disabled).toBe(false);
+  expect(button().getAttribute("aria-pressed")).toBe("true");
+});
+
+test("a list with no order to choose has no such button", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  dispose = render(() => <ConsoleSearch />, host);
+  expect([...host.querySelectorAll("button")].some((b) => /^Order/.test(b.getAttribute("aria-label") ?? ""))).toBe(false);
+});

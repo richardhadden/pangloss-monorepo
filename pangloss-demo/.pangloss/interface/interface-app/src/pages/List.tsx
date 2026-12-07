@@ -9,6 +9,9 @@ import {
   useComponent,
   getModel,
   useModels,
+  useModules,
+  userIsLoggedIn,
+  listFiltersOf,
   useStash,
   useTranslations,
   headOf,
@@ -16,7 +19,7 @@ import {
   Spinner,
   PageFrame,
 } from "@pangloss/interface-core";
-import type { Page as ListPage, Summary } from "@pangloss/interface-core";
+import type { ListOrder, Page as ListPage, Summary } from "@pangloss/interface-core";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import type { RouteProps } from "@solidjs/router";
 import {
@@ -31,7 +34,18 @@ import {
   Show,
   untrack,
 } from "solid-js";
-import { LIST_PAGE_SIZE, listQuery, pageOf, searchOf, startOf, requestOf, usesOf } from "../queries";
+import {
+  LIST_PAGE_SIZE,
+  filtersKey,
+  listQuery,
+  nextOrder,
+  orderAsked,
+  pageOf,
+  searchOf,
+  startOf,
+  requestOf,
+  usesOf,
+} from "../queries";
 import type { ListUses } from "../queries";
 
 type ListKey = (key: "next" | "previous" | "open") => void;
@@ -115,6 +129,22 @@ function ListOfItems(props: RouteProps<"/:type">) {
     position = 0;
     setSearch({ all: uses() === "used" ? "1" : null, at: null }, { replace: true });
   };
+  // The order (`?order=recent`): kept in the address while something is searched for, and used again after it
+  const order = () => searchOf(search).order;
+  const ordered = () => orderAsked(order(), text(), request());
+  const cycleOrder = () => {
+    position = 0;
+    setSearch({ order: nextOrder(order()) || null, at: null }, { replace: true });
+  };
+  // What the modules' controls narrow the list by (`listFilters`: a review status, who made or changed it): their
+  // parameters, in the address by the names the API takes them
+  const filterControls = useModules().listFilters();
+  // (a memo: a control reads its values in a click too, where who is logged in cannot be asked)
+  const filterValues = createMemo(() => listFiltersOf(search, filterControls, userIsLoggedIn()));
+  const setFilters = (changes: Record<string, string | null>) => {
+    position = 0;
+    setSearch({ ...changes, at: null }, { replace: true });
+  };
   // (a deep search is not made with the form)
   const deep = () => searchOf(search).deep && !structured();
   // The search form: there if the type has a search pattern, and a search for it can find anything (not a
@@ -156,9 +186,27 @@ function ListOfItems(props: RouteProps<"/:type">) {
   // (an async memo: what reads `first()` waits for it, inside the `Loading`; the arguments
   // are read before the query is called, so a change of them runs it again)
   const first = createMemo(async () => {
-    const asked = { type: props.params.type, q: text(), deep: deep(), form: form(), request: request(), uses: uses() };
+    const asked = {
+      type: props.params.type,
+      q: text(),
+      deep: deep(),
+      form: form(),
+      request: request(),
+      uses: uses(),
+      order: ordered(),
+      filters: filtersKey(filterValues()),
+    };
     const start = position;
-    const page = await listQuery(asked.type, asked.q, asked.deep, asked.request, pageOf(start), asked.uses);
+    const page = await listQuery(
+      asked.type,
+      asked.q,
+      asked.deep,
+      asked.request,
+      pageOf(start),
+      asked.uses,
+      asked.order,
+      asked.filters,
+    );
     return { ...asked, start, page };
   });
   // (true while a change of the search is being answered, the old results still on show)
@@ -187,6 +235,10 @@ function ListOfItems(props: RouteProps<"/:type">) {
         onToggleUsed={uses() === "none" ? undefined : toggleUsed}
         showingAll={uses() === "all"}
         structured={structured()}
+        onCycleOrder={cycleOrder}
+        order={order() || undefined}
+        filterValues={filterValues()}
+        onFilter={filterControls.length > 0 ? setFilters : undefined}
         onListKey={(key) => listKey?.(key)}
         onFocusChange={setSearchFocused}
       />
@@ -260,6 +312,10 @@ function Results(props: {
   request: string;
   /** Whether what is used is asked for, and how much is said of it */
   uses: ListUses;
+  /** The order asked for: "" for the list's own */
+  order: ListOrder | "";
+  /** What the modules' controls narrow it by, as `listQuery` takes it */
+  filters: string;
   start: number;
   page: ListPage<Summary>;
   pending: boolean;
@@ -274,7 +330,9 @@ function Results(props: {
   const { t } = useTranslations();
   const navigate = useNavigate();
   // (what the list was made from, read once: a new answer is a new list)
-  const { type, q, deep, form, request, uses, start, page } = untrack(() => ({ ...props }));
+  const { type, q, deep, form, request, uses, order, filters, start, page } = untrack(() => ({ ...props }));
+  const filterControls = useModules().listFilters();
+  const loggedIn = untrack(userIsLoggedIn);
   // The pages fetched so far, by number
   const [pages, setPages] = createSignal(new Map([[page.page, counted(page)]]));
   const asked = new Set([page.page]);
@@ -309,7 +367,7 @@ function Results(props: {
       for (const number of needed) {
         if (asked.has(number)) continue;
         asked.add(number);
-        listQuery(type, q, deep, request, number, uses).then(
+        listQuery(type, q, deep, request, number, uses, order, filters).then(
           (fetched) => setPages((old) => new Map(old).set(number, counted(fetched))),
           // (asked again when it next comes on show)
           () => asked.delete(number),
@@ -332,6 +390,8 @@ function Results(props: {
         params.q !== q ||
         (params.deep && !request) !== deep ||
         params.form !== form ||
+        orderAsked(params.order, params.q, request) !== order ||
+        filtersKey(listFiltersOf(Object.fromEntries(url.searchParams), filterControls, loggedIn)) !== filters ||
         (uses !== "none" && params.all !== (uses === "all"))
       )
         return;

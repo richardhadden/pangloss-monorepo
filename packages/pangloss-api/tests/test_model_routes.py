@@ -312,6 +312,14 @@ def test_list_parameters(settings, monkeypatch):
     }
     assert response.json()["page"] == 2
 
+    # (an order is passed on only when it is asked for; one there is not is refused here)
+    assert client.get("/api/Person", params={"order": "oldest"}).status_code == 200
+    assert seen[-1]["order"] == "oldest" and seen[-1]["search_terms"] is None
+    assert client.get("/api/Person", params={"order": "newest"}).status_code == 422
+    assert client.get("/api/Person", params={"by": "ann", "q": "a"}).status_code == 200
+    assert seen[-1]["by"] == "ann" and "order" not in seen[-1]
+    assert "order" not in seen[-1] or seen[-1]["order"] == "oldest"
+
     assert (
         client.get(
             "/api/Person", params={"published": "false", "review_status": "unchecked"}
@@ -1064,3 +1072,21 @@ def test_an_update_of_an_old_version_is_refused_with_the_new_one(settings, monke
         "currentVersion": 5,
     }
     assert response.headers["etag"] == '"5"'
+
+
+def test_a_list_that_cannot_be_put_in_the_order_asked_for_is_a_422(
+    settings, monkeypatch
+):
+    from fastapi.testclient import TestClient
+    from pangloss_models import PanglossSearchError
+
+    _, Person, _ = make_models()
+    client = TestClient(create_app())
+
+    async def list_(cls, **kwargs):
+        raise PanglossSearchError("a list is put in order only when it is not searched")
+
+    stub(monkeypatch, Person, "list", list_)
+    response = client.get("/api/Person", params={"q": "smith", "order": "recent"})
+    assert response.status_code == 422
+    assert "only when it is not searched" in response.json()["detail"]

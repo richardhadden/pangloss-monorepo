@@ -132,6 +132,49 @@ function PersonName(props: { username: string }) {
 }
 
 /**
+ * What the interface modules add to the console of a list to narrow it (their `listFilters`), each given the values
+ * of its own parameters. One that fails, or is still loading, shows nothing, and the rest of the console is unaffected.
+ */
+function ModuleListFilters(props: {
+  type: string;
+  values: Record<string, string | undefined>;
+  set: (changes: Record<string, string | null>) => void;
+}) {
+  const definitions = useModels();
+  const controls = useModules().listFilters();
+  return (
+    <Show when={controls.length > 0 && getModel(definitions, props.type)}>
+      {(model) => (
+        <For each={controls}>
+          {(control) => (
+            <Errored
+              fallback={(error) => {
+                console.error("A list filter of an interface module failed:", error());
+                return null;
+              }}
+            >
+              {/* (reading who is logged in may wait, as the control's code does) */}
+              <Loading fallback={null}>
+                <Show when={!control.loggedIn || userIsLoggedIn()}>
+                  <control.component
+                    type={props.type}
+                    model={model()}
+                    values={Object.fromEntries(control.params.map((param) => [param, props.values[param]]))}
+                    set={(changes) =>
+                      props.set(Object.fromEntries(Object.entries(changes).filter(([param]) => control.params.includes(param))))
+                    }
+                  />
+                </Show>
+              </Loading>
+            </Errored>
+          )}
+        </For>
+      )}
+    </Show>
+  );
+}
+
+/**
  * What the interface modules add to the console of an item (their `consoleActions`), each given the item. One that
  * fails, or is still loading, shows nothing, and the rest of the console is unaffected.
  */
@@ -259,12 +302,18 @@ export function Console(props: ConsoleProps) {
                   onToggleUsed={props.onToggleUsed}
                   showingAll={props.showingAll}
                   structured={props.structured}
+                  onCycleOrder={props.onCycleOrder}
+                  order={props.order}
                   onListKey={props.onListKey}
                   onFocusChange={props.onFocusChange}
                 />
               </div>
             </Show>
             <div class="flex h-full shrink-0 items-center">
+              {/* A list has what the modules narrow it by, after its search */}
+              <Show when={props.list && props.onFilter}>
+                <ModuleListFilters type={props.type} values={props.filterValues ?? {}} set={props.onFilter!} />
+              </Show>
               {/* Who made the item and who last changed it, two light rows (a row only when it is known) */}
               <Show when={props.meta?.createdWhen || props.meta?.updatedWhen}>
                 <div

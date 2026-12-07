@@ -1,3 +1,4 @@
+import { Portal } from "@solidjs/web";
 import { createSignal, createUniqueId, For, Show } from "solid-js";
 import { useModels, useTranslations } from "../../context";
 import { buttonClass, kindTint } from "../../primitives";
@@ -37,6 +38,11 @@ export function MenuSelect(props: {
   look?: "field" | "small" | "add";
   /** Classes of its width (`w-36`; as wide as it is, by default) */
   class?: string;
+  /**
+   * Draws its list over the page, at the box, not inside what the box is in: for a box in something that clips what
+   * goes outside it and does not scroll under the window (the console's bar)
+   */
+  over?: boolean;
   onChoose: (value: string) => void;
 }) {
   const definitions = useModels();
@@ -56,7 +62,14 @@ export function MenuSelect(props: {
     // (the active option in view, in a long list)
     queueMicrotask(() => document.getElementById(optionId(index))?.scrollIntoView?.({ block: "nearest" }));
   };
+  let button: HTMLButtonElement | undefined;
+  // (`over`: where the box is in the window, as it is opened)
+  const [place, setPlace] = createSignal<Record<string, string>>({});
   const openAt = (index: number) => {
+    if (props.over && button) {
+      const box = button.getBoundingClientRect();
+      setPlace({ top: `${box.bottom}px`, left: `${box.left}px`, "min-width": `${box.width}px` });
+    }
     setOpen(true);
     show(Math.max(0, index));
   };
@@ -100,6 +113,65 @@ export function MenuSelect(props: {
     const group = props.options[index]?.group;
     return group !== undefined && group !== props.options[index - 1]?.group ? group : undefined;
   };
+  const list = () => (
+    <ul
+      id={id}
+      role="listbox"
+      aria-label={props.label}
+      style={props.over ? place() : undefined}
+      class={[
+        props.over ? "fixed z-40" : "absolute top-full left-0 z-30",
+        // (a long list scrolls up and down, never across: the room of its scroll bar is kept, where one takes room)
+        "max-h-72 w-max max-w-sm overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] border-[0.5px] border-slate-600 bg-white shadow-lg",
+        // (joined on to a box, at least as wide as it; under a button, a little below it)
+        { "-mt-px rounded-tr-xs rounded-b-xs": look() !== "add" },
+        { "min-w-full": look() !== "add" && !props.over },
+        { "mt-1 min-w-48 rounded-xs": look() === "add" },
+      ]}
+    >
+      <For each={props.options}>
+        {(option, index) => (
+          <>
+            <Show when={groupAt(index())}>
+              <li
+                role="presentation"
+                class="border-t-[0.5px] border-slate-400/30 bg-slate-400/10 px-3 pt-1.5 pb-1 text-xs font-semibold text-slate-500 uppercase select-none first:border-t-0"
+              >
+                {groupAt(index())}
+              </li>
+            </Show>
+            <li
+              id={optionId(index())}
+              role="option"
+              data-value={option.value}
+              // (what a screen reader says of one with a type: the type, then the label)
+              aria-label={option.type ? `${modelName(option.type)} · ${option.label}` : undefined}
+              aria-selected={option.value === props.value ? "true" : "false"}
+              class={[
+                "flex cursor-pointer items-center gap-2 border-t-[0.5px] border-slate-400/30 px-3 py-1.5 text-sm select-none first:border-t-0",
+                { "bg-slate-400/25": active() === index() },
+                { "font-semibold": option.value === props.value },
+              ]}
+              // (the button keeps the focus, so the list is not closed before the click)
+              onMouseDown={(event) => event.preventDefault()}
+              onMouseMove={() => setActive(index())}
+              onClick={() => choose(index())}
+            >
+              <Show when={option.type}>
+                <span
+                  data-type-info={option.type}
+                  class={["shrink-0 rounded-xs px-1.5 py-0.5 text-xs font-semibold uppercase", tintOf(option.type!)]}
+                >
+                  {modelName(option.type!)}
+                </span>
+              </Show>
+              <span class="min-w-0 truncate">{option.label}</span>
+            </li>
+          </>
+        )}
+      </For>
+    </ul>
+  );
   return (
     <div class={["relative", props.class ?? "w-fit"]}>
       <button
@@ -111,6 +183,7 @@ export function MenuSelect(props: {
         aria-controls={id}
         aria-activedescendant={open() ? optionId(active()) : undefined}
         data-value={props.value}
+        ref={button}
         class={look() === "add" ? buttonClass("add", "sm") : fieldFrame()}
         onClick={() => (open() ? setOpen(false) : openAt(chosenIndex()))}
         onKeyDown={onKeyDown}
@@ -134,60 +207,9 @@ export function MenuSelect(props: {
         </Show>
       </button>
       <Show when={open()}>
-        <ul
-          id={id}
-          role="listbox"
-          aria-label={props.label}
-          class={[
-            // (a long list scrolls up and down, never across: the room of its scroll bar is kept, where one takes room)
-            "absolute top-full left-0 z-30 max-h-72 w-max max-w-sm overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable] border-[0.5px] border-slate-600 bg-white shadow-lg",
-            // (joined on to a box, at least as wide as it; under a button, a little below it)
-            { "-mt-px min-w-full rounded-tr-xs rounded-b-xs": look() !== "add" },
-            { "mt-1 min-w-48 rounded-xs": look() === "add" },
-          ]}
-        >
-          <For each={props.options}>
-            {(option, index) => (
-              <>
-                <Show when={groupAt(index())}>
-                  <li
-                    role="presentation"
-                    class="border-t-[0.5px] border-slate-400/30 bg-slate-400/10 px-3 pt-1.5 pb-1 text-xs font-semibold text-slate-500 uppercase select-none first:border-t-0"
-                  >
-                    {groupAt(index())}
-                  </li>
-                </Show>
-                <li
-                  id={optionId(index())}
-                  role="option"
-                  data-value={option.value}
-                  // (what a screen reader says of one with a type: the type, then the label)
-                  aria-label={option.type ? `${modelName(option.type)} · ${option.label}` : undefined}
-                  aria-selected={option.value === props.value ? "true" : "false"}
-                  class={[
-                    "flex cursor-pointer items-center gap-2 border-t-[0.5px] border-slate-400/30 px-3 py-1.5 text-sm select-none first:border-t-0",
-                    { "bg-slate-400/25": active() === index() },
-                    { "font-semibold": option.value === props.value },
-                  ]}
-                  // (the button keeps the focus, so the list is not closed before the click)
-                  onMouseDown={(event) => event.preventDefault()}
-                  onMouseMove={() => setActive(index())}
-                  onClick={() => choose(index())}
-                >
-                  <Show when={option.type}>
-                    <span
-                      data-type-info={option.type}
-                      class={["shrink-0 rounded-xs px-1.5 py-0.5 text-xs font-semibold uppercase", tintOf(option.type!)]}
-                    >
-                      {modelName(option.type!)}
-                    </span>
-                  </Show>
-                  <span class="min-w-0 truncate">{option.label}</span>
-                </li>
-              </>
-            )}
-          </For>
-        </ul>
+        <Show when={props.over} fallback={list()}>
+          <Portal>{list()}</Portal>
+        </Show>
       </Show>
     </div>
   );

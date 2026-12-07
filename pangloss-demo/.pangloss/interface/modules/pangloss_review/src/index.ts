@@ -22,6 +22,10 @@ export default defineModule({
     Review: { loggedIn: true, load: () => import("./components/ReviewAction") },
   },
   resultMarks: { StatusFlag: ListStatusFlag },
+  // (in the console of a list of documents: which review status the list shows)
+  listFilters: {
+    Status: { params: ["review_status"], loggedIn: true, component: () => import("./components/ListStatusFilter") },
+  },
   // (beside a part of a document: an identification that a toolchain suggested has a button that confirms it)
   partActions: { ConfirmSuggestion: SuggestionAction },
   // (the tasks; the navigation bar links to the first: pangloss_review/interface_config.py)

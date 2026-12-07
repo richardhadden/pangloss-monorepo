@@ -56,6 +56,12 @@ def test_lists_items_and_searching(page: Page, data, dev_url: str, errors: list[
     expect(page.get_by_title("Found")).to_have_text("1")
     page.get_by_role("searchbox").fill("")
     expect(page.get_by_title("Found")).to_have_text("3")
+    # (the order of the list, round its three)
+    page.get_by_role("button", name="Order: newest made first").click()
+    page.get_by_role("button", name="Order: last made or changed first").click()
+    page.get_by_role("button", name="Order: last made or changed last").click()
+    expect(page.get_by_role("button", name="Order: newest made first")).to_be_visible()
+    expect(page.get_by_title("Found")).to_have_text("3")
     page.get_by_role("link", name="Maximilian").click()
     expect(page.get_by_role("heading", name="Maximilian")).to_be_visible()
     page.go_back()
@@ -773,6 +779,39 @@ def test_the_review_panel(page: Page, types, dev_url: str, errors: list[str]):
     expect(page.get_by_role("heading", name="Documents to review")).to_be_visible()
     expect(page.get_by_test_id("review-queue-row").first).to_contain_text("Dev report")
     expect(page.locator("main")).not_to_contain_text(SOLID_ERROR)
+    assert errors == []
+
+
+def test_what_narrows_a_list_for_someone_logged_in(page: Page, types, dev_url: str, errors: list[str]):
+    """The controls the modules add to the console of a list (the review status, who made or changed it), on the
+    development build"""
+    from conftest import AUTHOR_PASSWORD, AUTHOR_USERNAME, PASSWORD, USERNAME, forget
+
+    forget("Report", "ReportSection", "PGReviewComment")
+    types.client(AUTHOR_USERNAME, AUTHOR_PASSWORD).ok(
+        "POST", "/api/Report", {"label": "Dev report", "text": "Text", "sections": [], "findings": []}
+    )
+    response = page.request.post(
+        f"{dev_url}/api/users/session", form={"username": USERNAME, "password": PASSWORD}
+    )
+    assert response.ok, response.text()
+    page.goto(f"{dev_url}/Report")
+    hydrated(page)
+    rows = page.locator("main ul li a")
+    expect(rows).to_have_count(1)
+    page.get_by_role("button", name="Review status: any").click()
+    expect(rows).to_have_count(0)
+    page.get_by_role("button", name="Review status: Errors found").click()
+    page.get_by_role("button", name="Review status: Published").click()
+    expect(rows).to_have_count(1)
+    page.get_by_role("button", name="Made or changed by me").click()
+    expect(rows).to_have_count(0)
+    menu = page.get_by_role("combobox", name="Made or changed by")
+    menu.click()
+    page.get_by_role("listbox", name="Made or changed by").get_by_role(
+        "option", name=re.compile(rf"\b{AUTHOR_USERNAME}\b")
+    ).click()
+    expect(rows).to_have_count(1)
     assert errors == []
 
 

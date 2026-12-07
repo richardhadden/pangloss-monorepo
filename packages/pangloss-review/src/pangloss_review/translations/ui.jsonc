@@ -4,6 +4,9 @@
 {
   "review_status_unchecked": { "en": "Unchecked", "de": "Ungeprüft", "fr": "Non vérifié" },
   "review_status_errors_found": { "en": "Errors found", "de": "Fehler gefunden", "fr": "Erreurs trouvées" },
+  // The button of a list's console that narrows the list by status: it says which is on
+  "review_filter": { "en": "Review status: {status}", "de": "Prüfstatus: {status}", "fr": "Statut de vérification : {status}" },
+  "review_filter_any": { "en": "any", "de": "beliebig", "fr": "tous" },
   "review_status_published": { "en": "Published", "de": "Veröffentlicht", "fr": "Publié" },
   "review_button": { "en": "Review: {status}", "de": "Prüfung: {status}", "fr": "Relecture : {status}" },
   "review_button_comments": { "en": "Review: {status}, open comments: {count}", "de": "Prüfung: {status}, offene Kommentare: {count}", "fr": "Relecture : {status}, commentaires ouverts : {count}" },

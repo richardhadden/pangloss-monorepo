@@ -218,11 +218,12 @@ def test_the_arrows_in_the_search_keep_the_selected_item_on_show_in_a_long_list(
 
     for _ in range(60):
         page.keyboard.press("ArrowDown")
-    expect(selected).to_contain_text("Person 060")
+    # (the newest is first: 069 at the head of the list)
+    expect(selected).to_contain_text("Person 009")
     clear_of_the_bar()
     for _ in range(45):
         page.keyboard.press("ArrowUp")
-    expect(selected).to_contain_text("Person 015")
+    expect(selected).to_contain_text("Person 054")
     clear_of_the_bar()
 
 
@@ -378,3 +379,64 @@ def test_a_very_long_label_is_folded_to_five_lines(logged_in: Page, data):
     hydrated(page)
     expect(page.locator("main h1")).to_have_text("Marie of Burgundy")
     expect(page.get_by_test_id("label-toggle")).to_have_count(0)
+
+
+def test_the_button_of_the_order_goes_round_the_orders_of_a_list(page: Page, types):
+    """The list's own order (the newest made first); what was last made or changed first; the same last; and round
+    again. The order is in the address, and waits while something is searched for"""
+    api = types.admin()
+    made = {
+        name: api.ok("POST", "/api/Person", {"label": name, "has_role": []})["id"]
+        for name in ("Ordered Ada", "Ordered Bo", "Ordered Cy")
+    }
+    # (the oldest is changed: it is now the last written)
+    status, _ = api.send(
+        "PUT",
+        f"/api/Person/{made['Ordered Ada']}",
+        {"type": "Person", "id": made["Ordered Ada"], "label": "Ordered Ada", "has_role": []},
+        headers={"If-Match": "*"},
+    )
+    assert status < 300
+    rows = page.locator("main ul li a")
+
+    def labels(*names: str):
+        expect(rows).to_have_count(len(names))
+        for row, name in enumerate(names):
+            expect(rows.nth(row)).to_contain_text(name)
+
+    def order(name: str):
+        return page.get_by_role("button", name=f"Order: {name}")
+
+    page.goto("/Person")
+    hydrated(page)
+    labels("Ordered Cy", "Ordered Bo", "Ordered Ada")
+    expect(order("newest made first")).to_have_attribute("aria-pressed", "false")
+
+    order("newest made first").click()
+    expect(order("last made or changed first")).to_have_attribute("aria-pressed", "true")
+    labels("Ordered Ada", "Ordered Cy", "Ordered Bo")
+    assert "order=recent" in page.url
+
+    order("last made or changed first").click()
+    expect(order("last made or changed last")).to_have_attribute("aria-pressed", "true")
+    labels("Ordered Bo", "Ordered Cy", "Ordered Ada")
+    assert "order=oldest" in page.url
+
+    # (a page opened at the address is in that order, rendered so by the server)
+    page.reload()
+    hydrated(page)
+    labels("Ordered Bo", "Ordered Cy", "Ordered Ada")
+
+    # (what is searched for has its own order: the button waits, and has the order again after)
+    page.get_by_role("searchbox", name="Search").fill("Ordered")
+    expect(order("of what was searched for")).to_be_disabled()
+    expect(page.get_by_title("Found")).to_have_text("3")
+    assert "order=oldest" in page.url
+    page.get_by_role("searchbox", name="Search").fill("")
+    expect(order("last made or changed last")).to_be_enabled()
+    labels("Ordered Bo", "Ordered Cy", "Ordered Ada")
+
+    order("last made or changed last").click()
+    expect(order("newest made first")).to_have_attribute("aria-pressed", "false")
+    labels("Ordered Cy", "Ordered Bo", "Ordered Ada")
+    assert "order=" not in page.url

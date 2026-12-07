@@ -12,7 +12,7 @@ import {
   searchItems,
   firstParam,
 } from "@pangloss/interface-core";
-import type { ModelDefinitions } from "@pangloss/interface-core";
+import type { ListOrder, ModelDefinitions } from "@pangloss/interface-core";
 import { query, revalidate } from "@solidjs/router";
 import { isServer } from "@solidjs/web";
 import { apiClient } from "./api";
@@ -34,9 +34,24 @@ export function usesOf(definitions: ModelDefinitions, type: string, showAll: boo
  * form's `where` and order, as JSON: `requestOf`), by that, which has the words of `q` in it already
  */
 export const listQuery = query(
-  (type: string, q: string, deep: boolean, request: string, page: number, uses: ListUses) => {
-    const wanted = { usedOnly: uses === "used", useCounts: uses !== "none" };
-    if (!request) return listItems(apiClient(), type, { q, deep, page, pageSize: LIST_PAGE_SIZE, ...wanted });
+  (
+    type: string,
+    q: string,
+    deep: boolean,
+    request: string,
+    page: number,
+    uses: ListUses,
+    order: ListOrder | "",
+    // (what the modules' controls narrow the list by, as JSON: `filtersKey`; "" for nothing)
+    filters: string,
+  ) => {
+    const wanted = {
+      usedOnly: uses === "used",
+      useCounts: uses !== "none",
+      filters: filters ? (JSON.parse(filters) as Record<string, string>) : undefined,
+    };
+    if (!request)
+      return listItems(apiClient(), type, { q, deep, page, pageSize: LIST_PAGE_SIZE, order: order || undefined, ...wanted });
     const { where, orderBy } = JSON.parse(request);
     return searchItems(apiClient(), { type, where, orderBy, page, pageSize: LIST_PAGE_SIZE, ...wanted });
   },
@@ -77,7 +92,7 @@ export function revalidateAll() {
 }
 
 /**
- * The search in the address of a list (`?q=rome&deep=1`, and the search form's `?form={...}`), as the list query takes
+ * The search in the address of a list (`?q=rome&deep=1`, the search form's `?form={...}`, and `?order=recent`), as the list query takes
  * it. (A parameter given more than once is the first.) The list page and its preload read it alike.
  */
 export function searchOf(search: Record<string, string | string[] | undefined>) {
@@ -86,7 +101,31 @@ export function searchOf(search: Record<string, string | string[] | undefined>) 
     deep: firstParam(search.deep) === "1",
     form: firstParam(search.form) ?? "",
     all: firstParam(search.all) === "1",
+    order: orderOf(firstParam(search.order)),
   };
+}
+
+/** The orders a list goes through, from its own (""): the newest made first; what was last made or changed first; the same last */
+export const LIST_ORDERS: (ListOrder | "")[] = ["", "recent", "oldest"];
+
+/** The order in the address of a list (`?order=recent`); anything else is the list's own, "" */
+export function orderOf(value: string | undefined): ListOrder | "" {
+  return value === "recent" || value === "oldest" ? value : "";
+}
+
+/** The order after this one, round again after the last */
+export function nextOrder(order: ListOrder | ""): ListOrder | "" {
+  return LIST_ORDERS[(LIST_ORDERS.indexOf(order) + 1) % LIST_ORDERS.length];
+}
+
+/** What narrows a list (`listFiltersOf`), as a plain value for `listQuery`: "" for nothing */
+export function filtersKey(filters: Record<string, string>): string {
+  return Object.keys(filters).length > 0 ? JSON.stringify(filters) : "";
+}
+
+/** The order a list is asked for in: the address's, unless something is searched for (what is found has its own) */
+export function orderAsked(order: ListOrder | "", q: string, request: string): ListOrder | "" {
+  return q.trim() === "" && request === "" ? order : "";
 }
 
 /**

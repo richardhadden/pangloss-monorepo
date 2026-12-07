@@ -6,15 +6,17 @@
 import { defineRoute, defineRoutes } from "@solidjs/router";
 import { httpStatus } from "@solidjs/web";
 import { lazy } from "solid-js";
-import { orderModules } from "@pangloss/interface-core";
+import { listFiltersOf, orderModules } from "@pangloss/interface-core";
 import type { PageLoader } from "@pangloss/interface-core";
 import { definitions } from "@generated/models";
 import { modules } from "@generated/modules";
 import { pageComponent, projectHome, projectPages } from "./projectPages";
-import { itemQuery, listQuery, pageOf, searchOf, startOf, requestOf, usesOf } from "./queries";
+import { filtersKey, itemQuery, listQuery, orderAsked, pageOf, searchOf, startOf, requestOf, usesOf } from "./queries";
 
 // The pages of the interface modules of the installed apps: before `/:type`, which would take their addresses for a type
 // (a module that has none adds none)
+// (the controls the modules add to the console of a list: their parameters are part of what a list is asked for)
+const moduleListFilters = orderModules(modules).flatMap((module) => Object.values(module.listFilters ?? {}));
 const moduleRoutes = orderModules(modules).flatMap((module) =>
   (module.routes ?? []).map((route) =>
     defineRoute({
@@ -36,9 +38,20 @@ export const routes = defineRoutes([
     path: "/:type",
     component: lazy(() => import("./pages/List")),
     preload: ({ params, location }) => {
-      const { q, deep, form, all } = searchOf(location.query);
+      const { q, deep, form, all, order } = searchOf(location.query);
       const request = requestOf(params.type, form, q);
-      void listQuery(params.type, q, deep && !request, request, pageOf(startOf(location.query)), usesOf(definitions, params.type, all));
+      void listQuery(
+        params.type,
+        q,
+        deep && !request,
+        request,
+        pageOf(startOf(location.query)),
+        usesOf(definitions, params.type, all),
+        orderAsked(order, q, request),
+        // (as for someone logged in: who is, is not known here; for anyone else a list that a control for those
+        // logged in narrows is asked for again without it)
+        filtersKey(listFiltersOf(location.query as Record<string, string>, moduleListFilters, true)),
+      );
     },
   }),
   defineRoute({ path: "/:type/new", component: lazy(() => import("./pages/New")) }),

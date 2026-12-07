@@ -128,6 +128,84 @@ def test_the_console_names_are_not_links_logged_out(page: Page, data):
     expect(meta.get_by_role("link")).to_have_count(0)
 
 
+def test_a_list_shows_only_what_the_reader_or_someone_chosen_made_or_changed(logged_in: Page, types):
+    """The console of a list, for someone logged in: a button for what the reader made or changed, and a menu of
+    everyone else; both in the address (`?by=`)"""
+    ann = types.client(AUTHOR_USERNAME, AUTHOR_PASSWORD)
+    anns = ann.ok("POST", "/api/Person", {"label": "Made by ann", "has_role": []})["id"]
+    ann.ok("POST", "/api/Person", {"label": "Only ann's", "has_role": []})
+    me = types.admin()
+    me.ok("POST", "/api/Person", {"label": "Made by me", "has_role": []})
+    # (the reader changes one of ann's: it is then one of theirs too)
+    status, result = me.send(
+        "PUT",
+        f"/api/Person/{anns}",
+        {"type": "Person", "id": anns, "label": "Made by ann", "has_role": []},
+        headers={"If-Match": "*"},
+    )
+    assert status < 300, result
+
+    page = logged_in
+    rows = page.locator("main ul li a")
+    mine = page.get_by_role("button", name="Made or changed by me")
+    menu = page.get_by_role("combobox", name="Made or changed by")
+
+    def labels(*names: str):
+        expect(rows).to_have_count(len(names))
+        for row, name in enumerate(names):
+            expect(rows.nth(row)).to_contain_text(name)
+
+    page.goto("/Person")
+    hydrated(page)
+    labels("Made by me", "Only ann's", "Made by ann")
+    expect(mine).to_have_attribute("aria-pressed", "false")
+    expect(menu).to_contain_text("Anyone")
+
+    mine.click()
+    labels("Made by me", "Made by ann")
+    expect(mine).to_have_attribute("aria-pressed", "true")
+    expect(menu).to_contain_text(USERNAME)
+    assert f"by={USERNAME}" in page.url
+
+    # (someone else, from the menu)
+    menu.click()
+    page.get_by_role("listbox", name="Made or changed by").get_by_role(
+        "option", name=re.compile(rf"\b{AUTHOR_USERNAME}\b")
+    ).click()
+    labels("Only ann's", "Made by ann")
+    expect(mine).to_have_attribute("aria-pressed", "false")
+    assert f"by={AUTHOR_USERNAME}" in page.url
+
+    # (a page opened at the address is of the same, rendered so by the server; with words, and in an order)
+    page.reload()
+    hydrated(page)
+    labels("Only ann's", "Made by ann")
+    expect(menu).to_contain_text(AUTHOR_USERNAME)
+    page.get_by_role("button", name="Order: newest made first").click()
+    labels("Made by ann", "Only ann's")
+    page.get_by_role("searchbox", name="Search").fill("only")
+    labels("Only ann's")
+    page.get_by_role("searchbox", name="Search").fill("")
+    labels("Made by ann", "Only ann's")
+
+    menu.click()
+    page.get_by_role("listbox", name="Made or changed by").get_by_role("option", name="Anyone", exact=True).click()
+    expect(rows).to_have_count(3)
+    assert "by=" not in page.url
+
+
+def test_the_controls_of_who_made_it_are_for_someone_logged_in(page: Page, types):
+    ann = types.client(AUTHOR_USERNAME, AUTHOR_PASSWORD)
+    ann.ok("POST", "/api/Person", {"label": "Made by ann", "has_role": []})
+    types.admin().ok("POST", "/api/Person", {"label": "Made by me", "has_role": []})
+    # (the address of a list of ann's: for someone not logged in it is the whole list, and nothing says otherwise)
+    page.goto(f"/Person?by={AUTHOR_USERNAME}")
+    hydrated(page)
+    expect(page.locator("main ul li a")).to_have_count(2)
+    expect(page.get_by_role("button", name="Made or changed by me")).to_have_count(0)
+    expect(page.get_by_role("combobox", name="Made or changed by")).to_have_count(0)
+
+
 def test_the_module_tests_pass_in_the_built_project(stack):
     """The users module's own vitest tests and type-check, run where a project builds it (a module has no
     node_modules of its own)"""

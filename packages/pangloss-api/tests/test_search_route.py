@@ -33,6 +33,7 @@ def test_it_passes_the_pattern_and_the_page_to_the_model_searched(
 
     async def search(cls, match, page_number=None, page_size=None, **_wanted):
         seen.update(cls=cls, match=match, page=page_number, size=page_size)
+        seen["wanted"] = _wanted
         return empty()
 
     stub(monkeypatch, Document, "search", search)
@@ -52,6 +53,15 @@ def test_it_passes_the_pattern_and_the_page_to_the_model_searched(
     assert seen["match"].type == "Letter"
     assert seen["match"].where["title"].contains == "x"
     assert response.json()["count"] == 0
+
+    # (what narrows it as a list is narrowed is passed on only when asked for)
+    assert "by" not in seen["wanted"] and "review_status" not in seen["wanted"]
+    narrowed = {"type": "Letter", "by": "ann", "review_status": "errors_found"}
+    assert client.post("/api/search", json=narrowed).status_code == 200
+    assert (seen["wanted"]["by"], seen["wanted"]["review_status"]) == (
+        "ann",
+        "errors_found",
+    )
 
 
 def test_it_searches_entities_too_and_needs_no_login(settings, monkeypatch):

@@ -141,6 +141,14 @@ export interface ConsoleSearchProps {
   showingAll?: boolean;
   /** Whether a search by fields is in use: what is typed narrows it, and Deep search cannot be used */
   structured?: boolean;
+  /**
+   * Gives the search a button for the order of the list, which calls this to go on to the next: the list's own (the
+   * newest made first), what was last made or changed first, the same last, and round again. It cannot be used while
+   * something is searched for: what is found has an order of its own
+   */
+  onCycleOrder?: () => void;
+  /** The order the list is in: undefined for its own */
+  order?: "recent" | "oldest";
   /** Gives the box's arrows and Enter to a list on the page: to move what is selected in it, and to open that */
   onListKey?: (key: "next" | "previous" | "open") => void;
   /** Called when the box takes or loses the focus */
@@ -179,6 +187,12 @@ export interface ConsoleProps extends ConsoleSearchProps {
    */
   item?: { type: string; id: string };
   page?: "item" | "edit";
+  /**
+   * (a list) What narrows the list beyond its search: the values of the parameters the interface modules' controls
+   * set (`listFilters`), and what a control calls to set them. With `onFilter`, the controls are drawn after the search
+   */
+  filterValues?: Record<string, string | undefined>;
+  onFilter?: (changes: Record<string, string | null>) => void;
   /** The actions that can be taken, shown on the right */
   children?: JSX.Element;
 }

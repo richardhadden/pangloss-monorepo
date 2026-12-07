@@ -19,7 +19,7 @@ from pangloss_models.merging import (
     MergeResult,
     UnmergeResult,
 )
-from pangloss_models.search import search_match
+from pangloss_models.search import ListOrder, search_match
 from pangloss_models.utils import get_concrete_types
 from pangloss_sdk import protocol
 from pangloss_sdk.client import current_async_client
@@ -49,6 +49,8 @@ async def list_items(
     review_status: str | None = None,
     used_only: bool = False,
     use_counts: bool = False,
+    order: ListOrder | None = None,
+    by: str | None = None,
 ) -> _ListItems:
     call = protocol.list_items(
         cls,
@@ -60,6 +62,8 @@ async def list_items(
         review_status,
         used_only,
         use_counts,
+        order,
+        by,
     )
     return protocol.listed(cls, await current_async_client().send(call))
 
@@ -73,6 +77,8 @@ async def search(
     order_by: list[OrderBy | str] | None = None,
     used_only: bool = False,
     use_counts: bool = False,
+    review_status: str | None = None,
+    by: str | None = None,
 ) -> _ListItems:
     call = protocol.search(
         cls,
@@ -81,6 +87,8 @@ async def search(
         page_size,
         used_only,
         use_counts,
+        review_status,
+        by,
     )
     return protocol.searched(cls, await current_async_client().send(call))
 

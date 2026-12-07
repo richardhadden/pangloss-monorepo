@@ -305,6 +305,35 @@ export interface ListFilter {
   keeps: (id: string) => boolean;
 }
 
+/**
+ * A control a module adds to the console of every list, which narrows the list (`listFilters`): the review status of
+ * `pangloss_review`, who made or changed it of `pangloss_users`. What it sets is parameters of the list, which the
+ * list page keeps in the address and sends with every read of the list, to the list's route and to the structured
+ * search alike (so the API must take them in both, by these names).
+ */
+export interface ListFilterControl {
+  /**
+   * The parameters it sets, by the names the API takes them (`review_status`, `by`), which are their names in the
+   * address too. Not one the list page has itself (`RESERVED_LIST_PARAMS`, in `schema`)
+   */
+  params: readonly string[];
+  /** Only for someone logged in: for anyone else it is not drawn, its code not fetched, and its parameters in the address not sent */
+  loggedIn?: boolean;
+  /** The component that draws it (`ListFilterProps`), in the console's bar: buttons as tall as the bar (`ConsoleButton`) */
+  component: ComponentLoader;
+}
+
+/** What a `ListFilterControl`'s component is given */
+export interface ListFilterProps {
+  /** The type the list is of */
+  type: string;
+  model: ModelDefinition;
+  /** Its parameters that are set, as the address has them */
+  values: Record<string, string | undefined>;
+  /** Sets its parameters (`null` takes one out): the list is read again, from the top */
+  set: (changes: Record<string, string | null>) => void;
+}
+
 /** What a loader gives: a module with a component as its default export */
 export type ComponentLoader = () => Promise<{ default: Component<any> }>;
 
@@ -382,6 +411,8 @@ export interface ModuleManifest {
   userHref?: (username: string) => string;
   /** Labels and filters of the items another module lists (`ListLabeller`): by name, in the order of the modules */
   listLabels?: Record<string, ListLabeller>;
+  /** Controls in the console of every list that narrow the list (`ListFilterControl`), in the order of the modules */
+  listFilters?: Record<string, ListFilterControl>;
   /**
    * Named places that one module offers and others fill, without core knowing of them: `{ admin: { Jobs: loader } }`
    * adds a part to the place `admin`, which the module that draws it reads with `useModules().slot("admin")`

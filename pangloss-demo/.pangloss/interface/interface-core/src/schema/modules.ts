@@ -56,3 +56,40 @@ export function slotOf(
     ? (definitions.models[type]!.interfaceMeta?.[slot] ?? null)
     : null;
 }
+
+/** The parameters of a list's address that are the list page's own: no `ListFilterControl` may set one */
+export const RESERVED_LIST_PARAMS: readonly string[] = [
+  "q",
+  "deep",
+  "form",
+  "all",
+  "at",
+  "order",
+  "page",
+  "page_size",
+  "used_only",
+  "use_counts",
+];
+
+/**
+ * What narrows a list beyond its search: of the parameters the modules' controls set (`listFilters`), those the
+ * address has, by name, in the order of the names (the same address gives the same object, key for key). `loggedIn`:
+ * whether someone is; the parameters of a control for someone logged in are left out for anyone else
+ */
+export function listFiltersOf(
+  search: Record<string, string | string[] | undefined>,
+  controls: readonly { params: readonly string[]; loggedIn?: boolean }[],
+  loggedIn: boolean,
+): Record<string, string> {
+  const names = controls
+    .filter((control) => loggedIn || !control.loggedIn)
+    .flatMap((control) => control.params)
+    .filter((param) => !RESERVED_LIST_PARAMS.includes(param));
+  const found: Record<string, string> = {};
+  for (const name of [...new Set(names)].sort()) {
+    const value = search[name];
+    const first = Array.isArray(value) ? value[0] : value;
+    if (first !== undefined && first !== "") found[name] = first;
+  }
+  return found;
+}

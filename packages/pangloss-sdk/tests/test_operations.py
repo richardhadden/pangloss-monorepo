@@ -110,6 +110,13 @@ async def test_list_sends_its_parameters_and_reads_a_page():
         "deep": "true",
     }
     assert [item.label for item in result.results] == ["Ada", "Bo"]
+
+    await Person.list(order="recent", used_only=True, by="ann")
+    assert dict(server.requests[1].url.params) == {
+        "order": "recent",
+        "used_only": "true",
+        "by": "ann",
+    }
     assert (result.count, result.page, result.next_page) == (5, 2, 3)
     assert result.results[0].__class__ is Person.ReferenceView
 

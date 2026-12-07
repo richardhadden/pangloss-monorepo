@@ -243,7 +243,7 @@ export default defineModule({
   requires: [],                           // other modules it uses
   components: { MonthPage: () => import("./components/MonthPage") },   // lazy
   routes: [{ path: "/calendar/:calendar/:year/:month", component: "MonthPage" }],
-  // also: collapseRules, consoleActions, newItemActions, newItemFields, editItemFields, itemSections, itemNotices, incomingViews, resultMarks, userHref, partActions, listLabels
+  // also: collapseRules, consoleActions, newItemActions, newItemFields, editItemFields, itemSections, itemNotices, incomingViews, resultMarks, userHref, partActions, listLabels, listFilters
 });
 ```
 
@@ -273,6 +273,7 @@ export default defineModule({
 | Something small at the right end of each row of a list (a status flag) | `resultMarks` (a component, not a loader: `ResultMarkProps`, `type` and `item`) |
 | A person's name in the console to link to a page (`pangloss_users`) | `userHref` (a function of the username; for someone logged in) |
 | Labels and filters on the items another module lists (each statement "Similar" lists labelled with its relation, by `pangloss_compare`) | `listLabels: { Name: { lists: ["similar"], applies(model), component } }` (`ListLabeller`): drawn by the list in the browser after itself, a boundary per labeller and item, it tells the list `{of, label(id), filters}` by `onRead` (`of` the id it was given); the list keeps their place from the start where one `applies`, and shows a read only while `of` is its own item |
+| A control in the console of every list that narrows the list (review's status button, users' "by me" and menu of people) | `listFilters: { Name: { params: ["by"], loggedIn: true, component: loader } }` (`ListFilterControl`): the list page keeps each parameter in the address and sends it with every read, to the list's route and to `POST /api/search`, so the API must take it in both. The component gets `values` and `set` (`ListFilterProps`) and draws `ConsoleButton`s; a menu there is `MenuSelect` with `over` (the bar clips what is inside it). Read who is logged in in the component's body, never in a click |
 | A part of a page that another module draws (`/admin`; review's reconcile dialog, `reconcileCandidates`, which `pangloss_reconcile` fills) | `slots: { place: { Name: loader } }`, read with `useModules().slot("place")`; no change to core for a new place. A module cannot import the module that offers the place: it declares the props it is given itself |
 | A rule for folding a wrapper into the one thing it holds | `collapseRules`, named from `InterfaceMeta(collapse="app:rule")` |
 

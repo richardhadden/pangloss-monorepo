@@ -365,6 +365,58 @@ def test_checking_what_one_made_is_refused_and_said(logged_in: Page, types):
     assert types.admin().ok("GET", f"/api/review/{mine}")["status"] == "unchecked"
 
 
+def test_the_console_of_a_list_goes_round_the_review_statuses(logged_in: Page, report):
+    """A button in the console of a list of documents: any status; errors found; published; and round again. In the
+    address (`?review_status=`); a list of entities has none"""
+    page = logged_in
+    wrong = make_report(report.stack, "Wrong report", [], [])
+    report.bob.ok("POST", f"/api/review/{wrong}/status", {"status": "errors_found"})
+    checked = make_report(report.stack, "Checked report", [], [])
+    report.bob.ok("POST", f"/api/review/{checked}/status", {"status": "published"})
+    rows = page.locator("main ul li a")
+
+    def status(name: str):
+        return page.get_by_role("button", name=f"Review status: {name}", exact=True)
+
+    page.goto("/Report")
+    hydrated(page)
+    expect(rows).to_have_count(3)
+    expect(status("any")).to_have_attribute("aria-pressed", "false")
+
+    status("any").click()
+    expect(status("Errors found")).to_have_attribute("aria-pressed", "true")
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("Wrong report")
+    assert "review_status=errors_found" in page.url
+
+    # (a page opened at the address is of the same)
+    page.reload()
+    hydrated(page)
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("Wrong report")
+
+    status("Errors found").click()
+    expect(status("Published")).to_have_attribute("aria-pressed", "true")
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("Checked report")
+
+    status("Published").click()
+    expect(status("any")).to_have_attribute("aria-pressed", "false")
+    expect(rows).to_have_count(3)
+    assert "review_status" not in page.url
+
+    page.goto("/Person")
+    hydrated(page)
+    expect(page.get_by_role("button", name="Made or changed by me")).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("^Review status"))).to_have_count(0)
+
+
+def test_the_status_button_of_a_list_is_for_someone_logged_in(page: Page, report):
+    page.goto("/Report?review_status=errors_found")
+    hydrated(page)
+    expect(page.get_by_role("button", name=re.compile("^Review status"))).to_have_count(0)
+
+
 def queue_rows(page: Page):
     return page.get_by_test_id("review-queue-row")
 

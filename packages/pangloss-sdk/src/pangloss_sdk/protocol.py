@@ -15,7 +15,7 @@ from pangloss_models import exceptions as models_exceptions
 from pangloss_models.creators import ToolchainRun, creators_asked
 from pangloss_models.autocomplete import AutocompleteItem, AutocompleteResults
 from pangloss_models.model_bases.base_models import _ListItems
-from pangloss_models.search import check_match
+from pangloss_models.search import ListOrder, check_match
 from pangloss_models.utils import get_listed_types
 from pydantic import TypeAdapter
 from pydantic.alias_generators import to_snake
@@ -239,8 +239,14 @@ def list_items(
     review_status: str | None = None,
     used_only: bool = False,
     use_counts: bool = False,
+    order: ListOrder | None = None,
+    by: str | None = None,
 ) -> Call:
     params: dict[str, Any] = {}
+    if order is not None:
+        params["order"] = order
+    if by is not None:
+        params["by"] = by
     if used_only:
         params["used_only"] = "true"
     if use_counts:
@@ -276,6 +282,8 @@ def search(
     page_size: int | None = None,
     used_only: bool = False,
     use_counts: bool = False,
+    review_status: str | None = None,
+    by: str | None = None,
 ) -> Call:
     """The pattern is checked against the models here, as the database module would check it, so that a
     pattern that cannot be made raises `PanglossSearchError` before it is sent. (The class called on is
@@ -292,6 +300,10 @@ def search(
         body["used_only"] = True
     if use_counts:
         body["use_counts"] = True
+    if review_status is not None:
+        body["review_status"] = review_status
+    if by is not None:
+        body["by"] = by
     return Call("POST", "/api/search", json=body)
 
 

@@ -13,6 +13,10 @@ export default defineModule({
     { path: "/users", component: "UsersPage" },
     { path: "/users/:username", component: "UserPage" },
   ],
+  // (in the console of a list: only what the reader, or someone they choose, made or has changed)
+  listFilters: {
+    By: { params: ["by"], loggedIn: true, component: () => import("./components/ListByFilter") },
+  },
   userHref: (username) => `/users/${encodeURIComponent(username)}`,
   // (a part of the page /admin, when pangloss_admin is installed)
   slots: {

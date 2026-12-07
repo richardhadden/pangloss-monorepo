@@ -7,7 +7,7 @@ from pangloss_cypher.list_query import LISTED_HEAD
 
 
 def plain_page(object_class: type[Document | Entity]) -> str:
-    """`list.plain.page`: the nodes of the page of a plain list, ordered by id, as `n`, with the number of them all
+    """`list.plain.page`: the nodes of the page of a plain list, the newest first (by id, descending: see the kit's), as `n`, with the number of them all
     (`total`).
 
     An entity has no head node: its tests are of itself, and the lookup of a head node that is never there is left out. The
@@ -31,14 +31,14 @@ def plain_page(object_class: type[Document | Entity]) -> str:
             CALL (ids) {{
               UNWIND ids AS listed_id
               WITH listed_id
-              ORDER BY listed_id
+              ORDER BY listed_id DESC
               WITH collect(listed_id) AS sorted_ids
               RETURN sorted_ids[($page_number - 1) * $page_size .. $page_number * $page_size] AS page_ids
             }}
             UNWIND page_ids AS page_id
             MATCH (n:PGIndexableNode {{id: page_id}})
             WITH n, total
-            ORDER BY n.id
+            ORDER BY n.id DESC
             """
 
 

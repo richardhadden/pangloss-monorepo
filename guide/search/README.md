@@ -23,6 +23,15 @@ Every word of `search_terms` has to occur in the label, at the start or in the m
 `GET /api/Person?q=charl&page=1&page_size=20`. The list includes subtypes: `Statement.list()` has the `Activity` and
 `Transfer` statements.
 
+A list that is not searched has the newest made first. `order="recent"` (`?order=recent`) has what was last made or
+changed first, and `order="oldest"` the same last; both read the record of every item of the type, so they are slower on
+a large type (95 ms against 57 ms for a page of 60,000 people). With `search_terms` an order is refused: what is found is
+in the order of how well it fits. To search in an order, use the structured search's `order_by`.
+
+`by="ann"` (`?by=ann`) keeps only what the user `ann` made or has changed, with any of the above; `Model.search` takes
+`by` too, and `review_status`. In the interface, someone logged in has these in the console of a list: a button for
+their own, a menu of everyone else, and (with `pangloss-review`) a button that goes round the review statuses.
+
 `deep_search=True` (`?deep=true`) looks further: it finds a document that has the words anywhere in the nodes inside
 it, or a person through the documents that refer to them. It scans the text index, so it is slow on a large database (40
 to 50 s on 640,000 nodes was measured before it was rewritten; now 0.1 to 2.4 s). The interface runs it only when asked.

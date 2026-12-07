@@ -351,12 +351,14 @@ def operations_source(model: type, qualified_name: str, mode: Operations) -> str
         f"{define} list(cls, search_terms: str | None = None, page_number: int | None = None, "
         f"page_size: int | None = None, deep_search: bool = False, "
         f"published: bool | None = None, review_status: str | None = None, "
-        f"used_only: bool = False, use_counts: bool = False) "
+        f"used_only: bool = False, use_counts: bool = False, "
+        f"order: _pg_typing.Literal['recent', 'oldest'] | None = None, by: str | None = None) "
         f"-> _PgListItems[{qualified_name}.ReferenceView]: ...  # type: ignore",
         "@classmethod",
         f"{define} search(cls, pattern: {qualified_name}.Where | _PgMatch | None = None, "
         f"page_number: int | None = None, page_size: int | None = None, *, "
-        f"order_by: _pg_builtins.list[{qualified_name}.Order | {order_fields}] | None = None, used_only: bool = False, use_counts: bool = False) "
+        f"order_by: _pg_builtins.list[{qualified_name}.Order | {order_fields}] | None = None, used_only: bool = False, use_counts: bool = False, "
+        f"review_status: str | None = None, by: str | None = None) "
         f"-> _PgListItems[{qualified_name}.ReferenceView]: ...  # type: ignore",
         "@classmethod",
         f"{define} delete(cls, id: {id_type}) -> None: ...  # type: ignore",

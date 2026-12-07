@@ -1,6 +1,6 @@
 import { createContext, lazy, useContext } from "solid-js";
 import type { Component, ParentProps } from "solid-js";
-import { findLoader, orderModules, slotOf } from "../schema";
+import { findLoader, orderModules, RESERVED_LIST_PARAMS, slotOf } from "../schema";
 import type {
   CollapseRule,
   ModelDefinitions,
@@ -12,6 +12,7 @@ import type {
   IncomingView,
   IncomingViewProps,
   ItemSectionProps,
+  ListFilterProps,
   ListLabeller,
   ListLabelsProps,
   ModelDefinition,
@@ -68,6 +69,12 @@ interface ModulesValue {
   /** The other ways of showing what refers to an item (`incomingViews`), by name `app:key` (each component lazy) */
   incomingViews(): LoadedIncomingView[];
   /**
+   * The controls the modules add to the console of a list (`listFilters`), in the order of the modules, each with
+   * its component made (lazy; the same each time). A parameter that is the list page's own, or that an earlier
+   * control sets, is left out of a control's (said once in the console)
+   */
+  listFilters(): LoadedListFilter[];
+  /**
    * Start loading the code the modules add to the page of an item of the type: the model's own page, the sections,
    * the views of what refers to it, and the cards of the models that have their own. A page calls it as it starts to read the item, so that the code is loaded
    * while the item is read: left to the first render that needs it, it was asked for only once the item had
@@ -80,6 +87,14 @@ interface ModulesValue {
 export interface LoadedListLabeller {
   name: string;
   component: Component<ListLabelsProps>;
+}
+
+/** A `ListFilterControl` of a module, by its name `app:key`, with its component made */
+export interface LoadedListFilter {
+  name: string;
+  params: readonly string[];
+  loggedIn: boolean;
+  component: Component<ListFilterProps>;
 }
 
 /** A console action of a module, with its component made */
@@ -118,6 +133,7 @@ const NONE: ModulesValue = {
   slot: () => [],
   listLabels: () => [],
   incomingViews: () => [],
+  listFilters: () => [],
   preloadItemPage: () => {},
 };
 const ModulesContext = createContext<ModulesValue>(NONE);
@@ -145,6 +161,7 @@ export function ModulesProvider(props: ParentProps<{ modules: readonly ModuleMan
   let views: LoadedIncomingView[] | undefined;
   let marks: Component<ResultMarkProps>[] | undefined;
   let parts: Component<PartActionProps>[] | undefined;
+  let filters: LoadedListFilter[] | undefined;
   const slotParts = new Map<string, Component[]>();
   const labellers = new Map<string, Component<ListLabelsProps>>();
   const warnedLabellers = new Set<string>();
@@ -267,6 +284,24 @@ export function ModulesProvider(props: ParentProps<{ modules: readonly ModuleMan
     },
     userHref(username) {
       return modules.find((module) => module.userHref)?.userHref?.(username);
+    },
+    listFilters() {
+      if (filters) return filters;
+      const taken = new Set(RESERVED_LIST_PARAMS);
+      filters = each((module) => module.listFilters).map(([name, control]) => {
+        const params = (control.params ?? []).filter((param) => {
+          if (!taken.has(param)) return taken.add(param), true;
+          console.error(`The list filter ${name} of an interface module sets "${param}", which is taken: left out.`);
+          return false;
+        });
+        return {
+          name,
+          params,
+          loggedIn: !!control.loggedIn,
+          component: lazy(control.component) as Component<ListFilterProps>,
+        };
+      });
+      return filters;
     },
     incomingViews() {
       views ??= each((module) => module.incomingViews).map(([name, view]) => ({

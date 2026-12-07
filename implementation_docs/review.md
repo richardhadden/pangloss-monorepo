@@ -331,6 +331,16 @@ reader who is not logged in). The `Console` gets the item as a new prop, `item?:
 page passes them, and so does `ItemForm` when it edits an existing item. The manifest reader and `Manifest` in Python
 learn the key (`console_actions`), so `pangloss interface check` lists them.
 
+### The status button of a list ✅
+
+The console of a list of documents has, for someone logged in, a button that goes round which the list shows by
+status: any; errors found; published; and round again (`listFilters: { Status }`, `ListStatusFilter`; its flag is the
+status's, a dashed outline for any, and its label says which is on). It sets `?review_status=` in the address, which
+the list page sends as the list's parameter of that name; while the search form is in use it goes in the body of
+`POST /api/search`, which takes `review_status` as the list does (`Model.search(review_status=...)`). `unchecked` is
+not one it goes round: the page of tasks (`/review`) is where what is unchecked is worked through. A list of entities
+has no such button.
+
 ### The flag in lists ✅
 
 A list's row shows the review status at its right (`resultMarks: { StatusFlag }`, `ListStatusFlag`): from

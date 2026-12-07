@@ -4,7 +4,8 @@ may give its own text for a part (`Dialect.query`)"""
 
 from typing import LiteralString, cast
 
-from pangloss_models import Document, Entity
+from pangloss_models import Document, Entity, PanglossSearchError
+from pangloss_models.search import ListOrder
 
 from pangloss_models import hooks
 from pangloss_cypher import fragments
@@ -53,7 +54,7 @@ def _deep_roots(d: Dialect) -> str:
 
 
 # (the documents of the class in the trees found; they are ordered by the label of their head node)
-def _deep_documents(used: str) -> str:
+def _deep_documents(used: str, by: bool = False) -> str:
     return f"""
     CALL (rootId) {{
       MATCH (n:PGIndexableNode {{id: rootId}})
@@ -68,7 +69,7 @@ def _deep_documents(used: str) -> str:
     // (what has been deleted is not listed: a deleted entity, or a node of a deleted document)
     {N_HEAD.match}
     WITH n, n_head
-    WHERE {fragments.listed("n", N_HEAD, filters=True)}
+    WHERE {fragments.listed("n", N_HEAD, filters=True, by=by)}
     {used}
     WITH n, toLower(coalesce(coalesce(n_head, n).label, "")) AS headLabel
     ORDER BY headLabel, n.id
@@ -76,7 +77,7 @@ def _deep_documents(used: str) -> str:
 
 
 # (the entities of the class that the nodes of the trees found refer to; ordered by their labels)
-def _deep_entities(used: str) -> str:
+def _deep_entities(used: str, by: bool = False) -> str:
     return f"""
     CALL (rootId) {{
       MATCH (t:PGIndexableNode {{id: rootId}})
@@ -96,7 +97,7 @@ def _deep_entities(used: str) -> str:
     // (the same for the entity found)
     {N_HEAD.match}
     WITH n, n_head
-    WHERE {fragments.listed("n", N_HEAD, filters=True)}
+    WHERE {fragments.listed("n", N_HEAD, filters=True, by=by)}
     {used}
     WITH n, toLower(coalesce(coalesce(n_head, n).label, "")) AS headLabel
     ORDER BY headLabel, n.id
@@ -193,7 +194,10 @@ def build_generic_list_query(
     review_status: str | None = None,
     hit_limit: int = DEFAULT_HIT_LIMIT,
     used_only: bool = False,
+    order: ListOrder | None = None,
+    by: str | None = None,
 ) -> tuple[LiteralString, dict]:
+    """`by`: only what the user of that name made or has changed (`fragments.written_by`)"""
     query, params = _build_list_query(
         object_class,
         search_terms,
@@ -202,7 +206,11 @@ def build_generic_list_query(
         deep_search,
         hit_limit,
         used_only,
+        order,
+        by,
     )
+    if by is not None:
+        params["by"] = by
     # (a document that is not published is listed only for those who may see it)
     params["see_unpublished"] = unpublished_visible()
     # (to list only the documents that are, or are not, published, or in a status of review)
@@ -219,9 +227,21 @@ def _build_list_query(
     deep_search: bool = False,
     hit_limit: int = DEFAULT_HIT_LIMIT,
     used_only: bool = False,
+    order: ListOrder | None = None,
+    by: str | None = None,
 ) -> tuple[LiteralString, dict]:
     d = dialect()
     patterns = d.search_patterns(search_terms)
+    if order is not None and order not in ("recent", "oldest"):
+        raise PanglossSearchError(
+            f"{object_class.__name__}.list(order={order!r}): the order is 'recent' or 'oldest', or none"
+        )
+    if order is not None and patterns:
+        # (what a search finds is in the order of how well it fits, or of its labels)
+        raise PanglossSearchError(
+            f"{object_class.__name__}.list(order={order!r}) with words to search for: a list is put in order only "
+            "when it is not searched. To search in an order, use the structured search (`order_by`)"
+        )
 
     if patterns and deep_search:
         # (`n_head` is used after it, for the order)
@@ -234,9 +254,9 @@ def _build_list_query(
             "limit": hit_limit,
         }
         if object_class.__metatype__ == "Document":
-            found = _deep_documents(used)
+            found = _deep_documents(used, by is not None)
         else:
-            found = _deep_entities(used)
+            found = _deep_entities(used, by is not None)
         return cast(LiteralString, _deep_roots(d) + found + _deep_page(d)), params
     if patterns:
         params = {
@@ -260,7 +280,7 @@ def _build_list_query(
             // (what has been deleted is not listed: a deleted entity, or a node of a deleted document)
             {N_HEAD.match}
             WITH n, totalScore, n_head
-            WHERE {fragments.listed("n", N_HEAD, filters=True)}
+            WHERE {fragments.listed("n", N_HEAD, filters=True, by=by is not None)}
             {fragments.only_used("n", "totalScore") if used_only else ""}
             WITH n, totalScore
             ORDER BY totalScore DESC, {d.tie_break("n")}
@@ -311,16 +331,22 @@ def _build_list_query(
             "page_number": page_number or 1,
             "page_size": page_size or 50,
         }
-        page = (
-            _used_page(object_class)
-            if used_only
-            else d.query("list.plain.page", _plain_page(), object_class=object_class)
-        )
+        if order is not None or by is not None:
+            page = _ordered_page(object_class, order, used_only, by is not None)
+        elif used_only:
+            page = _used_page(object_class)
+        else:
+            page = d.query("list.plain.page", _plain_page(), object_class=object_class)
         return cast(LiteralString, page + _plain_items(d)), params
 
 
 def _plain_page() -> str:
-    """The nodes of the page of a plain list, ordered by id, as `n`, with the number of them all (`total`)"""
+    """The nodes of the page of a plain list, the newest first, as `n`, with the number of them all (`total`).
+
+    The newest is the greatest id: an id Pangloss makes is a UUID 7, which begins with its time. (An id given by the
+    writer has the place of its text. By the record of the creation the order would be exact, at a join for every node
+    of the class: 72 ms for 55 of a page of 60,000 people. Descending, the sort of some classes takes longer: 12 to 17 ms
+    of a page of 77,000 factoids; implementation_docs/large-data.md)"""
     return f"""
             MATCH (n:$node_type)
             // (what has been deleted is not listed: a deleted entity, or a node of a deleted document)
@@ -336,7 +362,7 @@ def _plain_page() -> str:
             WHERE {fragments.listed("n", LISTED_HEAD, filters=True)}
 
                         WITH n, total
-                        ORDER BY n.id
+                        ORDER BY n.id DESC
                         SKIP ($page_number - 1) * $page_size
                         LIMIT $page_size
 """
@@ -352,12 +378,58 @@ def _used_page(object_class: type[Document | Entity]) -> str:
             WHERE {fragments.listed("n", LISTED_HEAD, filters=True)}
             {fragments.only_used("n")}
             WITH n
-            ORDER BY n.id
+            ORDER BY n.id DESC
             WITH collect(n) AS listed
             WITH listed, size(listed) AS total
             UNWIND listed[($page_number - 1) * $page_size .. $page_number * $page_size] AS n
             WITH n, total
 """
+
+
+def _ordered_page(
+    object_class: type[Document | Entity],
+    order: ListOrder | None,
+    used_only: bool,
+    by: bool = False,
+) -> str:
+    """As `_plain_page`, in the order of when each was last written: the time of the newest record of an update of its
+    head node (`PGUpdate`), or, never updated, that of its creation (`PGCreation`); the latest first (`"recent"`) or last
+    (`"oldest"`). What has no record of either comes last both ways, and what was written at the same time is in the
+    order of the ids. With no order it is the list's own (the newest made first, by id), for a list of only what a
+    user made or changed (`by`), which is not in the backends' own texts for a plain page.
+
+    The records are read for every node of the class before the page is cut, which is why it is not the order of a
+    list unless asked: 95 ms for a page of 60,000 people against 57 ms, implementation_docs/large-data.md. The class is
+    read once, for the number and the page together, and sliced (not `SKIP`/`LIMIT`, which Neo4j plans as a `Top` that
+    runs out of memory far down a long list), with the text the same on every backend"""
+    finding = f"""
+            MATCH (n:{fragments.label(object_class.__name__)})
+            {LISTED_HEAD.match}
+            WITH n, listed_head
+            WHERE {fragments.listed("n", LISTED_HEAD, filters=True, by=by)}
+            {fragments.only_used("n", "listed_head") if used_only else ""}"""
+    cutting = """
+            WITH collect(n) AS listed
+            WITH listed, size(listed) AS total
+            UNWIND listed[($page_number - 1) * $page_size .. $page_number * $page_size] AS n
+            WITH n, total
+"""
+    if order is None:
+        return f"""{finding}
+            WITH n
+            ORDER BY n.id DESC{cutting}"""
+    way = "DESC" if order == "recent" else "ASC"
+    return f"""{finding}
+            WITH n, {LISTED_HEAD} AS ordered_head
+            OPTIONAL MATCH (ordered_head)<-[:is_creation_of]-(made:PGCreation)
+            WITH n, made.created_when AS made_when,
+                 [(ordered_head)<-[:is_update_of]-(change:PGUpdate) | change.updated_when] AS changes
+            WITH n, coalesce(
+                reduce(latest = null, at IN changes |
+                    CASE WHEN latest IS NULL OR at > latest THEN at ELSE latest END),
+                made_when
+            ) AS written
+            ORDER BY written IS NULL, written {way}, n.id {way}{cutting}"""
 
 
 def _plain_items(d: Dialect) -> str:

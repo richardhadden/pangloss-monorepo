@@ -138,9 +138,16 @@ export interface ListParams {
   usedOnly?: boolean;
   /** With how many things refer to each item of the page */
   useCounts?: boolean;
+  /** By when each was last made or changed (not with `q`); without it, the newest made first */
+  order?: ListOrder;
+  /** Other parameters of the list, by the names the API takes them (`review_status`, `by`): what the modules' list filters set */
+  filters?: Record<string, string>;
   page?: number;
   pageSize?: number;
 }
+
+/** An order a list that is not searched can be asked for: what was last made or changed first, or last */
+export type ListOrder = "recent" | "oldest";
 
 export interface AutocompleteParams {
   /** What was typed: without it, the entities of the types most used */
@@ -270,6 +277,8 @@ export interface SearchPattern {
   usedOnly?: boolean;
   /** With how many things refer to each item of the page */
   useCounts?: boolean;
+  /** Other keys of the request, by the names the API takes them (`review_status`, `by`): what the modules' list filters set */
+  filters?: Record<string, string>;
   page?: number;
   pageSize?: number;
 }
