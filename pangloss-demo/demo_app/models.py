@@ -56,7 +56,6 @@ demo-setup.md` says where to see it.
 | Folded into what it holds (`collapse=True`, `Collapse(when=...)`) | `Witness`; `InRole` (a plain participant) |
 | Shown without its head bar (`headless=True`) | `AtPage` in `Factoid.source` |
 | Fields the forms do not show (`hide_on_forms`); a list of what is used only (`list_used_only`) | `Source.shelfmarks`; `Group` |
-| The pattern of a space's band (`band=`; the project's own by kind in `interface_config.py`) | `Known` |
 | The project's own list page, item page, view card, edit card, collapse rule and label formatter (an interface module: `list_page=`, `item_page=`, `view_card=`, `edit_card=`, `collapse="app:rule"`, `labelFormatters`) | `ResearchNote`; `Seal`; `AtPage` (`demo_app/interface/`) |
 | Navigation, sections, bands by kind, how to turn off a module's part (`InterfaceConfig`) | `interface_config.py` |
 | **Dates and calendar** (`pangloss-dates`, `pangloss-calendar`) | |
@@ -1197,7 +1196,7 @@ class Hypothetical[T](SemanticSpace[T]):
 class Known[T](SemanticSpace[T]):
     """It is known (the source says it as known to all): asserted, and said so"""
 
-    _interface_meta = InterfaceMeta(colour="sky", band="dots")
+    _interface_meta = InterfaceMeta(colour="sky")
     _meta = SemanticSpace.Meta(
         label_template='known: {contents|join("; ")}', veridical=1
     )

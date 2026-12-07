@@ -30,6 +30,4 @@ config = InterfaceConfig(
     disabled=[
         # "pangloss_dates:SortByDate",
     ],
-    # (what a source denies is crossed through, in every space of that kind that does not say otherwise)
-    space_bands={"denies": "cross"},
 )

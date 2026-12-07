@@ -229,11 +229,8 @@ All of this comes from the classes; there is nothing to configure but two option
 - **The degree** of a space with a head is a small menu in its head bar (the five steps, and an empty choice that
   names the default or says "No degree"); on the page it is beside the space's name, the default shown muted
   ("expected (default)").
-- **Bands.** A nested statement is drawn in a coloured band for each space round it. Over the colour, a faint
-  pattern says what kind of space it is: diagonal lines for one that denies, both ways for one that forbids,
-  horizontal lines for one that prescribes, a grid for a necessity, dots for a possibility, nothing for a plain space
-  or one that asserts. `InterfaceMeta(band="dots")` changes a class's pattern (`"none"` for none), and
-  `InterfaceConfig(space_bands={"denies": "cross"})`, in an app's `interface_config.py`, a project's, kind by kind.
+- **Bands.** A nested statement is drawn in a coloured band for each space round it. The colour is the class's
+  (`InterfaceMeta(colour=...)`); a class that chooses none has one by what kind of space it is: rose for one that denies, orange for one that forbids, emerald for one that prescribes, indigo for a necessity, amber for a possibility, teal for one that asserts, violet for a plain space.
 - **Marks.** Where a statement is shown out of its document (a list's rows, "search everything", what refers to an
   entity, the nested statement's own page), a small mark says what the walk makes of it: "Denied", "Reported",
   "Prescribed", "Reported not", "Forbidden", "Not said either way", with the degree in its tooltip. What is asserted

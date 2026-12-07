@@ -195,9 +195,11 @@ read its output after clicking through what you changed. The browser tests fail 
   confirmed, `unconfirmed`); that field's own row is then not drawn again (`ItemContents`' `exclude`,
   `accordingToField`), in the view only. A module that is told what something is draws the same mark by its name
   (`AssertionMark` with `status`, no path): do not make a look-alike badge.
-  What the space itself says (denies, forbids, a possibility...) is a faint pattern over its band: draw a band with
-  `spaceBand` (`primitives/kindTint.ts`, with `data-band`), never `spaceTint` alone, so that a plain space keeps its
-  tint and every other band its pattern (implementation_docs/interface-features.md#what-kind-of-space-a-band-is-).
+  A band is a flat, faint tint, sunk into the page by a soft shadow inside it (never raised), with **no pattern** (the patterns by kind were taken out, 2026-12-07: thin lines and
+  dots are a blur on an ordinary screen; do not bring texture back). What the space itself says (denies, forbids, a
+  possibility...) is its colour, where its class chose none (`spaceColour`): draw a band with `spaceBand`
+  (`primitives/kindTint.ts`), never `spaceTint` alone, so that a space is the same colour wherever it is drawn
+  (implementation_docs/interface-features.md#what-kind-of-space-a-band-is-).
 - **What is saved and should not be rewritten is shown, not offered in a box**: a chip, with buttons for what can
   be done to it. A box is for what can be changed.
 - **Colour says what a thing is for**: yellow for what waits for a person to confirm, red for removing, slate for
@@ -291,8 +293,7 @@ export default defineModule({
 
 Other `InterfaceMeta` options: `list_used_only` (an Entity's list shows what something refers to until *Show all*, each with a count; `True`, `False`, or a function of the class; unset, the class's `Usage`), `colour`, `nav_section`, `collapse=True | Collapse(...)`, `headless=True` (a reified
 relation or a semantic space shown without its head bar where it is a field's only, single, required type; a space
-keeps its band in the view), `band="dots"` (a semantic space: the pattern over its band, instead of its kind's; a
-project gives each kind's with `InterfaceConfig(space_bands=...)`). `InterfaceMeta` is resolved
+keeps its band in the view). `InterfaceMeta` is resolved
 field by field through the parents: a subclass that sets only `colour` keeps its parent's `item_page`.
 
 A project turns off what a module adds with `InterfaceConfig(disabled=["app:key"])`.

@@ -1,5 +1,5 @@
-import { bandPattern, getModel } from "../schema";
-import type { BandPattern, Colour, ModelDefinitions } from "../types";
+import { getModel, spaceKindOf } from "../schema";
+import type { Colour, ModelDefinitions, SpaceKind } from "../types";
 
 // (whole class names, so that Tailwind finds them)
 const TINTS: Record<Colour, string> = {
@@ -125,53 +125,59 @@ const SPACE_TINTS: Record<Colour, string> = {
   rose: "bg-rose-400/15 text-rose-950",
 };
 
-// (for a semantic space that has no colour of its own, by how deep it is)
+// (for what is named as a space and is none among the models, by how deep it is)
 const DEPTH_TINTS = [SPACE_TINTS.amber, SPACE_TINTS.violet, SPACE_TINTS.rose, SPACE_TINTS.teal];
 
 /**
- * The tint of a semantic space round an item: the colour its model chose, else one by how
- * deep it is (`depth` 0 is the outermost), lighter than the tint of a type. Wherever the spaces
- * of an item are shown, they use this, so they look alike.
+ * The tint of a semantic space of this colour (`spaceColour`), lighter than the tint of a type; with no colour, one
+ * by how deep it is (`depth` 0 is the outermost).
  */
 export function spaceTint(colour: Colour | null | undefined, depth: number): string {
   return colour ? SPACE_TINTS[colour] : DEPTH_TINTS[depth % DEPTH_TINTS.length]!;
 }
 
-// How strong the lines of a band's pattern are: the band's own text colour (the tint sets it), this much of it. The one
-// place to tune it. (A whole class, so that Tailwind finds it; the patterns draw in `--band-ink`.)
-const BAND_INK = "[--band-ink:color-mix(in_oklab,currentColor_10%,transparent)]";
-
-// (each pattern a background image over the tint's colour, so the two compose; 1px lines 7px apart, dots 1.5px on a
-// 6px grid; set off from the edges, so that no line lies along a band's edge and reads as an outline. Whole class
-// names, so that Tailwind finds them)
-const BAND_PATTERNS: Record<Exclude<BandPattern, "none">, string> = {
-  hatch: "bg-[image:repeating-linear-gradient(45deg,transparent_0_6px,var(--band-ink)_6px_7px)]",
-  cross:
-    "bg-[image:repeating-linear-gradient(45deg,transparent_0_6px,var(--band-ink)_6px_7px),repeating-linear-gradient(-45deg,transparent_0_6px,var(--band-ink)_6px_7px)]",
-  lines: "bg-[image:repeating-linear-gradient(180deg,transparent_0_6px,var(--band-ink)_6px_7px)]",
-  bars: "bg-[image:repeating-linear-gradient(90deg,transparent_0_6px,var(--band-ink)_6px_7px)]",
-  dots: "bg-[image:radial-gradient(circle,var(--band-ink)_0.75px,transparent_1.25px)] bg-size-[6px_6px]",
-  grid: "bg-[image:linear-gradient(var(--band-ink)_1px,transparent_1px),linear-gradient(90deg,var(--band-ink)_1px,transparent_1px)] bg-size-[7px_7px] bg-position-[3px_3px]",
+// What a space says of what it holds, as a colour: for a space whose class chose none. Each kind its own, so that a
+// band reads the same wherever it is drawn (a page, a form, the tab of a chip, a menu), and two kinds are told apart
+// at a glance: what is denied in the red of a refusal, what is forbidden beside it, what is ordered and what is
+// asserted in the greens, what must be and what may be apart from both, and a plain space (a report, a vision) in the
+// one hue that says nothing of truth.
+const KIND_COLOURS: Record<SpaceKind, Colour> = {
+  denies: "rose",
+  forbids: "orange",
+  prescribes: "emerald",
+  necessity: "indigo",
+  possibility: "amber",
+  asserts: "teal",
+  plain: "violet",
 };
 
 /**
- * The band of the semantic space `spaceName` round what it holds, `depth` deep (0 is the outermost): its tint
- * (`spaceTint`), and over it the pattern that says what kind of space it is (`bandPattern`: the class's, else the
- * project's for its kind, else its kind's). `pattern` is to be given to the element as `data-band` (`dataBand`).
- * Wherever a space's band is drawn, it uses this, so the bands look alike; a plain space has its tint alone.
+ * The colour of the semantic space `spaceName`: the one its model chose (`InterfaceMeta(colour=...)`), else its
+ * kind's (`spaceKind`). `undefined` for a name that is not a space among the models.
  */
-export function spaceBand(
-  definitions: ModelDefinitions,
-  spaceName: string,
-  depth: number,
-): { class: string; pattern: BandPattern } {
-  const tint = spaceTint(getModel(definitions, spaceName)?.interfaceMeta?.colour, depth);
-  const pattern = bandPattern(definitions, spaceName);
-  return { class: pattern === "none" ? tint : `${tint} ${BAND_INK} ${BAND_PATTERNS[pattern]}`, pattern };
+export function spaceColour(definitions: ModelDefinitions, spaceName: string): Colour | undefined {
+  const chosen = getModel(definitions, spaceName)?.interfaceMeta?.colour;
+  if (chosen) return chosen;
+  const kind = spaceKindOf(definitions, spaceName);
+  return kind ? KIND_COLOURS[kind] : undefined;
 }
 
-/** The `data-band` of a band's element: its pattern, or no attribute for none */
-export const dataBand = (pattern: BandPattern): BandPattern | undefined => (pattern === "none" ? undefined : pattern);
+// (a band is sunk into the page, not raised from it as a chip or a bar is: a soft shadow inside its top edge, and
+// the faintest line inside the rest, so that what is in a space reads as set into it, a level below what is round it,
+// and a band is told from a tinted bar even where the two are the same hue. A whole class, so that Tailwind finds it)
+const SUNK = "shadow-[inset_0_1.5px_3px_rgb(15_23_42/0.13),inset_0_0_0_0.5px_rgb(15_23_42/0.07)]";
+
+/**
+ * The band of the semantic space `spaceName` round what it holds: a flat, faint tint of its colour (`spaceColour`).
+ * Wherever a space's band is drawn, it uses this, so the bands look alike, and a space is the same colour everywhere.
+ * A band inside another of the same colour is darker by the one under it, which is how deep it is. (`depth`, 0 the
+ * outermost, gives a colour only to a name that is no space among the models. The bands had a pattern by kind once,
+ * lines and dots a pixel wide, which were a blur on an ordinary screen: the colour says the kind now, and the space's
+ * name in the band.)
+ */
+export function spaceBand(definitions: ModelDefinitions, spaceName: string, depth: number): string {
+  return `${spaceTint(spaceColour(definitions, spaceName), depth)} ${SUNK}`;
+}
 
 // (the same colours as a rule: the line down the side of what is nested in a form)
 const RULES: Record<Colour, string> = {

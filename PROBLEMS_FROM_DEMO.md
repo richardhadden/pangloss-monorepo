@@ -48,7 +48,7 @@ Excepted and not there is weird to view from Entity page, remove: http://localho
 
 Move Cited as Evidence box collapsed by default
 
-Background patterns at low res look bloody awful -- change to something else!
+[x] Background patterns at low res look bloody awful -- change to something else!
 
 Quick Search result chips are not constrained with text size (flow off side of page)
 

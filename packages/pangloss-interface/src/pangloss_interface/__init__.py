@@ -6,11 +6,7 @@ lazy from pangloss_interface.config import InterfaceConfig, NavLink, NavModel
 
 from pangloss_interface.markers import Slider
 from pangloss_interface.meta import (
-    BAND_KINDS,
-    BAND_PATTERNS,
     COLOURS,
-    BandKind,
-    BandPattern,
     Collapse,
     Colour,
     InterfaceMeta,
@@ -20,11 +16,7 @@ from pangloss_interface.meta import (
 register_meta_slot("_interface_meta", InterfaceMeta)
 
 __all__ = [
-    "BAND_KINDS",
-    "BAND_PATTERNS",
     "COLOURS",
-    "BandKind",
-    "BandPattern",
     "Collapse",
     "Colour",
     "InterfaceConfig",

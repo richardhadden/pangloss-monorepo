@@ -1,6 +1,7 @@
-"""What kind of space a band is (`spaceBand`, `primitives/kindTint.ts`): a faint pattern over the band's tint, by what the
-space says of what it holds. In the e2e project (conftest.py) `Not` (`logical="not"`) denies, so is hatched; `Denied`
-is a plain space (only a colour), so has no pattern; `Reported`, also plain, asks for dots (`InterfaceMeta(band="dots")`)."""
+"""The band of a semantic space (`spaceBand`, `primitives/kindTint.ts`): a flat tint, the class's colour or one by its
+depth, with no pattern over it whatever the space says of what it holds (the patterns by kind were taken out,
+2026-12-07: a blur on an ordinary screen). In the e2e project (conftest.py) `Not` denies, `Denied` and `Reported` are
+plain spaces."""
 
 import re
 from types import SimpleNamespace
@@ -60,36 +61,33 @@ def band_of(page: Page, space: str):
     return page.locator(f"main div:has(> div > [data-type-info='{space}'])").first
 
 
+def background_colour(locator) -> str:
+    return locator.evaluate("element => getComputedStyle(element).backgroundColor")
+
+
 def background_image(locator) -> str:
     return locator.evaluate("element => getComputedStyle(element).backgroundImage")
 
 
-def test_a_not_band_is_hatched_a_plain_one_is_not_and_a_class_has_its_own(page: Page, ledgers):
+def test_a_band_is_a_flat_tint_whatever_its_space_says(page: Page, ledgers):
+    """No pattern over any band: not the one that denies, nor the plain ones; each has a colour"""
     page.goto(f"/Ledger/{ledgers.ledger}")
     hydrated(page)
-    hatched = band_of(page, "Not")
-    expect(hatched).to_have_attribute("data-band", "hatch")
-    expect(hatched).to_contain_text("Max is not Charles")
-    assert "repeating-linear-gradient" in background_image(hatched)
-    plain = band_of(page, "Denied")
-    expect(plain).to_contain_text("Max is Charles, denied")
-    expect(plain).not_to_have_attribute("data-band", re.compile("."))
-    assert background_image(plain) == "none"
+    for space, text in (("Not", "Max is not Charles"), ("Denied", "Max is Charles, denied")):
+        band = band_of(page, space)
+        expect(band).to_contain_text(text)
+        assert background_image(band) == "none"
+        assert background_colour(band) != "rgba(0, 0, 0, 0)"
 
-    # A class's own pattern, over its kind's (a plain space's, none)
     page.goto(f"/Hearsay/{ledgers.hearsay}")
     hydrated(page)
-    dotted = band_of(page, "Reported")
-    expect(dotted).to_have_attribute("data-band", "dots")
-    assert "radial-gradient" in background_image(dotted)
+    assert background_image(band_of(page, "Reported")) == "none"
 
     # The tabs round a row of a list: the same
     page.goto("/Claim")
     hydrated(page)
     row = page.locator("main li", has=page.get_by_role("link", name=re.compile("The mill burnt")))
-    tab = row.locator("[data-band='hatch']")
-    expect(tab).to_have_count(1)
+    tab = row.locator("div:has(> span > [data-type-info='Not'])").first
     expect(tab).to_contain_text("Not")
-    assert "repeating-linear-gradient" in background_image(tab)
-    dry = page.locator("main li", has=page.get_by_role("link", name=re.compile("The well ran dry")))
-    expect(dry.locator("[data-band='dots']")).to_have_count(1)
+    assert background_image(tab) == "none"
+    assert background_colour(tab) != "rgba(0, 0, 0, 0)"

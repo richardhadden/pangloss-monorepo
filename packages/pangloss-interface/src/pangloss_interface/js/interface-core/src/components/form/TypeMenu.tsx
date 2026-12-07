@@ -2,18 +2,17 @@ import { createMemo, createSignal, flush, For, onSettled, Show } from "solid-js"
 import type { JSX } from "@solidjs/web";
 import type { ParentProps } from "solid-js";
 import { useModels, useTranslations } from "../../context";
-import { dataBand, kindTint, spaceBand } from "../../primitives";
+import { kindTint, spaceBand } from "../../primitives";
 import { ancestry, choicesOf, getModel, typeColumns } from "../../schema";
 import type { Choice, MenuGroup, TypeRow } from "../../schema";
 import type { ModelDefinitions } from "../../types";
 import { plainTint, smallButtonClass } from "./styles";
 
 // (the types with no space round them have no band; a space has its band, by its innermost space: its model's colour,
-// else one by how deep it is, and the pattern of its kind)
-const groupBand = (definitions: ModelDefinitions, group: MenuGroup): { class: string; band: string | undefined } => {
-  if (group.spaces.length === 0) return { class: "", band: undefined };
-  const band = spaceBand(definitions, group.spaces[group.spaces.length - 1]!, group.spaces.length - 1);
-  return { class: band.class, band: dataBand(band.pattern) };
+// else one by how deep it is)
+const groupBand = (definitions: ModelDefinitions, group: MenuGroup): { class: string } => {
+  if (group.spaces.length === 0) return { class: "" };
+  return { class: spaceBand(definitions, group.spaces[group.spaces.length - 1]!, group.spaces.length - 1) };
 };
 
 /**
@@ -184,7 +183,6 @@ export function TypeMenu(props: {
               <For each={props.groups}>
                 {(group) => (
                   <section
-                    data-band={bandOf(group).band}
                     class={["rounded-xs border-[0.5px] border-slate-400/50 p-2", bandOf(group).class]}
                   >
                     <Show when={group.spaces.length > 0}>
@@ -384,7 +382,6 @@ export function TypeGrid(props: {
       <For each={zones()}>
         {(zone) => (
           <section
-            data-band={zone.band}
             class={[
               "flex flex-col gap-2 px-3 pt-2 pb-3",
               { "border-t-[0.5px] border-dashed border-slate-400/60": zone.class !== "" },

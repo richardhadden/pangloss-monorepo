@@ -100,7 +100,7 @@ export * from "./pageFiles";
 // (rows lined up: by their own names, which are general ones)
 export { align, changedRows, mergeOrder, partKeys, isEmpty as isEmptyValue, sameValue as sameAlignedValue } from "./align";
 export type { AlignedRow, AlignOptions, Cell as AlignedCellOf, Mark as AlignMark, Step as AlignStep } from "./align";
-export { wordDiff } from "./wordDiff";
+export { alike as textsAlike, wordDiff } from "./wordDiff";
 export type { Piece as WordPiece } from "./wordDiff";
 
 export { anchorPath, findAnchored, mergeVersions } from "./merge";

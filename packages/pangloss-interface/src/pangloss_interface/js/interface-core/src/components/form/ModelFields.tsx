@@ -13,7 +13,7 @@ import {
   useTranslations,
 } from "../../context";
 import type { ItemFormState } from "../../context";
-import { buttonClass, dataBand, kindRule, kindSolid, kindTint, spaceBand } from "../../primitives";
+import { buttonClass, kindRule, kindSolid, kindTint, spaceBand } from "../../primitives";
 import {
   blankItem,
   createFormHooks,
@@ -1457,8 +1457,7 @@ function RelationItem(props: {
           fallback={
             <div
               data-negated={negated()?.space}
-              data-band={dataBand(negatedBand().pattern)}
-              class={["flex w-full min-w-0 rounded-xs", spacePaddingClass, negatedBand().class]}
+              class={["flex w-full min-w-0 rounded-xs", spacePaddingClass, negatedBand()]}
             >
               {negatedItem()}
             </div>
@@ -1467,8 +1466,7 @@ function RelationItem(props: {
           {/* (a chip: the band as wide as the chip, beside the others) */}
           <div
             data-negated={negated()?.space}
-            data-band={dataBand(negatedBand().pattern)}
-            class={["flex max-w-full min-w-0 rounded-xs p-1", negatedBand().class]}
+            class={["flex max-w-full min-w-0 rounded-xs p-1", negatedBand()]}
           >
             {negatedItem()}
           </div>
@@ -1489,8 +1487,7 @@ function RelationItem(props: {
       <Match when={model()?.kind === "SemanticSpace"}>
         <div
           data-tint
-          data-band={dataBand(ownBand().pattern)}
-          class={["flex w-full min-w-0 flex-col rounded-xs", ownBand().class]}
+          class={["flex w-full min-w-0 flex-col rounded-xs", ownBand()]}
         >
           <div class="flex items-center justify-between">
             <div class="flex min-w-0 flex-wrap items-center">

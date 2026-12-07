@@ -18,8 +18,7 @@
  * core does not import derived), and `markOf` whether a list marks it.
  */
 import type {
-  BandKind,
-  BandPattern,
+  SpaceKind,
   DegreeStep,
   FieldDefinition,
   GroundDefinition,
@@ -418,12 +417,12 @@ export function degreeField(model: ModelDefinition | undefined): FieldDefinition
 }
 
 /**
- * What a space class says of what it holds, as its band shows it: from the class's own options, not from a path (the
- * first that fits). It denies it (`veridical` -1, a "not" among them); it forbids it (it prescribes, by a necessity of
- * the negation); it prescribes it; a necessity or a possibility, by the force of its modality; it asserts it
- * (`veridical` 1); or none of these, a plain space.
+ * What a space class says of what it holds: from the class's own options, not from a path (the first that fits). It
+ * denies it (`veridical` -1, a "not" among them); it forbids it (it prescribes, by a necessity of the negation); it
+ * prescribes it; a necessity or a possibility, by the force of its modality; it asserts it (`veridical` 1); or none
+ * of these, a plain space. Its band has a colour by this, where its class chose none (`spaceColour`).
  */
-export function bandKind(facts: SpaceFacts): BandKind {
+export function spaceKind(facts: SpaceFacts): SpaceKind {
   if (facts.veridical === -1) return "denies";
   const modal = isModal(facts.logical) ? facts.logical : undefined;
   // (only a necessity of the negation forbids: a possibility of it, "need not", is a permission)
@@ -433,29 +432,10 @@ export function bandKind(facts: SpaceFacts): BandKind {
   return "plain";
 }
 
-/** The pattern of each kind of band, unless the project or the class says otherwise: a plain space has none */
-export const DEFAULT_BAND_PATTERNS: Readonly<Record<BandKind, BandPattern>> = {
-  denies: "hatch",
-  forbids: "cross",
-  prescribes: "lines",
-  necessity: "grid",
-  possibility: "dots",
-  asserts: "none",
-  plain: "none",
-};
-
-/**
- * The pattern over the band of the space class `spaceName`: the class's own (`InterfaceMeta(band=...)`), else the one
- * the project gives its kind (`InterfaceConfig(space_bands=...)`), else its kind's default. `"none"` for a name that
- * is not a space among the models.
- */
-export function bandPattern(definitions: ModelDefinitions, spaceName: string): BandPattern {
-  const facts = Object.hasOwn(spaceFacts(definitions), spaceName) ? spaceFacts(definitions)[spaceName] : undefined;
-  if (!facts) return "none";
-  const kind = bandKind(facts);
-  return (
-    definitions.models[spaceName]?.interfaceMeta?.band ?? definitions.spaceBands?.[kind] ?? DEFAULT_BAND_PATTERNS[kind]
-  );
+/** The kind of the space class `spaceName`, or `undefined` for a name that is not a space among the models */
+export function spaceKindOf(definitions: ModelDefinitions, spaceName: string): SpaceKind | undefined {
+  const all = spaceFacts(definitions);
+  return Object.hasOwn(all, spaceName) ? spaceKind(all[spaceName]!) : undefined;
 }
 
 /** An entity as an item's JSON names it: what a chip needs */

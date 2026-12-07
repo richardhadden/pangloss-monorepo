@@ -138,7 +138,7 @@ function Cells(props: { row: AlignedRow; last: boolean }) {
           data-mark={cell.mark}
         >
           <Show when={index() > 0} fallback={<RowValue row={props.row} value={cell.value} />}>
-            <ChangedValue row={props.row} index={index()} />
+            <ChangedValue row={props.row} index={index()} beside />
           </Show>
         </div>
       )}

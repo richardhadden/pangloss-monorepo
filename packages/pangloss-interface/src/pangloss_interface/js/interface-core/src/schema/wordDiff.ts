@@ -1,5 +1,5 @@
 // The words of two texts, added and removed (a longest common subsequence of words, the spaces kept with them), as a
-// text that changed is shown
+// text that changed is shown; and whether the two are one text changed at all (`alike`), or two texts
 
 export interface Piece {
   text: string;
@@ -10,6 +10,23 @@ export interface Piece {
 const MOST = 250_000;
 
 const tokens = (text: string) => text.match(/\s+|[^\s]+/g) ?? [];
+const words = (text: string) => text.match(/[^\s]+/g)?.length ?? 0;
+
+// (the share of the words of the longer text that the two must have in common, in order, to be shown as one text
+// with words changed. Under it they are two texts: any two sentences of a language share "the", "of" and a phrase,
+// and the words of one struck through among the words of the other read as neither)
+const ALIKE = 0.6;
+
+/**
+ * Whether two texts are one text with words changed, as against two different texts: by the share of the words of
+ * the longer that are in both, in order (`pieces`: their `wordDiff`). A text and nothing are not alike.
+ */
+export function alike(before: string, after: string, pieces: Piece[] = wordDiff(before, after)): boolean {
+  const most = Math.max(words(before), words(after));
+  if (most === 0) return true;
+  const shared = pieces.reduce((count, piece) => count + (piece.kind === "same" ? words(piece.text) : 0), 0);
+  return shared / most >= ALIKE;
+}
 
 /** The pieces of the two texts in order: what is in both, what only `before` has, and what only `after` has */
 export function wordDiff(before: string, after: string): Piece[] {

@@ -1,11 +1,11 @@
 // The cells of rows lined up (`schema/align.ts`): what a row holds in one column, marked against the column before it,
 // as history's compare page and its restore dialog draw them, and comparison's page of two statements side by side
-import { For, Match, Show, Switch } from "solid-js";
+import { createMemo, For, Match, Show, Switch } from "solid-js";
 import { useModels, useTranslations } from "../context";
 import { kindRule, kindTint } from "../primitives";
 import { CITED_BASIS, getModel, isCitation } from "../schema";
 import type { AlignedRow, Mark } from "../schema/align";
-import { wordDiff } from "../schema/wordDiff";
+import { alike, wordDiff } from "../schema/wordDiff";
 import type { ModelDefinition } from "../types";
 import { headBarClass, headLabelClass, headRestClass, plainTint, typeChipClass } from "./form/styles";
 import { ItemValue } from "./ItemContents";
@@ -30,10 +30,10 @@ const isObject = (value: unknown): value is Data =>
 /** The background of a cell of the compare page, by how it differs from the one to its left */
 export const CELL_TONE: Record<Mark, string> = {
   same: "",
-  absent: "bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(148_163_184/0.14)_6px_7px)]",
+  // (flat: a hatching of lines a pixel wide is a blur on an ordinary screen, as the patterns of the spaces' bands were)
+  absent: "bg-slate-100",
   added: "bg-green-50 shadow-[inset_3px_0_0_var(--color-green-500)]",
-  removed:
-    "bg-red-50 bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(239_68_68/0.12)_6px_7px)] shadow-[inset_3px_0_0_var(--color-red-500)]",
+  removed: "bg-red-50 shadow-[inset_3px_0_0_var(--color-red-500)]",
   changed: "bg-amber-50 shadow-[inset_3px_0_0_var(--color-amber-500)]",
 };
 
@@ -43,18 +43,37 @@ const WORD_TONE = {
   removed: "rounded-[2px] bg-red-200/80 text-red-950 line-through decoration-red-600/60",
 };
 
-/** The words of a text that changed: those taken out struck through in red, those put in green */
-export function Words(props: { before: string; after: string }) {
+/**
+ * The words of a text that changed: those taken out struck through in red, those put in green. Two texts with too
+ * little in common to be one text changed (`alike`) are not mixed word by word: the one it was, struck through, and
+ * then the one it is, each whole; or only the one it is, where the other is shown beside it (`beside`).
+ */
+export function Words(props: { before: string; after: string; beside?: boolean }) {
+  const pieces = createMemo(() => wordDiff(props.before, props.after));
   return (
-    <span class="w-full text-sm break-words whitespace-pre-wrap" data-testid="history-words">
-      <For each={wordDiff(props.before, props.after)}>
-        {(piece) => (
-          <span class={WORD_TONE[piece.kind]} data-kind={piece.kind}>
-            {piece.text}
-          </span>
-        )}
-      </For>
-    </span>
+    <Show
+      when={alike(props.before, props.after, pieces())}
+      fallback={
+        <div class="flex w-full min-w-0 flex-col gap-1.5 text-sm break-words whitespace-pre-wrap" data-testid="history-replaced">
+          <Show when={!props.beside}>
+            <span class="opacity-60 line-through decoration-red-600/60" data-testid="history-was">
+              {props.before}
+            </span>
+          </Show>
+          <span>{props.after}</span>
+        </div>
+      }
+    >
+      <span class="w-full text-sm break-words whitespace-pre-wrap" data-testid="history-words">
+        <For each={pieces()}>
+          {(piece) => (
+            <span class={WORD_TONE[piece.kind]} data-kind={piece.kind}>
+              {piece.text}
+            </span>
+          )}
+        </For>
+      </span>
+    </Show>
   );
 }
 
@@ -109,16 +128,17 @@ export function RowValue(props: { row: AlignedRow; value: unknown }) {
 
 /**
  * The value of a row in version `index`, showing how it differs from the version before: the words of a text, or what
- * it was (struck through) and what it is
+ * it was (struck through) and what it is. `beside`: the one it is marked against is shown in the cell beside it (two
+ * items compared), so a text that is another text altogether is shown as it is, without the other over it
  */
-export function ChangedValue(props: { row: AlignedRow; index: number }) {
+export function ChangedValue(props: { row: AlignedRow; index: number; beside?: boolean }) {
   const before = () => (props.index > 0 ? props.row.cells[props.index - 1]!.value : undefined);
   const here = () => props.row.cells[props.index]!.value;
   const mark = () => props.row.cells[props.index]!.mark;
   return (
     <Switch fallback={<RowValue row={props.row} value={here()} />}>
       <Match when={mark() === "changed" && typeof before() === "string" && typeof here() === "string"}>
-        <Words before={before() as string} after={here() as string} />
+        <Words before={before() as string} after={here() as string} beside={props.beside} />
       </Match>
       <Match when={mark() === "changed"}>
         <div class="flex w-full min-w-0 flex-col gap-1.5">

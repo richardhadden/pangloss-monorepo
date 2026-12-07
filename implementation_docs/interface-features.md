@@ -10,7 +10,7 @@ not do. Each was written as the plan of its feature and is kept as built. The ar
 | [Form validation](#form-validation-in-the-interface) | Checks in the browser when Save is pressed; what is wrong is shown at its field |
 | [Unsaved changes and the stash](#unsaved-changes-and-stashed-items) | A form asks before it is left with changes; a new document can be stashed and taken up again |
 | [Hooks for modules](#interface-hooks-the-timeline-in-pangloss-dates-the-derived-section-in-pangloss-derived) | `itemSections`, `incomingViews` and the rest: how a package adds to the item page without core knowing it |
-| [What kind of space a band is](#what-kind-of-space-a-band-is-) | A faint pattern over a semantic space's band says what the space says of what it holds; a class or a project changes it |
+| [What kind of space a band is](#what-kind-of-space-a-band-is-) | A semantic space's band is a flat tint, sunk into the page; a class with no colour of its own has one by what it says of what it holds (no patterns) |
 
 ## Interface: collapsed reified relations and conjunctions (view only)
 
@@ -515,51 +515,51 @@ change.
 
 ## What kind of space a band is ✅
 
-Built 2026-11-26 (step 7.3b of [the spaces plan](spaces-and-comparison-plan.md), D17). A semantic space's band (the
-tinted box round what it holds) has, over its tint, a faint pattern that says what the space says of its contents. A
-space with no option set (a plain space) has its tint alone, as before: a project that sets no option sees no change.
+A semantic space's band (the tinted box round what it holds) is a flat, faint tint of the space's colour, sunk into
+the page, with the space's name in it. Changed 2026-12-07; step 7.3b of
+[the spaces plan](spaces-and-comparison-plan.md) (D17, built 2026-11-26) had drawn a faint pattern over the tint by
+the kind of space (diagonal lines, a cross-hatch, dots, a grid), which a class or a project could change
+(`InterfaceMeta(band=...)`, `InterfaceConfig(space_bands=...)`).
 
-The kind is the class's own (`bandKind(facts)` in `interface-core/src/schema/spaces.ts`, from the facts of the export,
-not from a path), the first that fits:
+**Why the patterns went.** Their lines and dots were a pixel wide, six or seven pixels apart. On a screen of ordinary
+density that is at the limit of what the screen can draw: the diagonals alias, the dots are grey smudges, and text
+set over them is harder to read. A texture that fine only works at high density, and a coarser one would be louder
+than the content it is behind. So a band has no texture at all, and the options that chose one are gone (an
+`InterfaceMeta(band=...)` or an `InterfaceConfig(space_bands=...)` is now an unknown argument). The hatching of the
+cells of history's and comparison's pages (a value taken out, a cell with nothing) went with them, for the same
+reason: pale red, and flat grey.
 
-| Kind | When | Pattern by default |
+**What says the kind now: the colour.** A class's own colour (`InterfaceMeta(colour=...)`) is its band's, as
+before. A class that chooses none used to have a colour by how deep the band was, which meant nothing, and made one
+space amber on the page and violet in the form. It now has the colour of its kind (`spaceColour` in
+`primitives/kindTint.ts`, by `spaceKind(facts)` in `schema/spaces.ts`, from the class's own options, the first that
+fits):
+
+| Kind | The class | Colour |
 |---|---|---|
-| `denies` | `veridical` is `-1` (a `logical="not"` among them) | `hatch`: diagonal lines |
-| `forbids` | `fit="prescribes"` and its `Modal("necessity", ...)` has `of_not=True` (a possibility of the negation, "need not", is `prescribes`) | `cross`: diagonal lines both ways |
-| `prescribes` | `fit="prescribes"` | `lines`: horizontal lines |
-| `necessity` | a `Modal("necessity", ...)` | `grid`: a square grid |
-| `possibility` | a `Modal("possibility", ...)` | `dots` |
-| `asserts` | `veridical=1` | `none` |
-| `plain` | anything else | `none` |
+| `denies` | `veridical=-1` (a `logical="not"` among them) | rose |
+| `forbids` | `fit="prescribes"` and a necessity of the negation | orange |
+| `prescribes` | `fit="prescribes"` otherwise | emerald |
+| `necessity` | a `Modal("necessity", ...)` | indigo |
+| `possibility` | a `Modal("possibility", ...)` | amber |
+| `asserts` | `veridical=1` | teal |
+| `plain` | no option set | violet |
 
-The patterns are `none`, `hatch`, `cross`, `lines`, `bars` (vertical lines), `dots` and `grid`
-(`BAND_PATTERNS` in `pangloss_interface.meta`, `BandPattern` in TypeScript; the kinds `BAND_KINDS` / `BandKind`; a
-test holds the two sides together).
+So a space is the same colour wherever it is drawn (`spaceBand`: the page, headed and headless; the tabs round a
+chip or a row; the form's block and the "not" toggle's band; the console; the type menu's sections; the frame of a
+nested page), and two kinds are told apart at a glance. A band inside another of the same colour is darker by the one
+under it (the tint is translucent), which shows the nesting. What is named as a space and is none among the models
+still has a colour by its depth. The kind is otherwise said in words: the space's name in the band, and, where a
+statement is shown away from its bands, the mark of its path (`AssertionMark`).
 
-Two ways to change it, the first winning (`bandPattern(definitions, space)`):
+**Sunk, not raised.** A band has a soft shadow inside its top edge and the faintest line inside the rest (`SUNK`,
+part of what `spaceBand` gives): what is in a space reads as set into the page, a level below what is round it,
+where a chip or a bar is on it. That tells a band from a tinted bar of the same hue without any texture.
 
-- **A class**: `InterfaceMeta(band="dots")` on a `SemanticSpace` (`"none"` for no pattern), resolved through the
-  parents as the other options are; exported as `interfaceMeta.band`. A value that is not a pattern is refused with
-  `PanglossMetaError`, and so is the option on a model that is not a space (by `export_definitions`).
-- **A project**: `InterfaceConfig(space_bands={"denies": "cross", "possibility": "none"})` in an app's
-  `interface_config.py`, kind to pattern, checked when it is made; the installed apps are merged in order, the later
-  winning kind by kind (`merge_space_bands`), and exported as `spaceBands` (only what is set).
+Not taken: an icon for each kind beside the space's name (five more signs to learn, for what the name says); a
+border or a rule in the kind's colour (a band has no line round it but the one its shadow gives, so that bands can
+nest without lines doubling).
 
-**Where it is drawn**: everywhere a band is, through one function, `spaceBand(definitions, space, depth)` in
-`primitives/kindTint.ts` (the tint of `spaceTint` and the pattern's classes): the tabs round a chip or a row and the
-stacked bands (`SpaceBands.tsx`), a space on an item's page with or without its head (`ItemContents.tsx`), a space's
-block in a form and the band of the "not" toggle (`ModelFields.tsx`), the spaces before the title in the console
-(`Console.tsx`), and a space's section of the type menu (`TypeMenu.tsx`). The element has `data-band="<pattern>"`
-when there is a pattern, and no attribute otherwise. Not the half-strength underlay of `ContextFrames.tsx`, which
-lies under bands that have the pattern already.
-
-**The look**: each pattern is a background image (Tailwind arbitrary values, whole classes in a table) over the tint's
-background colour, drawn in the band's own text colour mixed down to a tenth (`BAND_INK`, the one constant to tune),
-1px lines 7px apart, dots of about 1.5px on a 6px grid, set off from the edges so that no line lies along an edge
-and reads as an outline. Flat: no change to outlines, hairlines or the veil of the tabs.
-
-**Tests**: `schema/bandKind.test.ts` (each kind, the order, the defaults, the project's and the class's patterns),
-`components/SpaceBandPatterns.test.tsx` (stacked and tabs); `tests/test_interface_meta.py`,
-`tests/test_interface_config.py`, `tests/test_models_match_typescript.py`; in a browser, `e2e/test_space_bands.py`
-(the e2e project's `Not` hatched, `Denied` plain, `Reported` with its own `band="dots"`) and a check in
-`e2e/test_dev_mode.py`.
+**Tests.** Vitest: `schema/spaceKind.test.ts` (each kind, the order, a name that is no space),
+`primitives/spaceBand.test.ts` (the class's colour over the kind's; the same at any depth; no image; the shadow).
+Browser: `e2e/test_space_bands.py` (no `background-image` on a band that denies, a plain one, or the tab round a row).

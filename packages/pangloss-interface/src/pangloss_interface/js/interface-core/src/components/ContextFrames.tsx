@@ -2,7 +2,7 @@ import { Show } from "solid-js";
 import type { ParentProps } from "solid-js";
 import type { PathEntry } from "../api";
 import { useModels, useTranslations } from "../context";
-import { kindRule, kindTint, spaceTint } from "../primitives";
+import { kindRule, kindTint, spaceBand } from "../primitives";
 import { getModel } from "../schema";
 import { Head } from "./Head";
 import { SpaceBands } from "./SpaceBands";
@@ -62,7 +62,7 @@ export function ContextFrames(
             aria-hidden="true"
             class={[
               "pointer-events-none absolute inset-0 -z-10 rounded-xs opacity-50",
-              spaceTint(model()?.interfaceMeta?.colour, depth()),
+              spaceBand(definitions, entry()!.type, depth()),
             ]}
           />
           <SpaceBands spaces={[entry()!.type]} depth={depth()} stacked>

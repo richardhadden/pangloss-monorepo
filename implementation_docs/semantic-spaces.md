@@ -280,7 +280,7 @@ class Hypothetical[T](SemanticSpace[T]):
   counts for nothing; the degree of what is prescribed is not weighed: [dates-vectors.md](dates-vectors.md#whose-vector-a-date-is)). Elsewhere a space's options change no behaviour but the length of its
   `contents`, and what `signature` gives.
 - In the interface, phase 7 is built (comparison's pages are in [compare.md](compare.md#the-interface-)). With 7.3: the walk in TypeScript, the mark of
-  what is not asserted, and the degree beside a space's head; with 7.3b, a pattern over a band by the kind of space
+  what is not asserted, and the degree beside a space's head; with 7.3b, a pattern over a band by the kind of space (since 2026-12-07 a colour, and no pattern)
   ([below](#what-the-interface-shows-)).
 - A judgement of a statement made outside its entry (an `Expectation`, a rule's proposal: phase 8).
 
@@ -591,10 +591,9 @@ The interface reads the path in `interface-core`'s `api/context.ts`:
 
 Reified relations, conjunctions and embedded objects on the path are passed over. `use_in_semantic_space_label=False` on a document class (exported as `useInSemanticSpaceLabel`) leaves a nested document of that class out of these trails; a class the interface's models do not know is kept. The flag is for display only: storage does not read it, and the path has every node. In the example, `S2`'s page shows "Contained in `F`" (field `statements`) and the bands `Doubt` and `Negative`; `R`'s shows those and the frame of `S2`, naming its field `people`.
 
-**What kind of space a band is** ✅ (step 7.3b): over its colour, a faint pattern by what the class says of its
-contents (denies: diagonal lines; forbids: both ways; prescribes: horizontal lines; a necessity: a grid; a
-possibility: dots; a space that asserts, and a plain space, none, so a project that sets no option sees no change),
-changed by a class (`InterfaceMeta(band=...)`) or a project (`InterfaceConfig(space_bands=...)`):
+**What kind of space a band is** ✅ (step 7.3b, changed 2026-12-07): a band is a flat tint, and a class that
+chooses no colour has one by what it says of its contents (rose for one that denies, orange for one that forbids, emerald for one that prescribes, indigo for a necessity, amber for a possibility, teal for one that asserts, violet for a plain space). The patterns by kind that 7.3b drew over the
+tint, and their options (`InterfaceMeta(band=...)`, `InterfaceConfig(space_bands=...)`), were taken out:
 [interface-features.md](interface-features.md#what-kind-of-space-a-band-is-).
 
 ## Conjunctions

@@ -43,8 +43,7 @@ carried out or a permission used, without your having to look for them.
   heading. A "Perhaps" may have a small menu in its bar for how likely the source makes it (impossible, unlikely,
   possible, likely, expected); leave it empty if the source does not say.
 
-Each band has its own colour and, over it, a faint pattern: diagonal lines for "not", cross-hatching for what is
-forbidden, horizontal lines for what is ordered or allowed, dots for what might be.
+Each band has a faint colour, and the name of its space at its top.
 
 ## 4. Worked examples
 

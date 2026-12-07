@@ -634,7 +634,7 @@ pangloss_history/interface/
   src/index.ts                       manifest: consoleActions.History, components.HistoryPage, route /:type/:id/history
   src/api.ts                         types and calls (list with summary, one version as view, contents, restore)
   src/align.ts                       the alignment of several versions into rows (core's `schema/align.ts`, passed on)
-  src/words.ts                       a word diff of two texts, LCS on words (core's `schema/wordDiff.ts`, passed on)
+  src/words.ts                       a word diff of two texts, LCS on words (core's `schema/wordDiff.ts`, passed on); two texts that share under 0.6 of the words of the longer, in order, are not one text changed (`alike`, 2026-12-07) and are not mixed word by word: what it was, whole and struck through, then what it is (`Words`); on comparison's page of two, where the other is in the cell beside it, only the text itself (`ChangedValue beside`)
   src/changes.ts                     what a restore would change, as rows with a trail (from align)
   src/components/HistoryAction.tsx   the console button and the panel (versions, condensed)
   src/components/VersionDrawer.tsx   the old version, sliding out to the left of the panel; Restore to this point
@@ -719,7 +719,7 @@ As planned, with these differences and additions:
 - **What was taken out comes before what was put in its place** in the merged order of parts (`mergeOrder`).
 - **The compare page** has a sticky column of names on the left (with a hairline and a shadow over the versions that
   scroll under it) and sticky headers; the box scrolls both ways, at most the height of the window. A removed cell shows
-  the value it had, faded and struck through, on red hatching; an absent one is grey hatching.
+  the value it had, faded and struck through, on pale red; an absent one is flat grey (no hatching, since 2026-12-07: lines a pixel wide are a blur on an ordinary screen).
 - **After a restore** the panel asks for the versions again until the new one is there (it is recorded a moment after
   the write: up to ten times, 200 ms apart).
 - **Escape** puts back the version that is out, then closes the panel; the dialog's Escape is its own.
