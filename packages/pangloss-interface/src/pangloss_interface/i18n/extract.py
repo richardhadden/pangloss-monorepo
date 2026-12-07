@@ -134,15 +134,30 @@ def enum_classes() -> dict[str, type[enum.Enum]]:
     return found
 
 
+OWN = "pangloss_interface"
+"""Whose file holds the texts of the models that are Pangloss's own (`pangloss_models`, which is no app): the
+interface's, read whether or not it is one of the installed apps"""
+
+
+def owner_of_model(model: type, apps: list[str]) -> str | None:
+    """The app whose file has a model's texts: the installed app it is declared in, or, for a class of
+    `pangloss_models` itself (a citation, `PGCitation`), the interface. None for a model in neither"""
+    app = app_of_module(model.__module__, apps)
+    if app is None and model.__module__.split(".")[0] == "pangloss_models":
+        return OWN
+    return app
+
+
 def extract(exported: dict[str, Any], apps: list[str]) -> Extracted:
     """The texts of the models and enums of `export_models()`, for those in the installed apps
-    (a model in no app, such as one made in a function, has no file to go in)"""
+    (a model in no app, such as one made in a function, has no file to go in; one of `pangloss_models` itself is in
+    the interface's file, `owner_of_model`)"""
     result = Extracted()
     registry = ModelRegistry.all_models()
 
     for name, entry in sorted(exported["models"].items()):
         model = registry.get(name)
-        app = app_of_module(model.__module__, apps) if model else None
+        app = owner_of_model(model, apps) if model else None
         if model is None or app is None:
             continue
         key = ("models", name)

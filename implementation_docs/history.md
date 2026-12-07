@@ -608,6 +608,8 @@ interface's view reads the API's **read form** (camelCase, with labels). So:
   the write form left out (`create_new`, `context_path`, `db_labels`, `semantic_spaces`), and each entity reference
   given its label **as it is now** (restore refers to entities as they are now, too); one that is gone is marked
   `missing: true`.
+- In both, a citation (`Cites[T]`), which the write form keeps as the id and class of what it cites, has
+  `targetLabel`: what that is called now, if the reader may see it. The interface shows a citation as what it cites.
 - `GET .../history/contents`: every version with content, in the read form (labels looked up once for all), for the
   page that compares them.
 

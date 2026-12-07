@@ -96,6 +96,44 @@ def test_the_head_node_keeps_its_own_label_when_it_is_an_entity():
     assert view["label"] == "John then" and view["knownAs"][0]["label"] == "Jim"
 
 
+def test_a_citation_is_given_what_it_cites_is_called_now():
+    """The write form keeps a citation as the id and class of what it cites: the view names it, as the interface
+    shows a citation as what it cites; one that is gone, or that the reader may not see, is left without"""
+    gloss = {
+        "id": "g1",
+        "type": "Gloss",
+        "label": "Gloss",
+        "cites": [
+            {
+                "id": "c1",
+                "type": "PGCitation",
+                "target_id": "s1",
+                "target_type": "Provision",
+                "target_label": None,
+            },
+            {
+                "id": "c2",
+                "type": "PGCitation",
+                "target_id": "s2",
+                "target_type": "Provision",
+                "target_label": None,
+            },
+        ],
+    }
+
+    async def look_up(type_name, id):
+        return {("Provision", "s1"): "The mill is granted"}.get((type_name, id))
+
+    labels = asyncio.run(labels_of([gloss], look_up, ENTITIES))
+    view = to_view(gloss, labels, ENTITIES, gloss)
+    assert [each["targetLabel"] for each in view["cites"]] == [
+        "The mill is granted",
+        None,
+    ]
+    # (a citation is not an entity gone missing)
+    assert "missing" not in view["cites"][1] and "label" not in view["cites"][1]
+
+
 def test_each_entity_is_looked_up_once_for_all_versions():
     asked = []
 

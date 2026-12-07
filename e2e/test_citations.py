@@ -160,3 +160,25 @@ def test_what_is_cited_cannot_be_removed_but_by_an_admin(logged_in: Page, deed):
     page.get_by_role("button", name="Delete", exact=True).click()
     expect(page.get_by_role("dialog")).to_contain_text("cites this")
     expect(page.get_by_role("dialog").get_by_role("link", name=re.compile("Gloss on Ghent"))).to_be_visible()
+
+
+def test_the_versions_of_a_citing_document_show_each_citation_as_what_it_cites(logged_in: Page, deed):
+    """Rows lined up (history's page of versions, comparison's page of two statements): a citation is its chip, with
+    nothing of what it records (the version and hash cited) under it, and never the name of its class"""
+    page = logged_in
+    api = deed.api
+    read = api.ok("GET", f"/api/Gloss/{deed.gloss}")
+    kept = [each for each in read["cites"] if each["targetId"] == deed.granted]
+    status, answer = api.send(
+        "PUT",
+        f"/api/Gloss/{deed.gloss}",
+        {"id": deed.gloss, "type": "Gloss", "label": "Gloss on Ghent", "cites": kept},
+        headers={"If-Match": str(read["meta"]["version"])},
+    )
+    assert status < 300, answer
+    page.goto(f"/Gloss/{deed.gloss}/history")
+    hydrated(page)
+    rows = page.get_by_test_id("history-compare-box")
+    expect(citation(rows, deed.granted).first).to_contain_text("The mill is granted")
+    expect(citation(rows, deed.owed).first).to_contain_text("The toll is owed")
+    expect(rows).not_to_contain_text(re.compile("PGCitation|cited (version|hash)|target id", re.I))

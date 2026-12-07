@@ -8,6 +8,12 @@ import { getModel } from "./lookup";
 
 /** The class of what stands in a `Cites` field for something derived that was cited (`pangloss_models.citations`) */
 export const CITED_BASIS = "PGCitedBasis";
+/** The class of the node a citation is (`Cites[T]`, `pangloss_models.citations`) */
+export const CITATION = "PGCitation";
+/** A citation that does not protect what it cites (`DerivedFrom[T]`: the sources of a derived document) */
+export const UNPROTECTED_CITATION = "PGUnprotectedCitation";
+/** Whether a node of the class is shown as what it cites, never as a block of its own fields */
+export const isCitation = (type: string | undefined): boolean => type === CITATION || type === UNPROTECTED_CITATION;
 
 /** What the type variables (`T`) of a generic model stand for where it is used: the options each is bound to */
 export type Env = Record<string, RelationOption[]>;

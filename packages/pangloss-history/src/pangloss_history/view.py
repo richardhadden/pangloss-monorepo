@@ -1,13 +1,16 @@
 """A stored version in the **read form** of the API, as the interface shows an item: camelCase keys, without the
 bookkeeping of the write form, and each entity it refers to with its label *as it is now* (a restore refers to the
 entities as they are now, too). An entity that has been deleted since has the label it last had and is marked
-`deleted` (a restore brings it back); one there is no trace of is marked `missing`. (implementation_docs/history.md)"""
+`deleted` (a restore brings it back); one there is no trace of is marked `missing`. A citation (`Cites[T]`), which the
+write form keeps only as the id and class of what it cites, is given what that is called now (`targetLabel`), if the
+reader may see it: the interface shows a citation as what it cites. (implementation_docs/history.md)"""
 
 from collections.abc import Awaitable, Callable, Iterable
 from typing import Any
 from uuid import UUID
 
 from pangloss_models import Entity, ModelRegistry
+from pangloss_models.citations import CITATION_TYPES
 from pydantic.alias_generators import to_camel
 
 from pangloss_history.restore import called
@@ -46,13 +49,24 @@ def entity_types() -> set[str]:
     }
 
 
+def cited(data: dict[str, Any]) -> tuple[str, str] | None:
+    """The `(type, id)` of what a node cites, if it is a citation that says both"""
+    if data.get("type") in CITATION_TYPES and data.get("target_id"):
+        if isinstance(data.get("target_type"), str):
+            return data["target_type"], str(data["target_id"])
+    return None
+
+
 def references(
     data: Any, entities: set[str], head: Any = None
 ) -> Iterable[tuple[str, str]]:
-    """The `(type, id)` of each reference to an entity in the content (not the head node, which may be one)"""
+    """The `(type, id)` of each reference to an entity in the content (not the head node, which may be one), and of
+    what each citation in it cites"""
     if isinstance(data, dict):
         if data is not head and data.get("type") in entities and data.get("id"):
             yield data["type"], str(data["id"])
+        if (target := cited(data)) is not None:
+            yield target
         for value in data.values():
             yield from references(value, entities, head)
     elif isinstance(data, list):
@@ -61,7 +75,8 @@ def references(
 
 
 async def look_up_label(type_name: str, id: str) -> str | None:
-    """The label of an entity now (`None` if it is not there, or deleted)"""
+    """The label of an entity, or of a document a citation cites, now (`None` if it is not there, or deleted, or
+    the reader may not see it)"""
     model: Any = ModelRegistry.all_models().get(type_name)
     if model is None:
         return None
@@ -105,6 +120,9 @@ def to_view(data: Any, labels: Labels, entities: set[str], head: Any = None) -> 
                     view["missing"] = True
                 else:
                     view["label"], view["deleted"] = was, True
+        # (a citation: what it cites is called, now; left as it is if that is gone or the reader may not see it)
+        if (target := cited(data)) is not None and labels.get(target[1]):
+            view["targetLabel"] = labels[target[1]]
         return view
     if isinstance(data, list):
         return [to_view(item, labels, entities) for item in data]

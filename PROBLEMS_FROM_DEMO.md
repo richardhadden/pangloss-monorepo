@@ -11,11 +11,11 @@ Similarity view: only show on documents page; or entity, if really high probabil
 
 [x] When viewing expanded reified relation on entity page, the entity that *is* the page being viewed should be highlighted and not a link
 
-Statements compared do not need "cited version
+[x] Statements compared do not need "cited version
 1
 cited hash": http://localhost:3000/compare/Commendation/01a23c8d-787e-72d4-a34c-a69c5ae5533e/01a23c8d-7e63-776a-ab02-612dba3557f0
 
-Internal type names "PGCitation" shouldn't be shown... Change with translation file, or have a name somewhere?
+[x] Internal type names "PGCitation" shouldn't be shown... Change with translation file, or have a name somewhere?
 
 NegativeExpectation etc. does not need Similarity... perhaps we need an opt-out of this?
 

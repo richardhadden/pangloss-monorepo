@@ -3,7 +3,7 @@
 import { For, Match, Show, Switch } from "solid-js";
 import { useModels, useTranslations } from "../context";
 import { kindRule, kindTint } from "../primitives";
-import { getModel } from "../schema";
+import { CITED_BASIS, getModel, isCitation } from "../schema";
 import type { AlignedRow, Mark } from "../schema/align";
 import { wordDiff } from "../schema/wordDiff";
 import type { ModelDefinition } from "../types";
@@ -58,7 +58,8 @@ export function Words(props: { before: string; after: string }) {
   );
 }
 
-/** A part as a head: an entity's chip, or the type (a chip in its colour) and the label of a nested part */
+/** A part as a head: an entity's chip, what a citation cites, or the type (a chip in its colour) and the label of a
+ * nested part */
 export function PartHead(props: { value: unknown; row: AlignedRow }) {
   const definitions = useModels();
   const { modelName } = useTranslations();
@@ -66,7 +67,8 @@ export function PartHead(props: { value: unknown; row: AlignedRow }) {
   const model = () => getModel(definitions, type());
   return (
     <Show
-      when={!props.row.entity}
+      // (a citation is what it cites wherever it is, beside a part of another type too)
+      when={!props.row.entity && !isCitation(type()) && type() !== CITED_BASIS}
       fallback={
         <div class={{ "opacity-60": isObject(props.value) && props.value.missing === true }}>
           <ItemValue value={props.value} field={props.row.field} />

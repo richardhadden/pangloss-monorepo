@@ -8,6 +8,7 @@
 // not shared (the first of one's with the first of the other's that has no partner by id, and so on), so that two
 // towns in one field are one row, changed, not one removed and one added.
 import { getModel } from "./lookup";
+import { CITED_BASIS, isCitation } from "./typeChoices";
 import type { FieldDefinition, ModelDefinition, ModelDefinitions } from "../types";
 
 type Data = Record<string, unknown>;
@@ -37,7 +38,7 @@ export interface AlignedRow {
   model: ModelDefinition;
   /** A head that is the first of its field's parts says the field's name */
   first: boolean;
-  /** A head of an entity referred to (a chip, with nothing under it) */
+  /** A head of an entity referred to, or of a citation (a chip, with nothing under it) */
   entity: boolean;
   /** Where it is, outermost first (not itself) */
   trail: Step[];
@@ -140,14 +141,24 @@ const typeOf = (part: unknown, field: FieldDefinition): string | undefined =>
 
 const labelOf = (part: unknown) => (isObject(part) && typeof part.label === "string" ? part.label : undefined);
 
+// (a citation, or something derived that was cited, is shown as what it cites, a chip with nothing under it: what it
+// records of the citing, the version and hash cited, is not for a reader)
+const citing = (type: string | undefined) => isCitation(type) || type === CITED_BASIS;
+
 // (a part is the same if it is the same type with the same label; an entity, the same edge properties too: what is
-// inside a part is in its own rows)
+// inside a part is in its own rows. A citation, which has no label and no rows: if it cites the same, and is marked
+// "changed since cited" or not as the other is)
 const samePart = (a: unknown, b: unknown) =>
   isObject(a) &&
   isObject(b) &&
   a.type === b.type &&
   labelOf(a) === labelOf(b) &&
-  sameValue(a.edgeProperties ?? null, b.edgeProperties ?? null);
+  sameValue(a.edgeProperties ?? null, b.edgeProperties ?? null) &&
+  (!citing(typeof a.type === "string" ? a.type : undefined) ||
+    (a.targetId === b.targetId &&
+      a.viaId === b.viaId &&
+      a.viaKey === b.viaKey &&
+      (a.changedSinceCited === true) === (b.changedSinceCited === true)));
 
 // (two items paired by place: an entity is the same only if it is the same entity, not one of the same class and
 // label, a namesake. Of versions of one item, the parts were matched by id already)
@@ -209,7 +220,7 @@ function alignObject(
       const mixed = place.pair === "place" && types.length > 1;
       const partModel = type ? getModel(definitions, type) : undefined;
       const key = `${path}[${partId}]`;
-      const entity = !mixed && partModel?.kind === "Entity";
+      const entity = !mixed && (partModel?.kind === "Entity" || citing(type));
       // (an annotated value has no head of its own: its value and what is said of it are rows of the field)
       const headless = field.kind === "annotatedValue";
       if (!headless) {
@@ -239,7 +250,7 @@ function alignObject(
       if (mixed) {
         for (const each of types) {
           const of = getModel(definitions, each);
-          if (!of || of.kind === "Entity") continue;
+          if (!of || of.kind === "Entity" || citing(each)) continue;
           const values = found.map((part) => (part !== undefined && typeOf(part, field) === each ? part : undefined));
           inner(of, values, `${key}<${each}>`, each, labelOf(values.find((value) => value !== undefined)));
         }

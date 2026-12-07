@@ -82,7 +82,10 @@ pangloss_interface/translations/ui.jsonc the fixed text of the interface (same s
 
 An app's folder is `translations/` next to its `models.py`. The app a model belongs to is found as the
 migrations find it (`app_of_module`, `pangloss_models/migrations/planner.py`), so the same rule decides
-where a model's entry is written.
+where a model's entry is written. The models that are Pangloss's own (the classes of `pangloss_models`, which is no
+app: a citation, `PGCitation`, `PGUnprotectedCitation`, `PGCitedBasis`) are the interface's
+(`pangloss_interface/translations/models.jsonc`, `extract.owner_of_model`), read whether or not the interface is one
+of the installed apps: a project renames them in its overrides, as any model of a package.
 
 ### `models.jsonc`
 

@@ -23,7 +23,7 @@ from typer.testing import CliRunner
 MODELS = '''
     from enum import Enum
 
-    from pangloss_models import Document, EdgeModel, Entity
+    from pangloss_models import Cites, Document, EdgeModel, Entity
     from pydantic import Field
 
 
@@ -58,6 +58,12 @@ MODELS = '''
     class Note(Document):
         text: str
         by: Person
+
+
+    class Gloss(Document):
+        """Cites a note: so the class of a citation, Pangloss's own, is among the models"""
+
+        on: list[Cites[Note]]
 '''
 
 
@@ -195,6 +201,8 @@ def test_models_of_every_kind_are_translated_edge_models_too(extracted):
         "Student": "Entity",
         "Teacher": "Entity",
         "Note": "Document",
+        "Gloss": "Document",
+        "PGCitation": "Document",
         "Certainty": "EdgeModel",
     }
     assert (
@@ -226,7 +234,23 @@ def test_enums_and_their_members_have_names(extracted):
 
 def test_models_of_no_installed_app_are_left_out(app):
     nothing = extract(app.exported, ["another_app"])
-    assert nothing.texts == {} and nothing.apps == {}
+    # (but Pangloss's own, which are the interface's: the next test)
+    assert set(nothing.apps.values()) <= {"pangloss_interface"}
+    assert not [key for key in nothing.apps if key[1] in ("Person", "Note", "Colour")]
+
+
+def test_the_models_that_are_pangloss_s_own_have_the_interface_s_texts(
+    clean, extracted
+):
+    """A citation's class (`PGCitation`, of `pangloss_models`, which is no app) is named as the interface's own file
+    names it, in every language of that file: never by the name of its class"""
+    assert extracted.apps[("models", "PGCitation")] == "pangloss_interface"
+    gathered = gather(layers_of(clean, extracted))
+    assert gathered["models"]["en"]["PGCitation"]["name"] == "Citation"
+    assert gathered["models"]["de"]["PGCitation"]["name"] == "Zitat"
+    assert gathered["models"]["de"]["PGCitation"]["plural"] == "Zitate"
+    # (and nothing of them is reported as untranslated)
+    assert not [p for p in check(layers_of(clean, extracted)) if "/PG" in p.where]
 
 
 # --- generate ----------------------------------------------------------------------------------

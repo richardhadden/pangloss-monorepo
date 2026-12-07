@@ -11,19 +11,14 @@ import {
   useTranslations,
 } from "../context";
 import { badgeClass, buttonClass } from "../primitives";
-import { CITED_BASIS, getModel } from "../schema";
+import { CITATION, CITED_BASIS, getModel, isCitation, UNPROTECTED_CITATION } from "../schema";
 export { CITED_BASIS };
 import type { ModelDefinitions } from "../types";
 import { chipActionClass } from "./form/styles";
 import { GlobalSearch } from "./GlobalSearch";
 
-/** The class of the node a citation is (`Cites[T]`, `pangloss_models.citations`) */
-export const CITATION = "PGCitation";
-/** A citation that does not protect what it cites (`DerivedFrom[T]`: the sources of a derived document) */
-export const UNPROTECTED_CITATION = "PGUnprotectedCitation";
-
-/** Whether a node of the class is shown as what it cites, never as a block of its own fields */
-export const isCitation = (type: string | undefined): boolean => type === CITATION || type === UNPROTECTED_CITATION;
+// (the classes of a citation are the schema's: `align` asks too)
+export { CITATION, UNPROTECTED_CITATION, isCitation };
 
 type Data = Record<string, unknown>;
 

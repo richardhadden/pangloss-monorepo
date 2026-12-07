@@ -129,3 +129,32 @@ test("a wrapper beside a plain entity at one place: one row, changed, and what t
   // (the head of a part of two types is no entity's chip: each side is drawn as what it is)
   expect(mixed[0]!.entity).toBe(false);
 });
+
+test("a citation is one row, what it cites, with none of what it records under it", () => {
+  const definitions = {
+    models: {
+      Inference: model("Inference", "Document", [relation("evidence", "document", "PGCitation")]),
+      PGCitation: model("PGCitation", "Document", [literal("targetId"), literal("citedVersion"), literal("citedHash")]),
+    },
+    enums: {},
+  } as unknown as ModelDefinitions;
+  const cites = (id: string, targetId: string, more: object = {}) => ({
+    id,
+    type: "PGCitation",
+    targetId,
+    citedVersion: 1,
+    citedHash: `1:${id}`,
+    ...more,
+  });
+  const rows = (a: object[], b: object[]) =>
+    align(definitions, "Inference", [{ type: "Inference", evidence: a }, { type: "Inference", evidence: b }], { pair: "place" });
+  // (the same statement cited by both: the same, though each citation has its own id, version and hash)
+  const same = rows([cites("c1", "s1")], [cites("c2", "s1", { citedVersion: 4 })]);
+  expect(summary(same)).toEqual([[".evidence[@0]", "same same"]]);
+  expect(same[0]!.entity).toBe(true);
+  // (another statement cited, or one changed since it was cited: changed)
+  expect(summary(rows([cites("c1", "s1")], [cites("c2", "s2")]))).toEqual([[".evidence[@0]", "same changed"]]);
+  expect(summary(rows([cites("c1", "s1")], [cites("c2", "s1", { changedSinceCited: true })]))).toEqual([
+    [".evidence[@0]", "same changed"],
+  ]);
+});

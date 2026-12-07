@@ -1,29 +1,355 @@
-// Translations of the models that are Pangloss's own. A project changes them in its own `translations/models.jsonc`
-// (its overrides), not here: `pangloss interface translations generate` does not write into a package.
+// Translations of the models that are Pangloss's own (the classes of `pangloss_models` that are no app's: a citation,
+// `Cites[T]`, and its kin). A project changes them in its own `translations/models.jsonc` (its overrides), not here:
+// `pangloss interface translations generate` does not write into a package.
 {
   "models": {
-      "PGCitation": {
-        "en": {
-          "name": "Citation",
-          "plural": "Citations",
-          "description": "A citation of another document, or of a part of one, as evidence",
-          "help": "",
-          "fields": {}
-        },
-        "de": {
-          "name": "Zitat",
-          "plural": "Zitate",
-          "description": "Ein Zitat eines anderen Dokuments oder eines Teils davon als Beleg",
-          "help": "",
-          "fields": {}
-        },
-        "fr": {
-          "name": "Citation",
-          "plural": "Citations",
-          "description": "Une citation d’un autre document, ou d’une partie d’un document, comme preuve",
-          "help": "",
-          "fields": {}
+    "PGCitation": {
+      "en": {
+        "name": "Citation",
+        "plural": "Citations",
+        "description": "A citation of another document, or of a part of one, as evidence",
+        "help": "",
+        "fields": {
+          "target_id": {
+            "name": "Cited id"
+          },
+          "target_type": {
+            "name": "Cited type"
+          },
+          "changed_since_cited": {
+            "name": "Changed since cited"
+          },
+          "target_head_id": {
+            "name": "Document id"
+          },
+          "cited_version": {
+            "name": "Version cited"
+          },
+          "cited_hash": {
+            "name": "Fingerprint of what was cited"
+          },
+          "cited_label": {
+            "name": "Label when cited"
+          },
+          "target_label": {
+            "name": "Label now"
+          },
+          "target_head_type": {
+            "name": "Document type"
+          },
+          "target_head_label": {
+            "name": "Document"
+          },
+          "target_spaces": {
+            "name": "Spaces it is in"
+          },
+          "target_state": {
+            "name": "State"
+          }
+        }
+      },
+      "de": {
+        "name": "Zitat",
+        "plural": "Zitate",
+        "description": "Ein Zitat eines anderen Dokuments oder eines Teils davon als Beleg",
+        "help": "",
+        "fields": {
+          "target_id": {
+            "name": "Zitierte ID"
+          },
+          "target_type": {
+            "name": "Zitierter Typ"
+          },
+          "changed_since_cited": {
+            "name": "Seit dem Zitieren geändert"
+          },
+          "target_head_id": {
+            "name": "Dokument-ID"
+          },
+          "cited_version": {
+            "name": "Zitierte Version"
+          },
+          "cited_hash": {
+            "name": "Prüfsumme des Zitierten"
+          },
+          "cited_label": {
+            "name": "Bezeichnung beim Zitieren"
+          },
+          "target_label": {
+            "name": "Jetzige Bezeichnung"
+          },
+          "target_head_type": {
+            "name": "Dokumenttyp"
+          },
+          "target_head_label": {
+            "name": "Dokument"
+          },
+          "target_spaces": {
+            "name": "Räume, in denen es steht"
+          },
+          "target_state": {
+            "name": "Zustand"
+          }
+        }
+      },
+      "fr": {
+        "name": "Citation",
+        "plural": "Citations",
+        "description": "Une citation d’un autre document, ou d’une partie d’un document, comme preuve",
+        "help": "",
+        "fields": {
+          "target_id": {
+            "name": "Identifiant cité"
+          },
+          "target_type": {
+            "name": "Type cité"
+          },
+          "changed_since_cited": {
+            "name": "Modifié depuis la citation"
+          },
+          "target_head_id": {
+            "name": "Identifiant du document"
+          },
+          "cited_version": {
+            "name": "Version citée"
+          },
+          "cited_hash": {
+            "name": "Empreinte de ce qui a été cité"
+          },
+          "cited_label": {
+            "name": "Libellé lors de la citation"
+          },
+          "target_label": {
+            "name": "Libellé actuel"
+          },
+          "target_head_type": {
+            "name": "Type du document"
+          },
+          "target_head_label": {
+            "name": "Document"
+          },
+          "target_spaces": {
+            "name": "Espaces où il se trouve"
+          },
+          "target_state": {
+            "name": "État"
+          }
         }
       }
+    },
+    "PGCitedBasis": {
+      "en": {
+        "name": "Derived, cited",
+        "plural": "Derived, cited",
+        "description": "Something derived that is cited as evidence, with the documents it rests on",
+        "help": "",
+        "fields": {
+          "via_id": {
+            "name": "Derived item id"
+          },
+          "via_type": {
+            "name": "Derived type"
+          },
+          "via_rule": {
+            "name": "Rule"
+          },
+          "via_key": {
+            "name": "Key"
+          },
+          "via_label": {
+            "name": "Label when cited"
+          },
+          "derivation_state": {
+            "name": "State of the derivation"
+          },
+          "basis": {
+            "name": "Rests on"
+          },
+          "via_state": {
+            "name": "State"
+          },
+          "via_label_now": {
+            "name": "Label now"
+          }
+        }
+      },
+      "de": {
+        "name": "Abgeleitetes, zitiert",
+        "plural": "Abgeleitetes, zitiert",
+        "description": "Etwas Abgeleitetes, das als Beleg zitiert wird, mit den Dokumenten, auf denen es beruht",
+        "help": "",
+        "fields": {
+          "via_id": {
+            "name": "ID des Abgeleiteten"
+          },
+          "via_type": {
+            "name": "Abgeleiteter Typ"
+          },
+          "via_rule": {
+            "name": "Regel"
+          },
+          "via_key": {
+            "name": "Schlüssel"
+          },
+          "via_label": {
+            "name": "Bezeichnung beim Zitieren"
+          },
+          "derivation_state": {
+            "name": "Zustand der Ableitung"
+          },
+          "basis": {
+            "name": "Beruht auf"
+          },
+          "via_state": {
+            "name": "Zustand"
+          },
+          "via_label_now": {
+            "name": "Jetzige Bezeichnung"
+          }
+        }
+      },
+      "fr": {
+        "name": "Dérivé cité",
+        "plural": "Dérivés cités",
+        "description": "Un élément dérivé cité comme preuve, avec les documents sur lesquels il repose",
+        "help": "",
+        "fields": {
+          "via_id": {
+            "name": "Identifiant de l’élément dérivé"
+          },
+          "via_type": {
+            "name": "Type dérivé"
+          },
+          "via_rule": {
+            "name": "Règle"
+          },
+          "via_key": {
+            "name": "Clé"
+          },
+          "via_label": {
+            "name": "Libellé lors de la citation"
+          },
+          "derivation_state": {
+            "name": "État de la dérivation"
+          },
+          "basis": {
+            "name": "Repose sur"
+          },
+          "via_state": {
+            "name": "État"
+          },
+          "via_label_now": {
+            "name": "Libellé actuel"
+          }
+        }
+      }
+    },
+    "PGUnprotectedCitation": {
+      "en": {
+        "name": "Source",
+        "plural": "Sources",
+        "description": "A document that a derived document was made from",
+        "help": "",
+        "fields": {
+          "target_id": {
+            "name": "Cited id"
+          },
+          "target_type": {
+            "name": "Cited type"
+          },
+          "target_head_id": {
+            "name": "Document id"
+          },
+          "cited_label": {
+            "name": "Label when cited"
+          },
+          "target_label": {
+            "name": "Label now"
+          },
+          "target_head_type": {
+            "name": "Document type"
+          },
+          "target_head_label": {
+            "name": "Document"
+          },
+          "target_spaces": {
+            "name": "Spaces it is in"
+          },
+          "target_state": {
+            "name": "State"
+          }
+        }
+      },
+      "de": {
+        "name": "Quelle",
+        "plural": "Quellen",
+        "description": "Ein Dokument, aus dem ein abgeleitetes Dokument gemacht wurde",
+        "help": "",
+        "fields": {
+          "target_id": {
+            "name": "Zitierte ID"
+          },
+          "target_type": {
+            "name": "Zitierter Typ"
+          },
+          "target_head_id": {
+            "name": "Dokument-ID"
+          },
+          "cited_label": {
+            "name": "Bezeichnung beim Zitieren"
+          },
+          "target_label": {
+            "name": "Jetzige Bezeichnung"
+          },
+          "target_head_type": {
+            "name": "Dokumenttyp"
+          },
+          "target_head_label": {
+            "name": "Dokument"
+          },
+          "target_spaces": {
+            "name": "Räume, in denen es steht"
+          },
+          "target_state": {
+            "name": "Zustand"
+          }
+        }
+      },
+      "fr": {
+        "name": "Source",
+        "plural": "Sources",
+        "description": "Un document à partir duquel un document dérivé a été fait",
+        "help": "",
+        "fields": {
+          "target_id": {
+            "name": "Identifiant cité"
+          },
+          "target_type": {
+            "name": "Type cité"
+          },
+          "target_head_id": {
+            "name": "Identifiant du document"
+          },
+          "cited_label": {
+            "name": "Libellé lors de la citation"
+          },
+          "target_label": {
+            "name": "Libellé actuel"
+          },
+          "target_head_type": {
+            "name": "Type du document"
+          },
+          "target_head_label": {
+            "name": "Document"
+          },
+          "target_spaces": {
+            "name": "Espaces où il se trouve"
+          },
+          "target_state": {
+            "name": "État"
+          }
+        }
+      }
+    }
   }
 }
