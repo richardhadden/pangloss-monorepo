@@ -13,6 +13,7 @@
     GET /api/derived/{Class}/{id}                     one, with the justifications the reader sees ("why")
     GET /api/derived/document/{Type}/{id}             why a document exists: the rule, what it rests on, whether it was
                                                       made a document of someone's own, and whether its derivation holds
+                                                      (`null`: no rule made it)
     GET /api/derived/convert/{Type}/{id}/{To}         the form of the class it can be made into, filled in (login)
     POST /api/derived/convert                         make it that class, in place (login)
 
@@ -367,12 +368,15 @@ async def clear_context(type_name: str, id: UUID) -> dict[str, Any]:
 
 
 @router.get("/document/{type_name}/{id}", operation_id="derived_document")
-async def about_document(type_name: str, id: UUID) -> dict[str, Any]:
+async def about_document(type_name: str, id: UUID) -> dict[str, Any] | None:
     """Why a document is there: the rule that made it, the documents it rests on, what its derivation passed through,
-    and (for one a person made their own) that, and whether the derivation still holds"""
+    and (for one a person made their own) that, and whether the derivation still holds. `null` for a document no rule
+    made (an answer, not an error: the interface asks of every document it shows); 404 if there is no such document"""
     from pangloss_derived import why
 
-    found = await why.of_document(type_name, id)
-    if found is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Not a derived document")
-    return found
+    try:
+        return await why.of_visible_document(type_name, id)
+    except why.NotThere as error:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, detail="No such document"
+        ) from error

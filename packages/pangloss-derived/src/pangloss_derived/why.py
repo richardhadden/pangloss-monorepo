@@ -32,6 +32,19 @@ RETURN n.id AS id, n.type AS type, n.label AS label, h.id AS head, h.type AS hea
 
 
 async def of_document(type_name: str, id: UUID) -> dict[str, Any] | None:
+    """Why a document is there; None for one no rule made, and for one that is not there for this reader"""
+    try:
+        return await of_visible_document(type_name, id)
+    except NotThere:
+        return None
+
+
+class NotThere(Exception):
+    """There is no such document for this reader: none has the id, or it is deleted, or not published for them"""
+
+
+async def of_visible_document(type_name: str, id: UUID) -> dict[str, Any] | None:
+    """Why a document is there; None for one no rule made. Raises `NotThere` if it is not there for this reader"""
     model = ModelRegistry._model_dict.get(type_name)
     db = database()
     unseen = see_unpublished()
@@ -45,8 +58,9 @@ async def of_document(type_name: str, id: UUID) -> dict[str, Any] | None:
             # (as the document itself is read: one that is deleted, or not published for this reader, is not there)
             or record["deleted"]
             or (not record["published"] and not unseen)
-            or (record["derived_by"] is None and not record["has_justification"])
         ):
+            raise NotThere
+        if record["derived_by"] is None and not record["has_justification"]:
             return None
         row = dict(record)
         sources = []

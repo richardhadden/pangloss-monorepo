@@ -50,8 +50,9 @@ export interface Summary {
   label: string;
 }
 
+/** Why a document is there: null for one no rule made */
 export const getWhy = (api: ApiClient, type: string, id: string) =>
-  api.get<Why>(`/derived/document/${encodeURIComponent(type)}/${encodeURIComponent(id)}`);
+  api.get<Why | null>(`/derived/document/${encodeURIComponent(type)}/${encodeURIComponent(id)}`);
 
 /** Of a document made from a derived one: take off what its derivation passed through. Gives why it is there now */
 export const clearContext = (api: ApiClient, type: string, id: string) =>

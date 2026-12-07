@@ -417,7 +417,8 @@ entity). Same id, same history; the versions written by `derived`, then the pers
   `pending_status()` has `converted` (per rule: `converted`, `lost`) and `lost` (the documents, up to 100).
 - **`derived_by` and `derived_context` stay on the head** (D19), through later updates: `hooks.kept_head_properties`.
 - **Why.** `GET /api/derived/document/{Type}/{id}` (`why.py`): the rule, the sources the reader may see (and how many
-  not), the context, `converted`, `holds`, `convertsTo`. 404 for a document no rule made.
+  not), the context, `converted`, `holds`, `convertsTo`. `null` for a document
+  no rule made (the interface asks of every document it shows), 404 for one that is not there for the reader.
 
 After a review of this by several agents (2026-11-18), fixed:
 

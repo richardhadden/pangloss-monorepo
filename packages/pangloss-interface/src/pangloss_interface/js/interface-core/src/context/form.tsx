@@ -1,4 +1,4 @@
-import { createContext, createMemo, createSignal, createStore, reconcile, snapshot, untrack, useContext } from "solid-js";
+import { createContext, createMemo, createSignal, createStore, reconcile, untrack, useContext } from "solid-js";
 import type { Accessor, ParentProps } from "solid-js";
 import { anchorPath, findAnchored, getAt, isEmptyValue, mergeVersions, removeAt, sameValue, setAt } from "../schema";
 import type { AnchoredStep, FieldProblem, FormData, FormHook, Merged, Path } from "../schema";
@@ -236,6 +236,14 @@ export interface ItemFormOptions {
 export function createItemFormState(initial: FormData, options: ItemFormOptions = {}): ItemFormState {
   const { headId, fill, binder } = options;
   const [data, setData] = createStore<FormData>(structuredClone(initial));
+  // (the item with every change made so far: what is written to the store is read back from it only once Solid has
+  // flushed, and a handler that writes and then saves, searches or writes again is to have what it wrote)
+  let mirror: FormData = structuredClone(initial);
+  const change = (make: (draft: FormData) => void) =>
+    setData((draft) => {
+      make(draft);
+      mirror = snapshotDeep(draft) as FormData;
+    });
   const comparable = options.comparable ?? ((item: FormData) => snapshotDeep(item));
   // (what the item is compared with: plain copies, made once, and again when a saved version is taken in)
   const began = comparable(structuredClone(initial));
@@ -274,8 +282,8 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
     setHeld((all) => all.filter((conflict) => !keys.has(keyOf(conflict.steps as Path))));
   };
   const write = (path: Path, next: unknown) => {
-    const pending = binder?.before(data, path, typeof next === "object" && next !== null) ?? [];
-    setData((draft) => {
+    const pending = binder?.before(mirror, path, typeof next === "object" && next !== null) ?? [];
+    change((draft) => {
       setAt(draft, path, next);
       binder?.after(draft, pending);
     });
@@ -283,8 +291,8 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
   };
   const remove = (path: Path) => {
     const settled = settledBy(path);
-    const pending = binder?.before(data, path, false) ?? [];
-    setData((draft) => {
+    const pending = binder?.before(mirror, path, false) ?? [];
+    change((draft) => {
       removeAt(draft, path);
       binder?.after(draft, pending);
     });
@@ -320,11 +328,11 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
       forget(settled);
     },
     remove,
-    plain: () => snapshot(data) as FormData,
+    plain: () => structuredClone(mirror),
     headId,
     isSaved: (part) => typeof (part as FormData | null | undefined)?.id === "string" && (part as FormData).id !== "",
     takeIn: (theirs, by) => {
-      const result = mergeVersions(options.definitions ?? { models: {}, enums: {} }, base, snapshot(data) as FormData, theirs);
+      const result = mergeVersions(options.definitions ?? { models: {}, enums: {} }, base, structuredClone(mirror), theirs);
       // (what was in conflict before and is not said again: still one if we kept ours and they have not changed theirs
       // since. Changed again, it is either a conflict of this merge or the same as ours)
       const found: HeldConflict[] = result.conflicts.map((conflict) => ({
@@ -341,7 +349,7 @@ export function createItemFormState(initial: FormData, options: ItemFormOptions 
       });
       setHeld([...kept.map(({ steps, ours, theirs: saved, by: who }) => ({ steps, ours, theirs: saved, by: who })), ...found]);
       // (not through the hooks: nothing here is typed by the person, and what a binding copies was saved as it is)
-      setData((draft) => {
+      change((draft) => {
         reconcile(structuredClone(result.merged), "id")(draft);
       });
       base = structuredClone(theirs);

@@ -13,9 +13,10 @@
   "dependencies": {
     "@pangloss/interface-core": "*",
     "@solidjs/meta": "^2.0.0",
-    "@solidjs/router": "^2.0.0",
-    "@solidjs/web": "^2.0.1",
-    "solid-js": "^2.0.1"
+    "@solidjs/router": "^2.0.1",
+    "@solidjs/signals": "2.0.4",
+    "@solidjs/web": "2.0.4",
+    "solid-js": "2.0.4"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",

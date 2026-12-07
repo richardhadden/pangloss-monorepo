@@ -833,8 +833,10 @@ test("a server that started again has lost the draft: the first form back gives 
   expect(ann.state.room().remade).toBe(1);
   expect(ann.state.plain()).toMatchObject({ text: "two", statements: [{}, {}, { place: "Selby" }] });
   expect(ann.remade).toEqual(["given"]);
-  // (the form was the draft all along: at no time the saved version)
-  expect(ann.shown.filter(([text]) => text === "one")).toHaveLength(1);
+  // (the form was the draft all along: once it was written in, at no time the saved version)
+  const written = ann.shown.findIndex(([text]) => text === "two");
+  expect(written).toBeGreaterThan(0);
+  expect(ann.shown.slice(written).every(([text]) => text === "two")).toBe(true);
   expect(ann.shown.at(-1)).toEqual(["two", 3]);
   // (and it is saved from the new room as it would have been from the old)
   expect(await ann.state.save()).toMatchObject({ status: "saved" });

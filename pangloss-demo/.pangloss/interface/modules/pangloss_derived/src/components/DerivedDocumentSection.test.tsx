@@ -91,12 +91,16 @@ describe("DerivedDocumentSection", () => {
     expect(entity.textContent).toBe("");
   });
 
-  it("shows nothing for a document no rule made", async () => {
-    const get = vi.fn(async () => {
+  it("shows nothing for a document no rule made, nor where it cannot be read", async () => {
+    const none = vi.fn(async () => null);
+    const root = await shown({ get: none } as unknown as ApiClient, () => <DerivedDocumentSection {...section()} />);
+    expect(none).toHaveBeenCalledWith("/derived/document/Factoid/d1");
+    expect(root.querySelector("[data-testid=derived-why]")).toBeNull();
+    const refused = vi.fn(async () => {
       throw new Error("404");
     });
-    const root = await shown({ get } as unknown as ApiClient, () => <DerivedDocumentSection {...section()} />);
-    expect(root.querySelector("[data-testid=derived-why]")).toBeNull();
+    const other = await shown({ get: refused } as unknown as ApiClient, () => <DerivedDocumentSection {...section()} />);
+    expect(other.querySelector("[data-testid=derived-why]")).toBeNull();
   });
 
   it("lets the author of a converted document clear what its derivation passed through", async () => {

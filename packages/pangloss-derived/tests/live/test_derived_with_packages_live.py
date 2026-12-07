@@ -5,6 +5,7 @@ with `pangloss-review`, and a version restored with `pangloss-history`"""
 import importlib
 from types import SimpleNamespace
 from typing import Annotated, no_type_check
+from uuid import uuid4
 
 import pangloss_core.settings as core_settings
 import pytest
@@ -1184,6 +1185,11 @@ async def test_the_routes_of_conversion(clear_database, db_driver):
             await client.get(f"/api/derived/document/DerivedFactoid/{derived.id}")
         ).json()
         assert why_it_is["convertsTo"] == ["Factoid"] and not why_it_is["converted"]
+        # (one no rule made: an answer, `null`; one that is not there: a 404)
+        plain = await client.get(f"/api/derived/document/Factoid/{factoids['A'].id}")
+        assert plain.status_code == 200 and plain.json() is None
+        nowhere = await client.get(f"/api/derived/document/Factoid/{uuid4()}")
+        assert nowhere.status_code == 404
 
         form = await client.get(at)
         assert form.status_code == 200

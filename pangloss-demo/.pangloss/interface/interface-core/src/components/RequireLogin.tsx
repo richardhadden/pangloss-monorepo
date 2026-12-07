@@ -1,4 +1,4 @@
-import { createEffect, createMemo, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, onSettled, Show } from "solid-js";
 import type { ParentProps } from "solid-js";
 import { useLoginDialog, userIsLoggedIn } from "../context";
 
@@ -25,8 +25,8 @@ export function RequireLogin(props: ParentProps<{ onCancel: () => void }>) {
       closeLogin();
     }
   });
-  // Leaving the page with the dialog still open is the dialog's end too
-  onCleanup(() => {
+  // Leaving the page with the dialog still open is the dialog's end too (not `onCleanup`, which may not write state)
+  onSettled(() => () => {
     if (asked) closeLogin();
   });
   return <Show when={allowed()}>{props.children}</Show>;

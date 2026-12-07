@@ -36,9 +36,13 @@ packages/pangloss-interface/src/pangloss_interface/
 
 ## The stack, and what it rules out
 
-- **Solid 2.0** (released: `solid-js`/`@solidjs/web` 2.0.1, `@solidjs/router` 2.0.0, `@solidjs/vite-plugin` 3.0.1,
+- **Solid 2.0** (released: `solid-js`/`@solidjs/web`/`@solidjs/signals` 2.0.4, pinned, `@solidjs/router` 2.0.1, `@solidjs/vite-plugin` 3.0.1,
   `@solidjs/meta` 2.0.0 since 2026-11-18; released in lockstep). Not Solid 1.x, not SolidStart, never React. Most examples on the web, and much of what a model
   remembers, are 1.x: check the API in the `solidjs-v2` skill or at v2.solidjs.com before using it.
+  **Not 2.0.5**: it hydrates server-rendered pages wrongly (68 browser tests failed in production builds; the unit
+  tests did not show it). Run all of e2e before taking a later one. The code is ready for what 2.0.5 changed: a store write, like a signal's, is read back only after the flush (a form's `plain()` has it at once,
+  its `get()` does not), and an `onCleanup` may not write state (an error on the dev server only): return the cleanup
+  from `onSettled` or an effect, or make the signal `ownedWrite`.
 - **Tailwind v4 for all CSS.** Utility classes only; `interface-app/src/styles.css` holds the theme.
 - **Server-rendered** (streaming SSR, then hydration) by the Solid Vite plugin. Node is the default runtime; Bun is
   allowed.

@@ -30,9 +30,9 @@
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
-    "@solidjs/web": "^2.0.1",
+    "@solidjs/web": "2.0.4",
     "happy-dom": "^21.0.4",
-    "solid-js": "^2.0.1",
+    "solid-js": "2.0.4",
     "typescript": "^5.9.2",
     "vitest": "^5.0.5"
   },

@@ -185,8 +185,9 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
     }
   };
   // (whether something typed has not been sent: there is then something to save, whatever the room says. What was
-  // sent says so in the store, with the change: a signal written in the tick that starts an action is held with it)
-  const [typedAhead, setTypedAhead] = createSignal(false);
+  // sent says so in the store, with the change: a signal written in the tick that starts an action is held with it. `ownedWrite`: a
+  // form that is left sends what was typed as it goes, in its cleanup)
+  const [typedAhead, setTypedAhead] = createSignal(false, { ownedWrite: true });
   const rebuild = () => {
     mirror = copy(last);
     const ours = [...answered, ...queue, ...(open ? [open] : [])].flatMap((batch) => batch.changes);

@@ -39,13 +39,11 @@ import {
   Errored,
   For,
   Loading,
-  onCleanup,
   onSettled,
   Reveal,
   Show,
 } from "solid-js";
 import { useNavigate, useSearchParams } from "@solidjs/router";
-import { isServer } from "@solidjs/web";
 import { itemQuery, revalidateAll } from "../queries";
 import { ScrollToNested } from "../ScrollToNested";
 
@@ -92,8 +90,9 @@ function Track(props: {
       });
     },
   );
-  // (in the browser only: the server renders a page in passes and discards each, and state is not written there)
-  if (!isServer) onCleanup(() => props.onShow(undefined));
+  // (not `onCleanup`, which may not write state; and this is in the browser only: the server renders a page in passes
+  // and discards each)
+  onSettled(() => () => props.onShow(undefined));
   return null;
 }
 
