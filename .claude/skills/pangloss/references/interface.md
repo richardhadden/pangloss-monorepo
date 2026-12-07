@@ -183,7 +183,8 @@ read its output after clicking through what you changed. The browser tests fail 
 - **A chip never makes the page wider.** A chip cuts its label short (`max-w-full min-w-0 truncate`), but only if
   everything round it lets it: a flex or grid item that holds a chip has `min-w-0` (and `max-w-full` where it is
   sized by its content, a row of an `items-start` list), and a grid column beside a chip's that must not be
-  squeezed is `minmax(max-content,…)`, not `minmax(0,…)`. Try a label of 300 characters, with the navigation bar
+  squeezed to nothing has a least width that is not its content's (`minmax(min(12rem,30%),1fr)`, the labels of
+  Similar: a least width of `max-content` moves the chips when the labels come), not `minmax(0,…)`. Try a label of 300 characters, with the navigation bar
   pinned open.
 - **A search in a form looks as the search for an entity does** (`EntityPicker`: as tall as a field, the results
   rows in a list that drops under the box, a button joined on to its right end). The homepage's search is reused

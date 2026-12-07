@@ -270,6 +270,7 @@ def test_a_very_long_label_is_cut_short_in_its_chip_and_the_page_is_no_wider(pag
         hydrated(page)
         row = page.locator("main li", has_text="Chasseneuil").first
         expect(row).to_be_visible()
-        assert row.bounding_box()["x"] + row.bounding_box()["width"] <= 1100
+        box = row.bounding_box() or {"x": 0, "width": 9999}
+        assert box["x"] + box["width"] <= 1100
         assert page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     page.evaluate("() => localStorage.removeItem('pangloss.navPinned')")
