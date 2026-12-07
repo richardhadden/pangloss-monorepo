@@ -1017,6 +1017,7 @@ function RelationEditor(props: {
           <div class="flex w-full min-w-0 flex-col gap-2">
             <PickOrCreate
               types={searched()}
+              filled={items().length > 0}
               context={() => creationContext(form.plain(), props.path())}
               onPick={(entity) => {
                 const found = { type: entity.type, id: entity.id, label: entity.label };
@@ -1970,6 +1971,8 @@ export function PickOrCreate(props: {
   onCreated?: (entity: Summary) => void;
   /** Where a new one is made (the form it is in, and the relation): which companions are offered with it */
   context?: () => CreationContext | null;
+  /** The field it is for has something in it already (see `EntityPicker`) */
+  filled?: boolean;
 }) {
   const definitions = useModels();
   const { t } = useTranslations();
@@ -1977,7 +1980,7 @@ export function PickOrCreate(props: {
   const groups = createMemo(() => menuGroups(definitions, typeOptions(props.createTypes ?? props.types)));
   return (
     <div class="w-full min-w-0">
-      <EntityPicker types={props.types} onPick={props.onPick} placeholder={props.placeholder}>
+      <EntityPicker types={props.types} onPick={props.onPick} placeholder={props.placeholder} filled={props.filled}>
         <Show when={choicesOf(groups()).length > 0}>
           <button
             type="button"

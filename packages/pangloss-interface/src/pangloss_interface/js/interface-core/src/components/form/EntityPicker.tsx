@@ -1,18 +1,17 @@
-import { createMemo, createSignal, createUniqueId, For, isPending, onCleanup, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, createUniqueId, For, isPending, onCleanup, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { autocomplete } from "../../api";
 import type { Summary } from "../../api";
 import { useApi, useModels, useTranslations } from "../../context";
 import { kindTint, Spinner } from "../../primitives";
 import { getModel } from "../../schema";
+import { mostUsed } from "./mostUsed";
 import { matchingEntities, recentEntities, rememberEntity, stillThere } from "./recent";
 
 // (how long after the last key the search is made)
 const DEBOUNCE_MS = 250;
 // (how many of those picked lately are offered, above what is found)
 const RECENT_SHOWN = 5;
-// (how many of the most used are offered before anything is typed)
-const TOP_SHOWN = 10;
 
 // What the API found for the words `q` (none for none); `failed` if it could not be asked
 interface Found {
@@ -28,7 +27,8 @@ interface Found {
  * entities of the types picked lately (in this browser) that match too, marked with a clock (each only
  * once the API has said it is still there: the browser outlives a database made again); before
  * anything is typed those are offered, and then the ones most used (asked for as soon as the box is
- * drawn). `children` are joined on to the right end of the box (the button to make a new one).
+ * drawn, once for all the boxes of the same types: `mostUsed`; for a field that is `filled`, which is
+ * less likely to be added to, when the box is first gone into). `children` are joined on to the right end of the box (the button to make a new one).
  */
 export function EntityPicker(props: {
   types: string[];
@@ -36,6 +36,8 @@ export function EntityPicker(props: {
   children?: JSX.Element;
   /** What the box says before anything is typed (by default, the types it finds) */
   placeholder?: string;
+  /** The field the box is for has something in it already: nothing is asked for until the box is gone into */
+  filled?: boolean;
 }) {
   const api = useApi();
   const definitions = useModels();
@@ -78,15 +80,28 @@ export function EntityPicker(props: {
       });
     }
   };
-  // (in the browser only: what was picked lately is in its storage)
-  onSettled(() => {
-    loadRecent();
-    autocomplete(api, { types: props.types, pageSize: TOP_SHOWN })
-      .then((page) => setTop(page.results))
-      .catch(() => {
-        // (nothing is offered until something is typed)
+  let topAsked = false;
+  const loadTop = () => {
+    if (topAsked) return;
+    topAsked = true;
+    mostUsed(api, props.types).then(setTop, () => {
+      // (nothing is offered until something is typed, or the box is gone into again)
+      topAsked = false;
+    });
+  };
+  // (as the box is drawn, or the field is emptied. An effect, so in the browser only: what was picked lately is in its
+  // storage)
+  createEffect(
+    () => props.filled === true,
+    (filled) => {
+      if (filled) return;
+      // (the types as they are now: not followed)
+      untrack(() => {
+        loadRecent();
+        loadTop();
       });
-  });
+    },
+  );
   const typed = (value: string) => {
     setText(value);
     setActive(0);
@@ -191,6 +206,7 @@ export function EntityPicker(props: {
           onKeyDown={onKeyDown}
           onFocus={() => {
             loadRecent();
+            loadTop();
             setOpen(true);
           }}
           onBlur={() => setOpen(false)}

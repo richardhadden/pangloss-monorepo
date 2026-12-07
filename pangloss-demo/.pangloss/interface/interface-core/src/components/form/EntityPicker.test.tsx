@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createSignal } from "solid-js";
 import { render } from "@solidjs/web";
 import { afterEach, expect, test } from "vitest";
 import type { ApiClient, Summary } from "../../api";
@@ -169,4 +170,83 @@ test("clearing the box stops waiting for a search", async () => {
   type(box, "");
   await settle();
   expect(spinning()).toBe(false);
+});
+
+// Boxes in one form, each of some types and perhaps filled; `asked` has the types of each request for the most used
+function showSeveral(boxes: { types: string[]; filled?: () => boolean }[], fails = () => false) {
+  const asked: string[][] = [];
+  const client = {
+    baseUrl: "/api",
+    get: async (_path: string, params?: Record<string, unknown>) => {
+      asked.push(params?.type as string[]);
+      if (fails()) throw new Error("down");
+      return { results: [person("p1", "Alice")], count: 1 };
+    },
+  } as unknown as ApiClient;
+  const container = document.createElement("div");
+  document.body.append(container);
+  dispose = render(
+    () => (
+      <ApiProvider client={client}>
+        <ModelsProvider definitions={definitions}>
+          {boxes.map((box) => (
+            <EntityPicker types={box.types} filled={box.filled?.()} onPick={() => {}} />
+          ))}
+        </ModelsProvider>
+      </ApiProvider>
+    ),
+    container,
+  );
+  return { asked, boxes: [...container.querySelectorAll<HTMLInputElement>('[role="combobox"]')] };
+}
+
+test("the most used are asked for once for all the boxes of the same types, and each box offers them", async () => {
+  const { asked, boxes } = showSeveral([
+    { types: ["Person", "Group"] },
+    { types: ["Group", "Person"] },
+    { types: ["Person", "Group"] },
+    { types: ["Place"] },
+  ]);
+  await settle();
+  expect(asked).toEqual([["Person", "Group"], ["Place"]]);
+  for (const box of boxes.slice(0, 3)) {
+    box.dispatchEvent(new FocusEvent("focus"));
+    await settle();
+    expect(options()).toEqual(["PersonAlice"]);
+    box.dispatchEvent(new FocusEvent("blur"));
+    await settle();
+  }
+  expect(asked).toHaveLength(2);
+});
+
+test("a filled field asks for nothing until its box is gone into", async () => {
+  const { asked, boxes } = showSeveral([{ types: ["Person"], filled: () => true }]);
+  await settle();
+  expect(asked).toEqual([]);
+  boxes[0]!.dispatchEvent(new FocusEvent("focus"));
+  await settle();
+  expect(asked).toEqual([["Person"]]);
+  expect(options()).toEqual(["PersonAlice"]);
+});
+
+test("a field that is emptied asks then", async () => {
+  const [filled, setFilled] = createSignal(true);
+  const { asked } = showSeveral([{ types: ["Person"], filled }]);
+  await settle();
+  expect(asked).toEqual([]);
+  setFilled(false);
+  await settle();
+  expect(asked).toEqual([["Person"]]);
+});
+
+test("the most used that could not be had are asked for again when a box is gone into", async () => {
+  let down = true;
+  const { asked, boxes } = showSeveral([{ types: ["Person"] }], () => down);
+  await settle();
+  expect(asked).toHaveLength(1);
+  down = false;
+  boxes[0]!.dispatchEvent(new FocusEvent("focus"));
+  await settle();
+  expect(asked).toHaveLength(2);
+  expect(options()).toEqual(["PersonAlice"]);
 });

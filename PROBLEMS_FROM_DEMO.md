@@ -3,7 +3,7 @@ Clicking THIS IS on Matches Criteria and selecting person and clicking this is t
 
 Similar not displaying with semantic space (http://localhost:3000/Activity/01a23c8d-7947-77e1-b0e8-86f004215bc8)
 
-Said to be the same view option: view all should be combined views (e.g. timeline, not separate); "Show what is said of them on this page:" should be radio buttons, not a dropdown
+"Said to be the same" view option: view all should be combined views (*one* timeline/grouping, not separate per person); the "Show what is said of them on this page:" should be a radio button instead (appropriately styled)
 
 Divide meta statements (said to be the same etc.) from actual statements
 

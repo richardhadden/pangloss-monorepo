@@ -1009,6 +1009,7 @@ function EntityChoice(props: {
       </Show>
       <EntityPicker
         types={props.types}
+        filled={props.entities.length > 0}
         placeholder={props.placeholder}
         onPick={(entity) => {
           if (props.entities.some((other) => other.id === entity.id)) return;
