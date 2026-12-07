@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ModelDefinition, ModelDefinitions } from "../types";
-import { CITED_BASIS, citableParts, citableTypes, citedHref, isCitation } from "./Citation";
+import { CITED_BASIS, citableParts, citableTypes, citedHref, citedIn, isCitation } from "./Citation";
 
 const model = (name: string, kind: ModelDefinition["kind"], concreteTypes: string[] = [name]) =>
   ({ name, kind, parent: null, abstract: false, concreteTypes, fields: [], incoming: [] }) as unknown as ModelDefinition;
@@ -65,6 +65,29 @@ describe("what may be cited", () => {
       { type: "Factoid", id: "f", label: "A factoid", spaces: [] },
     ]);
     expect(citableParts(definitions, factoid, new Set(["Person"]))).toEqual([]);
+  });
+
+  it("leaves out what the one citing cites already", () => {
+    const types = citableTypes(definitions, ["Statement"]);
+    expect(citableParts(definitions, factoid, types, new Set(["b", "m"])).map((part) => part.id)).toEqual(["c"]);
+  });
+});
+
+describe("what is cited already", () => {
+  const cites = (targetId: string) => ({ type: "PGCitation", targetId });
+  const judgement = {
+    type: "Judgement",
+    label: "J",
+    statement: cites("b"),
+    grounds: [cites("m"), { type: "PGCitation" }],
+    by: { type: "Person", id: "p", targetId: "x" },
+    note: "b",
+  };
+
+  it("is what any field of the part cites, alone or in a list", () => {
+    expect(citedIn(judgement)).toEqual(["b", "m"]);
+    expect(citedIn(undefined)).toEqual([]);
+    expect(citedIn([cites("b")])).toEqual([]);
   });
 });
 

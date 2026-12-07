@@ -88,6 +88,16 @@ def test_a_citation_is_made_by_finding_the_document_and_choosing_a_part(logged_i
     expect(page.locator("[data-citation-picker]")).to_have_count(0)
     expect(citation(page, deed.owed)).to_contain_text("The toll is owed")
 
+    # (a second citation: what the gloss cites already is not offered again)
+    page.get_by_role("button", name=re.compile("^Add")).first.click()
+    picker.get_by_role("combobox").or_(picker.get_by_role("searchbox")).or_(picker.get_by_role("textbox")).first.fill(
+        "Deed of Ghent"
+    )
+    picker.get_by_text("Deed of Ghent").first.click()
+    expect(picker.get_by_role("button", name=re.compile("^Cite “"))).to_have_text(["Cite"])
+    expect(picker.get_by_role("button", name="Cite “The mill is granted”")).to_have_count(1)
+    picker.get_by_role("button", name="Cancel").click()
+
     page.get_by_role("button", name="Save", exact=True).click()
     expect(page).to_have_url(re.compile(r"/Gloss/[0-9a-f-]{36}$"))
     made = citation(page.locator("main"), deed.owed)

@@ -32,7 +32,7 @@ Statement *
 ![not a nice looking thing](image.png) This doesn't look great --- hard to read, more spacing, and dividers: also, "Is it worth recording?" what does this mean?
 
 
-Grounds of a negative expectation can be the negative expectation itself, which fails to save (correctly), but it shouldn't be an option
+[x] Grounds of a negative expectation can be the negative expectation itself, which fails to save (correctly), but it shouldn't be an option
 
 How expectation failed: these things need better and more explatory labels
 

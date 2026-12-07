@@ -81,7 +81,15 @@ import type {
 import { ApiError, createItem, createWithCompanions } from "../../api";
 import type { Summary } from "../../api";
 import { headingSize, LABEL_LINES, LabelToggle } from "../ItemHeading";
-import { CITATION, CITED_BASIS, CitationChips, CitationPicker, CitedBasisChips, UNPROTECTED_CITATION } from "../Citation";
+import {
+  CITATION,
+  CITED_BASIS,
+  CitationChips,
+  CitationPicker,
+  CitedBasisChips,
+  citedIn,
+  UNPROTECTED_CITATION,
+} from "../Citation";
 import { EntityPicker } from "./EntityPicker";
 import { EditItemFields, NewItemFields } from "./NewItemActions";
 import { rememberEntity } from "./recent";
@@ -1340,6 +1348,12 @@ function RelationItem(props: {
                 const found = option();
                 return found && "cites" in found ? (found.cites ?? []) : [];
               })()}
+              // (what the part that holds it cites already, here or in another of its fields, is not offered again)
+              cited={citedIn(
+                form.get(
+                  typeof props.path().at(-1) === "number" ? props.path().slice(0, -2) : props.path().slice(0, -1),
+                ),
+              )}
               onPick={(cited) => form.set(props.path(), { ...value(), ...cited })}
               onRemove={props.fixed ? undefined : props.onRemove}
             />

@@ -49,7 +49,13 @@ export interface Citable {
 }
 
 /** The document `item` and the documents inside it that are of one of the `types`, in the order they are in */
-export function citableParts(definitions: ModelDefinitions, item: Data, types: Set<string>): Citable[] {
+export function citableParts(
+  definitions: ModelDefinitions,
+  item: Data,
+  types: Set<string>,
+  /** The ids of parts left out: what the one citing cites already (`citedIn`) */
+  cited: ReadonlySet<string> = new Set(),
+): Citable[] {
   const found: Citable[] = [];
   const visit = (value: unknown, spaces: string[]) => {
     if (Array.isArray(value)) {
@@ -63,7 +69,7 @@ export function citableParts(definitions: ModelDefinitions, item: Data, types: S
     // (an entity is referred to, not part of the document; a citation is of another document)
     if (model?.kind === "Entity" || type === CITATION) return;
     const id = text(data.id);
-    if (type && id && types.has(type)) {
+    if (type && id && types.has(type) && !cited.has(id)) {
       found.push({ type, id, label: text(data.label) ?? "", spaces });
     }
     const inside = model?.kind === "SemanticSpace" && type ? [...spaces, type] : spaces;
@@ -72,6 +78,24 @@ export function citableParts(definitions: ModelDefinitions, item: Data, types: S
     }
   };
   visit(item, []);
+  return found;
+}
+
+/**
+ * The ids of what a part of a form cites already, in any of its own fields (a citation, or a list of them): none of
+ * it is offered to be cited there again. A judgement of a statement does not rest on that statement, nor on one
+ * ground twice, and a save that says so is refused: so it is not an option.
+ */
+export function citedIn(holder: unknown): string[] {
+  if (typeof holder !== "object" || holder === null || Array.isArray(holder)) return [];
+  const found: string[] = [];
+  for (const held of Object.values(holder as Data)) {
+    for (const one of Array.isArray(held) ? held : [held]) {
+      if (typeof one !== "object" || one === null) continue;
+      const id = text((one as Data).targetId);
+      if (id && text((one as Data).type) === CITATION) found.push(id);
+    }
+  }
   return found;
 }
 
@@ -252,6 +276,8 @@ export function CitedBasisChips(props: { value: Data; onRemove?: () => void; onS
 export function CitationPicker(props: {
   /** The classes that may be cited (as the relation says: each with its subclasses) */
   cites: string[];
+  /** The ids of what is not offered: what the part of the form that holds this citation cites already (`citedIn`) */
+  cited?: string[];
   onPick: (cited: Data) => void;
   onRemove?: () => void;
 }) {
@@ -266,9 +292,10 @@ export function CitationPicker(props: {
     if (!head) return undefined;
     // (read before the answer is waited for: what is read after is not followed)
     const allowed = types();
+    const cited = new Set(props.cited ?? []);
     return getItem(api, head.type, head.id, { incomingLimit: 0, extras: false }).then((item) => ({
       head,
-      found: citableParts(definitions, item as Data, allowed),
+      found: citableParts(definitions, item as Data, allowed, cited),
     }));
   });
   const pick = (head: { type: string; id: string; label: string }, part: Citable) =>
