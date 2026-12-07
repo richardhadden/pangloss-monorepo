@@ -3,7 +3,7 @@ Clicking THIS IS on Matches Criteria and selecting person and clicking this is t
 
 Similar not displaying with semantic space (http://localhost:3000/Activity/01a23c8d-7947-77e1-b0e8-86f004215bc8)
 
-Said to be the same view option: view all should be combined views (e.g. timeline, not separate)
+Said to be the same view option: view all should be combined views (e.g. timeline, not separate); "Show what is said of them on this page:" should be radio buttons, not a dropdown
 
 Divide meta statements (said to be the same etc.) from actual statements
 
@@ -41,3 +41,21 @@ How expectation failed: these things need better and more explatory labels
 Similar: default/all types dropdowns should be in bar, and properly styled
 
 A bad id in an item's URL (e.g. one character short, /Factoid/01a23dfa-7cea-745c-88b2-4895f2a6357) shows the raw pydantic error ([{"type":"uuid_parsing","loc":["path","id"],...}]) instead of a plain "no such item: the address is not a valid id" page; should just 404?
+
+Excepted and not there is weird to view from Entity page, remove: http://localhost:3000/Group/01a23c8d-74ff-74c3-9428-d5a944e53f3d
+
+List view page should be ordered by most recently created
+
+Move Cited as Evidence box collapsed by default
+
+Background patterns at low res look bloody awful -- change to something else!
+
+Quick Search result chips are not constrained with text size (flow off side of page)
+
+Typology type can be a type of itself??
+
+Chip content when very long just fits on page, but is too long when nav bar pinned open, causing page overflow
+
+Should reduce font size for very long labels: http://localhost:3000/Factoid/01a23dfa-7cea-745c-88b2-4895f2a63573?show=01a23dfa-7cef-735e-bb92-593d44870fb3
+
+Labels should allow and display line breaks

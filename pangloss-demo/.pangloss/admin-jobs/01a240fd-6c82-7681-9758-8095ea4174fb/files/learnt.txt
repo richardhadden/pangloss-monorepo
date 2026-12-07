@@ -1,0 +1,8 @@
+32 judgements read
+4 judgements left out: a newer judgement of the same pair counts
+2 judgements left out: the rules settle one event or two with no weighing
+21 judgements of "one event or two"
+5 judgements of "does this answer that"
+"One event or two": fitted on 21 judgements; of 21 held out, called rightly in 21 by the fit, 11 by the hand-set score, 10 called differently; used
+"Does this answer that": not fitted (5 examples are too few to fit 4 features: at least 6 are needed); not used: it is of 5 judgements, fewer than COMPARE_LEARN_FROM (10); it could not be fitted (5 examples are too few to fit 4 features: at least 6 are needed)
+Written: the fit db4dbcea-c46b-4c7a-bc74-905095060611, in use for "one event or two"

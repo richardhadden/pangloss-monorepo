@@ -214,3 +214,44 @@ export function kindRule(kind: string | undefined, colour?: Colour | null): stri
   if (isDocument(kind)) return RULES.green;
   return "border-slate-400/60";
 }
+
+// (the same colours, very pale: the background of a page about an item of the type)
+const PAGES: Record<Colour, string> = {
+  slate: "bg-slate-50",
+  gray: "bg-gray-50",
+  zinc: "bg-zinc-50",
+  neutral: "bg-neutral-50",
+  stone: "bg-stone-50",
+  mauve: "bg-mauve-50",
+  olive: "bg-olive-50",
+  mist: "bg-mist-50",
+  taupe: "bg-taupe-50",
+  red: "bg-red-50",
+  orange: "bg-orange-50",
+  amber: "bg-amber-50",
+  yellow: "bg-yellow-50",
+  lime: "bg-lime-50",
+  green: "bg-green-50",
+  emerald: "bg-emerald-50",
+  teal: "bg-teal-50",
+  cyan: "bg-cyan-50",
+  sky: "bg-sky-50",
+  blue: "bg-blue-50",
+  indigo: "bg-indigo-50",
+  violet: "bg-violet-50",
+  purple: "bg-purple-50",
+  fuchsia: "bg-fuchsia-50",
+  pink: "bg-pink-50",
+  rose: "bg-rose-50",
+};
+
+/**
+ * The background of a page about a type (its list, an item of it, its form): the colour of its chip (`kindTint`),
+ * very pale, so that it is plain what kind of page one is on. "" for a type with neither colour nor kind's colour.
+ */
+export function kindPage(kind: string | undefined, colour?: Colour | null): string {
+  if (colour) return PAGES[colour];
+  if (kind === "Entity") return PAGES.sky;
+  if (isDocument(kind)) return PAGES.green;
+  return "";
+}

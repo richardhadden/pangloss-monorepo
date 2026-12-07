@@ -1,4 +1,4 @@
-import { useNavigate, useSearchParams } from "@solidjs/router";
+import { useLocation, useNavigate, useSearchParams } from "@solidjs/router";
 import {
   ApiProvider,
   ClipboardProvider,
@@ -27,6 +27,8 @@ import {
   useTranslations,
   Spinner,
   firstParam,
+  getModel,
+  kindPage,
 } from "@pangloss/interface-core";
 import { createEffect, createMemo, Loading, onSettled } from "solid-js";
 import type { ParentProps } from "solid-js";
@@ -144,10 +146,19 @@ function Frame(props: ParentProps) {
 function Padded(props: ParentProps<{ navPinned: boolean }>) {
   const bottomBar = useBottomBar();
   const barShown = bottomBar.shown;
+  // (a page about a type, `/:type`, `/:type/:id`, `/:type/new`, `/:type/:id/edit`, has the colour of its chip, very
+  // pale, behind it; any other page, none)
+  const location = useLocation();
+  const pageTint = () => {
+    const first = decodeURIComponent(location.pathname.split("/")[1] ?? "");
+    const model = first ? getModel(definitions, first) : undefined;
+    return model ? kindPage(model.kind, model.interfaceMeta?.colour) : "";
+  };
   return (
     <div
       class={[
-        "min-h-screen pt-12 transition-[padding] duration-150",
+        "min-h-screen pt-12 transition-[padding,background-color] duration-150",
+        pageTint(),
         {
           "pl-72": props.navPinned,
           "pl-12": !props.navPinned,

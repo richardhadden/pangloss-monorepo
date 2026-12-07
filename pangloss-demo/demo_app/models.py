@@ -195,7 +195,14 @@ from pangloss_review import NoUnreconciled, ReviewMeta
 from pangloss_typology import Typed, Typology, TypologyMeta
 from pangloss_vectors import VectorsMeta
 from pangloss_zotero import ZoteroBacked, ZoteroMeta
-from pydantic import AfterValidator, AnyHttpUrl, EmailStr, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    AnyHttpUrl,
+    EmailStr,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 # ---------------------------------------------------------------------------
 # The types of the rules that derive relations (`pangloss-derived`): the edges of the rules of a type are one graph
@@ -271,7 +278,9 @@ class Seal(Embedded):
     _meta = Embedded.Meta(label_template=Formatter("demo_app:seal"))
     # (the demo's own card on a source's page, one line in the reader's language, and its own editor in a form: the
     # fields under the label they make; both in the demo's interface module, `demo_app/interface/`)
-    _interface_meta = InterfaceMeta(view_card="demo_app:SealCard", edit_card="demo_app:SealEditor")
+    _interface_meta = InterfaceMeta(
+        view_card="demo_app:SealCard", edit_card="demo_app:SealEditor"
+    )
 
     material: Literal["wax", "lead", "gold"]
     intact: bool = True
@@ -318,7 +327,9 @@ class InRole[T](ReifiedRelation[T]):
     # (inside an activity's label: "Alcuin (witness)"; an index of the class's label, to read all the roles at once)
     _meta = ReifiedRelation.Meta(label_template="{target} ({role})", label_index=True)
     # (on the item page, a plain participant is shown as their chip alone; a leader or a witness whole)
-    _interface_meta = InterfaceMeta(collapse=Collapse(when={"role": [Role.PARTICIPANT]}))
+    _interface_meta = InterfaceMeta(
+        collapse=Collapse(when={"role": [Role.PARTICIPANT]})
+    )
 
     role: Role
 
@@ -334,7 +345,9 @@ class Witness[T](ReifiedRelation[T]):
 
     signum: bool = False
     """They made their mark (signum) on the charter"""
-    witnessed_at: Annotated[Place | None, RelationConfig(reverse_name="witnessed_there")] = None
+    witnessed_at: Annotated[
+        Place | None, RelationConfig(reverse_name="witnessed_there")
+    ] = None
     target: Annotated[list[T], MinLen(1), MaxLen(1)]
 
 
@@ -487,12 +500,16 @@ class Source(Entity, HasNote):
     # (the siglum is the edition's, set by the import and not changed by people; a source is deleted only once it is
     # withdrawn, a forgery found out)
     _protect_meta = Protection(read_only=("siglum",), delete_only_if="withdrawn")
-    _interface_meta = InterfaceMeta(nav_section="Sources", hide_on_forms=("shelfmarks",))
+    _interface_meta = InterfaceMeta(
+        nav_section="Sources", hide_on_forms=("shelfmarks",)
+    )
     _rdf_meta = RDFMeta(class_name="Text")
     # (a source is cited by many factoids: in the graph of similarity it joins them at a fifth of the weight)
     _fastrp_meta = FastRPMeta(weight=0.2)
 
-    kind: Literal["annals", "chronicle", "charter", "letter", "capitulary", "life"] = "chronicle"
+    kind: Literal["annals", "chronicle", "charter", "letter", "capitulary", "life"] = (
+        "chronicle"
+    )
     siglum: Annotated[str | None, Field(pattern=r"^[A-Z][A-Za-z0-9.]*$")] = None
     """The edition's short name: "ARF", "MGH.DD.Kar"""
     author: str | None = None
@@ -508,7 +525,9 @@ class Source(Entity, HasNote):
     # (in the RDF export the shelfmarks keep their order, the oldest manuscript first: an `rdf:List`)
     shelfmarks: Annotated[list[str], RDFField(ordered=True)] = []
     """The manuscripts' shelfmarks, kept by the import of the catalogue, the oldest first"""
-    incipit: Annotated[str | None, AfterValidator(_stripped), RDFField(language="la")] = None
+    incipit: Annotated[
+        str | None, AfterValidator(_stripped), RDFField(language="la")
+    ] = None
     """Its first words, in Latin"""
     held_at: Annotated[
         Place | None,
@@ -555,7 +574,9 @@ class Source(Entity, HasNote):
     @server_only
     async def count_factoids(self) -> int:
         """How many factoids (not deleted) cite this source, through the page they are at"""
-        found = await Factoid.search(Match(where={"source": {"is": str(self.id)}}), page_size=1)
+        found = await Factoid.search(
+            Match(where={"source": {"is": str(self.id)}}), page_size=1
+        )
         return found.count
 
 
@@ -568,7 +589,9 @@ async def _refuse_a_taken_siglum(source) -> None:
     found = await Source.search(Match(where={"siglum": {"eq": siglum}}), page_size=2)
     other = next((item for item in found.results if item.id != source.id), None)
     if other is not None:
-        raise PanglossWriteRefused(f"The siglum {siglum} is {other.label}'s", field="siglum")
+        raise PanglossWriteRefused(
+            f"The siglum {siglum} is {other.label}'s", field="siglum"
+        )
 
 
 class Letter(ZoteroBacked):
@@ -635,7 +658,9 @@ Who = (
 def involves(**config) -> RelationConfig:
     """A relation that narrows `Statement.involves` (which it also fills)"""
     return RelationConfig(
-        subclasses_parent_fields=[FieldSubclassing("involves", field_on_model=Statement)],
+        subclasses_parent_fields=[
+            FieldSubclassing("involves", field_on_model=Statement)
+        ],
         **config,
     )
 
@@ -696,7 +721,9 @@ class Activity(Statement, E7_Activity):
         RDFField(parent=P14_carried_out_by),
     ]
     # (in the interface, a person or a group is searched for, and put in a role: `default_reified_type`)
-    participants: Annotated[list[InRole[Agent]], RelationConfig(default_reified_type=InRole)]
+    participants: Annotated[
+        list[InRole[Agent]], RelationConfig(default_reified_type=InRole)
+    ]
 
 
 class Transfer(Statement):
@@ -784,7 +811,12 @@ class SamePerson(Document):
     # (two people who are named: neither a description nor a mention not yet identified is party to a claim of
     # identity)
     people: Annotated[
-        list[Person], MinLen(2), MaxLen(2), IdentityClaim(), NoCriteria(), NoUnreconciled()
+        list[Person],
+        MinLen(2),
+        MaxLen(2),
+        IdentityClaim(),
+        NoCriteria(),
+        NoUnreconciled(),
     ]
     argument: Annotated[str, MinLen(5)]
     evidence: Annotated[list[Cites[Statement]], MinLen(1)]
@@ -794,7 +826,9 @@ class Naming(Statement):
     """What a source calls someone: their name, in parts"""
 
     # "Charlemagne: rex Karolus" (what is not given is left out)
-    _meta = Document.Meta(label_template="{named}: [{title} ][{first_name}][ {family_name}]")
+    _meta = Document.Meta(
+        label_template="{named}: [{title} ][{first_name}][ {family_name}]"
+    )
     # (not compared: a person is named again and again, in as many ways, and a naming is hardly an event)
 
     # (a naming says what it says in its fields: no text or date needed)
@@ -812,7 +846,9 @@ class Gendering(Statement):
     # "Irene: female"
     _meta = Document.Meta(label_template="{gendered}: {gender}")
     # (compared: one for each person, so two of the same person are one, and disagree where they give two genders)
-    _compare_meta = CompareMeta(identifying=["gendered"], once_per="gendered", values=["gender"])
+    _compare_meta = CompareMeta(
+        identifying=["gendered"], once_per="gendered", values=["gender"]
+    )
 
     text: Annotated[str, MinLen(5)] | None = None
     date: Date | None = None
@@ -850,7 +886,11 @@ class ChildOf(Statement):
     @model_validator(mode="after")
     def not_their_own_parent(self):
         child, parent = getattr(self, "child", None), getattr(self, "parent", None)
-        if child is not None and parent is not None and getattr(child, "id", 1) == getattr(parent, "id", 2):
+        if (
+            child is not None
+            and parent is not None
+            and getattr(child, "id", 1) == getattr(parent, "id", 2)
+        ):
             raise ValueError("Nobody is their own parent")
         return self
 
@@ -882,7 +922,9 @@ class Birth(Statement, SingleDateable):
     _meta = Document.Meta(label_template="{born} born[, {date}]")
     # (`pangloss-library`'s guard of feasibility: a statement of the person born that is before this, under every
     # reading of the dates, is impossible; only an asserted birth counts, and nothing counts years from it)
-    _expectation_meta = ExpectationMeta(excludes=[Excludes(entity="born", when="before")])
+    _expectation_meta = ExpectationMeta(
+        excludes=[Excludes(entity="born", when="before")]
+    )
 
     born: Annotated[Person, involves(reverse_name="birth_in")]
 
@@ -895,7 +937,12 @@ class Death(Statement, SingleDateable):
     _meta = Document.Meta(label_template="{died} died[, {date}]")
     # (the guard of feasibility: a statement of the person who died that is after this, under every reading of the
     # dates, is impossible; one that may be after it, by some readings, is "possible")
-    _expectation_meta = ExpectationMeta(excludes=[Excludes(entity="died", when="after")])
+    _expectation_meta = ExpectationMeta(
+        excludes=[Excludes(entity="died", when="after")]
+    )
+    _compare_meta = CompareMeta(
+        identifying=["died", "places", "involves"], once_per="involves"
+    )
 
     died: Annotated[Person, involves(reverse_name="death_in")]
 
@@ -909,7 +956,9 @@ class Childhood(Statement, PeriodDateable):
     _expectation_meta = ExpectationMeta(
         excludes=[
             Excludes(
-                entity="child", when="during", what=["HoldingOffice", "Commendation", "Order"]
+                entity="child",
+                when="during",
+                what=["HoldingOffice", "Commendation", "Order"],
             )
         ]
     )
@@ -939,13 +988,14 @@ class HoldingOffice(Statement, PeriodDateable):
     office: Annotated[Office, RelationConfig(reverse_name="held_by")]
 
 
-
 class Commendation(Statement):
     """Someone commended themselves to a lord, and became his man: the lord has authority over him (`LordOf`, in
     `derived.py`), so an order from the lord to the man was the more likely carried out"""
 
     # "Tassilo III commended himself to Pippin III, 757"
-    _meta = Document.Meta(label_template="{vassal} commended himself to {lord}[, {date}]")
+    _meta = Document.Meta(
+        label_template="{vassal} commended himself to {lord}[, {date}]"
+    )
     _compare_meta = CompareMeta(identifying=["vassal", "lord"])
 
     vassal: Annotated[Person, involves(reverse_name="commended_self")]
@@ -1005,7 +1055,9 @@ class Coronation(Statement, Fulfils[PresenceAt]):
             ],
         ),
     ]
-    crowned_by: Annotated[Person | None, RelationConfig(reverse_name="performed_coronation")] = None
+    crowned_by: Annotated[
+        Person | None, RelationConfig(reverse_name="performed_coronation")
+    ] = None
     title: str
 
 
@@ -1030,11 +1082,15 @@ class Order(Statement):
     # (`Attribution`: whose order it is, and whom it is addressed to, for comparison: what was done is held against
     # what was ordered, by whom and after when; the date of the order is when it was given)
     thing_ordered: Annotated[
-        PositiveSubjunctive[Statement] | NegativeSubjunctive[Statement] | Permitted[Statement],
+        PositiveSubjunctive[Statement]
+        | NegativeSubjunctive[Statement]
+        | Permitted[Statement],
         Attribution(by="ordered_by", to="ordered_to"),
         RelationConfig(
             bind_to_child_field=[
-                FieldBinding(bound_field="ordered_to", child_fields=["given_by", "ordered_by"])
+                FieldBinding(
+                    bound_field="ordered_to", child_fields=["given_by", "ordered_by"]
+                )
             ]
         ),
     ]
@@ -1044,7 +1100,9 @@ class Confirmation(Statement):
     """A ruler confirmed what was done before: a grant made by his father, confirmed by charter"""
 
     # "Louis the Pious confirmed: Pippin III granted land to Saint-Denis"
-    _meta = Document.Meta(label_template="{confirmed_by} confirmed[: {thing_confirmed}]")
+    _meta = Document.Meta(
+        label_template="{confirmed_by} confirmed[: {thing_confirmed}]"
+    )
     _compare_meta = CompareMeta(identifying=["confirmed_by"], recurs=True)
 
     confirmed_by: Annotated[Agent, involves(reverse_name="confirmed")]
@@ -1109,7 +1167,9 @@ class Negative[T](SemanticSpace[T]):
 
     _interface_meta = InterfaceMeta(colour="rose")
     # (a "not": what it holds is denied, one statement only. Against what another source asserts, a contradiction)
-    _meta = SemanticSpace.Meta(label_template='not: {contents|join("; ")}', logical="not")
+    _meta = SemanticSpace.Meta(
+        label_template='not: {contents|join("; ")}', logical="not"
+    )
     # (the structural network of similarity, the graph part of `pangloss-fastrp`, ends the chain from the factoid at
     # it: the denied statement keeps its joins to the people in it, so that comparison can still find it near what it
     # denies. A network of what the sources say happened leaves it out by the walk: the part `actual`)
@@ -1138,7 +1198,9 @@ class Known[T](SemanticSpace[T]):
     """It is known (the source says it as known to all): asserted, and said so"""
 
     _interface_meta = InterfaceMeta(colour="sky", band="dots")
-    _meta = SemanticSpace.Meta(label_template='known: {contents|join("; ")}', veridical=1)
+    _meta = SemanticSpace.Meta(
+        label_template='known: {contents|join("; ")}', veridical=1
+    )
 
 
 class Vision[T](SemanticSpace[T]):
@@ -1190,33 +1252,43 @@ class CreationOfPhysicalObject(Statement):
     # (compared once for each thing made: two that say who made one thing are of one making, and disagree if they
     # name two makers. Inherited by the narrower creations, where `artwork_created` and `painting_created` count as
     # `object_created`)
-    _compare_meta = CompareMeta(identifying=["object_created"], once_per="object_created")
+    _compare_meta = CompareMeta(
+        identifying=["object_created"], once_per="object_created"
+    )
 
     created_by: Annotated[Person, involves()]
     object_created: PhysicalObject
 
 
 class CreationOfArtwork(CreationOfPhysicalObject):
-    _meta = Document.Meta(label_template="{created_by} made {artwork_created}[, {date}]")
+    _meta = Document.Meta(
+        label_template="{created_by} made {artwork_created}[, {date}]"
+    )
 
     artwork_created: Annotated[
         Artwork,
         RelationConfig(
             subclasses_parent_fields=[
-                FieldSubclassing(field_name="object_created", field_on_model=CreationOfPhysicalObject)
+                FieldSubclassing(
+                    field_name="object_created", field_on_model=CreationOfPhysicalObject
+                )
             ]
         ),
     ]
 
 
 class CreationOfPainting(CreationOfArtwork):
-    _meta = Document.Meta(label_template="{created_by} painted {painting_created}[, {date}]")
+    _meta = Document.Meta(
+        label_template="{created_by} painted {painting_created}[, {date}]"
+    )
 
     painting_created: Annotated[
         Painting,
         RelationConfig(
             subclasses_parent_fields=[
-                FieldSubclassing(field_name="artwork_created", field_on_model=CreationOfArtwork)
+                FieldSubclassing(
+                    field_name="artwork_created", field_on_model=CreationOfArtwork
+                )
             ]
         ),
     ]
@@ -1240,7 +1312,7 @@ class Factoid(AbstractFactoid, HasNote):
     # (checked by another user before it is published; the unreconciled mentions offered to be reconciled together
     # with one of a factoid's are those of the factoids of the same source)
     _review_meta = ReviewMeta(reviewable=True, reconcile_together=("source",))
-    _interface_meta = InterfaceMeta(colour="orange")
+    _interface_meta = InterfaceMeta(colour="orange", nav_section="Factoids")
     # "Annales regni Francorum, s.a. 800: Meeting by Charlemagne...; not: Grimoald gave..." (lists cut it short)
     # (`cited_with`: the source is part of what is cited when one of its statements is, so a change of it is a
     # change to each statement that another factoid cites)
@@ -1293,7 +1365,9 @@ class ResearchNote(Document):
     # (its own list page, the notes as cards with the start of their text, and item page, the text as prose: both in
     # the demo's interface module, `demo_app/interface/`)
     _interface_meta = InterfaceMeta(
-        nav_section="Research", list_page="demo_app:NoteList", item_page="demo_app:NotePage"
+        nav_section="Research",
+        list_page="demo_app:NoteList",
+        item_page="demo_app:NotePage",
     )
     # (private: left out of the RDF export; and out of similarity, by `VECTORS_EXCLUDE` in the settings)
     _rdf_meta = RDFMeta(exclude=True)

@@ -1,0 +1,6 @@
+31 judgements read
+4 judgements left out: a newer judgement of the same pair counts
+1 judgement left out: the rules settle one event or two with no weighing
+21 judgements of "one event or two"
+5 judgements of "does this answer that"
+Nothing new since the fit 47f147be-0e68-4d45-ba9c-7fc2db6102b0 of 2026-12-04 11:59:17 UTC (as many judgements, the newest made at the same time, and the same features, hand-set weights and rules): nothing written
