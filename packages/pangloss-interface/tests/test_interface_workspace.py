@@ -87,3 +87,23 @@ def test_prepare_writes_the_models_only_when_they_change(tmp_path):
     third = workspace.prepare(tmp_path, changed)
     assert third.written == [workspace.MODELS_MODULE_PATH]
     assert '"Book"' in (first.directory / workspace.MODELS_MODULE_PATH).read_text()
+
+
+def test_what_is_in_a_directory_named_with_a_dot_is_not_the_packages(tmp_path):
+    """A scratch directory or a cache made in the source for a moment is not copied (and its going, while the copy
+    is made, does not fail it); a file named with a dot is the package's"""
+    source = make_source(
+        tmp_path / "source",
+        {
+            "package.json": "{}",
+            ".gitignore": "dist",
+            "interface-core/src/index.ts": "export {};",
+            ".scratch-of-a-test/models.ts": "export {};",
+            "interface-core/.cache/deep/file.ts": "export {};",
+        },
+    )
+    assert workspace.package_files(source) == [
+        ".gitignore",
+        "interface-core/src/index.ts",
+        "package.json",
+    ]

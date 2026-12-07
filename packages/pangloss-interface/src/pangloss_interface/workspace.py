@@ -66,6 +66,10 @@ def package_files(source: Path = JS_ROOT) -> list[str]:
         relative = path.relative_to(source)
         if not path.is_file() or EXCLUDED_DIRECTORIES & set(relative.parts):
             continue
+        # (nor what is in a directory whose name begins with a dot: the source has none of its own, and what makes
+        # one beside it for a moment, a tool's cache or a test's scratch directory, is not the package's)
+        if any(part.startswith(".") for part in relative.parts[:-1]):
+            continue
         if relative.name in EXCLUDED_FILES or relative.as_posix() in EXCLUDED_FILES:
             continue
         if relative.suffix == ".tsbuildinfo":
