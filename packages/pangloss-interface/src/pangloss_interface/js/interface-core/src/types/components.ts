@@ -322,7 +322,12 @@ export interface ReferenceChipProps {
    * it holds): those buttons are off, with this as their title
    */
   held?: string;
-  /** Buttons of a form, drawn as parts of the chip before its copy, cut and remove buttons (the "not" toggle) */
+  /**
+   * Buttons drawn as parts of the chip, before its copy, cut and remove buttons: a form's (the "not" toggle), or,
+   * where the chip is one of several to choose from, the button that chooses it (`chipActionClass`: "This is the
+   * one", "Cite"). Such a chip is given no `href`: one does not leave a list one is choosing from. The chip is then
+   * always the default one
+   */
   actions?: JSX.Element;
 }
 

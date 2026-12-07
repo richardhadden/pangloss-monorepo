@@ -1,4 +1,4 @@
-import { buttonClass, useApi, useComponent, useToasts, useTranslations } from "@pangloss/interface-core";
+import { buttonClass, chipActionClass, useApi, useComponent, useToasts, useTranslations } from "@pangloss/interface-core";
 import { revalidate } from "@solidjs/router";
 import { createSignal, Show, untrack } from "solid-js";
 import { hrefOf, reasonOf, resolveDescription } from "../api";
@@ -84,7 +84,7 @@ export default function ResolveDialog(props: ResolveDialogProps) {
                 id={props.id}
                 empty={t("criteria_no_candidates_to_choose", "There are no candidates to choose from")}
                 action={(candidate) => (
-                  <button type="button" class={buttonClass("ordinary")} onClick={() => setChosen(candidate)}>
+                  <button type="button" class={chipActionClass} onClick={() => setChosen(candidate)}>
                     {t("criteria_this_is_the_one", "This is the one")}
                   </button>
                 )}

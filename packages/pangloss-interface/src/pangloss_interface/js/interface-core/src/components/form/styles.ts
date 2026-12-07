@@ -63,6 +63,10 @@ export const spacePaddingClass = "p-3 @max-md:p-1.5 @max-sm:px-0.5 @max-sm:py-1"
 // framed in the colour of the rule that hangs from it (`kindRule`, given with it), so the two meet in one colour)
 export const typeChipClass =
   "flex shrink-0 items-center rounded-l-xs border-[0.5px] px-2.5 py-1 text-xs font-semibold uppercase select-none @max-sm:px-1";
+// (a button in words that ends a chip, a part of it: "This is the one", "Cite", "Choose". Where something is
+// chosen from a list, the chip is not a link, and what chooses it is this, given as the chip's `actions`)
+export const chipActionClass =
+  "flex shrink-0 cursor-pointer items-center gap-1 border-y-[0.5px] border-l-[0.5px] border-slate-400/70 bg-white/70 px-2 text-xs font-semibold whitespace-nowrap text-slate-700 select-none hover:bg-slate-300/60 active:bg-slate-300 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-white/70";
 export const plainTint = "bg-slate-400/20 text-slate-800";
 
 // (the head line of a nested thing: a faint bar as wide as it, so that where each one starts is plain to see;

@@ -9,8 +9,8 @@ export const PAGE_SIZE = 25;
 
 /**
  * Every linked candidate of a saved description, a page at a time, by label (`GET /api/criteria/{id}/candidates`):
- * chips; or, with `action`, a row for each, its chip and what `action` draws after it (the "This is the one" of
- * resolving). `empty` is said when there are none
+ * chips; or, with `action`, a row for each: its chip, not a link, ending in what `action` draws (the "This is the
+ * one" of resolving, a button of `chipActionClass`). `empty` is said when there are none
  */
 export function CandidatePages(props: { id: string; action?: (candidate: Candidate) => JSX.Element; empty?: string }) {
   const ReferenceChip = useComponent("ReferenceChip");
@@ -44,9 +44,12 @@ export function CandidatePages(props: { id: string; action?: (candidate: Candida
               <ul class="flex flex-col gap-2">
                 <For each={read().candidates}>
                   {(candidate) => (
-                    <li class="flex min-w-0 items-center justify-between gap-3" data-testid="criteria-candidate-row">
-                      {chip(candidate)}
-                      {action()(candidate)}
+                    <li class="flex min-w-0" data-testid="criteria-candidate-row">
+                      <ReferenceChip
+                        type={candidate.type}
+                        label={candidate.label ?? candidate.id}
+                        actions={action()(candidate)}
+                      />
                     </li>
                   )}
                 </For>

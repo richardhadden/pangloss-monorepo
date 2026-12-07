@@ -823,8 +823,8 @@ The app's interface module (`pangloss_reconcile/interface/`, its words in `trans
 place `reconcileCandidates` (`slots: { reconcileCandidates: { Candidates: ... } }`, nothing else): in the reconcile
 dialog of a saved mention, under "Reconcile with" and above the picker, while no entity is chosen,
 `ReconcileCandidates` draws "Suggested" and the mention's candidates (`GET /api/reconcile/candidates/{id}?limit=5`),
-best first. Each is a row: the entity's `ReferenceChip` (a link to its page), a slate bar and the figure of its score
-(as the rows of the Similar section), and Choose, which gives the entity to the panel's `onPick` (the panel then shows
+best first. Each is a row: the entity's `ReferenceChip` (not a link: one is chosen here), which ends in Choose, and a
+slate bar and the figure of its score (as the rows of the Similar section); Choose gives the entity to the panel's `onPick` (the panel then shows
 it as chosen, as the picker does). When the answer says the mention is `probablyNew` ("None of these") and there are
 rows, one quiet line between "Suggested" and the rows, "Probably not in the database yet" (slate, `text-xs`, as "also
 named with"; `data-testid="reconcile-probably-new"`), its `title` the likelihood as a percentage ("82% likely to be none

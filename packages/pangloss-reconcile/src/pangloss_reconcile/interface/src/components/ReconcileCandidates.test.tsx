@@ -92,16 +92,16 @@ describe("ReconcileCandidates", () => {
     expect(root.textContent).toBe("");
   });
 
-  it("lists the candidates best first under its heading, each a chip that links to it, a bar and the figure", async () => {
+  it("lists the candidates best first under its heading, each a chip that is not a link, a bar and the figure", async () => {
     const { root } = show(vi.fn(async () => listed));
     await settle();
     const section = root.querySelector('[data-testid="reconcile-candidates"]')!;
     expect(section.firstElementChild?.textContent).toBe("Suggested");
     const shown = rows(root);
     expect(shown.map((row) => row.dataset.id)).toEqual(["w1", "w2"]);
-    // (the chip is the first link of the row, to the entity's page)
-    expect(shown.map((row) => row.querySelector("a")?.getAttribute("href"))).toEqual(["/Witness/w1", "/Witness/w2"]);
-    expect(shown[0].querySelector("a")?.textContent).toContain("John Smith (the elder)");
+    // (one is chosen here, not gone to: no link to the entity's page in the row)
+    expect(shown.map((row) => row.querySelector('a[href^="/Witness/w1"], a[href^="/Witness/w2"]'))).toEqual([null, null]);
+    expect(shown[0].textContent).toContain("John Smith (the elder)");
     const bar = shown[0].querySelector<HTMLElement>('[role="meter"]')!;
     expect(bar.getAttribute("aria-label")).toBe("Score 0.92: name 1.00, graph 0.41");
     expect(bar.getAttribute("title")).toBe("name 1.00, graph 0.41");
@@ -123,7 +123,7 @@ describe("ReconcileCandidates", () => {
     expect(younger.querySelector('[data-testid="reconcile-candidate-reasons"]')).toBeNull();
   });
 
-  it("chooses a candidate with its button, and the chip stays a link", async () => {
+  it("chooses a candidate with the button that ends its chip", async () => {
     const { root, onPick } = show(vi.fn(async () => listed));
     await settle();
     const second = rows(root)[1];
@@ -133,7 +133,8 @@ describe("ReconcileCandidates", () => {
     button.click();
     expect(onPick).toHaveBeenCalledTimes(1);
     expect(onPick).toHaveBeenCalledWith({ type: "Witness", id: "w2", label: "John Smith (the younger)" });
-    expect(second.querySelector("a")?.getAttribute("href")).toBe("/Witness/w2");
+    // (the button is a part of the chip: in the same frame as the label)
+    expect(button.parentElement?.textContent).toContain("John Smith (the younger)");
   });
 
   it("draws nothing, not even its heading, for no candidates and for a profile being built", async () => {

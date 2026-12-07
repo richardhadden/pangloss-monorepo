@@ -384,7 +384,9 @@ def test_a_candidate_s_page_marks_the_sighting_and_this_is_puts_the_candidate_in
     page.get_by_test_id("criteria-card").get_by_test_id("criteria-this-is").click()
     chooser = page.get_by_test_id("criteria-resolve-dialog")
     rows = chooser.get_by_test_id("criteria-candidate-row")
-    expect(rows.get_by_role("link")).to_have_text(labelled("Marie of Burgundy", "Maximilian"))
+    expect(rows).to_have_text(labelled("Marie of Burgundy", "Maximilian"))
+    # (one is chosen here, not gone to: the chips are not links, and each ends in its button)
+    expect(rows.get_by_role("link")).to_have_count(0)
     rows.filter(has_text="Maximilian").get_by_role("button", name="This is the one").click()
     expect(chooser.get_by_test_id("criteria-resolve-confirm")).to_contain_text("Maximilian")
     with page.expect_response(lambda response: response.url.endswith("/resolve")) as answer:

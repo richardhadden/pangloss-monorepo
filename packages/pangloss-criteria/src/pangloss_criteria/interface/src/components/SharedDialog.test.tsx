@@ -53,7 +53,9 @@ test("Start from lists the shared descriptions of the classes the place takes, e
   await vi.waitFor(() => expect(startFrom()).not.toBeNull());
   expect(ofPath(asked, "/criteria/shared")[0]!.body).toMatchObject({ types: "Person", page: 1, page_size: 5 });
   const row = byTestId("criteria-start-from-row")!;
-  expect(row.querySelector("a")?.getAttribute("href")).toBe(`/Description/${SECRETARY}`);
+  // (one is chosen here, not gone to: the chip is not a link, and Use and Copy are its end)
+  expect(row.querySelector("a")).toBeNull();
+  expect(rowButton("Use")?.parentElement?.textContent).toContain("The duke's secretary");
   expect(row.textContent).toContain("The duke's secretary");
   expect(byTestId("criteria-shared-mentions")?.textContent).toBe("3 mentions");
   expect(row.querySelector('[data-testid="criteria-summary"]')?.textContent).toBe("Person · born: 1500");

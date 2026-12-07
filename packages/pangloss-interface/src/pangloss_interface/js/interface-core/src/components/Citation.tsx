@@ -14,6 +14,7 @@ import { badgeClass, buttonClass } from "../primitives";
 import { CITED_BASIS, getModel } from "../schema";
 export { CITED_BASIS };
 import type { ModelDefinitions } from "../types";
+import { chipActionClass } from "./form/styles";
 import { GlobalSearch } from "./GlobalSearch";
 
 /** The class of the node a citation is (`Cites[T]`, `pangloss_models.citations`) */
@@ -347,20 +348,22 @@ export function CitationPicker(props: {
                     <For each={loaded().found}>
                       {(part) => (
                         <li class="flex max-w-full min-w-0 items-center gap-2">
-                          <button
-                            type="button"
-                            class={buttonClass("ordinary", "sm")}
-                            aria-label={t("citation_cite_named", "Cite “{label}”", {
-                              label: part.label || modelName(part.type),
-                            })}
-                            onClick={() => pick(loaded().head, part)}
-                          >
-                            {t("citation_cite", "Cite")}
-                          </button>
                           <ReferenceChip
                             type={part.type}
                             label={part.label || modelName(part.type)}
                             spaces={part.spaces}
+                            actions={
+                              <button
+                                type="button"
+                                class={chipActionClass}
+                                aria-label={t("citation_cite_named", "Cite “{label}”", {
+                                  label: part.label || modelName(part.type),
+                                })}
+                                onClick={() => pick(loaded().head, part)}
+                              >
+                                {t("citation_cite", "Cite")}
+                              </button>
+                            }
                           />
                         </li>
                       )}

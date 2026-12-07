@@ -172,7 +172,10 @@ read its output after clicking through what you changed. The browser tests fail 
   (`Unreconciled` then `Person` and the label), not one chip that hides one of them. **Where chips or their buttons
   touch there is no rounding and one hairline**: only the outer corners of the whole are rounded. Every chip is the
   same height (30px), whatever is in it: do not put a text box in a chip's row. A button that ends a chip is as
-  wide as the chip is tall.
+  wide as the chip is tall. **Where a chip is one of several to choose from** ("This is the one", "Choose", "Cite",
+  "Use", "Confirm as this one"), **the chip is not a link** (no `href`: one does not leave a list one is choosing
+  from) **and the button that chooses it is a part of the chip**: given as its `actions`, with `chipActionClass`
+  (core), never a button beside it.
 - **What a nested item's path says of it** (the walk, ported to `schema/spaces.ts`: `signatureOf`, `statusOf`,
   `markOf`, which pass the models' `space_cases.json`) is marked by `AssertionMark` (in `SpaceBands.tsx`). Where an
   item is shown away from the document that holds it, give its `meta.path` to `ReferenceChip` or `ResultButton` as

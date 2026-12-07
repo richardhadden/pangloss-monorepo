@@ -25,7 +25,7 @@ export function ReferenceChip(props: ReferenceChipProps) {
     <Customised
       slot="viewCard"
       type={props.type}
-      skip={props.onRemove !== undefined}
+      skip={props.onRemove !== undefined || props.actions !== undefined}
       props={{
         type: props.type,
         label: props.label,

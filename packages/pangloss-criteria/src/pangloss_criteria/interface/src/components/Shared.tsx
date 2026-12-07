@@ -3,6 +3,7 @@
 import {
   ApiError,
   buttonClass,
+  chipActionClass,
   CitationChips,
   CitationMarks,
   inputClass,
@@ -157,26 +158,33 @@ export function StartFrom(props: { types: string[]; onUse: (shared: SharedListed
                 {(shared, index) => (
                   <li class="flex min-w-0 items-center gap-2" data-testid="criteria-start-from-row">
                     <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
-                      <ReferenceChip type={DESCRIPTION} label={shared.label} href={sharedHref(shared.id)} />
+                      <ReferenceChip
+                        type={DESCRIPTION}
+                        label={shared.label}
+                        actions={
+                          <>
+                            <button
+                              type="button"
+                              class={chipActionClass}
+                              title={t("criteria_use_hint", "Cite it: what it says holds here, and a correction of it reaches this mention")}
+                              onClick={() => props.onUse(shared)}
+                            >
+                              {t("criteria_use", "Use")}
+                            </button>
+                            <button
+                              type="button"
+                              class={chipActionClass}
+                              title={t("criteria_copy_hint", "Copy its criteria into this mention, with no link to it")}
+                              onClick={() => props.onCopy(shared)}
+                            >
+                              {t("criteria_copy", "Copy")}
+                            </button>
+                          </>
+                        }
+                      />
                       <MentionCount count={shared.mentions} />
                       <CriteriaSummary parts={parts()[index()] ?? []} labels={labels()} />
                     </span>
-                    <button
-                      type="button"
-                      class={buttonClass("quiet", "sm")}
-                      title={t("criteria_use_hint", "Cite it: what it says holds here, and a correction of it reaches this mention")}
-                      onClick={() => props.onUse(shared)}
-                    >
-                      {t("criteria_use", "Use")}
-                    </button>
-                    <button
-                      type="button"
-                      class={buttonClass("quiet", "sm")}
-                      title={t("criteria_copy_hint", "Copy its criteria into this mention, with no link to it")}
-                      onClick={() => props.onCopy(shared)}
-                    >
-                      {t("criteria_copy", "Copy")}
-                    </button>
                   </li>
                 )}
               </For>

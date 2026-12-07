@@ -83,10 +83,13 @@ test("the candidates are listed, each with a button; the one chosen is asked abo
   );
   await vi.waitFor(() => expect(document.body.querySelectorAll("[data-testid=criteria-candidate-row]")).toHaveLength(2));
   const rows = [...document.body.querySelectorAll<HTMLElement>("[data-testid=criteria-candidate-row]")];
-  expect(rows.map((row) => row.querySelector("a")?.textContent)).toEqual([
+  expect(rows.map((row) => row.textContent)).toEqual([
     expect.stringContaining("Charles the Bold"),
     expect.stringContaining("Marie of Burgundy"),
   ]);
+  // (one is chosen here, not gone to: the chips are not links, and each ends in its button)
+  expect(rows.map((row) => row.querySelector("a"))).toEqual([null, null]);
+  expect(rows[1]!.querySelector("button")?.parentElement?.textContent).toContain("Marie of Burgundy");
   expect(asked[0]).toEqual({ path: `/criteria/${DESCRIPTION}/candidates`, body: { page: 1, page_size: 25 } });
 
   // (chosen: asked about, and nothing sent yet)

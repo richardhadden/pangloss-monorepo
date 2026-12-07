@@ -1,5 +1,5 @@
 import { createMemo, For, Show } from "solid-js";
-import { buttonClass, numberBadgeClass, useApi, useComponent, useSessionKey, useTranslations } from "@pangloss/interface-core";
+import { chipActionClass, numberBadgeClass, useApi, useComponent, useSessionKey, useTranslations } from "@pangloss/interface-core";
 import { getCandidates } from "../api";
 import type { Candidate, ReconcileCandidatesProps, SharedEntity } from "../api";
 import { barWidth, countShown, itemHref, partsText, probablyNewText, rowsOf, scoreText } from "../candidates";
@@ -22,8 +22,8 @@ function Shared(props: { entity: SharedEntity }) {
 }
 
 /**
- * One candidate: its chip (a link to its page), a bar as long as its score with the figure (as the Similar section's
- * rows), and Choose; under it, quietly, the entities of the document it is named with elsewhere
+ * One candidate: its chip, which is not a link and ends in Choose, and a bar as long as its score with the figure
+ * (as the Similar section's rows); under it, quietly, the entities of the document it is named with elsewhere
  */
 function Row(props: { candidate: Candidate; onPick: ReconcileCandidatesProps["onPick"] }) {
   const ReferenceChip = useComponent("ReferenceChip");
@@ -34,13 +34,29 @@ function Row(props: { candidate: Candidate; onPick: ReconcileCandidatesProps["on
   const parts = () => partsText(props.candidate.scores, language(), named);
   return (
     <li
-      class="col-span-4 grid grid-cols-subgrid items-center gap-y-1"
+      class="col-span-3 grid grid-cols-subgrid items-center gap-y-1"
       data-testid="reconcile-candidate"
       data-id={props.candidate.id}
       data-score={String(props.candidate.score)}
     >
       <span class="min-w-0">
-        <ReferenceChip type={props.candidate.type} label={props.candidate.label} href={itemHref(props.candidate)} />
+        <ReferenceChip
+          type={props.candidate.type}
+          label={props.candidate.label}
+          actions={
+            <button
+              type="button"
+              class={chipActionClass}
+              aria-label={t("reconcile_choose_named", "Choose {label}", { label: props.candidate.label })}
+              data-testid="reconcile-candidate-choose"
+              onClick={() =>
+                props.onPick({ type: props.candidate.type, id: props.candidate.id, label: props.candidate.label })
+              }
+            >
+              {t("reconcile_choose", "Choose")}
+            </button>
+          }
+        />
       </span>
       {/* (slate only, as the Similar section's: a colour here would mean nothing) */}
       <span
@@ -57,19 +73,8 @@ function Row(props: { candidate: Candidate; onPick: ReconcileCandidatesProps["on
       <span class="text-xs text-slate-500 tabular-nums" aria-hidden="true">
         {figure()}
       </span>
-      <button
-        type="button"
-        class={buttonClass("quiet", "sm")}
-        aria-label={t("reconcile_choose_named", "Choose {label}", { label: props.candidate.label })}
-        data-testid="reconcile-candidate-choose"
-        onClick={() =>
-          props.onPick({ type: props.candidate.type, id: props.candidate.id, label: props.candidate.label })
-        }
-      >
-        {t("reconcile_choose", "Choose")}
-      </button>
       <Show when={props.candidate.shared.length > 0}>
-        <span class="col-span-4 flex flex-wrap items-center gap-2" data-testid="reconcile-candidate-reasons">
+        <span class="col-span-3 flex flex-wrap items-center gap-2" data-testid="reconcile-candidate-reasons">
           <span class="text-xs text-slate-500">{t("reconcile_also_named_with", "also named with")}</span>
           <For each={props.candidate.shared} keyed={(entity) => entity.id}>
             {(entity) => <Shared entity={entity()} />}
@@ -115,7 +120,7 @@ export default function ReconcileCandidates(props: ReconcileCandidatesProps) {
           )}
         </Show>
         {/* (a grid: the chips are one column, the bars, figures and buttons the others) */}
-        <ul class="grid grid-cols-[minmax(0,max-content)_auto_auto_auto] items-center justify-start gap-x-3 gap-y-2">
+        <ul class="grid grid-cols-[minmax(0,max-content)_auto_auto] items-center justify-start gap-x-3 gap-y-2">
           <For each={rows()} keyed={(candidate) => candidate.id}>
             {(candidate) => <Row candidate={candidate()} onPick={props.onPick} />}
           </For>

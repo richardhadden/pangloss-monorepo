@@ -1,4 +1,4 @@
-import { buttonClass, Modal, useComponent, useTranslations } from "@pangloss/interface-core";
+import { buttonClass, chipActionClass, Modal, useComponent, useTranslations } from "@pangloss/interface-core";
 import { createSignal, For, Show } from "solid-js";
 import { strangers } from "./confirming";
 import type { Asked } from "./confirming";
@@ -113,32 +113,37 @@ function Contents(props: DialogProps) {
               )}
             </Show>
           </p>
-          <ul class="grid grid-cols-[auto_auto_auto] items-center justify-start gap-x-3 gap-y-1">
+          <ul class="grid grid-cols-[minmax(0,max-content)_auto] items-center justify-start gap-x-3 gap-y-1">
             <For each={suggestion().candidates}>
               {(candidate) => (
                 <li
-                  class="col-span-3 grid grid-cols-subgrid items-center"
+                  class="col-span-2 grid grid-cols-subgrid items-center"
                   data-testid="confirm-alternative"
                   data-id={candidate.id}
                 >
                   <span class="min-w-0">
-                    <ReferenceChip type={candidate.type} label={candidate.label ?? candidate.id} href={hrefOf(candidate)} />
+                    <ReferenceChip
+                      type={candidate.type}
+                      label={candidate.label ?? candidate.id}
+                      actions={
+                        <button
+                          type="button"
+                          class={chipActionClass}
+                          aria-label={t("review_confirm_as_named", "Confirm as {label}", {
+                            label: candidate.label ?? candidate.id,
+                          })}
+                          data-testid="confirm-as-one"
+                          onClick={() => confirm(candidate)}
+                        >
+                          <TickIcon />
+                          {t("review_confirm_as_one", "Confirm as this one")}
+                        </button>
+                      }
+                    />
                   </span>
                   <span class="text-xs text-slate-600 tabular-nums">
                     {candidate.percent === null || candidate.percent === undefined ? "" : `${candidate.percent}%`}
                   </span>
-                  <button
-                    type="button"
-                    class={buttonClass("quiet", "sm")}
-                    aria-label={t("review_confirm_as_named", "Confirm as {label}", {
-                      label: candidate.label ?? candidate.id,
-                    })}
-                    data-testid="confirm-as-one"
-                    onClick={() => confirm(candidate)}
-                  >
-                    <TickIcon />
-                    {t("review_confirm_as_one", "Confirm as this one")}
-                  </button>
                 </li>
               )}
             </For>

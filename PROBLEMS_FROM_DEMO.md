@@ -1,4 +1,4 @@
-Clicking THIS IS on Matches Criteria and selecting person and clicking this is the one gives an error
+[x] Clicking THIS IS on Matches Criteria and selecting person and clicking this is the one gives an error
 
 
 Similar not displaying with semantic space (http://localhost:3000/Activity/01a23c8d-7947-77e1-b0e8-86f004215bc8)
@@ -15,12 +15,12 @@ Statements compared do not need "cited version
 1
 cited hash": http://localhost:3000/compare/Commendation/01a23c8d-787e-72d4-a34c-a69c5ae5533e/01a23c8d-7e63-776a-ab02-612dba3557f0
 
-Internal type names "PGCitation" shouldn't be shown... translation?
+Internal type names "PGCitation" shouldn't be shown... Change with translation file, or have a name somewhere?
 
 NegativeExpectation etc. does not need Similarity... perhaps we need an opt-out of this?
 
 
-Confusion with buttons not being part of chip --- in a context where there's a "use this"/"pick this"/"this one" button, make the chip not a link to the page, but make the "use this" etc. part of the chip. It's normally in a context where you don't want to move away from this anyway.
+[x] Confusion with buttons not being part of chip --- in a context where there's a "use this"/"pick this"/"this one" button, make the chip not a link to the page, but make the "use this" etc. part of the chip. It's normally in a context where you don't want to move away from this anyway.
 
 Negative Expectation type... :
 Statement *
