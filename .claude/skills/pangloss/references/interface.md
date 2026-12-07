@@ -180,6 +180,11 @@ read its output after clicking through what you changed. The browser tests fail 
   `form.headId` by `ModelFields`): nothing is related to itself. A module leaves out more with `notOffered` (a
   typology: the types above and below a type). Only the interface: the API refuses it where a package says so (a
   typology's type is not its own type, nor that of a type above or below it).
+- **A chip never makes the page wider.** A chip cuts its label short (`max-w-full min-w-0 truncate`), but only if
+  everything round it lets it: a flex or grid item that holds a chip has `min-w-0` (and `max-w-full` where it is
+  sized by its content, a row of an `items-start` list), and a grid column beside a chip's that must not be
+  squeezed is `minmax(max-content,…)`, not `minmax(0,…)`. Try a label of 300 characters, with the navigation bar
+  pinned open.
 - **A search in a form looks as the search for an entity does** (`EntityPicker`: as tall as a field, the results
   rows in a list that drops under the box, a button joined on to its right end). The homepage's search is reused
   there as `GlobalSearch inForm` with a `placeholder` that says what it finds (the citation picker); "Quick search"
@@ -195,7 +200,7 @@ read its output after clicking through what you changed. The browser tests fail 
   confirmed, `unconfirmed`); that field's own row is then not drawn again (`ItemContents`' `exclude`,
   `accordingToField`), in the view only. A module that is told what something is draws the same mark by its name
   (`AssertionMark` with `status`, no path): do not make a look-alike badge.
-  A band is a flat, faint tint, sunk into the page by a soft shadow inside it (never raised), with **no pattern** (the patterns by kind were taken out, 2026-12-07: thin lines and
+  A band is a flat, faint tint and nothing else: no shadow inside it or under it (sunk and glass were both tried and rejected, 2026-12-07), and **no pattern** (the patterns by kind were taken out, 2026-12-07: thin lines and
   dots are a blur on an ordinary screen; do not bring texture back). What the space itself says (denies, forbids, a
   possibility...) is its colour, where its class chose none (`spaceColour`): draw a band with `spaceBand`
   (`primitives/kindTint.ts`), never `spaceTint` alone, so that a space is the same colour wherever it is drawn

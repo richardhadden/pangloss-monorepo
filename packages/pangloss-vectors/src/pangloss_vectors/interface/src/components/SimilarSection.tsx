@@ -251,8 +251,10 @@ export default function SimilarSection(props: ItemSectionProps) {
                   GRID,
                   {
                     "grid-cols-[minmax(0,max-content)_auto_auto]": !labelled(),
-                    // (the labels take what room is left, so that their arrival squeezes no chip)
-                    "grid-cols-[minmax(0,max-content)_auto_auto_minmax(0,1fr)]": labelled(),
+                    // (the labels take what room is left, so that their arrival squeezes no chip; and are never squeezed
+                    // out by a long chip, which ran them off the page: their column is at least as wide as the widest
+                    // of them, and the chip gives way)
+                    "grid-cols-[minmax(0,max-content)_auto_auto_minmax(max-content,1fr)]": labelled(),
                   },
                 ]}
               >

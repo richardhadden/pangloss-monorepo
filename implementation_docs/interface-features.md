@@ -10,7 +10,7 @@ not do. Each was written as the plan of its feature and is kept as built. The ar
 | [Form validation](#form-validation-in-the-interface) | Checks in the browser when Save is pressed; what is wrong is shown at its field |
 | [Unsaved changes and the stash](#unsaved-changes-and-stashed-items) | A form asks before it is left with changes; a new document can be stashed and taken up again |
 | [Hooks for modules](#interface-hooks-the-timeline-in-pangloss-dates-the-derived-section-in-pangloss-derived) | `itemSections`, `incomingViews` and the rest: how a package adds to the item page without core knowing it |
-| [What kind of space a band is](#what-kind-of-space-a-band-is-) | A semantic space's band is a flat tint, sunk into the page; a class with no colour of its own has one by what it says of what it holds (no patterns) |
+| [What kind of space a band is](#what-kind-of-space-a-band-is-) | A semantic space's band is a flat tint; a class with no colour of its own has one by what it says of what it holds (no patterns) |
 
 ## Interface: collapsed reified relations and conjunctions (view only)
 
@@ -515,8 +515,8 @@ change.
 
 ## What kind of space a band is ✅
 
-A semantic space's band (the tinted box round what it holds) is a flat, faint tint of the space's colour, sunk into
-the page, with the space's name in it. Changed 2026-12-07; step 7.3b of
+A semantic space's band (the tinted box round what it holds) is a flat, faint tint of the space's colour, with the
+space's name in it. Changed 2026-12-07; step 7.3b of
 [the spaces plan](spaces-and-comparison-plan.md) (D17, built 2026-11-26) had drawn a faint pattern over the tint by
 the kind of space (diagonal lines, a cross-hatch, dots, a grid), which a class or a project could change
 (`InterfaceMeta(band=...)`, `InterfaceConfig(space_bands=...)`).
@@ -552,14 +552,14 @@ under it (the tint is translucent), which shows the nesting. What is named as a 
 still has a colour by its depth. The kind is otherwise said in words: the space's name in the band, and, where a
 statement is shown away from its bands, the mark of its path (`AssertionMark`).
 
-**Sunk, not raised.** A band has a soft shadow inside its top edge and the faintest line inside the rest (`SUNK`,
-part of what `spaceBand` gives): what is in a space reads as set into the page, a level below what is round it,
-where a chip or a bar is on it. That tells a band from a tinted bar of the same hue without any texture.
+**Flat.** A band is its tint and nothing else: no shadow, no rim. Two ways of setting it off from the page were
+tried the same day (2026-12-07) and taken out again: a shadow inside its top edge, so that it read as sunk into the
+page, and highlights and a drop shadow, so that it read as a pane of glass lying on it. The flat tint was better.
 
 Not taken: an icon for each kind beside the space's name (five more signs to learn, for what the name says); a
-border or a rule in the kind's colour (a band has no line round it but the one its shadow gives, so that bands can
+border or a rule in the kind's colour (a band has no line round it, so that bands can
 nest without lines doubling).
 
 **Tests.** Vitest: `schema/spaceKind.test.ts` (each kind, the order, a name that is no space),
-`primitives/spaceBand.test.ts` (the class's colour over the kind's; the same at any depth; no image; the shadow).
+`primitives/spaceBand.test.ts` (the class's colour over the kind's; the same at any depth; no image, no shadow).
 Browser: `e2e/test_space_bands.py` (no `background-image` on a band that denies, a plain one, or the tab round a row).

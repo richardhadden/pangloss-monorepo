@@ -36,12 +36,10 @@ test("a space has the colour its class chose, else its kind's", () => {
 });
 
 test("its band is that colour as a flat tint, the same however deep it is, with no pattern", () => {
-  expect(spaceBand(definitions, "Not", 0)).toContain("bg-rose-400/15 text-rose-950");
-  // (sunk into the page: a shadow inside it)
-  expect(spaceBand(definitions, "Not", 0)).toContain("shadow-[inset_");
+  expect(spaceBand(definitions, "Not", 0)).toBe("bg-rose-400/15 text-rose-950");
   expect(spaceBand(definitions, "Not", 3)).toBe(spaceBand(definitions, "Not", 0));
-  expect(spaceBand(definitions, "Denied", 1)).toContain("bg-sky-400/15 text-sky-950");
-  for (const name of ["Not", "Denied", "Might", "Reported"]) expect(spaceBand(definitions, name, 0)).not.toContain("image");
+  expect(spaceBand(definitions, "Denied", 1)).toBe("bg-sky-400/15 text-sky-950");
+  for (const name of ["Not", "Denied", "Might", "Reported"]) expect(spaceBand(definitions, name, 0)).not.toMatch(/image|shadow/);
 });
 
 test("what is no space among the models has a colour by how deep it is", () => {

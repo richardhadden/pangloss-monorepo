@@ -162,21 +162,17 @@ export function spaceColour(definitions: ModelDefinitions, spaceName: string): C
   return kind ? KIND_COLOURS[kind] : undefined;
 }
 
-// (a band is sunk into the page, not raised from it as a chip or a bar is: a soft shadow inside its top edge, and
-// the faintest line inside the rest, so that what is in a space reads as set into it, a level below what is round it,
-// and a band is told from a tinted bar even where the two are the same hue. A whole class, so that Tailwind finds it)
-const SUNK = "shadow-[inset_0_1.5px_3px_rgb(15_23_42/0.13),inset_0_0_0_0.5px_rgb(15_23_42/0.07)]";
-
 /**
  * The band of the semantic space `spaceName` round what it holds: a flat, faint tint of its colour (`spaceColour`).
  * Wherever a space's band is drawn, it uses this, so the bands look alike, and a space is the same colour everywhere.
  * A band inside another of the same colour is darker by the one under it, which is how deep it is. (`depth`, 0 the
  * outermost, gives a colour only to a name that is no space among the models. The bands had a pattern by kind once,
  * lines and dots a pixel wide, which were a blur on an ordinary screen: the colour says the kind now, and the space's
- * name in the band.)
+ * name in the band. And nothing that lifts it from the page or sinks it into it: a shadow inside it and a pane of
+ * glass were both tried, 2026-12-07, and the flat tint was better.)
  */
 export function spaceBand(definitions: ModelDefinitions, spaceName: string, depth: number): string {
-  return `${spaceTint(spaceColour(definitions, spaceName), depth)} ${SUNK}`;
+  return spaceTint(spaceColour(definitions, spaceName), depth);
 }
 
 // (the same colours as a rule: the line down the side of what is nested in a form)

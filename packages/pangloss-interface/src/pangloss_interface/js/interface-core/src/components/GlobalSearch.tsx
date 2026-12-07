@@ -334,7 +334,7 @@ export function GlobalSearch(props: {
                 results = element;
                 if (onPick) element.addEventListener("click", clickRow, true);
               }}
-              class="flex flex-col items-start gap-1.5"
+              class="flex min-w-0 flex-col items-start gap-1.5"
             >
               <For each={page().results} keyed={(item) => item.id}>
                 {(item, index) => (
@@ -344,7 +344,8 @@ export function GlobalSearch(props: {
                     data-item-id={item().id}
                     data-item-label={item().label}
                     aria-current={activeResult() === index() ? "true" : undefined}
-                    class={["scroll-my-16 rounded-xs", { "ring-2 ring-blue-400": activeResult() === index() }]}
+                    // (no wider than the list: a long label is cut short in its chip, and does not run off the page)
+                    class={["max-w-full min-w-0 scroll-my-16 rounded-xs", { "ring-2 ring-blue-400": activeResult() === index() }]}
                   >
                     <ReferenceChip
                       type={item().type}

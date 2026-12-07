@@ -50,11 +50,11 @@ Move Cited as Evidence box collapsed by default
 
 [x] Background patterns at low res look bloody awful -- change to something else!
 
-Quick Search result chips are not constrained with text size (flow off side of page)
+[x] Quick Search result chips are not constrained with text size (flow off side of page)
 
 [x] Typology type can be a type of itself??
 
-Chip content when very long just fits on page, but is too long when nav bar pinned open, causing page overflow
+[x] Chip content when very long just fits on page, but is too long when nav bar pinned open, causing page overflow
 
 [x] Should reduce font size for very long labels: http://localhost:3000/Factoid/01a23dfa-7cea-745c-88b2-4895f2a63573?show=01a23dfa-7cef-735e-bb92-593d44870fb3
 

@@ -255,3 +255,21 @@ def test_changing_the_language_leaves_what_is_in_the_search_box_alone(page: Page
     expect(page.locator("html")).to_have_attribute("lang", "en")
     expect(box).to_have_attribute("placeholder", "Quick search")
     expect(box).to_have_value("Marie")
+
+
+def test_a_very_long_label_is_cut_short_in_its_chip_and_the_page_is_no_wider(page: Page, data):
+    """With the navigation bar pinned open too, which leaves the page less room"""
+    long = "Childhood of Louis the Pious, the third son of Charlemagne by his wife Hildegard, born at Chasseneuil " * 3
+    data.api.ok("POST", "/api/Person", {"label": long.strip(), "hasRole": []})
+    page.set_viewport_size({"width": 1100, "height": 800})
+    for pinned in ("false", "true"):
+        page.goto("/")
+        hydrated(page)
+        page.evaluate(f"() => localStorage.setItem('pangloss.navPinned', '{pinned}')")
+        page.goto("/?q=Chasseneuil")
+        hydrated(page)
+        row = page.locator("main li", has_text="Chasseneuil").first
+        expect(row).to_be_visible()
+        assert row.bounding_box()["x"] + row.bounding_box()["width"] <= 1100
+        assert page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    page.evaluate("() => localStorage.removeItem('pangloss.navPinned')")
