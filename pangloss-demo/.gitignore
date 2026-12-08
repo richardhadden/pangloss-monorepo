@@ -1,5 +1,5 @@
 .env
 .venv/
 __pycache__/
-.pangloss/history.sqlite3*
-.pangloss/sdk/
+# (what Pangloss makes when the project runs: the interface copied and built, admin jobs, the history, the SDK)
+.pangloss/
