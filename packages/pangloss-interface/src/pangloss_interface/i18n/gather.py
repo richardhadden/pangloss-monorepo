@@ -3,7 +3,8 @@
     {"default": "en", "languages": ["en", "de"],
      "ui":     {"en": {"title": ...}, "de": {...}},
      "models": {"en": {"Person": {"name", "plural", "description", "help",
-                                  "fields": {"birth_place": {"name", "plural", "help"}},
+                                  "fields": {"birth_place": {"name", "plural", "help",
+                                                             "values": {"wax": "Wax"}}},
                                   "incoming": {...}}}, "de": {...}},
      "enums":  {"en": {"Colour": {"name", "plural", "description", "help",
                                   "members": {"RED": {"name"}}}}, "de": {...}}}
@@ -54,6 +55,35 @@ def chain_texts(
     return {"name": text("name"), "plural": plural(), "help": text("help")}
 
 
+def value_texts(
+    layers: Layers, language: str, chain: list[str], field_name: str
+) -> dict[str, str]:
+    """The names of the fixed texts a field is one of (`Literal["wax", "lead"]`), by the value stored: for each, that
+    of the first model of the chain that has one in the language, then the same in the default language"""
+    item = ("fields", field_name, "values")
+    values = dict.fromkeys(
+        path[5]
+        for path in layers.extracted.texts
+        if path[0] == "models"
+        and path[1] in chain
+        and path[2:5] == item
+        and len(path) == 7
+    )
+
+    def first(language: str, value: str) -> str:
+        for model in chain:
+            text = layers.pick(language, ("models", model, *item, value, "name"))
+            if text:
+                return text
+        return ""
+
+    return {
+        value: first(language, value)
+        or (first(layers.default, value) if language != layers.default else "")
+        for value in values
+    }
+
+
 def gather(layers: Layers) -> dict[str, Any]:
     extracted = layers.extracted
     result: dict[str, Any] = {
@@ -75,9 +105,11 @@ def gather(layers: Layers) -> dict[str, Any]:
             entity = (section, name)
             entry: dict[str, Any] = dict(item_texts(layers, language, entity))
             entry["description"] = layers.final(language, (*entity, "description"))
-            fields = {}
+            fields: dict[str, Any] = {}
             for field_name, chain in extracted.field_chain.get(name, {}).items():
                 fields[field_name] = chain_texts(layers, language, chain, field_name)
+                if values := value_texts(layers, language, chain, field_name):
+                    fields[field_name]["values"] = values
             entry["kind"] = extracted.kinds.get(name, "")
             entry["fields"] = fields
             incoming = sorted(

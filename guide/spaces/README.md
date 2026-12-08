@@ -379,9 +379,9 @@ the expectation was saved, so that someone looks again.
 Two other pages show expectations. On the page of a person (or any entity), **"Expected, and not there"** lists the
 denied statements that name them which were likely or expected, as someone judged or, where no one has, as the data
 suggests, with the others each names: "Grimoald with the army at Capua", expected, suggested, with the Frankish army
-and Capua. On the page of a document, someone logged in sees **"Is it worth recording?"** where the document denies
-something that could not have happened anyway (a pope denied at a coronation five years after his death), with the
-reason: a prompt to whoever checks it, nothing more.
+and Capua. On the page of a document, someone logged in sees the notice **"This document denies what could
+not have happened anyway"** where it does (a pope denied at a coronation five years after his death), with each such
+denial and the reason: a prompt to whoever checks it, nothing more.
 
 Over the API: `POST /api/NegativeExpectation` makes one, `GET /api/expectations/{type}/{id}` lists those of a
 statement, `GET /api/absences/{id}` gives an entity's notable absences and `GET /api/impossible-denials/{id}` a

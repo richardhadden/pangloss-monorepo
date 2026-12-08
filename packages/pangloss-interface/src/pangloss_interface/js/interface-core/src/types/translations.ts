@@ -4,7 +4,8 @@ export interface ItemTexts {
   plural: string;
   description?: string;
   help?: string;
-  fields?: Record<string, { name: string; plural: string; help: string }>;
+  /** `values`: the names of the fixed texts a field is one of (`Literal["wax", "lead"]`), by the value stored */
+  fields?: Record<string, { name: string; plural: string; help: string; values?: Record<string, string> }>;
   incoming?: Record<string, { name: string; plural: string; help: string }>;
   members?: Record<string, { name: string }>;
 }

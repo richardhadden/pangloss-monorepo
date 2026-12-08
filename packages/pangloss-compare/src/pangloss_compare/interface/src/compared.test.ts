@@ -6,8 +6,6 @@ import {
   LIVENESS_WORDS,
   WEIGHED_BY_LIVENESS,
   askedOthers,
-  STANDS_AGAINST,
-  standsAgainst,
   labelled,
   MOST_OTHERS,
   relationShown,
@@ -187,32 +185,6 @@ describe("what a row says of the fields", () => {
 
 // --- "Similar" labelled by relation (step 7.6) ---
 
-describe("what stands against this statement", () => {
-  test("the six relations of evidence set against evidence, both sides committed, a person's judgement deciding", () => {
-    expect([...STANDS_AGAINST].sort()).toEqual(
-      ["breach", "conflict", "contradiction", "disagree", "not_carried_out", "orders_at_odds"].sort(),
-    );
-    for (const relation of STANDS_AGAINST) {
-      expect(RELATION_WORDS[relation]).toBeDefined();
-      expect(standsAgainst(pair("b2", { relation }))).toBe(true);
-    }
-    // (leaning only, done otherwise or by another, agreeing, nothing: not)
-    for (const relation of ["tension", "at_odds", "carried_out_otherwise", "done_not_carried_out", "agree", "support", "compatible", "carried_out", "complied", "permission_used", "two", "nothing"] as const) {
-      expect(standsAgainst(pair("b2", { relation }))).toBe(false);
-    }
-    // (the judgement overrides the maths)
-    const judged = pair("b2", { relation: "agree", judged: "agree", workedOut: { relation: "disagree", fields: [], how: {}, reported: false } });
-    expect(standsAgainst(judged)).toBe(false);
-  });
-
-  test("not what is only reported (a statement that only leans, of what came of a prescription); a person's verdict is not", () => {
-    expect(standsAgainst(pair("b2", { relation: "not_carried_out", reported: true }))).toBe(false);
-    expect(standsAgainst(pair("b2", { relation: "breach", reported: true }))).toBe(false);
-    // (judged: the override's `reported` is false)
-    expect(standsAgainst(pair("b2", { relation: "breach", reported: false, judged: "breach" }))).toBe(true);
-  });
-});
-
 describe("what a listed statement's label says", () => {
   test("its relation, but not where the maths alone says two events or nothing; a person's two events is named", () => {
     expect(relationShown(pair("b2"))).toBe(true);
@@ -260,7 +232,7 @@ describe("what is asked of a list", () => {
     expect(askedOthers(models, "b1", many)).toHaveLength(MOST_OTHERS);
   });
 
-  test("each filter keeps what it says, and what has no entry is kept by neither", () => {
+  test("each statement the answer has an entry for is found by its id, and nothing else", () => {
     const denied = { ...statement("b3"), says: "denies" as const };
     const found = labelled({
       statement: statement("b1"),
@@ -269,9 +241,9 @@ describe("what is asked of a list", () => {
       model: null,
       near: null,
     });
-    expect([...found.entries.keys()]).toEqual(["b2", "b3", "b4"]);
-    expect(["b2", "b3", "b4", "p1"].map(found.keeps.asserted)).toEqual([true, false, false, false]);
-    expect(["b2", "b3", "b4", "p1"].map(found.keeps.against)).toEqual([false, true, true, false]);
+    expect([...found.keys()]).toEqual(["b2", "b3", "b4"]);
+    expect(found.get("b3")?.relation).toBe("contradiction");
+    expect(found.get("p1")).toBeUndefined();
   });
 });
 
@@ -306,7 +278,5 @@ describe("a denial's liveness and a notable absence", () => {
     expect(fieldsSaid(pair("b2", { relation: "notable_absence", fields: ["participants"], how: { participants: "absent" } }))).toEqual([
       { field: "participants", how: null },
     ]);
-    // (not evidence set against evidence: "Only what stands against this" leaves it out)
-    expect(standsAgainst(pair("b2", { relation: "notable_absence" }))).toBe(false);
   });
 });

@@ -136,13 +136,16 @@ describe("ImpossibleDenial", () => {
     expect(notice(root)).toBeNull();
   });
 
-  it("asks whether a denial of what could not have happened is worth recording, with the reason as chips", async () => {
+  it("says which denials are of what could not have happened, with the reason as chips", async () => {
     const { root } = show(async () => answer([suggested, judged]));
     await settle();
     const found = notice(root)!;
-    expect(found.querySelector('[data-testid="impossible-denials-ask"]')?.textContent).toBe("Is it worth recording?");
+    expect(found.querySelector('[data-testid="impossible-denials-heading"]')?.textContent).toBe(
+      "This document denies what could not have happened anyway",
+    );
+    expect(found.querySelector('[data-testid="impossible-denials-ask"]')).toBeNull();
     const [first, second] = [...found.querySelectorAll<HTMLElement>('[data-testid="impossible-denial"]')];
-    expect(first.textContent).toContain("This denies something that could not have happened anyway:");
+    expect(first.textContent).toContain("Impossible because");
     expect(first.querySelector('[data-testid="impossible-denial-statement"] a[href="/Activity/s1"]')?.textContent).toContain(
       "At the coronation",
     );
@@ -155,5 +158,6 @@ describe("ImpossibleDenial", () => {
     expect(second.querySelector('[data-testid="impossible-denial-judged"]')?.textContent).toContain("judged impossible in");
     expect(second.querySelector('a[href="/NegativeExpectation/x1"]')?.textContent).toContain("Could not be on the moon");
     expect(second.querySelector('[data-testid="expectation-reason"]')).toBeNull();
+    expect(second.textContent).not.toContain("Impossible because");
   });
 });

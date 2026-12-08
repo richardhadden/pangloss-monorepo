@@ -5,7 +5,8 @@ language after the entity (`("models", "Person", "de", "fields", ...)`, see `pat
 
 What there is for:
 
-    models   name, plural, description, help;  fields:   name, plural, help;
+    models   name, plural, description, help;  fields:   name, plural, help,
+             and values (of a field that is one of a few fixed texts, `Literal["a", "b"]`): name;
              incoming (relations from other models): name, plural, help
     enums    name, plural, description, help;  members:  name
 
@@ -123,6 +124,23 @@ def help_of(definition: Any) -> str:
     return (text or "").strip()
 
 
+def fixed_values(field_entry: dict[str, Any]) -> list[str]:
+    """The texts a field is one of, where it is one of a few fixed texts (`Literal["wax", "lead"]`, or a list of
+    them): what the form offers as choices, each with a name to translate. Numbers and the like are said as they are"""
+    described = (
+        field_entry.get("type")
+        if field_entry.get("kind") == "literal"
+        else field_entry.get("item")
+    )
+    if not isinstance(described, dict) or described.get("type") != "literal":
+        return []
+    return [
+        value
+        for value in described.get("values", [])
+        if isinstance(value, str) and value
+    ]
+
+
 def enum_classes() -> dict[str, type[enum.Enum]]:
     """Every enum class by name (the export knows enums by name)"""
     found: dict[str, type[enum.Enum]] = {}
@@ -186,6 +204,11 @@ def extract(exported: dict[str, Any], apps: list[str]) -> Extracted:
             )
             result.texts[(*item, "plural")] = ""
             result.texts[(*item, "help")] = help_of(definition) if first else ""
+            # (a stored value such as `ground_failed` as words, "Ground failed": what the form and the page say)
+            for value in fixed_values(field_entry):
+                result.texts[(*item, "values", value, "name")] = (
+                    words(value) if first else ""
+                )
         result.field_chain[name] = chains
 
         for incoming in entry["incoming"]:

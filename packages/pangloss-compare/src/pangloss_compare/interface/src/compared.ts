@@ -361,35 +361,6 @@ export function placeProblems(
 /** The most statements asked of at once (`?others=`; the route's `compare.MOST_OTHERS`) */
 export const MOST_OTHERS = 50;
 
-/**
- * The relations by which the other statement stands against this one, both sides committed: two accounts of one event
- * that differ (`disagree`); one asserting what the other denies (`contradiction`); an order and an account that it
- * was not done (`not_carried_out`); a prohibition and an account that it was done (`breach`); two prescriptions
- * pointing against each other, of one authority or not (`conflict`, `orders_at_odds`). Not always a contradiction (an
- * order and "it was not done" can both be so): evidence set against evidence, which is what comparison is for. Not
- * those where a side only leans (`tension`, `at_odds`), what was done otherwise or by another
- * (`carried_out_otherwise`, `done_not_carried_out`), and the rest, which agree or say nothing against each other
- */
-export const STANDS_AGAINST: readonly Relation[] = [
-  "disagree",
-  "contradiction",
-  "not_carried_out",
-  "breach",
-  "conflict",
-  "orders_at_odds",
-];
-
-/**
- * Whether what an entry says of a pair stands against this statement (`STANDS_AGAINST`): not where the other only
- * reports it (`reported`: a statement that only leans, of what came of a prescription, commits to nothing). A
- * person's judgement decides where one overrides (its `reported` is false)
- */
-export const standsAgainst = (pair: Pick<PairEntry, "relation" | "reported">) =>
-  STANDS_AGAINST.includes(pair.relation) && !pair.reported;
-
-/** Whether a statement's own stance is that its contents are so: what its sources assert (`says`) */
-export const isAsserted = (statement: Pick<StatementChip, "says">) => statement.says === "asserts";
-
 /** Whether a label names the pair's relation: not where the maths alone says two events or nothing (a person's "two
  *  events" is named) */
 export const relationShown = (pair: Pick<PairEntry, "relation" | "judged">) =>
@@ -432,30 +403,7 @@ export function askedOthers(
   return [...new Set(asked)].slice(0, MOST_OTHERS);
 }
 
-/** The filters of "Similar" (step 7.6): their names, slots and English words */
-export const SIMILAR_FILTERS = {
-  asserted: ["compare_filter_asserted", "Only what the sources assert"],
-  against: ["compare_filter_against", "Only what stands against this"],
-} as const satisfies Record<string, readonly [string, string]>;
-
-/** Of each statement the answer has an entry for (by its id): the entry, and which filters keep it. What has no
- *  entry (an entity, a class not compared, one the reader may not see) is kept by neither */
-export function labelled(comparison: Comparison): {
-  entries: Map<string, PairEntry>;
-  keeps: Record<keyof typeof SIMILAR_FILTERS, (id: string) => boolean>;
-} {
-  const entries = new Map(comparison.pairs.map((pair) => [pair.other.id, pair]));
-  return {
-    entries,
-    keeps: {
-      asserted: (id) => {
-        const pair = entries.get(id);
-        return pair !== undefined && isAsserted(pair.other);
-      },
-      against: (id) => {
-        const pair = entries.get(id);
-        return pair !== undefined && standsAgainst(pair);
-      },
-    },
-  };
-}
+/** Of each statement the answer has an entry for, the entry by its id. What has none (an entity, a class not
+ *  compared, one the reader may not see) gets no label */
+export const labelled = (comparison: Comparison): Map<string, PairEntry> =>
+  new Map(comparison.pairs.map((pair) => [pair.other.id, pair]));

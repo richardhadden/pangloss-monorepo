@@ -182,9 +182,7 @@ On the page of a statement of a compared class (a head's, or a nested statement'
   to tick for "disagree" and "carried out otherwise", a note, and **Record**; then the pair's judgements, newest
   first, each with Delete.
 - **"Similar"** (with `pangloss-vectors`) keeps its order, and labels each statement it lists with its relation to
-  this one, linked to the page of the two. Two filters in its head: "Only what the sources assert" and "Only what
-  stands against this" (disagree, contradiction, not carried out, breach, conflict, orders at odds, where neither
-  side only reports it).
+  this one, linked to the page of the two.
 
 What the people who enter data see of it, in their words: [Entering what a source says](../spaces/entering-data.md#6-what-you-get-for-it).
 

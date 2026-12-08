@@ -149,8 +149,9 @@ then switches to them, so searches go on meanwhile; only one runs at a time.
 ## 4. What it looks like
 
 **"Similar"** is a section after the contents of every item's page, a nested document's too (a statement in a
-factoid): up to ten items, nearest first, each a chip with a bar and the similarity (1 is the same). The menus under
-it narrow it to a group ("All types", or `Person`, …) and, if there is more than one, choose a profile (below). A
+factoid): up to ten items, nearest first, each a chip with a bar and the similarity (1 is the same). The menus in
+its bar, each after a caption that says what it is, narrow it to a group ("Show": "All types", or `Person`, …) and,
+if there is more than one, choose a profile ("Similar by", below). A
 reader who is not logged in never sees there what they could not open.
 
 On an **entity's** page the section lists only what is very similar, 0.95 and above (what may be the same person or
@@ -193,8 +194,8 @@ pangloss migrate
 pangloss vectors rebuild       # every part made again, and the vectors of each profile
 ```
 
-`pangloss vectors weights` lists the profiles and their weights (it reads no database). The section now has a menu of
-the profile, `default` first; over the API, `?profile=kind`. A profile's name is a word of letters, digits and
+`pangloss vectors weights` lists the profiles and their weights (it reads no database). The section's bar now has a menu of
+the profile ("Similar by"), `default` first; over the API, `?profile=kind`. A profile's name is a word of letters, digits and
 underscores; a profile that names a part that is not installed, a weight below 0, or only zeros, is refused when the
 models are initialised.
 

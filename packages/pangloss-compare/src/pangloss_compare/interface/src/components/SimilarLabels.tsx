@@ -10,7 +10,7 @@ import {
 import type { ListedLabels, ListLabelsProps } from "@pangloss/interface-core";
 import { getPairs } from "../api";
 import type { Comparison, PairEntry, StatementChip } from "../api";
-import { askedOthers, comparePath, figure, labelled, pairHref, relationShown, SIMILAR_FILTERS, statementMark } from "../compared";
+import { askedOthers, comparePath, figure, labelled, pairHref, relationShown, statementMark } from "../compared";
 
 /** Two lists of ids alike, one by one (what is asked is asked again only when it changes) */
 const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id, n) => id === b[n]);
@@ -69,28 +69,23 @@ export function SimilarLabel(props: { pair: PairEntry; statement: StatementChip 
   );
 }
 
-/** What the labels and filters are, of an answer: in the reader's language */
-function labelsOf(comparison: Comparison, of: string, t: (slot: string, text: string) => string): ListedLabels {
-  const { entries, keeps } = labelled(comparison);
+/** What the labels are, of an answer */
+function labelsOf(comparison: Comparison, of: string): ListedLabels {
+  const entries = labelled(comparison);
   return {
     of,
     label: (id) => {
       const pair = entries.get(id);
       return pair ? <SimilarLabel pair={pair} statement={comparison.statement} /> : undefined;
     },
-    filters: [
-      { key: "asserted", label: t(...SIMILAR_FILTERS.asserted), keeps: keeps.asserted },
-      { key: "against", label: t(...SIMILAR_FILTERS.against), keeps: keeps.against },
-    ],
   };
 }
 
 /**
  * The labeller of "Similar" (`listLabels.Similar`, for the page of a statement of a compared class): asks the route
  * once for every statement of a compared class that the list shows (`?others=`, one transaction; entities and other
- * classes are not asked, and get no label), and tells the list each one's relation to the page's statement and the
- * two filters, "Only what the sources assert" (a statement whose own stance is asserted, the route's `says`) and
- * "Only what stands against this" (`standsAgainst`). Nothing where the list shows no such statement, or the route has no
+ * classes are not asked, and get no label), and tells the list each one's relation to the page's statement.
+ * Nothing where the list shows no such statement, or the route has no
  * comparison of the page's statement (a 404: inside a space whose statements are not compared): the list is then as
  * without it. Drawn by "Similar" in the browser only, after its list; read again on login and logout, and when what
  * it would ask changes (not when the list is only read again the same). What it tells is `of` the id it was given
@@ -101,7 +96,6 @@ export default function SimilarLabels(props: ListLabelsProps) {
   const api = useApi();
   const session = useSessionKey();
   const definitions = useModels();
-  const { t } = useTranslations();
   const asked = createMemo(() => askedOthers(definitions, props.id, props.items), { equals: sameIds });
   const answer = createMemo(() => {
     session();
@@ -115,7 +109,7 @@ export default function SimilarLabels(props: ListLabelsProps) {
   createEffect(
     () => {
       const read = answer();
-      return read ? labelsOf(read.found, read.of, t) : undefined;
+      return read ? labelsOf(read.found, read.of) : undefined;
     },
     {
       effect: (read) => {

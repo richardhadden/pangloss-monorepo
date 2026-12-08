@@ -10,7 +10,7 @@ built against, `register_part`, profiles (a weight for each part), the settings,
 the hierarchy of the models as a vector, `VECTORS_CLASS_DECAY`), search (`nearest`, `search.py`), a rebuild under a
 lease and the status of what is built (`rebuild.py`, `status.py`), the commands, an admin job, the routes, the worker
 that keeps vectors current after writes (`worker.py`) and an interface module (the section "Similar", whose list another
-module may label and filter through core's `listLabels`; the part of `/admin`). Not built: a model method and the SDK's side. How to use it is `guide/vectors/`; the whole is described in
+module may label through core's `listLabels`; the part of `/admin`). Not built: a model method and the SDK's side. How to use it is `guide/vectors/`; the whole is described in
 [vectors](../../implementation_docs/vectors.md).
 
 ```python

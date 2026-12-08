@@ -166,6 +166,9 @@ read its output after clicking through what you changed. The browser tests fail 
   - *what is done to a part in a form is an edit of the form* (`PartActionProps.replace`), saved with the rest: not
     a request that rewrites the saved document, which would make the person save first and read the page again.
     Someone works through a document and saves once (review's Confirm; the server acts on the save).
+- **What chooses what a section shows is in the section's bar** (`SectionBar controls`): a small `MenuSelect` at the
+  right end, each after a caption (`sectionBarCaptionClass`) that says what it chooses, never a bare menu whose
+  value ("default") has to be guessed at, and never a row of their own under the bar.
 - **Chips.** A type is always a tinted chip, in the colour of its model: give a new model its colour with
   `InterfaceMeta(colour=...)` and do not leave it the default green or blue where it means something else (an
   `Unreconciled` is rose). Something that is two things is two chips joined as one, the qualifier first
@@ -247,8 +250,8 @@ No English in a component. A string a person reads or hears (labels, placeholder
 - a project's own words and overrides: `<project>/translations/ui.jsonc`.
 
 Give each new slot its text in every language the file has (English, German and French at present);
-`pangloss interface translations check` reports a slot without one. Names of models, fields and enum members come
-from `models.jsonc`, which `pangloss interface translations generate` keeps in step with the models while keeping
+`pangloss interface translations check` reports a slot without one. Names of models, fields, enum members and the fixed texts of a `Literal[...]` field (`values`; the form and the page
+say the name, `valueName`, never the stored `ground_failed`) come from `models.jsonc`, which `pangloss interface translations generate` keeps in step with the models while keeping
 manual edits. See `implementation_docs/translations.md`.
 
 ## Interface modules: how a package adds pages and parts
@@ -292,7 +295,7 @@ export default defineModule({
 | Something small at the right end of each row of a list (a status flag) | `resultMarks` (a component, not a loader: `ResultMarkProps`, `type` and `item`) |
 | A person's name in the console to link to a page (`pangloss_users`) | `userHref` (a function of the username; for someone logged in) |
 | Entities the search of a relation does not offer on the form of an item that exists (`pangloss_typology`: the types above and below a type, as its type) | `notOffered` (a function of the item and the path of the field: a promise of ids, or nothing at once where it has nothing to say) |
-| Labels and filters on the items another module lists (each statement "Similar" lists labelled with its relation, by `pangloss_compare`) | `listLabels: { Name: { lists: ["similar"], applies(model), component } }` (`ListLabeller`): drawn by the list in the browser after itself, a boundary per labeller and item, it tells the list `{of, label(id), filters}` by `onRead` (`of` the id it was given); the list keeps their place from the start where one `applies`, and shows a read only while `of` is its own item |
+| Labels on the items another module lists (each statement "Similar" lists labelled with its relation, by `pangloss_compare`) | `listLabels: { Name: { lists: ["similar"], applies(model), component } }` (`ListLabeller`): drawn by the list in the browser after itself, a boundary per labeller and item, it tells the list `{of, label(id)}` by `onRead` (`of` the id it was given); the list keeps their place from the start where one `applies`, and shows a read only while `of` is its own item |
 | A control in the console of every list that narrows the list (review's status button, users' "by me" and menu of people) | `listFilters: { Name: { params: ["by"], loggedIn: true, component: loader } }` (`ListFilterControl`): the list page keeps each parameter in the address and sends it with every read, to the list's route and to `POST /api/search`, so the API must take it in both. The component gets `values` and `set` (`ListFilterProps`) and draws `ConsoleButton`s; a menu there is `MenuSelect` with `over` (the bar clips what is inside it). Read who is logged in in the component's body, never in a click |
 | A part of a page that another module draws (`/admin`; review's reconcile dialog, `reconcileCandidates`, which `pangloss_reconcile` fills) | `slots: { place: { Name: loader } }`, read with `useModules().slot("place")`; no change to core for a new place. A module cannot import the module that offers the place: it declares the props it is given itself |
 | A rule for folding a wrapper into the one thing it holds | `collapseRules`, named from `InterfaceMeta(collapse="app:rule")` |

@@ -188,27 +188,11 @@ describe("SimilarLabels", () => {
 
   it("says Reported beside the relation where the pair is only reported, as Compared does, and not twice", async () => {
     const rumour = pair("b7", { other: statement("b7", { says: "for" }), relation: "not_carried_out", reported: true });
-    const { root, told } = show(async () => answer([rumour]), [{ id: "b7", type: "Baptism" }]);
+    const { root } = show(async () => answer([rumour]), [{ id: "b7", type: "Baptism" }]);
     await settle();
     const label = label_(root, "b7");
     expect(label.querySelector('[data-testid="similar-relation-link"]')!.textContent).toBe("Not carried out");
     expect([...label.querySelectorAll("[data-assertion]")].map((mark) => mark.getAttribute("data-assertion"))).toEqual(["reported"]);
-    // (and it does not stand against this one)
-    expect(told.at(-1)!.filters[1]!.keeps("b7")).toBe(false);
-  });
-
-  it("gives the two filters: only what the sources assert, only what stands against this", async () => {
-    const { told } = show(async () => ANSWER);
-    await settle();
-    const read = told.at(-1)!;
-    expect(read.of).toBe("b1");
-    expect(read.filters.map((filter) => [filter.key, filter.label])).toEqual([
-      ["asserted", "Only what the sources assert"],
-      ["against", "Only what stands against this"],
-    ]);
-    const [asserted, against] = read.filters;
-    expect(ITEMS.map((item) => item.id).filter(asserted!.keeps)).toEqual(["b2", "b3", "b5", "b6"]);
-    expect(ITEMS.map((item) => item.id).filter(against!.keeps)).toEqual(["b3", "b4"]);
   });
 
   it("says nothing, and asks nothing, where the list shows no statement of a compared class", async () => {
@@ -267,7 +251,7 @@ describe("SimilarLabels", () => {
     expect(last).toBeDefined();
     expect(last.of).toBe("b2");
     // (what is told is of b2's page: b1 is labelled, as b2's answer says of it)
-    expect(last.filters[1]!.keeps("b1")).toBe(true);
+    expect(last.label("b1")).toBeDefined();
     expect(last.label("b2")).toBeUndefined();
   });
 

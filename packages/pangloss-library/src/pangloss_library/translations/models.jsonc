@@ -68,12 +68,24 @@
           "how_expected": {
             "name": "How expected",
             "plural": "",
-            "help": ""
+            "help": "",
+            "values": {
+              "impossible": { "name": "Impossible" },
+              "unlikely": { "name": "Unlikely" },
+              "possible": { "name": "Possible" },
+              "likely": { "name": "Likely" },
+              "expected": { "name": "Expected" }
+            }
           },
           "how_defeated": {
             "name": "How the expectation failed",
             "plural": "",
-            "help": ""
+            "help": "",
+            "values": {
+              "ground_failed": { "name": "What it rested on did not hold" },
+              "exception": { "name": "It held, and this was the exception" },
+              "not_said": { "name": "No reason given" }
+            }
           },
           "note": {
             "name": "Note",
@@ -83,7 +95,14 @@
           "computed_how_expected": {
             "name": "Proposed when judged",
             "plural": "",
-            "help": ""
+            "help": "",
+            "values": {
+              "impossible": { "name": "Impossible" },
+              "unlikely": { "name": "Unlikely" },
+              "possible": { "name": "Possible" },
+              "likely": { "name": "Likely" },
+              "expected": { "name": "Expected" }
+            }
           },
           "computed_grounds": {
             "name": "What the proposal rested on",
@@ -101,12 +120,24 @@
           "how_expected": {
             "name": "Wie sehr erwartet",
             "plural": "",
-            "help": ""
+            "help": "",
+            "values": {
+              "impossible": { "name": "Unmöglich" },
+              "unlikely": { "name": "Unwahrscheinlich" },
+              "possible": { "name": "Möglich" },
+              "likely": { "name": "Wahrscheinlich" },
+              "expected": { "name": "Erwartet" }
+            }
           },
           "how_defeated": {
             "name": "Wie die Erwartung scheiterte",
             "plural": "",
-            "help": ""
+            "help": "",
+            "values": {
+              "ground_failed": { "name": "Worauf es beruhte, traf nicht zu" },
+              "exception": { "name": "Es traf zu, und dies war die Ausnahme" },
+              "not_said": { "name": "Kein Grund angegeben" }
+            }
           },
           "note": {
             "name": "Anmerkung",
@@ -116,7 +147,14 @@
           "computed_how_expected": {
             "name": "Vorgeschlagen bei der Beurteilung",
             "plural": "",
-            "help": ""
+            "help": "",
+            "values": {
+              "impossible": { "name": "Unmöglich" },
+              "unlikely": { "name": "Unwahrscheinlich" },
+              "possible": { "name": "Möglich" },
+              "likely": { "name": "Wahrscheinlich" },
+              "expected": { "name": "Erwartet" }
+            }
           },
           "computed_grounds": {
             "name": "Worauf der Vorschlag beruhte",
@@ -134,12 +172,24 @@
           "how_expected": {
             "name": "À quel point attendu",
             "plural": "",
-            "help": ""
+            "help": "",
+            "values": {
+              "impossible": { "name": "Impossible" },
+              "unlikely": { "name": "Improbable" },
+              "possible": { "name": "Possible" },
+              "likely": { "name": "Probable" },
+              "expected": { "name": "Attendu" }
+            }
           },
           "how_defeated": {
             "name": "Comment l’attente a échoué",
             "plural": "",
-            "help": ""
+            "help": "",
+            "values": {
+              "ground_failed": { "name": "Ce sur quoi elle reposait ne tenait pas" },
+              "exception": { "name": "Elle tenait, et ce fut l’exception" },
+              "not_said": { "name": "Aucune raison donnée" }
+            }
           },
           "note": {
             "name": "Note",
@@ -149,7 +199,14 @@
           "computed_how_expected": {
             "name": "Proposé lors du jugement",
             "plural": "",
-            "help": ""
+            "help": "",
+            "values": {
+              "impossible": { "name": "Impossible" },
+              "unlikely": { "name": "Improbable" },
+              "possible": { "name": "Possible" },
+              "likely": { "name": "Probable" },
+              "expected": { "name": "Attendu" }
+            }
           },
           "computed_grounds": {
             "name": "Ce sur quoi la proposition reposait",

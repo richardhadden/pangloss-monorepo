@@ -157,7 +157,7 @@ renders them yet). The typology and calendar packages are built this way; the ty
 modules are found and built into the application is in [Interface modules](../../implementation_docs/interface-modules-implementation.md).
 `pangloss interface check` reports a module that names a component that does not exist.
 
-**Languages.** The text of the interface (model and field names, help, enum members) is in JSONC files per app and per
+**Languages.** The text of the interface (model and field names, help, enum members, the choices of a `Literal[...]` field) is in JSONC files per app and per
 project, kept in step with your models:
 
 ```bash

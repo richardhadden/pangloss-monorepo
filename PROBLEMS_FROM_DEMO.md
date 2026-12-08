@@ -29,16 +29,16 @@ Statement *
 
   Should constrain search to *Not* semantic space statements. ---- imposisble to know otherwise, and a complete waste of time
 
-![not a nice looking thing](image.png) This doesn't look great --- hard to read, more spacing, and dividers: also, "Is it worth recording?" what does this mean?
+[x] ![not a nice looking thing](image.png) This doesn't look great --- hard to read, more spacing, and dividers: also, "Is it worth recording?" what does this mean?
 
 
 [x] Grounds of a negative expectation can be the negative expectation itself, which fails to save (correctly), but it shouldn't be an option
 
-How expectation failed: these things need better and more explatory labels
+[x] How expectation failed: these things need better and more explatory labels
 
 [x] "Cite a Statement" quick lookup box is fine, but style is wrong for form --- and shouldn't say "QUICK SEARCH" -- this is label for front page only (even if fine to reuse the mechanism)
 
-Similar: default/all types dropdowns should be in bar, and properly styled
+[x] Similar: default/all types dropdowns should be in bar, and properly styled
 
 A bad id in an item's URL (e.g. one character short, /Factoid/01a23dfa-7cea-745c-88b2-4895f2a6357) shows the raw pydantic error ([{"type":"uuid_parsing","loc":["path","id"],...}]) instead of a plain "no such item: the address is not a valid id" page; should just 404?
 

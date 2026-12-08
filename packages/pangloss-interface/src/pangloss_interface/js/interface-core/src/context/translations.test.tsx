@@ -15,7 +15,10 @@ const english: TranslationBundle = {
     Person: {
       name: "Person",
       plural: "People",
-      fields: { birth_place: { name: "Place of birth", plural: "", help: "" } },
+      fields: {
+        birth_place: { name: "Place of birth", plural: "", help: "" },
+        seal: { name: "Seal", plural: "", help: "", values: { red_lead: "Red lead", wax: "Wax" } },
+      },
       incoming: { carried_out: { name: "Carried out", plural: "", help: "" } },
     },
   },
@@ -29,7 +32,10 @@ const german: TranslationBundle = {
     Person: {
       name: "Person",
       plural: "Personen",
-      fields: { birth_place: { name: "Geburtsort", plural: "", help: "" } },
+      fields: {
+        birth_place: { name: "Geburtsort", plural: "", help: "" },
+        seal: { name: "Siegel", plural: "", help: "", values: { red_lead: "Rotes Blei", wax: "Wachs" } },
+      },
       incoming: { carried_out: { name: "Ausgeführt", plural: "", help: "" } },
     },
   },
@@ -77,6 +83,11 @@ test("the default language is there without loading anything", () => {
   expect(container.textContent).toBe("Log in");
   expect(tr.modelName("Person", true)).toBe("People");
   expect(tr.fieldName("Person", "birth_place")).toBe("Place of birth");
+  // (one of a few fixed texts by its name; one with no name, or of no model known, as words, never as it is stored)
+  expect(tr.valueName("Person", "seal", "red_lead")).toBe("Red lead");
+  expect(tr.valueName("Person", "seal", "gold_leaf")).toBe("Gold leaf");
+  expect(tr.valueName(undefined, undefined, "not_said")).toBe("Not said");
+  expect(tr.valueName("Person", "seal", "it's so")).toBe("it's so");
   expect(load).not.toHaveBeenCalled();
 });
 
@@ -102,6 +113,7 @@ test("another language is loaded when it is chosen, once, and the page keeps the
   expect(tr.incomingName("Person", "carried_out")).toBe("Ausgeführt");
   expect(tr.enumName("Colour", true)).toBe("Farben");
   expect(tr.memberName("Colour", "RED")).toBe("Rot");
+  expect(tr.valueName("Person", "seal", "red_lead")).toBe("Rotes Blei");
   expect(document.documentElement.lang).toBe("de");
   expect(localStorage.getItem("pangloss.language")).toBe("de");
   // back to English, and to German again: nothing is fetched twice

@@ -66,6 +66,7 @@ function ChoicePills(props: {
             <button
               type="button"
               role="radio"
+              data-value={option.value}
               aria-checked={chosen() ? "true" : "false"}
               class={segmentClass(chosen(), true)}
               onClick={() => props.onChoose(chosen() ? "" : option.value)}
@@ -123,6 +124,8 @@ function ListEditor(props: {
   path: Accessor<Path>;
   label: string;
   validators?: Validator[];
+  model?: string;
+  field?: string;
 }) {
   const form = useItemForm();
   const { t } = useTranslations();
@@ -141,6 +144,8 @@ function ListEditor(props: {
                   type={props.item}
                   path={() => [...props.path(), index]}
                   label={`${props.label} ${index + 1}`}
+                  model={props.model}
+                  field={props.field}
                 />
                 <button
                   type="button"
@@ -158,6 +163,8 @@ function ListEditor(props: {
                 type={props.item}
                 path={() => [...props.path(), index]}
                 label={`${props.label} ${index + 1}`}
+                model={props.model}
+                field={props.field}
               />
               <button
                 type="button"
@@ -203,10 +210,13 @@ export function LiteralEditor(props: {
   markers?: FieldMarker[];
   /** What it is taken to be when it is not set: a choice shows it as chosen (it is not written) */
   fallback?: unknown;
+  /** The model and the field it is of (their names in code): one of a few fixed texts is then said by its name */
+  model?: string;
+  field?: string;
 }) {
   const form = useItemForm();
   const definitions = useModels();
-  const { memberName, fieldName } = useTranslations();
+  const { memberName, fieldName, valueName } = useTranslations();
   const degreeName = useDegreeName();
   const degree = () => (props.markers ?? []).some((marker) => marker.name === "Degree");
   const value = () => form.get(props.path());
@@ -336,8 +346,8 @@ export function LiteralEditor(props: {
           label={props.label}
           options={(props.type as Typed<"literal">).values.map((option) => ({
             value: String(option),
-            // (the steps of a space's degree, `Degree()`, in words)
-            name: degree() ? degreeName(String(option)) : String(option),
+            // (the steps of a space's degree, `Degree()`, in words; any other by its name, never as it is stored)
+            name: degree() ? degreeName(String(option)) : typeof option === "string" ? valueName(props.model, props.field, option) : String(option),
           }))}
           value={chosen()}
           onChoose={write}
@@ -371,7 +381,7 @@ export function LiteralEditor(props: {
           <For each={(props.type as Typed<"literal">).values}>
             {(option) => (
               <option value={String(option)} selected={chosen() === String(option)}>
-                {String(option)}
+                {typeof option === "string" ? valueName(props.model, props.field, option) : String(option)}
               </option>
             )}
           </For>
@@ -383,6 +393,8 @@ export function LiteralEditor(props: {
           path={props.path}
           label={props.label}
           validators={props.validators}
+          model={props.model}
+          field={props.field}
         />
       </Match>
       <Match when={props.type.type === "typedDict"}>

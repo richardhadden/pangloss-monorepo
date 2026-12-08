@@ -70,7 +70,7 @@
   "absence_with": { "en": "with", "de": "mit", "fr": "avec" },
   "absence_more": { "en": "{count} more statements that deny something of this were not looked at", "de": "{count} weitere Aussagen, die hiervon etwas verneinen, wurden nicht betrachtet", "fr": "{count} autres énoncés qui nient quelque chose de ceci n’ont pas été examinés" },
   // (on a document's page, for someone who may edit it: a denial of what could not have happened anyway)
-  "impossible_denial_denies": { "en": "This denies something that could not have happened anyway:", "de": "Dies verneint etwas, das ohnehin nicht geschehen sein kann:", "fr": "Ceci nie quelque chose qui n’aurait de toute façon pas pu se produire :" },
-  "impossible_denial_judged": { "en": "judged impossible in", "de": "als unmöglich beurteilt in", "fr": "jugé impossible dans" },
-  "impossible_denial_ask": { "en": "Is it worth recording?", "de": "Ist es wert, festgehalten zu werden?", "fr": "Vaut-il la peine de le consigner ?" }
+  "impossible_denial_heading": { "en": "This document denies what could not have happened anyway", "de": "Dieses Dokument verneint, was ohnehin nicht geschehen sein kann", "fr": "Ce document nie ce qui n’aurait de toute façon pas pu se produire" },
+  "impossible_denial_because": { "en": "Impossible because", "de": "Unmöglich, weil", "fr": "Impossible parce que" },
+  "impossible_denial_judged": { "en": "judged impossible in", "de": "als unmöglich beurteilt in", "fr": "jugé impossible dans" }
 }

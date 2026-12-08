@@ -9,7 +9,7 @@ expectation was written. And what a rule of the project suggests (`ExpectedWith`
 "Suggested: expected", its fact (the class, the recruit and the company) and the enlistment as chips, the ailment that
 defeats it, and "Judge as suggested" filling in how it failed. And expectations seen from elsewhere (step 8.5): on
 Hugo's page, "Expected, and not there", the muster as the rule suggests it; on the obituary's page, for someone logged
-in, "Is it worth recording?" of the voyage that could not have happened."""
+in, the notice of the voyage that could not have happened, which the obituary denies."""
 
 import re
 
@@ -41,8 +41,15 @@ def test_an_expectation_is_made_from_the_denied_claim_s_page_and_shown_there(log
     expect(dialog.get_by_role("heading", name="New Claim expectation")).to_be_visible()
     expect(dialog.locator(f"[data-citation='{deposition.absent}']")).to_contain_text("Marie was not at the court")
     dialog.get_by_label("Label", exact=True).fill("Marie was expected at court")
-    dialog.get_by_role("radiogroup", name="How expected").get_by_role("radio", name="likely", exact=True).click()
-    dialog.get_by_role("radiogroup", name="How the expectation failed").get_by_role("radio", name="exception", exact=True).click()
+    # (each choice by its name, what it means, never the value that is stored)
+    expect(dialog.get_by_role("radiogroup", name="How the expectation failed").get_by_role("radio")).to_have_text(
+        ["What it rested on did not hold", "It held, and this was the exception", "No reason given"]
+    )
+    expect(dialog.get_by_role("radiogroup", name="How expected").get_by_role("radio")).to_have_text(
+        ["Impossible", "Unlikely", "Possible", "Likely", "Expected"]
+    )
+    dialog.get_by_role("radiogroup", name="How expected").get_by_role("radio", name="Likely", exact=True).click()
+    dialog.get_by_role("radiogroup", name="How the expectation failed").get_by_role("radio", name="It held, and this was the exception", exact=True).click()
     dialog.get_by_label("Note", exact=True).fill("She was ill that winter")
     dialog.get_by_role("button", name="Save").click()
     expect(dialog).to_have_count(0)
@@ -127,7 +134,7 @@ def test_what_the_data_rules_out_is_suggested_with_its_reason_and_taken_into_the
     expect(dialog.locator(f"[data-citation='{obituary.voyage}']")).to_contain_text("Marie sails to England")
     expect(dialog.locator(f"[data-citation='{obituary.demise}']")).to_contain_text("Marie dies")
     expect(
-        dialog.get_by_role("radiogroup", name="How expected").get_by_role("radio", name="impossible", exact=True)
+        dialog.get_by_role("radiogroup", name="How expected").get_by_role("radio", name="Impossible", exact=True)
     ).to_be_checked()
     dialog.get_by_label("Label", exact=True).fill("Marie could not have sailed")
     dialog.get_by_role("button", name="Save").click()
@@ -227,10 +234,10 @@ def test_a_rule_s_suggestion_shows_its_fact_and_what_defeats_it_as_chips_and_is_
     expect(dialog.locator(f"[data-citation='{muster.enlistment}']")).to_contain_text("Hugo enlists")
     expect(dialog.locator(f"[data-citation='{muster.ailment}']")).to_have_count(0)
     expect(
-        dialog.get_by_role("radiogroup", name="How expected").get_by_role("radio", name="expected", exact=True)
+        dialog.get_by_role("radiogroup", name="How expected").get_by_role("radio", name="Expected", exact=True)
     ).to_be_checked()
     expect(
-        dialog.get_by_role("radiogroup", name="How the expectation failed").get_by_role("radio", name="exception", exact=True)
+        dialog.get_by_role("radiogroup", name="How the expectation failed").get_by_role("radio", name="It held, and this was the exception", exact=True)
     ).to_be_checked()
     dialog.get_by_label("Label", exact=True).fill("Hugo was expected at the muster")
     dialog.get_by_role("button", name="Save").click()
@@ -288,9 +295,9 @@ def test_a_document_that_denies_what_could_not_have_happened_asks_whether_it_is_
     page.goto(f"/Obituary/{obituary.obituary}")
     hydrated(page)
     notice = page.get_by_test_id("impossible-denials")
-    expect(notice.get_by_test_id("impossible-denials-ask")).to_have_text("Is it worth recording?")
+    expect(notice.get_by_test_id("impossible-denials-heading")).to_have_text("This document denies what could not have happened anyway")
     denial = notice.locator(f"[data-testid='impossible-denial'][data-id='{obituary.voyage}']")
-    expect(denial).to_contain_text("This denies something that could not have happened anyway:")
+    expect(denial).to_contain_text("Impossible because")
     expect(
         denial.get_by_test_id("impossible-denial-statement").get_by_role("link", name=re.compile("Marie sails to England"))
     ).to_have_attribute("href", f"/Voyage/{obituary.voyage}")

@@ -257,7 +257,7 @@ export interface NotOfferedAsked {
 
 /**
  * What a module says of the items another module lists on an item's page (`listLabels`): a label at the end of the
- * row of each item it has one for, and filters over the list ("Similar", which `pangloss_vectors` draws, labelled by
+ * row of each item it has one for ("Similar", which `pangloss_vectors` draws, labelled by
  * `pangloss_compare` with each statement's relation to the page's). The module that draws a list names it, and asks
  * `useModules().listLabels(list, model)`; neither module knows of the other.
  */
@@ -302,19 +302,6 @@ export interface ListedLabels {
   of: string;
   /** The label of an item it has one for, drawn at the end of the item's row (where its arrival moves nothing) */
   label: (id: string) => JSX.Element | undefined;
-  /** Filters over the list, offered in this order; while one is on, the list shows only what it keeps (all in the
-   *  browser: nothing is asked again) */
-  filters: readonly ListFilter[];
-}
-
-/** A filter over a list (`ListedLabels.filters`) */
-export interface ListFilter {
-  /** Its name, the same from one read to the next (so that one that is on stays on) */
-  key: string;
-  /** Its words, in the reader's language */
-  label: string;
-  /** Whether the list keeps an item while the filter is on */
-  keeps: (id: string) => boolean;
 }
 
 /**
@@ -430,7 +417,7 @@ export interface ModuleManifest {
    * the server's
    */
   notOffered?: (asked: NotOfferedAsked) => Promise<string[]> | undefined;
-  /** Labels and filters of the items another module lists (`ListLabeller`): by name, in the order of the modules */
+  /** Labels of the items another module lists (`ListLabeller`): by name, in the order of the modules */
   listLabels?: Record<string, ListLabeller>;
   /** Controls in the console of every list that narrow the list (`ListFilterControl`), in the order of the modules */
   listFilters?: Record<string, ListFilterControl>;

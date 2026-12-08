@@ -423,8 +423,10 @@ each such class, `extras.expectation` on each class of expectation), so no other
   grounds the reader sees and how it failed filled in (`takingProposal`).
 
 Every string is a slot of the library's `translations/ui.jsonc` (English, German, French); the model's words are in
-its `translations/models.jsonc`. In the form, the five steps and the three ways of failing are pills with their
-stored values (`likely`, `ground_failed`): the form says a literal's values as they are, except a space's degree.
+its `translations/models.jsonc`. In the form, the five steps and the three ways of failing are pills, each by its name ("Likely"; "What it rested on
+did not hold", "It held, and this was the exception", "No reason given"), from the `values` of the two fields in
+`translations/models.jsonc` (since 2026-12-08: the form said the stored values, `ground_failed`, before; see
+[translations](translations.md), "the fixed texts of a field").
 
 ## Notable absences, and denials worth recording ✅
 
@@ -514,13 +516,15 @@ measured at size.
   was it?"), "judged" or "suggested", and "with" and the other entities as `ReferenceChip`s; under them, "N more
   statements that deny something of this were not looked at" past the cap. Nothing where there is none. Read again on
   login and logout.
-- **"Is it worth recording?"** (`itemNotices.ImpossibleDenial`, `components/ImpossibleDenial.tsx`), above the
-  contents of a document's page, for someone logged in, of a class people write (core's `canEdit`), not itself a
-  class of expectation, in a project with one: a yellow notice (what waits for a person) with each denial: "This
-  denies something that could not have happened anyway:" and the statement as a chip; the guard's reasons in words
-  with their chips (as in the section's "Suggested"), or "judged impossible in" and the expectation's chip; then "Is
-  it worth recording?". No action of its own: it is a prompt to whoever reviews the document. The library does not
-  import `pangloss-review`.
+- **The notice of denials of the impossible** (`itemNotices.ImpossibleDenial`, `components/ImpossibleDenial.tsx`),
+  above the contents of a document's page, for someone logged in, of a class people write (core's `canEdit`), not
+  itself a class of expectation, in a project with one: a yellow notice (what waits for a person). At its head, once,
+  "This document denies what could not have happened anyway". Then each denial under a rule of its own: the statement
+  as a chip and, set in from a rule at the left, "Impossible because" and the guard's reasons in words with their
+  chips (as in the section's "Suggested"), or "judged impossible in" and the expectation's chip (restyled 2026-12-08:
+  the first form said "This denies something..." on every denial and ended "Is it worth recording?", which did not
+  say what was asked; the notice now asks nothing). No action of its own: it is a
+  prompt to whoever reviews the document. The library does not import `pangloss-review`.
 
 **Left out** (main's brief, 2026-12-01): **an event's page** ("who was expected and was not"): in the demo an event
 is a statement, so this needs comparison's pairing of statements that tell of one event, and is left to step 6.7
@@ -588,7 +592,7 @@ list, under "Expected, and not there", the denied membership "Grimoald in the Fr
 the Frankish army) and "Grimoald with the army at Capua" (suggested `expected` by the rule once the worker has
 derived the fact, with the army and Capua); so should the Frankish army's page, and Capua's the second. Hadrian I's
 absence from the coronation is `impossible`, not a notable absence: the page of the Lorsch annals' factoid "Hadrian not
-at the coronation" (and of the statement), for someone logged in, asks "Is it worth recording?".
+at the coronation" (and of the statement), for someone logged in, has the notice "This document denies what could not have happened anyway".
 
 ## Tests
 

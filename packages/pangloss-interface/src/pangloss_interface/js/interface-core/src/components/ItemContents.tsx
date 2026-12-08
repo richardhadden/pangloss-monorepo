@@ -102,6 +102,7 @@ function Fields(props: {
               <Value
                 value={props.value[field.key]}
                 field={field}
+                model={props.model?.name}
                 depth={props.depth}
               />
             </Row>
@@ -116,12 +117,14 @@ function Fields(props: {
 function Value(props: {
   value: unknown;
   field?: FieldDefinition;
+  /** The model the field is of (its name in code): one of a few fixed texts is then said by its translated name */
+  model?: string;
   depth: number;
   asChip?: boolean;
   /** It is shown in the place of something folded into it: if it folds too, it has no marker of its own */
   inFold?: boolean;
 }) {
-  const { t, memberName } = useTranslations();
+  const { t, memberName, valueName } = useTranslations();
   const degreeName = useDegreeName();
   const enums = useModels();
   const typeOf = () =>
@@ -145,6 +148,13 @@ function Value(props: {
     typeof props.value === "string" && props.field && "markers" in props.field && isDegreeField(props.field)
       ? degreeName(props.value)
       : undefined;
+  // (one of a few fixed texts, `Literal["ground_failed", ...]`: by its name, as the form says it, never as it is stored)
+  const fixed = () => {
+    const type = typeOf();
+    return type !== undefined && "type" in type && type.type === "literal" && typeof props.value === "string"
+      ? valueName(props.model, props.field?.name, props.value)
+      : undefined;
+  };
   return (
     <Switch
       fallback={
@@ -155,6 +165,7 @@ function Value(props: {
     >
       <Match when={member()}>{(name) => <span class="w-full text-sm">{name()}</span>}</Match>
       <Match when={degree()}>{(name) => <span class="w-full text-sm">{name()}</span>}</Match>
+      <Match when={fixed()}>{(name) => <span class="w-full text-sm">{name()}</span>}</Match>
       <Match when={webAddress()}>
         {(address) => (
           <ExternalLink href={address()} class="w-full text-sm">
@@ -168,6 +179,7 @@ function Value(props: {
             <Value
               value={item}
               field={props.field}
+              model={props.model}
               depth={props.depth}
               asChip={props.asChip}
               inFold={props.inFold}

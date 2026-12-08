@@ -825,42 +825,6 @@ def test_a_long_label_on_a_narrow_page_moves_no_cell(page: Page, accounts):
     assert [row.bounding_box()["height"] for row in similar_rows(page).all()] == heights  # type: ignore[index]
 
 
-def test_similar_s_filters_narrow_the_list_and_are_undone(page: Page, accounts):
-    """"Only what stands against this" leaves the telling that disagrees on the town; "Only what the sources assert"
-    leaves the statements that assert (no person, account or tale); both, what both keep; each undone gives the list
-    back, and nothing is asked again; on another statement's page they are off again"""
-    results = to_the_first_baptism(page, accounts)
-    rows = similar_rows(page)
-    expect(similar_row(page, accounts.differs).get_by_test_id("similar-relation-link")).to_have_text("Disagrees")
-    filters = page.get_by_test_id("similar-filter")
-    expect(filters).to_have_text(["Only what the sources assert", "Only what stands against this"])
-    asked: list[str] = []
-    page.on("request", lambda request: asked.append(request.url) if "/api/" in request.url else None)
-
-    def shown() -> list[str]:
-        return [(row.locator("a").first.get_attribute("href") or "").rsplit("/", 1)[-1] for row in rows.all()]
-
-    against = page.get_by_label("Only what stands against this")
-    against.check()
-    expect(rows).to_have_count(1)
-    assert shown() == [accounts.differs]
-    against.uncheck()
-    expect(rows).to_have_count(len(results))
-
-    asserted = page.get_by_label("Only what the sources assert")
-    asserted.check()
-    # (the statements of compared classes that assert, in the list's order: the journey too)
-    expect(rows).to_have_count(5)
-    assert shown() == [accounts.agrees, accounts.differs, accounts.again, accounts.namesake, accounts.went]
-    against.check()
-    expect(rows).to_have_count(1)
-    assert asked == []
-    # (to another telling's page with both on: off there)
-    by_link(page, "Baptism", accounts.baptism, accounts.again)
-    expect(page.get_by_label("Only what stands against this")).not_to_be_checked()
-    expect(page.get_by_label("Only what the sources assert")).not_to_be_checked()
-
-
 def test_the_labels_of_the_page_before_coming_late_are_not_shown(page: Page, accounts):
     """The labels of the page a link was followed from, come back after this page's: this page's stay (each label
     links to the two of this page's statement)"""
@@ -889,7 +853,7 @@ def test_the_labels_of_the_page_before_coming_late_are_not_shown(page: Page, acc
         assert (link.get_attribute("href") or "").startswith(f"/compare/Baptism/{accounts.baptism}/")
 
 
-def test_a_page_of_a_class_not_compared_has_no_labels_nor_filters_in_similar(page: Page, accounts):
+def test_a_page_of_a_class_not_compared_has_no_labels_in_similar(page: Page, accounts):
     """An account and a person: "Similar" as without comparison, and the compare route never asked"""
     until_similar(accounts.api, "Account", accounts.first)
     asked: list[str] = []
@@ -899,7 +863,6 @@ def test_a_page_of_a_class_not_compared_has_no_labels_nor_filters_in_similar(pag
         hydrated(page)
         expect(page.get_by_test_id("similar-section")).to_be_visible()
         expect(page.get_by_test_id("similar-labels")).to_have_count(0)
-        expect(page.get_by_test_id("similar-filter")).to_have_count(0)
     assert asked == []
 
 

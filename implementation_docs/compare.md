@@ -826,18 +826,9 @@ classes the same; [vectors.md](vectors.md#the-interface) says what a labelled li
   of it): `?others=` reads only the statements asked, not the statement's other pairs, which `settle` needs; working
   it out would be the whole comparison (its 9 or 10 statements) on every list. So "Similar" may label a report "Carried
   out", with "Reported", that "Compared" folds.
-- **The filters**, checkboxes in the section's head at the left (as review's "Show resolved"; their row kept from the
-  start, one line), filtering what is listed with no request, put off on another statement's page: "Only what the
-  sources assert" (a statement whose own stance is asserted, the route's `says`: no entity, no denial, no lean,
-  nothing of a class not compared) and "Only what stands against this" (`standsAgainst` in `compared.ts`, the
-  relations of `STANDS_AGAINST`: `disagree`, `contradiction`, `not_carried_out`, `breach`, `conflict`,
-  `orders_at_odds`, by which the other statement stands against this one with both sides committed: evidence set
-  against evidence, which is what comparison is for, though not always a contradiction (an order, and an account
-  that it was not done, may both be so); not where the other only reports it (`reported`: a statement that only
-  leans, of what came of a prescription); not `tension` and `at_odds`, where a side only leans, nor what was carried
-  out otherwise or done by another). The user's decision of 2026-11-28 (named "Only contradictions" before). Both on:
-  what both keep; nothing kept: "Nothing listed here passes the filters". A person's judgement decides where one
-  overrides (its `reported` is false).
+- **No filters** (taken out 2026-12-08, at the user's word): there were two checkboxes, "Only what the sources
+  assert" and "Only what stands against this" (the second named by the user on 2026-11-28). Each row says its
+  relation already, the list is ten rows, and the first one's words did not say what it kept.
 - Read again on login and logout (the session key). A link from one statement's page to another's gives the section
   new props, not a new instance: the labeller is drawn anew for each item (so that one that failed is tried again),
   and the section shows only what is told of its own item (`ListedLabels.of`), so that the page before's answer, come
@@ -845,10 +836,10 @@ classes the same; [vectors.md](vectors.md#the-interface) says what a labelled li
 
 Tests: `SimilarLabels.test.tsx`, `compared.test.ts`; vectors' `SimilarSection.test.tsx` and `similar.test.ts`; core's
 `listLabels.test.tsx`; `e2e/test_compare.py::test_similar_says_how_each_listed_statement_stands_to_this_one`,
-`::test_a_long_label_on_a_narrow_page_moves_no_cell`, `::test_similar_s_filters_narrow_the_list_and_are_undone`,
+`::test_a_long_label_on_a_narrow_page_moves_no_cell`,
 `::test_the_labels_of_the_page_before_coming_late_are_not_shown`,
 `::test_a_statement_s_page_loaded_straight_labels_its_similar_once`,
-`::test_a_page_of_a_class_not_compared_has_no_labels_nor_filters_in_similar`;
+`::test_a_page_of_a_class_not_compared_has_no_labels_in_similar`;
 `e2e/test_dev_mode.py::test_similar_labelled_by_relation`.
 
 ### The page of two side by side ✅

@@ -704,6 +704,8 @@ function FieldEditor(props: {
           path={props.path}
           label={name()}
           fallback={props.fallback}
+          model={props.modelName}
+          field={props.field.name}
         />
       </Match>
       <Match when={props.field.kind === "list"}>
@@ -711,6 +713,8 @@ function FieldEditor(props: {
           type={{ type: "list", item: (props.field as Extract<FieldDefinition, { kind: "list" }>).item }}
           path={props.path}
           label={name()}
+          model={props.modelName}
+          field={props.field.name}
         />
       </Match>
       <Match when={props.field.kind === "annotatedValue" && (props.field as AnnotatedValueField).many}>

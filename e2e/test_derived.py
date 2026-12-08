@@ -50,7 +50,7 @@ def test_what_is_derived_about_a_person_is_a_section_after_their_facts(
 
     # (it looks as a section: below the facts, well apart from them, under a bar across the page)
     facts_box = refers.bounding_box()
-    bar = section.locator("h2").bounding_box()
+    bar = section.get_by_test_id("section-bar").bounding_box()
     main = page.locator("main").bounding_box()
     assert facts_box and bar and main
     assert bar["y"] - (facts_box["y"] + facts_box["height"]) >= 48

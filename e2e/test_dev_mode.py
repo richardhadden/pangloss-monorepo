@@ -455,7 +455,7 @@ def test_how_expected_a_denied_claim_was(
     section.get_by_test_id("expectation-add").click()
     dialog = page.get_by_role("dialog")
     dialog.get_by_label("Label", exact=True).fill("Likely at court")
-    dialog.get_by_role("radiogroup", name="How expected").get_by_role("radio", name="likely", exact=True).click()
+    dialog.get_by_role("radiogroup", name="How expected").get_by_role("radio", name="Likely", exact=True).click()
     dialog.get_by_role("button", name="Save").click()
     expect(dialog).to_have_count(0)
     expect(section.get_by_test_id("expectation")).to_have_count(2)
@@ -542,7 +542,7 @@ def test_notable_absences_and_a_denial_worth_recording(
     page: Page, muster, dev_url: str, errors: list[str], console_messages: list[str], server_reports
 ):
     """A person's page with "Expected, and not there" (the muster a rule suggests); the muster's page, logged in, with
-    no "Is it worth recording?" (nothing impossible); the muster told without him, with his notable absence under
+    no notice of a denial of the impossible (nothing impossible); the muster told without him, with his notable absence under
     "Compared" (step 6.7); an obituary's page with it, each loaded straight (rendered on the
     server, then hydrated; `test_expectations.py`)"""
     from conftest import PASSWORD, USERNAME, exact
@@ -567,7 +567,7 @@ def test_notable_absences_and_a_denial_worth_recording(
     absent = page.get_by_test_id("compare-row").and_(page.locator(f"[data-other='{muster.muster}']"))
     expect(absent).to_have_attribute("data-relation", "notable_absence")
     expect(absent.get_by_test_id("compare-liveness")).to_have_attribute("data-how-expected", "expected")
-    # (Marie dies in 1482 and does not sail in 1490: the obituary asks whether that is worth recording)
+    # (Marie dies in 1482 and does not sail in 1490: the obituary's page says it denies what could not have happened)
     marie = {"type": "Person", "id": muster.marie}
     told = muster.api.ok(
         "POST",
@@ -1386,7 +1386,7 @@ def test_the_compared_section_and_whose_claim_a_head_holds(
 
 def test_similar_labelled_by_relation(page: Page, accounts, dev_url: str, errors: list[str], console_messages: list[str]):
     """A statement's page loaded straight (rendered on the server, then hydrated), whose "Similar" is labelled by
-    comparison in the browser after its list: a label, a filter on and off, a link to another telling's page (the
+    comparison in the browser after its list: a label, a link to another telling's page (the
     section drawn again with new props) and back, logged in through the dialog (read again); nothing reported"""
     from conftest import PASSWORD, USERNAME
 
@@ -1401,13 +1401,8 @@ def test_similar_labelled_by_relation(page: Page, accounts, dev_url: str, errors
     similar = page.get_by_test_id("similar-section")
     agrees = similar.get_by_test_id("similar-row").filter(has=page.locator(f'a[href="/Baptism/{accounts.agrees}"]'))
     expect(agrees.get_by_test_id("similar-relation-link")).to_have_text("Agrees")
-    filter_ = page.get_by_label("Only what the sources assert")
-    # (a person listed, which the filter then takes out)
+    # (a person listed too, with no label)
     expect(similar.locator('a[href^="/Person/"]').first).to_be_visible()
-    filter_.check()
-    expect(agrees).to_be_visible()
-    expect(similar.locator('a[href^="/Person/"]')).to_have_count(0)
-    filter_.uncheck()
     # (to another telling's page by its chip in "Compared", and back)
     page.get_by_test_id("compare-section").locator(f'a[href="/Baptism/{accounts.again}"]').first.click()
     page.wait_for_url(re.compile(rf"/Baptism/{accounts.again}$"))

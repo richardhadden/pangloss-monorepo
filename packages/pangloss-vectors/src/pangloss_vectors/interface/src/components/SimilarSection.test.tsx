@@ -217,6 +217,14 @@ describe("SimilarSection", () => {
     // (the person is in the group Person: it is not chosen for them)
     expect(menu(root, "Type")?.textContent).toContain("All types");
     expect(menu(root, "Profile")?.textContent).toContain("default");
+    // (both in the section's bar, not in its heading, each after a caption that says what it is, with more on the pointer)
+    const controls = section(root)!.querySelector<HTMLElement>('[data-testid="section-bar"] [data-testid="section-bar-controls"]')!;
+    expect(section(root)?.querySelector("h2")?.textContent).toBe("Similar");
+    const captioned = [...controls.querySelectorAll<HTMLElement>('[data-testid="similar-menu"]')];
+    expect(captioned.map((each) => each.querySelector("span")?.textContent)).toEqual(["Similar by", "Show"]);
+    expect(captioned.map((each) => each.querySelector("button")?.getAttribute("aria-label"))).toEqual(["Profile", "Type"]);
+    expect(captioned[0].title).toContain("What makes two items similar");
+    expect(captioned[1].title).toContain("of one type only");
 
     await choose(root, "Profile", "broad");
     expect(get).toHaveBeenLastCalledWith("/Person/p1/similar", { profile: "broad", limit: 10 });
@@ -229,21 +237,19 @@ describe("SimilarSection", () => {
     expect(rows(root)).toHaveLength(3);
   });
 
-  it("with no module labelling the list, keeps no place for labels nor filters", async () => {
+  it("with no module labelling the list, keeps no place for labels", async () => {
     const root = show(vi.fn(async () => listed), { modules: [{ name: "plain", components: {} }] });
     await settle();
     expect(rows(root)).toHaveLength(3);
     expect(root.querySelector('[data-testid="similar-labels"]')).toBeNull();
-    expect(root.querySelector('[data-testid="similar-filters"]')).toBeNull();
-    // (no row of controls either: one profile and no group)
-    expect(section(root)?.querySelector(".-mt-3")).toBeNull();
+    // (nothing in the bar but the heading: one profile and no group)
+    expect(section(root)?.querySelector('[data-testid="section-bar-controls"]')).toBeNull();
   });
 });
 
 // --- labelled by another module (`listLabels`, the list "similar") ----------------------------------------------
 
-/** A module that labels "Similar" on the page of a statement: each listed Statement "Agrees", and two filters (only
- *  the statement, only Bertha). It records what it was given */
+/** A module that labels "Similar" on the page of a statement: each listed Statement "Agrees". It records what it was given */
 function labelling(record: ListLabelsProps[], read: (props: ListLabelsProps) => ListedLabels | undefined): ModuleManifest {
   function Labels(props: ListLabelsProps) {
     record.push(props);
@@ -274,20 +280,7 @@ const labels: (props: ListLabelsProps) => ListedLabels = (props) => ({
   of: props.id,
   label: (id) =>
     props.items.find((item) => item.id === id)?.type === "Statement" ? <span data-testid="agrees">Agrees</span> : undefined,
-  filters: [
-    { key: "statements", label: "Only statements", keeps: (id) => id === "s1" },
-    { key: "bertha", label: "Only Bertha", keeps: (id) => id === "p2" },
-  ],
 });
-
-const filter = (root: HTMLElement, key: string) =>
-  root.querySelector<HTMLInputElement>(`[data-testid="similar-filter"][data-filter="labeller:Similar:${key}"] input`)!;
-
-async function toggle(root: HTMLElement, key: string) {
-  filter(root, key).click();
-  flush();
-  await settle();
-}
 
 describe("SimilarSection labelled by another module", () => {
   it("is not asked of the page of an item of a class it does not apply to", async () => {
@@ -323,41 +316,14 @@ describe("SimilarSection labelled by another module", () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
-  it("offers its filters, which narrow the list without asking again, and are undone", async () => {
-    const record: ListLabelsProps[] = [];
-    const get = vi.fn(async () => listed);
-    const root = show(get, { modules: [labelling(record, labels)], model: statement });
-    await settle();
-    const words = [...root.querySelectorAll('[data-testid="similar-filter"]')].map((each) => each.textContent);
-    expect(words).toEqual(["Only statements", "Only Bertha"]);
-    expect(filter(root, "statements").checked).toBe(false);
-
-    await toggle(root, "statements");
-    expect(filter(root, "statements").checked).toBe(true);
-    expect(rows(root).map((row) => row.querySelector("a")?.getAttribute("href"))).toEqual(["/Statement/s1"]);
-    // (both on: what both keep, none here)
-    await toggle(root, "bertha");
-    expect(rows(root)).toEqual([]);
-    expect(root.querySelector('[data-testid="similar-none-filtered"]')?.textContent).toBe(
-      "Nothing listed here passes the filters",
-    );
-    await toggle(root, "statements");
-    expect(rows(root).map((row) => row.dataset.similarity)).toEqual(["0.9"]);
-    await toggle(root, "bertha");
-    expect(rows(root)).toHaveLength(3);
-    expect(get).toHaveBeenCalledTimes(1);
-  });
-
-  it("keeps the place of its filters from the start, and with nothing to say leaves the list as it is", async () => {
+  it("with nothing to say leaves the list as it is, with no row under the bar", async () => {
     const record: ListLabelsProps[] = [];
     const root = show(vi.fn(async () => listed), { modules: [labelling(record, () => undefined)], model: statement });
     await settle();
     expect(record.length).toBeGreaterThan(0);
     expect(rows(root)).toHaveLength(3);
-    expect(root.querySelector('[data-testid="similar-filters"]')).toBeNull();
     expect(root.querySelector('[data-testid="similar-labels"]')!.textContent).toBe("");
-    // (the row of the head's controls is there, with nothing in it: the filters would come into it)
-    expect(section(root)?.querySelector(".h-6\\.5")).not.toBeNull();
+    expect(section(root)?.querySelector('[data-testid="section-bar"]')?.nextElementSibling?.tagName).toBe("UL");
   });
 
   it("does not show what it read of another item's list after a link to this one (the section is drawn again, not anew)", async () => {
@@ -367,13 +333,11 @@ describe("SimilarSection labelled by another module", () => {
     );
     await settle();
     expect(root.querySelectorAll('[data-testid="agrees"]')).toHaveLength(1);
-    expect(root.querySelectorAll('[data-testid="similar-filter"]')).toHaveLength(2);
     setId("p9");
     flush();
     await settle();
     expect(rows(root)).toHaveLength(3);
     expect(root.querySelectorAll('[data-testid="agrees"]')).toHaveLength(0);
-    expect(root.querySelectorAll('[data-testid="similar-filter"]')).toHaveLength(0);
   });
 
   it("shows only what is told of its own item (`of`)", async () => {
@@ -381,19 +345,6 @@ describe("SimilarSection labelled by another module", () => {
     await settle();
     expect(rows(root)).toHaveLength(3);
     expect(root.querySelectorAll('[data-testid="agrees"]')).toHaveLength(0);
-    expect(root.querySelectorAll('[data-testid="similar-filter"]')).toHaveLength(0);
-  });
-
-  it("puts the filters that are on off when the item changes", async () => {
-    const { root, setId } = showWithId(labellerOf(async (props) => labels(props)));
-    await settle();
-    await toggle(root, "statements");
-    expect(rows(root)).toHaveLength(1);
-    setId("p2");
-    flush();
-    await settle();
-    expect(filter(root, "statements").checked).toBe(false);
-    expect(rows(root)).toHaveLength(3);
   });
 
   it("a labeller that fails says so in the console, leaves the list as it is, and is tried again on the next item", async () => {
@@ -419,10 +370,10 @@ describe("SimilarSection labelled by another module", () => {
     }
   });
 
-  it("with no labeller, the row of the head's menus has the classes it always had", async () => {
+  it("with no labeller, the menus are in the bar", async () => {
     const root = show(vi.fn(async () => ({ ...listed, profiles: ["default", "broad"] })), { modules: [] });
     await settle();
-    expect(section(root)?.querySelector(".-mt-3")?.getAttribute("class")).toBe("-mt-3 mb-4 flex justify-end gap-2");
+    expect(section(root)?.querySelector('[data-testid="section-bar-controls"] button[aria-label="Profile"]')).not.toBeNull();
   });
 });
 

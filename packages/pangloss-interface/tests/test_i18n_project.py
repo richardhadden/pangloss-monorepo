@@ -22,6 +22,7 @@ from typer.testing import CliRunner
 
 MODELS = '''
     from enum import Enum
+    from typing import Literal
 
     from pangloss_models import Cites, Document, EdgeModel, Entity
     from pydantic import Field
@@ -58,6 +59,9 @@ MODELS = '''
     class Note(Document):
         text: str
         by: Person
+        seal: Literal["wax", "red_lead"] = "wax"
+        marks: list[Literal["cross", "x_mark"]] = []
+        weight: Literal[1, 2] = 1
 
 
     class Gloss(Document):
@@ -230,6 +234,60 @@ def test_enums_and_their_members_have_names(extracted):
         == "Red wine"
     )
     assert extracted.texts[("enums", "Colour", "members", "BLUE", "name")] == "Blue"
+
+
+def test_a_field_that_is_one_of_a_few_fixed_texts_has_a_name_for_each(clean, extracted):
+    """`Literal["wax", "red_lead"]`, alone or in a list: each stored text as words, to translate; numbers are not"""
+    texts = extracted.texts
+    seal = ("models", "Note", "fields", "seal", "values")
+    assert texts[(*seal, "wax", "name")] == "Wax"
+    assert texts[(*seal, "red_lead", "name")] == "Red lead"
+    assert (
+        texts[("models", "Note", "fields", "marks", "values", "x_mark", "name")]
+        == "X mark"
+    )
+    assert not [
+        path
+        for path in texts
+        if path[:4] == ("models", "Note", "fields", "weight") and "values" in path
+    ]
+
+    # (written to the app's file with the field, translated there, and gathered by the stored value; a language
+    # with no translation has the default's)
+    run_generate(clean, extracted)
+    edit_file(
+        clean,
+        {
+            (
+                "models",
+                "Note",
+                "de",
+                "fields",
+                "seal",
+                "values",
+                "red_lead",
+                "name",
+            ): "Rotes Blei"
+        },
+    )
+    gathered = gather(layers_of(clean, extracted))
+    assert gathered["models"]["en"]["Note"]["fields"]["seal"]["values"] == {
+        "wax": "Wax",
+        "red_lead": "Red lead",
+    }
+    assert gathered["models"]["de"]["Note"]["fields"]["seal"]["values"] == {
+        "wax": "Wax",
+        "red_lead": "Rotes Blei",
+    }
+    assert "values" not in gathered["models"]["en"]["Note"]["fields"]["text"]
+    # (and what is not translated is reported missing, as an enum's member is)
+    missing = {
+        problem.where
+        for problem in check(layers_of(clean, extracted))
+        if problem.kind == "missing"
+    }
+    assert "models/Note/fields/seal/values/wax/name" in missing
+    assert "models/Note/fields/seal/values/red_lead/name" not in missing
 
 
 def test_models_of_no_installed_app_are_left_out(app):

@@ -47,6 +47,19 @@ export interface Translations {
   incomingName: (model: string, reverse: string) => string;
   enumName: (name: string, plural?: boolean) => string;
   memberName: (name: string, member: string) => string;
+  /**
+   * What a fixed text a field is one of (`Literal["ground_failed", ...]`) is called, by the value stored: its
+   * translation, or else the value as words ("Ground failed"). Never the value as it is stored
+   */
+  valueName: (model: string | undefined, field: string | undefined, value: string) => string;
+}
+
+/** A stored value as words, where it has no name: `ground_failed` is "Ground failed" (what is not a word of
+ *  letters, digits and underscores is said as it is) */
+export function valueWords(value: string): string {
+  if (!/^[A-Za-z0-9]+(_[A-Za-z0-9]+)*$/.test(value)) return value;
+  const words = value.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** Replaces `{name}` in `text` by the parameters (one that is not given stays as it is) */
@@ -71,6 +84,7 @@ const untranslated: Translations = {
   incomingName: (_model, reverse) => reverse.replaceAll("_", " "),
   enumName: (name) => name,
   memberName: (_name, member) => member,
+  valueName: (_model, _field, value) => valueWords(value),
 };
 
 const TranslationsContext = createContext<Translations>(untranslated);
@@ -186,6 +200,9 @@ export function TranslationsProvider(
       texts("models", model)?.incoming?.[reverse]?.name || words(reverse),
     enumName: (name, wanted) => plural(texts("enums", name), name, wanted),
     memberName: (name, member) => texts("enums", name)?.members?.[member]?.name || member,
+    valueName: (model, field, value) =>
+      (model !== undefined && field !== undefined && texts("models", model)?.fields?.[field]?.values?.[value]) ||
+      valueWords(value),
   };
   return <TranslationsContext value={value}>{props.children}</TranslationsContext>;
 }

@@ -509,6 +509,12 @@ Under the bar, on the right, a `MenuSelect` of the profile (only with more than 
 and then each group by its model's name (only if there is a group). A choice changes the request, not the address. A
 person is not narrowed to people by default, though `Person` is a group: the default is all types.
 
+**The menus are in the section's bar** (2026-12-08; `SectionBar controls`, core), at its right end, each after a
+caption that says what it is, with a sentence more where the pointer rests (`title`): "Similar by" before the menu
+of profiles (what makes two items similar; each profile weighs differently what an item is, what it is connected to,
+its name and its dates) and "Show" before the menu of types (which similar items are listed). They were in a row of
+their own under the bar, with nothing to say what "default" was.
+
 **What an entity's page lists.** On a document's page the section lists everything found. On an entity's page it
 lists only what is very similar (0.95 and above: what may be the same one, a duplicate), and with nothing that
 similar the page has no section at all; once the reader has chosen in its menus the section stays, whatever the
@@ -518,20 +524,18 @@ no section) and leaves nothing out itself, and the section applies it (`listedOf
 0.95 was chosen on the test project (three entities named in one document are at 1.00 to one another, the document
 itself at 0.91 to each); it has not been measured on a project's data.
 
-**Labels and filters of another module** ✅ (step 7.6 of [the spaces plan](spaces-and-comparison-plan.md#phase-7-the-interface)):
+**Labels of another module** ✅ (step 7.6 of [the spaces plan](spaces-and-comparison-plan.md#phase-7-the-interface)):
 the list is named `"similar"`, and a module that labels it through core's `listLabels` (`pangloss-compare`, each
 statement's relation to the page's: [compare.md](compare.md#similar-labelled-by-relation-)) is drawn only in the
 browser, after the list, each in a boundary of its own made anew for each item (one that fails is said in the
 browser's console, "A list labeller of an interface module (app:key) failed", leaves the list as it is, and is tried
 again on the next item's page), and given the items listed; what it tells (`ListedLabels`) puts a label at the end of
 each row it names (a last column that takes what room is left: a label is cut where the room ends, one line, and
-squeezes no chip) and its filters at the left of the head's row (checkboxes on one line, scrolling sideways on a
-narrow page; keyed `app:key:filter`, so that two modules' filters of one name are both offered), which filter what
-is listed, nothing asked again, and are put off on another item's page. Where such a module applies to the item's
-class (asked as the page is drawn), that column and the head's row (26px, as a small menu) are there from the start,
-so that what arrives moves no row, chip, bar or figure; **the price**: where it applies but says nothing (the list
-holds no statement it labels; its route has no comparison of the item), the row is there empty and the column
-empty. Where none applies, the section is as without it, its classes the same. A read is shown only while it is of
+squeezes no chip). Where such a module applies to the item's
+class (asked as the page is drawn), that column is there from the start, so that what arrives moves no row, chip, bar or figure; **the price**: where it
+applies but says nothing (the list holds no statement it labels; its route has no comparison of the item), the
+column is there empty. (A labeller could also give filters, checkboxes in a row under the bar, until 2026-12-08:
+taken out with comparison's two, the only ones, which narrowed ten rows that each say their relation already.) Where none applies, the section is as without it, its classes the same. A read is shown only while it is of
 the section's own item (`ListedLabels.of`): a link to another item's page gives the section new props, not a new
 instance. The package imports no other module; with none installed nothing changes.
 

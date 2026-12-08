@@ -12,7 +12,7 @@ the nav bar (one call to `/_server`), and kept. While it loads the page sets `da
 change after a reload). `<html lang>` follows the language. The pages not yet connected are listed in
 [interface-strings.md](interface-strings.md). The API is not multilingual (see the last section).
 
-**In components:** `const { t, modelName, fieldName, incomingName, enumName, memberName, language, setLanguage } = useTranslations()`
+**In components:** `const { t, modelName, fieldName, incomingName, enumName, memberName, valueName, language, setLanguage } = useTranslations()`
 (`interface-core/src/context/translations.tsx`). `t("new_item", "New {type}", { type })` takes the slot and the English
 to use when there is none; with no `TranslationsProvider` above (a component on its own, a test) the English is what shows.
 `modelName(type, true)` is the plural. A missing text falls back to the default language, then to the name in the code.
@@ -143,6 +143,15 @@ both), then the entity, then the language, then the texts. `incoming` are the re
 models make to this one, named by the reverse name they have in the models; `members` are the values of
 an enum, by the name in code (what is stored is the value, which is not translated).
 
+- **The fixed texts of a field** ✅ (2026-12-08). A field that is one of a few fixed texts
+  (`material: Literal["wax", "red_lead"]`, or a list of them) has, under the field, `"values": {"red_lead": {"name":
+  "Red lead"}}`: a name for each value, by the value stored. The default is the value as words (`red_lead` → "Red
+  lead"); write there what the choice means ("What it rested on did not hold" for `ground_failed`). The form (pills or
+  a dropdown) and the item's page say the name, `valueName(model, field, value)`, and never the value as it is stored:
+  with no name (a model with no translations, a page with no provider) the value as words. What is stored and what
+  the API takes is the value, unchanged. A name not translated is reported missing by `check`, as an enum member's
+  is. Numbers and other values that are not text are said as they are. The steps of a space's degree (`Degree()`)
+  keep their own words, the slots `degree_*`.
 - The languages are `INTERFACE_LANGUAGES` (the default language is always included).
 - `en` (the default language) is filled from the models. The others are filled with `""`, which means
   *not translated*.
@@ -178,6 +187,7 @@ an enum, by the name in code (what is stored is the value, which is not translat
 | incoming relation `name` | its reverse name as words |
 | enum `name`, `description` | the class name as words; the docstring |
 | enum member `name` | the member name as words (`RED_WINE` → "Red wine") |
+| a field's value `name` (`Literal["red_lead", ...]`) | the value as words (`red_lead` → "Red lead") |
 
 There is no verbose-name option on models today. When the [meta slots](meta-slots.md) exist the natural
 place for one is `InterfaceMeta(verbose_name=..., verbose_name_plural=...)`, which the generator would then
