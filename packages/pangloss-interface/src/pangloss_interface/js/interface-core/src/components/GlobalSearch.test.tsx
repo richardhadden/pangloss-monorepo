@@ -464,3 +464,54 @@ test("in a form Enter chooses and never submits, and the list is gone when the b
   expect(press("Enter").defaultPrevented).toBe(true);
   expect(picked).toHaveBeenCalledWith({ type: "Certificate", id: "7", label: "Deed of Ghent" }, false);
 });
+
+test("an item found by other words than its label says them after its chip, never in it", async () => {
+  const { host, type, settle } = setup([
+    { id: "1", type: "Person", label: "Charlemagne", foundBy: ["karolus", "karl"] },
+    { id: "2", type: "Person", label: "Karolus the Bald" },
+  ] as never);
+  type("karol");
+  await settle();
+  const first = host.querySelector("li[data-item-id='1']")!;
+  expect(first.querySelector("a")?.textContent).toBe("Charlemagne");
+  const said = first.querySelector("[data-testid=found-by]")!;
+  expect(said.textContent).toBe('found by "karolus", "karl"');
+  expect(said.getAttribute("title")).toBe('found by "karolus", "karl"');
+  // (read after the chip)
+  expect(first.lastElementChild).toBe(said);
+  expect(host.querySelector("li[data-item-id='2'] [data-testid=found-by]")).toBeNull();
+});
+
+test("in a form a row found by other words than its label says them after the label, and is chosen as itself", async () => {
+  const { picked, host, type } = setupInForm([
+    { id: "7", type: "Certificate", label: "Deed of Ghent", foundBy: ["gandavum"] },
+  ] as never);
+  await type("gandav");
+  const row = host.querySelector<HTMLElement>("li[data-item-id='7']")!;
+  expect(row.querySelector("[data-testid=found-by]")?.textContent).toBe('found by "gandavum"');
+  row.click();
+  expect(picked).toHaveBeenCalledWith({ type: "Certificate", id: "7", label: "Deed of Ghent" }, false);
+});
+
+test("an item found by the label of one merged into it says so after its chip, before the words", async () => {
+  const { host, type, settle } = setup([
+    { id: "1", type: "Person", label: "Charlemagne", mergedLabel: "Karolus Rex", foundBy: ["karolus"] },
+  ] as never);
+  type("karol");
+  await settle();
+  const first = host.querySelector("li[data-item-id='1']")!;
+  expect(first.querySelector("a")?.textContent).toBe("Charlemagne");
+  const merged = first.querySelector("[data-testid=merged-label]")!;
+  expect(merged.textContent).toBe("merged: Karolus Rex");
+  expect(merged.nextElementSibling).toBe(first.querySelector("[data-testid=found-by]"));
+});
+
+test("in a form a row found by a merged label says so after the label", async () => {
+  const { host, type } = setupInForm([
+    { id: "7", type: "Person", label: "Charlemagne", mergedLabel: "Karolus Rex" },
+  ] as never);
+  await type("karol");
+  const row = host.querySelector<HTMLElement>("li[data-item-id='7']")!;
+  expect(row.querySelector("[data-testid=merged-label]")?.textContent).toBe("merged: Karolus Rex");
+  expect(row.querySelector("[data-testid=found-by]")).toBeNull();
+});

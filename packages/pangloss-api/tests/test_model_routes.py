@@ -313,9 +313,13 @@ def test_list_parameters(settings, monkeypatch):
     assert response.json()["page"] == 2
 
     # (an order is passed on only when it is asked for; one there is not is refused here)
+    for order in ("label", "newest", "recent", "oldest"):
+        assert client.get("/api/Person", params={"order": order}).status_code == 200
+        assert seen[-1]["order"] == order and seen[-1]["search_terms"] is None
+    assert (
+        client.get("/api/Person", params={"order": "alphabetical"}).status_code == 422
+    )
     assert client.get("/api/Person", params={"order": "oldest"}).status_code == 200
-    assert seen[-1]["order"] == "oldest" and seen[-1]["search_terms"] is None
-    assert client.get("/api/Person", params={"order": "newest"}).status_code == 422
     assert client.get("/api/Person", params={"by": "ann", "q": "a"}).status_code == 200
     assert seen[-1]["by"] == "ann" and "order" not in seen[-1]
     assert "order" not in seen[-1] or seen[-1]["order"] == "oldest"

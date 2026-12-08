@@ -33,6 +33,7 @@ from pangloss_models import (
     ReifiedRelation,
     ReifiedRelationDocument,
     RelationConfig,
+    Searchable,
     SemanticSpace,
     Standalone,
     Trait,
@@ -100,7 +101,8 @@ def declare() -> None:
 
         known_as: WithCertainty[str]
         born: Date
-        aliases: list[str]
+        # (the item's own text, which a search of people reads: `Searchable()`)
+        aliases: Annotated[list[str], Searchable()]
         nickname: str | None
         note: str | None = Field(default=None, description="A note on the person")
         db_flag: Annotated[bool | None, DBField]
@@ -190,7 +192,8 @@ def declare() -> None:
         lived: list[LivedIn[Place]]
 
     class Transfer(Statement):
-        item: str
+        # (text said of whom it was given to, which a search of them reads: `Searchable(of=...)`)
+        item: Annotated[str, Searchable(of="given_to")]
         quantity: Decimal
         given_by: Annotated[
             Agent,

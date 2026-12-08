@@ -510,6 +510,9 @@ class _ListItems[T: _ReferenceViewBase](_BaseObject):
     truncated: bool = False
     # How many things refer to each item of the page, by id, if it was asked for (`use_counts`)
     use_counts: dict[str, int] | None = None
+    # (a search of a class with search text, `Searchable`) the stored words each item of the page whose label lacks a
+    # word of the search was found by, folded, by id; None when every item has every word in its label
+    found_by: dict[str, list[str]] | None = None
 
 
 class _HeadViewBase(_FromDatabaseBase):

@@ -130,7 +130,10 @@ async def check_data(
         for model in wanted:
             page, count = 1, 0
             while True:
-                listing: Any = await model.list(page_number=page, page_size=PAGE_SIZE)  # type: ignore[attr-defined]
+                # (the newest first, by id: a cheap order, and one that does not move while the labels change)
+                listing: Any = await model.list(  # type: ignore[attr-defined]
+                    page_number=page, page_size=PAGE_SIZE, order="newest"
+                )
                 to_read = []
                 for reference in listing.results:
                     node_id = str(reference.id)

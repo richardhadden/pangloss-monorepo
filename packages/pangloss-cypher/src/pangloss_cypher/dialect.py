@@ -6,11 +6,18 @@ database in use."""
 
 import re
 from collections.abc import Sequence
-from typing import Any, Protocol
+from typing import Any, Protocol, TypedDict
 
 from pangloss_models.migrations import changes as c
 
 from pangloss_cypher.transaction import Transaction
+
+
+class SearchTerm(TypedDict):
+    """A word of a search: the pattern the text index is asked for, and the word in it (`Dialect.search_terms`)"""
+
+    pattern: str
+    word: str
 
 
 class MigrationDialect(Protocol):
@@ -183,7 +190,15 @@ class Dialect(Protocol):
         ...
 
     def search_patterns(self, search_terms: str | None) -> list[str]:
-        """What the text index is asked for, a pattern for each word of the search: none if there is nothing to search for"""
+        """What the text index is asked for, a pattern for each word of the search: none if there is nothing to search for.
+        The patterns of `search_terms`, in its order"""
+        ...
+
+    def search_terms(self, search_terms: str | None) -> list[SearchTerm]:
+        """Each word of the search as the text index is asked for it (`pattern`, as `search_patterns` gives it) and as it
+        is in the pattern (`word`: folded, and cut where the index cuts a word), for a test of `CONTAINS` on a hit that
+        must agree with what the index found (`pangloss_cypher.search_text.readable`). Each word once, in the order
+        typed: the searches count the words found against the patterns asked for (`size($patterns)`)"""
         ...
 
     def autocomplete_start(self, search_terms: str) -> str:

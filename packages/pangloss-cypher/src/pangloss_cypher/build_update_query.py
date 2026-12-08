@@ -25,6 +25,7 @@ from pangloss_models.model_bases.labels import fulfillable_labels
 
 from pangloss_cypher.params import QueryParams
 from pangloss_cypher.render_write import PropertyAssignments
+from pangloss_cypher.search_text import KEPT_BY_UPDATE
 from pangloss_cypher.write_plan import (
     get_node_fields_as_writable_dict,
 )
@@ -49,6 +50,8 @@ KEPT_PROPERTIES = (
     "review_assigned_at",
     # (when something last cited it or a part of it: `pangloss_cypher.citations`)
     "pg_cited",
+    # (what other nodes say of an entity, which a worker writes: `pangloss_cypher.search_text`)
+    *KEPT_BY_UPDATE,
 )
 
 

@@ -5,7 +5,7 @@ Three ways to find things, from simplest to most precise. All work on the server
 
 | | For |
 |---|---|
-| `Model.list(search_terms=…)` | A page of everything of a type, by words in the label |
+| `Model.list(search_terms=…)` | A page of everything of a type, by words in the label (and its search text, if it has any) |
 | `Entity.autocomplete(text, types=…)` | The entity someone is typing the name of |
 | `Model.search(Letter.Where(…))` | "Letters from Smith to anyone in Venice before 1600": a pattern |
 
@@ -23,14 +23,29 @@ Every word of `search_terms` has to occur in the label, at the start or in the m
 `GET /api/Person?q=charl&page=1&page_size=20`. The list includes subtypes: `Statement.list()` has the `Activity` and
 `Transfer` statements.
 
-A list that is not searched has the newest made first. `order="recent"` (`?order=recent`) has what was last made or
-changed first, and `order="oldest"` the same last; both read the record of every item of the type, so they are slower on
-a large type (95 ms against 57 ms for a page of 60,000 people). With `search_terms` an order is refused: what is found is
-in the order of how well it fits. To search in an order, use the structured search's `order_by`.
+A list of an entity type that is not searched is in the order of the labels, with case and accents ignored ("élan"
+comes between "eagle" and "ember"; on Neo4j only case is ignored, and an accented first letter comes after z). A list of a
+document type has the newest made first. That is the type's own order. Another may be asked for with `order=`
+(`?order=` over HTTP): `"label"` (the labels), `"newest"` (the newest made first), `"recent"` (what was last made or
+changed first) and `"oldest"` (the same last). `"recent"` and `"oldest"` read the record of every item of the type, so
+they are slower on a large type (95 ms against 57 ms for a page of 60,000 people). With `search_terms` an order is
+refused: what is found is in the order of how well it fits. To search in an order, use the structured search's
+`order_by`. A script that goes through every page of a large type while others write is better off with
+`order="newest"`: a label changed under it moves an item to another page.
 
 `by="ann"` (`?by=ann`) keeps only what the user `ann` made or has changed, with any of the above; `Model.search` takes
 `by` too, and `review_status`. In the interface, someone logged in has these in the console of a list: a button for
 their own, a menu of everyone else, and (with `pangloss-review`) a button that goes round the review statuses.
+
+**More than the label.** A class with fields marked `Searchable()` (`aliases: Annotated[list[str], Searchable()]`), or
+that documents say names of (`first_name: Annotated[str | None, Searchable(of="named")]` on a `Naming`), is searched
+in that text too: each word may be in the label or in it, so "Karolus" finds Charlemagne by an alias or by a naming.
+What has every word in its label comes first. `page.found_by` (`foundBy` in JSON) gives, by id, the stored words
+(lower case, without accents) each item of the page whose label lacks a word was found by. A name that only
+unpublished documents give finds the person only for someone logged in. Names that documents give are kept by a
+worker in the server, so they find a person a moment after the document is saved. Autocomplete, and search-everything
+with a type, do the same; deep search and the structured search do not. How to mark the fields, and keep the text
+current: [Finding an item by more than its label](search-text.md).
 
 `deep_search=True` (`?deep=true`) looks further: it finds a document that has the words anywhere in the nodes inside
 it, or a person through the documents that refer to them. It scans the text index, so it is slow on a large database (40
@@ -47,7 +62,8 @@ await Entity.autocomplete("smi", types=[Agent, Place])       # either
 ```
 
 `GET /api/autocomplete?q=smi&type=Person&type=Place`. Only entities are found. Labels that **begin** with the text come
-first, then by the text index's score, then alphabetically. A `type` that is not an entity type is a 422. Pages are
+first, then by the text index's score, then alphabetically; of a class with search text, what was found by that text
+and not its label comes after, alphabetically, each item with `found_by`. A `type` that is not an entity type is a 422. Pages are
 10 by default, at most 50. [Autocomplete](../../implementation_docs/autocomplete.md) has the rest.
 
 ## Structured search

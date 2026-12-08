@@ -3,7 +3,9 @@
     GET /api/autocomplete?q=smi&type=Person&type=Organisation&page=1&page_size=10
 
 `type` (at least one, repeated for more) names entity classes, or traits that only entities have; what
-is found is an entity of one of them or of a subclass. Every word of `q` has to occur in the label. Without
+is found is an entity of one of them or of a subclass. Every word of `q` has to occur in the label, or, for a type
+with search text (`Searchable`), in the entity's own marked fields or in the names documents give it (each item then
+says what else it was found by, `foundBy`; implementation_docs/search-text.md). Without
 `q` (or with it blank) the entities of the types are listed, those most used first: what to offer before anything
 is typed. Reading is open to everyone, as for the lists. See implementation_docs/autocomplete.md.
 """
@@ -31,7 +33,12 @@ async def autocomplete(
         ),
     ],
     q: Annotated[
-        str, Query(description="What has been typed: none, for those most used")
+        str,
+        Query(
+            description="What has been typed: none, for those most used. Each word must be in the label, or (a type "
+            "with search text, `Searchable`) in the entity's own marked fields or the names documents give it "
+            "(`foundBy`)"
+        ),
     ] = "",
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=MAX_AUTOCOMPLETE_PAGE_SIZE)] = 10,

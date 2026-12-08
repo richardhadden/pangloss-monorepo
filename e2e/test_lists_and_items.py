@@ -4,7 +4,7 @@ import re
 
 import neo4j
 from conftest import MEMGRAPH_AUTH, MEMGRAPH_URI
-from helpers import box, hydrated, outside_similar
+from helpers import box, hydrated, outside_similar, pick
 from playwright.sync_api import Page, expect
 
 
@@ -205,7 +205,8 @@ def test_the_arrows_in_the_search_keep_the_selected_item_on_show_in_a_long_list(
     api = types.admin()
     for number in range(70):
         api.ok("POST", "/api/Person", {"label": f"Person {number:03d}", "has_role": []})
-    page.goto("/Person")
+    # (a list of people is by the labels unless asked: the newest first here, so that the first is the last made)
+    page.goto("/Person?order=newest")
     hydrated(page)
     expect(page.get_by_title("Found")).to_have_text("70")
     page.get_by_role("searchbox", name="Search").focus()
@@ -381,62 +382,88 @@ def test_a_very_long_label_is_folded_to_five_lines(logged_in: Page, data):
     expect(page.get_by_test_id("label-toggle")).to_have_count(0)
 
 
-def test_the_button_of_the_order_goes_round_the_orders_of_a_list(page: Page, types):
-    """The list's own order (the newest made first); what was last made or changed first; the same last; and round
-    again. The order is in the address, and waits while something is searched for"""
+def test_the_menu_of_the_order_chooses_the_order_of_a_list(page: Page, types):
+    """A list of entities is in the order of the labels (case ignored), and its menu of the order offers the newest
+    made first, what was last made or changed first, and the same last. An order other than the type's own is in the
+    address, and waits while something is searched for"""
     api = types.admin()
     made = {
         name: api.ok("POST", "/api/Person", {"label": name, "has_role": []})["id"]
-        for name in ("Ordered Ada", "Ordered Bo", "Ordered Cy")
+        for name in ("Ordered Cy", "ordered Ada", "Ordered Bo")
     }
-    # (the oldest is changed: it is now the last written)
+    # (the first made is changed: it is now the last written)
     status, _ = api.send(
         "PUT",
-        f"/api/Person/{made['Ordered Ada']}",
-        {"type": "Person", "id": made["Ordered Ada"], "label": "Ordered Ada", "has_role": []},
+        f"/api/Person/{made['Ordered Cy']}",
+        {"type": "Person", "id": made["Ordered Cy"], "label": "Ordered Cy", "has_role": []},
         headers={"If-Match": "*"},
     )
     assert status < 300
     rows = page.locator("main ul li a")
+    menu = page.get_by_role("combobox", name="Order", exact=True)
 
     def labels(*names: str):
         expect(rows).to_have_count(len(names))
         for row, name in enumerate(names):
             expect(rows.nth(row)).to_contain_text(name)
 
-    def order(name: str):
-        return page.get_by_role("button", name=f"Order: {name}")
-
     page.goto("/Person")
     hydrated(page)
-    labels("Ordered Cy", "Ordered Bo", "Ordered Ada")
-    expect(order("newest made first")).to_have_attribute("aria-pressed", "false")
+    labels("ordered Ada", "Ordered Bo", "Ordered Cy")
+    expect(menu).to_have_text("A–Z")
+    assert "order=" not in page.url
 
-    order("newest made first").click()
-    expect(order("last made or changed first")).to_have_attribute("aria-pressed", "true")
-    labels("Ordered Ada", "Ordered Cy", "Ordered Bo")
-    assert "order=recent" in page.url
-
-    order("last made or changed first").click()
-    expect(order("last made or changed last")).to_have_attribute("aria-pressed", "true")
-    labels("Ordered Bo", "Ordered Cy", "Ordered Ada")
-    assert "order=oldest" in page.url
+    pick(menu, "newest")
+    expect(menu).to_have_text("Newest")
+    labels("Ordered Bo", "ordered Ada", "Ordered Cy")
+    assert "order=newest" in page.url
 
     # (a page opened at the address is in that order, rendered so by the server)
     page.reload()
     hydrated(page)
-    labels("Ordered Bo", "Ordered Cy", "Ordered Ada")
+    expect(menu).to_have_text("Newest")
+    labels("Ordered Bo", "ordered Ada", "Ordered Cy")
 
-    # (what is searched for has its own order: the button waits, and has the order again after)
+    pick(menu, "recent")
+    labels("Ordered Cy", "Ordered Bo", "ordered Ada")
+    assert "order=recent" in page.url
+    pick(menu, "oldest")
+    labels("ordered Ada", "Ordered Bo", "Ordered Cy")
+    assert "order=oldest" in page.url
+
+    # (what is searched for has its own order: the menu waits, and has the order again after)
     page.get_by_role("searchbox", name="Search").fill("Ordered")
-    expect(order("of what was searched for")).to_be_disabled()
+    expect(menu).to_be_disabled()
+    expect(menu).to_have_text("As searched")
     expect(page.get_by_title("Found")).to_have_text("3")
     assert "order=oldest" in page.url
     page.get_by_role("searchbox", name="Search").fill("")
-    expect(order("last made or changed last")).to_be_enabled()
-    labels("Ordered Bo", "Ordered Cy", "Ordered Ada")
+    expect(menu).to_be_enabled()
+    expect(menu).to_have_text("Latest changes last")
+    labels("ordered Ada", "Ordered Bo", "Ordered Cy")
 
-    order("last made or changed last").click()
-    expect(order("newest made first")).to_have_attribute("aria-pressed", "false")
-    labels("Ordered Cy", "Ordered Bo", "Ordered Ada")
+    # (the type's own again: nothing in the address)
+    pick(menu, "label")
+    labels("ordered Ada", "Ordered Bo", "Ordered Cy")
+    expect(menu).to_have_text("A–Z")
     assert "order=" not in page.url
+
+
+def test_a_list_of_documents_has_the_newest_first(page: Page, types):
+    """A list of a type of document is the newest made first, its menu says so, and offers the labels"""
+    api = types.admin()
+    for label in ("A middle note", "Zealous first note", "Barely the last note"):
+        api.ok("POST", "/api/Letter", {"label": label, "text": label})
+    rows = page.locator("main ul li a")
+    menu = page.get_by_role("combobox", name="Order", exact=True)
+    page.goto("/Letter")
+    hydrated(page)
+    expect(rows).to_have_count(3)
+    for row, name in enumerate(("Barely the last note", "Zealous first note", "A middle note")):
+        expect(rows.nth(row)).to_contain_text(name)
+    expect(menu).to_have_text("Newest")
+    pick(menu, "label")
+    # (the address is replaced a moment after the choice: wait for it)
+    expect(page).to_have_url(re.compile(r"[?&]order=label"))
+    for row, name in enumerate(("A middle note", "Barely the last note", "Zealous first note")):
+        expect(rows.nth(row)).to_contain_text(name)

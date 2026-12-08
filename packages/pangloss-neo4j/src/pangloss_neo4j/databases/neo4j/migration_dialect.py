@@ -9,6 +9,7 @@ from typing import Any
 
 import neo4j
 from pangloss_cypher import Transaction
+from pangloss_cypher import folded_label as folding
 from pangloss_models import PanglossMigrationError, PanglossMigrationNotSupported
 from pangloss_models.migrations import changes as c
 
@@ -223,10 +224,12 @@ class Neo4jMigrations:
             or []
         ]
 
-    # --- nothing is derived from a label ------------------------------------------------------------------------------
+    # --- the folded labels ----------------------------------------------------------------------------------------
 
     async def rederive(self, tx: Transaction, labels: list[str] | None) -> None:
-        pass
+        """The folded labels (`label_folded`, which a list in the order of the labels is ordered by) that are not the
+        label folded are written again (`pangloss_cypher.folded_label.rederive`)"""
+        await folding.rederive(tx, labels, "elementId", ident_name)
 
     # --- indexes and constraints ------------------------------------------------------------------------------------
 

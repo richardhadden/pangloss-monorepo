@@ -5,7 +5,7 @@ import re
 import subprocess
 
 from conftest import AUTHOR_PASSWORD, AUTHOR_USERNAME, USERNAME, environment, forget
-from helpers import expand_nav, hydrated
+from helpers import expand_nav, hydrated, pick
 from playwright.sync_api import Page, expect
 
 
@@ -157,12 +157,12 @@ def test_a_list_shows_only_what_the_reader_or_someone_chosen_made_or_changed(log
 
     page.goto("/Person")
     hydrated(page)
-    labels("Made by me", "Only ann's", "Made by ann")
+    labels("Made by ann", "Made by me", "Only ann's")
     expect(mine).to_have_attribute("aria-pressed", "false")
     expect(menu).to_contain_text("Anyone")
 
     mine.click()
-    labels("Made by me", "Made by ann")
+    labels("Made by ann", "Made by me")
     expect(mine).to_have_attribute("aria-pressed", "true")
     expect(menu).to_contain_text(USERNAME)
     assert f"by={USERNAME}" in page.url
@@ -172,21 +172,21 @@ def test_a_list_shows_only_what_the_reader_or_someone_chosen_made_or_changed(log
     page.get_by_role("listbox", name="Made or changed by").get_by_role(
         "option", name=re.compile(rf"\b{AUTHOR_USERNAME}\b")
     ).click()
-    labels("Only ann's", "Made by ann")
+    labels("Made by ann", "Only ann's")
     expect(mine).to_have_attribute("aria-pressed", "false")
     assert f"by={AUTHOR_USERNAME}" in page.url
 
     # (a page opened at the address is of the same, rendered so by the server; with words, and in an order)
     page.reload()
     hydrated(page)
-    labels("Only ann's", "Made by ann")
-    expect(menu).to_contain_text(AUTHOR_USERNAME)
-    page.get_by_role("button", name="Order: newest made first").click()
     labels("Made by ann", "Only ann's")
+    expect(menu).to_contain_text(AUTHOR_USERNAME)
+    pick(page.get_by_role("combobox", name="Order", exact=True), "newest")
+    labels("Only ann's", "Made by ann")
     page.get_by_role("searchbox", name="Search").fill("only")
     labels("Only ann's")
     page.get_by_role("searchbox", name="Search").fill("")
-    labels("Made by ann", "Only ann's")
+    labels("Only ann's", "Made by ann")
 
     menu.click()
     page.get_by_role("listbox", name="Made or changed by").get_by_role("option", name="Anyone", exact=True).click()

@@ -301,8 +301,9 @@ export function Console(props: ConsoleProps) {
                   onToggleUsed={props.onToggleUsed}
                   showingAll={props.showingAll}
                   structured={props.structured}
-                  onCycleOrder={props.onCycleOrder}
+                  onOrder={props.onOrder}
                   order={props.order}
+                  defaultOrder={props.defaultOrder}
                   onListKey={props.onListKey}
                   onFocusChange={props.onFocusChange}
                 />

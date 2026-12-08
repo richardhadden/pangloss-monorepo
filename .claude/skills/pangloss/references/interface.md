@@ -142,7 +142,9 @@ read its output after clicking through what you changed. The browser tests fail 
 
 - **An item shown as a reference is a `ReferenceChip`** (`useComponent("ReferenceChip")`, with `type`, `label`,
   `href`): in lists of what refers to something, dialogs, panels, toasts, search results. Never a plain link, never
-  "TYPE label" as text. The user asked for this to hold everywhere unless they say otherwise for a case.
+  "TYPE label" as text. The user asked for this to hold everywhere unless they say otherwise for a case. What is
+  said of an item goes beside its chip, never in its label: the words a search found it by (`foundBy`, "found by
+  "karolus"", `foundByWords`) are small and muted after the chip, the list's `ResultButton` or a picker's label.
 - **A button that stands by itself takes `buttonClass(kind, size)`** (or is a `Button`): `ordinary`, `primary`
   (slate-700: never sky, which is the entities' colour), `danger`, `quiet` (actions in each row of a table), `add`; `sm`
   26px, `md` 32px in a dialog's footer. A button in a bar (a panel's or dialog's head: Close) is as tall as the bar,

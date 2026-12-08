@@ -4,7 +4,7 @@ import { autocomplete } from "../../api";
 import type { Summary } from "../../api";
 import { useApi, useModels, useTranslations } from "../../context";
 import { kindTint, Spinner } from "../../primitives";
-import { getModel } from "../../schema";
+import { foundByWords, getModel } from "../../schema";
 import { mostUsed } from "./mostUsed";
 import { matchingEntities, recentEntities, rememberEntity, stillThere } from "./recent";
 
@@ -174,6 +174,13 @@ export function EntityPicker(props: {
       setOpen(false);
     }
   };
+  const foundBy = (result: Summary) => {
+    const words = foundByWords(result.foundBy);
+    return words === undefined ? undefined : t("found_by", "found by {words}", { words });
+  };
+  // (found by the label of an entity merged into it: that label, before the words of its search text)
+  const merged = (result: Summary) =>
+    result.mergedLabel ? t("merged_label", "merged: {label}", { label: result.mergedLabel }) : undefined;
   const tintOf = (type: string) => {
     const model = getModel(definitions, type);
     return kindTint(model?.kind, model?.interfaceMeta?.colour);
@@ -255,7 +262,30 @@ export function EntityPicker(props: {
                     >
                       {modelName(result.type)}
                     </span>
-                    <span class="min-w-0 flex-1 truncate">{result.label}</span>
+                    <span class={["min-w-0 truncate", { "flex-1": !foundBy(result) && !merged(result) }]}>
+                      {result.label}
+                    </span>
+                    {/* (what it was found by, where its label lacks a word of what is typed: the label of an entity
+                    merged into it, an alias, a name a document gives it. Only shown here: what is picked is the
+                    entity, with its label) */}
+                    <Show when={merged(result)}>
+                      {(text) => (
+                        <span
+                          data-testid="merged-label"
+                          title={text()}
+                          class={["min-w-0 truncate text-xs text-slate-500", { "flex-1": !foundBy(result) }]}
+                        >
+                          {text()}
+                        </span>
+                      )}
+                    </Show>
+                    <Show when={foundBy(result)}>
+                      {(words) => (
+                        <span data-testid="found-by" title={words()} class="min-w-0 flex-1 truncate text-xs text-slate-500">
+                          {words()}
+                        </span>
+                      )}
+                    </Show>
                     <Show when={isRecent(index())}>
                       <span class="shrink-0 text-slate-400" title={t("picked_lately", "Used recently")}>
                         <ClockIcon />

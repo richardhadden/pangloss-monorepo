@@ -25,7 +25,19 @@ its own event loop and connection, and its memory goes back when it ends. It nee
 - **An app declares a job** in an `admin.py`: `jobs = [JobKind("rdf_dump", run, options=(Choice(...), Flag(...)))]`.
   `run(context)` writes to `context.directory` and calls `context.progress(step, steps, current, counts)`. The options
   are data, so the page draws the form and the app needs no interface code, only the words: `{kind}_title`,
-  `{kind}_option_{name}`, `{kind}_{name}_{value}`, `{kind}_count_{key}` in its `ui.jsonc`.
+  `{kind}_option_{name}`, `{kind}_{name}_{value}`, `{kind}_count_{key}` in its `ui.jsonc`. A kind may say whether it
+  is offered now, `JobKind(offered=...)` (a function, asked at each listing and start, with the models initialised):
+  one that is not is not listed and cannot be started (422).
+- **The admin's own jobs**, of core operations, are in `pangloss_admin/admin.py`, found as any installed app's: so far
+  `search_text_rebuild` (`pangloss search-text rebuild`, [search-text.md](search-text.md)), offered only where the
+  storage keeps search text and the models declare some. It reaches the core through `storage_of().operations` by
+  name (`search_text_declared`, `search_text_rebuild`, `search_text_status`), as the API and the CLI do. **Its state is
+  a line in its form** (2026-12-08): "Up to date" or "Rebuild due" and why (the declarations changed, a migration was
+  applied since, never built), "Last rebuilt …" or "Never rebuilt", and how many documents wait for the worker. It is
+  read by itself, from `GET /api/admin/search-text`, once when the page is drawn and again each time a job of the kind
+  ends (nothing is read while one runs), not from `GET /api/admin/jobs`, which the page's feed polls: a status there
+  would read the database at each poll. (Vectors' section is the other way round, a `live()` feed of its own status,
+  because a rebuild of vectors changes it as it goes.)
 - **State is files**, in `ADMIN_JOBS_DIRECTORY` (default `.pangloss/admin-jobs`, mode 0700): `<id>/job.json`, `heartbeat`,
   `log.txt`, `files/`. Polling them is no load on the database, and all server workers see them. A lock file makes "one
   job of a kind at a time" hold across workers.
@@ -51,6 +63,7 @@ All for admins (403 otherwise; a route of the `pangloss_admin` router that is no
 | `POST /api/admin/jobs/{id}/cancel` | 409 if it is not running |
 | `DELETE /api/admin/jobs/{id}` | 204; 409 while it is running |
 | `GET /api/admin/jobs/{id}/files/{name}` | The file |
+| `GET /api/admin/search-text` | The state of the search text, beside its job: `pending`, `claimed`, `oldest`, `worker`, `rebuildDue`, `why` (`changed`, `migrated`, `never`, or null), `rebuiltAt` (seconds since the epoch); writes nothing; 404 where the job is not offered |
 
 ## The page ✅
 
@@ -75,6 +88,7 @@ All for admins (403 otherwise; a route of the `pangloss_admin` router that is no
 | Options, discovery, state files, one at a time, cancel, stale jobs, a real process that crashes or is cancelled | `packages/pangloss-admin/tests/` |
 | Every route refuses a non-admin, start, conflict, download, no path escape | `packages/pangloss-admin/tests/test_admin_api.py` |
 | The dump's job, with a real database | `packages/pangloss-rdf/tests/live/test_rdf_admin_job.py` |
+| The admin's own job of the search text's rebuild: found, offered or not, run (against a storage's operations made up for the test); a kind not offered | `packages/pangloss-admin/tests/test_admin_jobs.py`, `test_admin_api.py`; from the button to "finished" in `e2e/test_admin.py` |
 | Other apps' jobs: the vectors' rebuild, reconciliation's retraining (`reconcile_learn`) and what it leaves for its worker (`reconcile_suggest`), comparison's learning from judgements (`compare_learn`) | `packages/pangloss-vectors/tests/live/test_vectors_rebuild_live.py`, `packages/pangloss-reconcile/tests/live/test_reconcile_learn_live.py`, `packages/pangloss-reconcile/tests/live/test_reconcile_trigger_live.py`, `packages/pangloss-compare/tests/live/test_compare_learn_live.py` |
 | Polling, helpers | `interface/src/*.test.ts` |
 | `/admin` for each kind of visitor; a dump from button to download | `e2e/test_admin.py`, `e2e/test_dev_mode.py` |

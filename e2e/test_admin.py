@@ -38,6 +38,30 @@ def test_someone_who_is_not_an_admin_finds_nothing(page: Page, data, types):
     expect(page.get_by_test_id("admin-page")).to_have_count(0)
 
 
+def test_the_search_text_is_rebuilt_from_its_button(logged_in: Page, data):
+    """The admin's own job, offered where the models declare search text (the e2e project's do)"""
+    page = logged_in
+    page.goto("/admin")
+    hydrated(page)
+    form = page.get_by_test_id("admin-job-form-search_text_rebuild")
+    expect(form).to_contain_text("Search text: rebuild")
+    # (the state of the search text beside its job, read once on load: `GET /api/admin/search-text`)
+    state = form.get_by_test_id("admin-search-text-state")
+    expect(state).to_contain_text("waiting for the worker")
+    form.get_by_role("button", name="Start").click()
+    row = page.get_by_test_id("admin-job-row").filter(has_text="Search text: rebuild").first
+    expect(row).to_have_attribute("data-state", "finished", timeout=60_000)
+    expect(row.get_by_test_id("admin-job-counts")).to_contain_text(
+        re.compile(r"\d+ entities worked out")
+    )
+    # (and read again when the job has ended: just rebuilt)
+    expect(state).to_contain_text("Up to date")
+    expect(state).to_contain_text("Last rebuilt")
+    # (deleted, so that the other tests of the page find the jobs as they left them)
+    row.get_by_role("button", name="Delete").click()
+    expect(page.get_by_test_id("admin-job-row").filter(has_text="Search text: rebuild")).to_have_count(0)
+
+
 def test_a_dump_from_the_button_to_the_download(logged_in: Page, data, tmp_path):
     page = logged_in
     page.goto("/admin")

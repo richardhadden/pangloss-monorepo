@@ -3,7 +3,9 @@
     (:PGPending {key: "derive:<head id>", kind: "derive", head_id, token, at, claimed_until, claim})
 
 A write marks each head node it writes (and the entities it makes) with each kind of work the apps ask for its class,
-in the write's own transaction: so a write that is committed is never forgotten. One node per kind and head, however
+in the write's own transaction: so a write that is committed is never forgotten. The core has one kind of its own,
+`search_text` (`pangloss_cypher.search_text.kinds_of`, asked beside `hooks.pending_work`: it is the core's, and is
+not lost when a test empties the hooks), which keeps what an update took away. One node per kind and head, however
 many times the head is written; each mark gives it a new `token`. A worker:
 
 1. **claims** some (`claim`): those not claimed, or whose claim has run out (`claimed_until`), are given a claim and a
@@ -46,7 +48,7 @@ from pangloss_models import hooks
 
 from pangloss_core import backend
 
-from pangloss_cypher import fragments, transaction
+from pangloss_cypher import fragments, search_text, transaction
 
 # (a transaction of the kit's writes, or of an add-on's worker, which has the backend's `Transaction`)
 type Transaction = transaction.Transaction | backend.Transaction
@@ -177,12 +179,31 @@ async def mark_unmarked(
     return [record["head_id"] async for record in result if not record["had"]]
 
 
+def kinds_of(model: type) -> list[str]:
+    """The kinds of work a write of a head of the class leaves: those of the installed apps (`hooks.pending_kinds`)
+    and the core's own (`search_text.kinds_of`)"""
+    kinds = hooks.pending_kinds(model) if hooks.pending_work else []
+    for kind in search_text.kinds_of(model):
+        if kind not in kinds:
+            kinds.append(kind)
+    return kinds
+
+
+def keeps(kind: str) -> bool:
+    """Whether a mark of the kind keeps what an update took away: one an app names (`hooks.pending_keeps_before`),
+    or the core's `search_text`"""
+    return kind == search_text.KIND or kind in hooks.pending_keeps_before
+
+
 def keeps_before(
     *models: type | None, instructions: Mapping[str, str] | None = None
 ) -> bool:
     """Whether a write of a head of one of the classes leaves a mark that keeps what the head was before.
     `instructions`: those of the create or update of the first class (`hooks.instructed_work`, asked for it alone, as
     `mark_written` asks it)"""
+    # (the core's kind keeps it, `search_text`: asked of its own, as the hooks may be empty)
+    if any(model is not None and search_text.kinds_of(model) for model in models):
+        return True
     if not hooks.pending_keeps_before:
         return False
     if hooks.pending_work and any(
@@ -263,21 +284,24 @@ async def mark_written(
     nothing). Then `hooks.instructed_work` is asked, after the kinds of `pending_work`, and its answers applied: a mark
     for `True`, a standing mark taken off for `False` (`unmark`). `None` (every other write): it is not asked"""
     instructed = instructions is not None and bool(hooks.instructed_work)
-    if not hooks.pending_work and not instructed:
+    entities = tuple(created_entities)
+    core = bool(search_text.kinds_of(model)) or any(
+        search_text.kinds_of(entity._owner) for entity in entities
+    )
+    if not hooks.pending_work and not instructed and not core:
         return
     left_out = set(less)
-    entities = tuple(created_entities)
-    if hooks.pending_work:
+    if hooks.pending_work or core:
         by_kind: dict[str, list[Any]] = {}
-        for kind in hooks.pending_kinds(model):
+        for kind in kinds_of(model):
             if kind in left_out:
                 continue
-            if before is not None and kind in hooks.pending_keeps_before:
+            if before is not None and keeps(kind):
                 await mark(tx, kind, [head_id], before)
             else:
                 by_kind.setdefault(kind, []).append(head_id)
         for entity in entities:
-            for kind in hooks.pending_kinds(entity._owner):
+            for kind in kinds_of(entity._owner):
                 if kind not in left_out:
                     by_kind.setdefault(kind, []).append(entity.id)
         for kind, ids in by_kind.items():

@@ -37,7 +37,12 @@ reader may see, not the classes opted out, and only the classes of the chip if t
 of the node (a relation is two edges, so these count both directions, as autocomplete does), then label. Backend
 neutral, in `pangloss-cypher`; behaviour fixed by a conformance test.
 
-**API.** `GET /api/search-everything?q=&type=&page_size=`. The answer has autocomplete's shape: `id`, `type`, `label`.
+**With a type that has search text** (2026-12-08; [Search text](search-text.md#as-built-step-4-2026-12-08)): each word may
+be in the label or in that text (the item's own fields marked `Searchable()`, what documents say of an entity), for
+what the reader may read; the order is the same. Without a type, labels only, as before.
+
+**API.** `GET /api/search-everything?q=&type=&page_size=`. The answer has autocomplete's shape: `id`, `type`, `label`,
+and `foundBy` (the stored words an item whose label lacks a word was found by; null otherwise).
 `documents=true` leaves out entities (the citation picker's search: `GlobalSearch documentsOnly`, which offers only
 document types as chips too).
 

@@ -18,6 +18,13 @@ TEXT = {
     "name": "mig_scratch_text",
 }
 UNIQUE = {"kind": "unique", "label": "MigScratch", "properties": ["a"]}
+# (a text index of two properties, as `search_text` is, beside another on the same label)
+TEXT_OF_TWO = {
+    "kind": "text",
+    "label": "MigScratch",
+    "properties": ["label", "note"],
+    "name": "mig_scratch_text_two",
+}
 
 
 def show(db_driver, what: str) -> list[dict]:
@@ -29,7 +36,9 @@ def has_index(db_driver, entry) -> bool:
     rows = show(db_driver, "SHOW INDEX INFO")
     if entry["kind"] == "text":
         return any(
-            r["index type"] == f"label_text (name: {entry['name']})" for r in rows
+            r["index type"] == f"label_text (name: {entry['name']})"
+            and r["property"] == entry["properties"]
+            for r in rows
         )
     if entry["kind"] == "label":
         return any(
@@ -75,6 +84,27 @@ async def test_indexes_are_made_and_dropped_and_repeating_is_harmless(
             current(),
             EMPTY_SNAPSHOT,
             [c.RemoveIndex(index=INDEX), c.RemoveIndex(index=TEXT)],
+        )
+
+
+async def test_a_text_index_of_two_properties_is_made_and_dropped_beside_another(
+    db_driver, clear_database
+):
+    try:
+        state = await apply_changes(
+            current(),
+            EMPTY_SNAPSHOT,
+            [c.AddIndex(index=TEXT), c.AddIndex(index=TEXT_OF_TWO)],
+        )
+        assert has_index(db_driver, TEXT) and has_index(db_driver, TEXT_OF_TWO)
+
+        await apply_changes(current(), state, [c.RemoveIndex(index=TEXT_OF_TWO)])
+        assert has_index(db_driver, TEXT) and not has_index(db_driver, TEXT_OF_TWO)
+    finally:
+        await apply_changes(
+            current(),
+            EMPTY_SNAPSHOT,
+            [c.RemoveIndex(index=TEXT), c.RemoveIndex(index=TEXT_OF_TWO)],
         )
 
 

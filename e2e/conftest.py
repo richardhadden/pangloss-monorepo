@@ -16,6 +16,7 @@ import http.cookiejar
 import json
 import os
 import re
+import shutil
 import signal
 import socket
 import subprocess
@@ -83,6 +84,7 @@ MODELS = textwrap.dedent(
         ReifiedRelation,
         ReifiedRelationDocument,
         RelationConfig,
+        Searchable,
         SemanticSpace,
         Standalone,
         Within,
@@ -109,11 +111,26 @@ MODELS = textwrap.dedent(
 
     # (a group of similarity: the menu of types of the section "Similar" offers people; and its page lists everything
     # found, as a document's does, where the page of any other entity lists only what is very similar, the default:
-    # `test_similar.py`)
+    # `test_similar.py`. A search of people reads the aliases, and what a naming says of a person, below, besides the
+    # label: `test_found_by.py`)
     class Person(Entity):
         _vectors_meta = VectorsMeta(searchable=True, listed_from=0)
 
         has_role: list[Role]
+        aliases: Annotated[list[str], Searchable()] = []
+
+
+    # (what a source calls someone, in a factoid: text a search of people reads, as the named person's)
+    class Naming(Document):
+        _meta = Document.Meta(create_directly=False)
+
+        named: Person
+        first_name: Annotated[str | None, Searchable(of="named")] = None
+        family_name: Annotated[str | None, Searchable(of="named")] = None
+
+
+    class Factoid(Document):
+        namings: list[Naming]
 
 
     class Statement(Document):
@@ -556,6 +573,14 @@ MODELS = textwrap.dedent(
         pass
 
 
+    # (drawn by the project's own card, `roles/interface/` (from `e2e/roles_interface/`), in a list too, where the card
+    # is given the words an item was found by: `test_found_by.py`)
+    class Codex(Entity):
+        _interface_meta = InterfaceMeta(view_card="roles:CodexCard")
+
+        shelfmarks: Annotated[list[str], Searchable()] = []
+
+
     class Town(Entity):
         pass
 
@@ -874,6 +899,8 @@ def make_project(root: Path) -> Path:
     (root / "roles" / "models.py").write_text(MODELS)
     (root / "roles" / "derived.py").write_text(DERIVED)
     (root / "roles" / "admin.py").write_text(ADMIN_JOBS)
+    # (the app's own interface module: a card of its own)
+    shutil.copytree(Path(__file__).parent / "roles_interface", root / "roles" / "interface")
     settings = root / "e2e_project" / "settings.py"
     text = settings.read_text()
     text = text.replace(

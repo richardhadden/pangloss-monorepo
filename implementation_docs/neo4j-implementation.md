@@ -88,6 +88,10 @@ The one full-text index `label_text` on `:PGIndexableNode(label)`, as Memgraph h
 - **Hit limit:** `SEARCH_HIT_LIMIT` is passed as the procedure's `limit`, as for Memgraph, and truncation is detected the same way (ask for one more).
 - **Wildcard terms are not analysed.** With the folding analyzer, `*zurich*` finds "Zürich" but `*Zürich*` finds nothing (checked): Lucene lower-cases a wildcard term but does not fold it. So the words of a search are folded in Python (`unicodedata` NFKD without the combining marks, and a table for what does not decompose: ß, æ, œ, ø, đ, ł, þ) before they are made into patterns, as the index folded the labels.
 - **Empty or all-special input** gives no pattern, as an empty search gives none now, instead of a parse error.
+- **A second full-text index**, `search_text` on `:PGIndexableNode(search_folded, search_arriving)`, with the same
+  analyzer (since 2026-12-08; shipped migration `0008`): what a search of a class reads beside labels
+  ([search text](search-text.md#as-built-step-2-2026-12-08)). So a text index is recognised by its label **and its
+  properties**, not by its label alone (`schema.has_index`).
 
 ### 4.3 Structure (DDL)
 
@@ -162,6 +166,8 @@ Not part of this task, recorded so that it is not forgotten:
 - `pangloss migrate --backup`, `backups` and `restore` say "This database cannot take a backup" (Neo4j Community has no online snapshot).
 - `pangloss neo4j bulk-load` writes in ordinary transactions with the constraints in place. It does not use an analytical mode (there is none), so a duplicate id fails its own record, and there is no "read-only until the duplicates are put right" state. Not yet measured against Memgraph's analytical load: expected to be slower.
 - The search finds words by their folded form (a name search for `zurich` finds `Zürich`; since 2026-11-01 Memgraph's does too).
+- A list in the order of the labels (an entity type's own order since 2026-12-08, or `order="label"`) ignores case and accents, as on Memgraph ("élan" between "eagle" and "ember"; one order in the conformance test `test_list_order.py`): since 2026-12-08 Neo4j keeps `label_folded` beside every `label` too, written with every node (`Neo4jDialect.encode_properties`), kept through migrations (`rederive`) and filled for stored nodes by shipped migration `pangloss_neo4j` 0010; `folded_label` is `n.label_folded`, which autocomplete's "begins with what was typed" uses too, and `autocomplete_start` folds as Memgraph's does. The work is the kit's (`pangloss_cypher.folded_label`). The full-text index stays on `label`, which its analyzer folds ([Large data](large-data.md#the-order-of-a-plain-list-2026-12-07)).
+- **A property key the database has never had makes a query be planned again at every run** (measured 2026-12-08: autocomplete with search text named `search_public`, which a project with everything published never writes, and took 19-26 ms where it takes 5-9 once the key exists). So `initialise_database` and shipped migration 0010 make the keys the queries name that may be on no node yet (`PROPERTY_KEYS`: `label_folded`, `search_folded`, `search_arriving`, `search_public`; `db.createProperty`). A new property that a query names and few nodes have should be added there ([search text](search-text.md#as-built-the-last-of-what-was-left-2026-12-08)).
 - Lists of maps and `meta` are not readable in the database browser as maps: they are flat properties and JSON text.
 
 **Not done**

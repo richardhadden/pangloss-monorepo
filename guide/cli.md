@@ -61,7 +61,7 @@ See the [migrations guide](migrations/README.md).
 | `pangloss makemigrations [APP] [--name N] [--dry-run] [--check] [--noinput]` | Writes the migrations for what has changed in the models, asking what it cannot know (was this renamed? what value for the nodes that exist?). `--check` writes nothing and fails if the models have changed; `--noinput` fails rather than ask |
 | `pangloss makemigrations --empty APP [--name N]` | A migration with no changes, to put `RunCypher` or `RunPython` in |
 | `pangloss showmigrations` | The migrations of each app, and which the database has had |
-| `pangloss migrate [APP [TARGET]]` | Applies the migrations the database has not had, then reads the data they could have made unreadable. With `TARGET` (a name or number; `zero` for none) it goes to that migration, backwards if it is applied |
+| `pangloss migrate [APP [TARGET]]` | Applies the migrations the database has not had, then reads the data they could have made unreadable, and says when the search text needs `pangloss search-text rebuild`. With `TARGET` (a name or number; `zero` for none) it goes to that migration, backwards if it is applied |
 | … `--plan` | Shows what would be applied, and applies nothing |
 | … `--dry-run` | Tries the changes in a transaction that is rolled back, and says what each would do |
 | … `--check` | Applies nothing; fails if there are migrations to apply |
@@ -94,6 +94,18 @@ and the second is kept, marked as merged, so that the merge can be undone. See
 | `pangloss unmerge MERGE_ID --user U [--dry-run] [--confirm-migrated]` | Undoes a merge. Lists what could not be put back, and what was written to the survivor since. After a migration it needs `--confirm-migrated` (look at `--dry-run` first) |
 | `pangloss merges [--state S]… [--limit N]` | Lists the merges recorded, the latest first, with their ids |
 
+### Search text
+
+What a search of a class reads beside labels: the words of fields marked `Searchable()`, and what other nodes say of
+an entity (`Searchable(of=...)`), which a worker keeps. Only on the Cypher backends. See
+[search-text.md](../implementation_docs/search-text.md).
+
+| Command | What it does |
+|---|---|
+| `pangloss search-text status` | What the worker has to do, whether one is running, when the search text was last rebuilt, and whether the declarations have changed since (a rebuild is due) |
+| `pangloss search-text rebuild` | Writes all the search text again, for the whole database, and notes the declarations it was written for. After the markers change (`migrate` and `status` say when it is due); a bulk load runs it itself. Safe to run again, and beside a running server. Also the admin job "Search text: rebuild" on `/admin` |
+| `pangloss search-text worker [--once]` | Runs the worker that keeps what is said of each entity, until stopped: for a server with `SEARCH_TEXT_WORKER_IN_SERVER = False`. `--once`: does what is waiting, and stops |
+
 ### Users
 
 See [users, logins and the API](accounts/README.md).
@@ -118,7 +130,7 @@ See [users, logins and the API](accounts/README.md).
 | Command | What it does |
 |---|---|
 | `pangloss memgraph info` | Shows the indexes and constraints in the database |
-| `pangloss memgraph bulk-load FILE --user NAME [--concurrency N] [--validate-only]` | Loads a JSON Lines file of records into an **empty** database, several times faster than writing them as usual (Memgraph's analytical mode). What a record refers to must be earlier in the file |
+| `pangloss memgraph bulk-load FILE --user NAME [--concurrency N] [--validate-only]` | Loads a JSON Lines file of records into an **empty** database, several times faster than writing them as usual (Memgraph's analytical mode). What a record refers to must be earlier in the file. Ends with the search text built, where the models have any |
 | `pangloss memgraph bulk-recover` | Puts the database back after a bulk load that stopped or left duplicates |
 | `pangloss memgraph refold` | Deprecated: writes the folded label of every node again. Only needed after a query of your own, run outside the models and migrations |
 
@@ -129,7 +141,7 @@ See [users, logins and the API](accounts/README.md).
 | Command | What it does |
 |---|---|
 | `pangloss neo4j info` | Shows the indexes and constraints in the database |
-| `pangloss neo4j bulk-load FILE --user NAME [--concurrency N] [--validate-only]` | Loads a JSON Lines file into an **empty** database, in ordinary transactions with several writers. The database is read-only for everyone else meanwhile |
+| `pangloss neo4j bulk-load FILE --user NAME [--concurrency N] [--validate-only]` | Loads a JSON Lines file into an **empty** database, in ordinary transactions with several writers. The database is read-only for everyone else meanwhile. Ends with the search text built, where the models have any |
 | `pangloss neo4j bulk-recover` | Releases the lock of a bulk load that was stopped |
 
 ## `pangloss-interface`
@@ -345,6 +357,7 @@ rebuilt by `pangloss vectors rebuild`), `pangloss-testing`.
 | After changing a model | `pangloss check`, `pangloss makemigrations`, `pangloss migrate`, `pangloss make-stubs`; then start `pangloss interface dev` again, and `pangloss sdk build` if scripts use the SDK |
 | Working | `pangloss dev` and, in another terminal, `pangloss interface dev` |
 | Deploying | `pangloss migrate --check` (or `migrate --backup`), `pangloss interface build`, `pangloss run`, `pangloss interface serve` |
-| After a bulk load | `pangloss derive rebuild`, then `pangloss criteria rebuild`, then `pangloss vectors rebuild` (a bulk load leaves nothing pending for the workers) |
+| After a bulk load | `pangloss derive rebuild`, then `pangloss criteria rebuild`, then `pangloss vectors rebuild` (a bulk load leaves nothing pending for the workers; the search text it builds itself) |
+| After adding, changing or removing a `Searchable` marker | `pangloss search-text rebuild` (`pangloss search-text status` says when it is due; the server warns at start) |
 | Something looks wrong with the data | `pangloss check-data`, `pangloss showmigrations`, `pangloss memgraph info` |
 | Two entities are one | `pangloss merge TYPE SURVIVOR ABSORBED --user U --dry-run`, then without `--dry-run`; `pangloss unmerge` takes it back |

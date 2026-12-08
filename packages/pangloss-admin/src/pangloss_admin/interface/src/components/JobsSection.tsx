@@ -1,8 +1,8 @@
-import { ApiError, buttonClass, tableCellClass, tableClass, tableHeadCellClass, tableHeadRowClass, tableRowClass, useApi, useComponent, useTranslations, whileVisible, createFeedReader, createInBrowser } from "@pangloss/interface-core";
+import { ApiError, badgeClass, buttonClass, readableTime, tableCellClass, tableClass, tableHeadCellClass, tableHeadRowClass, tableRowClass, useApi, useComponent, useTranslations, whileVisible, createFeedReader, createInBrowser } from "@pangloss/interface-core";
 import { invoke } from "@solidjs/web/server-functions";
-import { createSignal, createStore, Errored, For, Loading, Show, untrack } from "solid-js";
-import { cancelJob, deleteJob, fileUrl, startJob } from "../api";
-import type { Job, JobKind, Jobs } from "../api";
+import { createMemo, createSignal, createStore, Errored, For, Loading, Show, untrack } from "solid-js";
+import { cancelJob, deleteJob, fileUrl, getSearchTextState, startJob } from "../api";
+import type { Job, JobKind, Jobs, SearchTextState } from "../api";
 import { jobsFeed } from "../feed";
 import { defaultOptions, formatSize, isActive, kindIsActive } from "../jobs";
 
@@ -37,6 +37,56 @@ function createJobs() {
     { seedLoadingValue: true },
   );
   return view;
+}
+
+// (the job whose state is shown beside it: read on its own, not with the kinds the feed sends again and again)
+const SEARCH_TEXT_JOB = "search_text_rebuild";
+
+const WHY_WORDS: Record<NonNullable<SearchTextState["why"]>, string> = {
+  changed: "the declarations have changed since the last rebuild",
+  migrated: "a migration was applied since the last rebuild",
+  never: "never built, and the database has data",
+};
+
+/** The state of the search text: read once, and again each time a rebuild ends (nothing is read while one runs) */
+function SearchTextLine(props: { busy: boolean }) {
+  const api = useApi();
+  const { t, language } = useTranslations();
+  const state = createMemo<SearchTextState | null>(() => (props.busy ? null : getSearchTextState(api)));
+  const when = (seconds: number) => readableTime(new Date(seconds * 1000).toISOString(), language());
+  return (
+    <Show when={state()}>
+      {(found) => (
+        <div class="flex w-full flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600" data-testid="admin-search-text-state">
+          <Show
+            when={found().rebuildDue}
+            fallback={
+              <span class={[badgeClass, "bg-green-100 text-green-800"]} data-due="false">
+                {t("search_text_current", "Up to date")}
+              </span>
+            }
+          >
+            <span class={[badgeClass, "bg-amber-100 text-amber-900"]} data-due="true">
+              {t("search_text_due", "Rebuild due")}
+            </span>
+            <Show when={found().why}>
+              {(why) => <span>{t(`search_text_why_${why()}`, WHY_WORDS[why()])}</span>}
+            </Show>
+          </Show>
+          {/* (each branch JSX, so that the words are read where they are tracked) */}
+          <Show when={found().rebuiltAt} fallback={<span>{t("search_text_never_rebuilt", "Never rebuilt")}</span>}>
+            {(at) => <span>{t("search_text_rebuilt_at", "Last rebuilt {when}", { when: when(at()) })}</span>}
+          </Show>
+          <span>
+            {t("search_text_waiting", "{pending} waiting for the worker ({claimed} claimed)", {
+              pending: found().pending.toLocaleString(language()),
+              claimed: found().claimed.toLocaleString(language()),
+            })}
+          </span>
+        </div>
+      )}
+    </Show>
+  );
 }
 
 function KindForm(props: { kind: JobKind; busy: boolean; onRefused: (reason: string) => void }) {
@@ -88,6 +138,13 @@ function KindForm(props: { kind: JobKind; busy: boolean; onRefused: (reason: str
       <button type="submit" class={`${button} ml-auto`} disabled={props.busy}>
         {t("admin_job_start", "Start")}
       </button>
+      <Show when={name === SEARCH_TEXT_JOB}>
+        <Errored fallback={() => <span class="w-full text-xs text-red-700">{t("search_text_state_failed", "The state of the search text could not be read")}</span>}>
+          <Loading fallback={null}>
+            <SearchTextLine busy={props.busy} />
+          </Loading>
+        </Errored>
+      </Show>
     </form>
   );
 }

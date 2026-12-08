@@ -9,6 +9,7 @@ import pytest
 from helpers import add_filter, drag, expand_nav, fit_in_use, hydrated, pick, row, sent, until_candidates, until_similar
 from playwright.sync_api import Page, expect
 from test_compare import accounts, until_near  # noqa: F401
+from test_found_by import people  # noqa: F401
 
 # (one worker runs all of it: the development server is started once, by the first test that needs it)
 pytestmark = pytest.mark.xdist_group("dev-server")
@@ -56,18 +57,39 @@ def test_lists_items_and_searching(page: Page, data, dev_url: str, errors: list[
     expect(page.get_by_title("Found")).to_have_text("1")
     page.get_by_role("searchbox").fill("")
     expect(page.get_by_title("Found")).to_have_text("3")
-    # (the order of the list, round its three)
-    page.get_by_role("button", name="Order: newest made first").click()
-    page.get_by_role("button", name="Order: last made or changed first").click()
-    page.get_by_role("button", name="Order: last made or changed last").click()
-    expect(page.get_by_role("button", name="Order: newest made first")).to_be_visible()
+    # (the order of the list: by the labels, then each of the others from its menu, then the labels again)
+    order = page.get_by_role("combobox", name="Order", exact=True)
+    expect(order).to_have_text("A–Z")
+    for value in ("newest", "recent", "oldest", "label"):
+        pick(order, value)
+        expect(order).to_have_attribute("data-value", value)
     expect(page.get_by_title("Found")).to_have_text("3")
+    page.goto(f"{dev_url}/Statement?order=label")
+    hydrated(page)
+    expect(order).to_have_text("A–Z")
+    page.goto(f"{dev_url}/Person")
+    hydrated(page)
     page.get_by_role("link", name="Maximilian").click()
     expect(page.get_by_role("heading", name="Maximilian")).to_be_visible()
     page.go_back()
     expect(page.get_by_role("link", name="Charles the Bold")).to_be_visible()
     page.goto(f"{dev_url}/Statement/{data.statement}")
     expect(page.get_by_role("heading", name="Court at Ghent")).to_be_visible()
+    assert errors == []
+
+
+def test_what_an_item_was_found_by(page: Page, people, dev_url: str, errors: list[str]):
+    # (the list, then the quick search with a type: the words after the chip, where the label lacks the word)
+    page.goto(f"{dev_url}/Person?q=karolus")
+    hydrated(page)
+    expect(page.get_by_test_id("found-by")).to_have_text('found by "karolus"')
+    page.get_by_role("searchbox").fill("Charlemagne")
+    page.wait_for_url("**/Person?q=Charlemagne")
+    expect(page.get_by_role("link", name="Charlemagne")).to_be_visible()
+    expect(page.get_by_test_id("found-by")).to_have_count(0)
+    page.goto(f"{dev_url}/?q=karolus&type=Person")
+    hydrated(page)
+    expect(page.get_by_test_id("found-by")).to_have_text('found by "karolus"')
     assert errors == []
 
 
@@ -1216,6 +1238,8 @@ def test_the_admin_page(page: Page, data, dev_url: str, errors: list[str]):
     page.goto(f"{dev_url}/admin")
     hydrated(page)
     expect(page.get_by_test_id("admin-job-form-rdf_dump")).to_be_visible()
+    # (the state of the search text beside its job, read by itself)
+    expect(page.get_by_test_id("admin-search-text-state")).to_be_visible()
     expect(page.get_by_test_id("users-admin-row").first).to_be_visible()
     # (the part of pangloss_vectors, from its live feed)
     expect(page.get_by_test_id("vectors-part-row").first).to_be_visible()
@@ -1421,6 +1445,53 @@ def test_similar_labelled_by_relation(page: Page, accounts, dev_url: str, errors
     page.wait_for_timeout(500)
     assert errors == []
     reported = [text for text in console_messages if SOLID_ERROR.search(text) or "module failed" in text or "hydrat" in text.lower() or "compare" in text.lower() or "similar" in text.lower()]  # fmt: skip
+    assert reported == [], reported
+
+
+@pytest.mark.skip(
+    reason="fails by design until the page's reads after a login are acknowledged on screen: a choice of the user's "
+    "(TODO.md, the flaky development-build test); run it, without this mark, to see the hold reported. It cannot be "
+    "an xfail: the development server's log is checked once for the whole session, and the hold it reports would "
+    "fail every test of the file"
+)
+def test_the_login_dialog_closes_at_once_while_the_page_is_read_again_slowly(
+    page: Page, data, dev_url: str, errors: list[str], console_messages: list[str]
+):
+    """Logging in through the dialog closes it, then reads the session and the page again (`revalidateAll`). Those
+    reads are made slower than Solid's 200 ms for a held write: the close must not be held with them, which the
+    development build reports as `[SILENT_HOLD]` (how `test_similar_labelled_by_relation` once failed under load)"""
+    import time
+
+    from conftest import PASSWORD, USERNAME
+
+    page.goto(f"{dev_url}/Person")
+    hydrated(page)
+    page.get_by_role("link", name="Maximilian").click()
+    page.wait_for_url(re.compile(r"/Person/[^/?]+$"))
+    expect(page.get_by_role("heading", level=1, name="Maximilian")).to_be_visible()
+    expand_nav(page)
+    page.get_by_role("button", name="Log in").click()
+    dialog = page.get_by_role("dialog", name="Log in")
+    dialog.get_by_label("Username").fill(USERNAME)
+    dialog.get_by_label("Password").fill(PASSWORD)
+
+    def slowly(route):
+        time.sleep(0.4)
+        route.continue_()
+
+    # (who is logged in, which every page reads again after a login: that alone keeps the reads going past 200 ms.
+    # Slower reads of everything make the development build report other things, waterfalls of a module's reads)
+    reads = re.compile(r"^https?://[^/]+/api/users/me")
+    page.route(reads, slowly)
+    dialog.get_by_role("button", name="Log in").click()
+    expect(dialog).to_have_count(0)
+    # (the reads made again, slowly)
+    page.wait_for_timeout(2_500)
+    page.unroute(reads)
+    expand_nav(page)
+    expect(page.get_by_role("button", name=re.compile(r"^Log out"))).to_be_visible()
+    assert errors == []
+    reported = [text for text in console_messages if SOLID_ERROR.search(text)]
     assert reported == [], reported
 
 

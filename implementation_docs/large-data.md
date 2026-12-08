@@ -153,7 +153,11 @@ Structured searches ([Structured search](structured-search.md#step-5-measured)) 
 
 ## The order of a plain list (2026-12-07)
 
-A list with no search has **the newest first**. It is the order of the ids, descending: an id Pangloss makes is a
+**Since 2026-12-08 a list of an entity type with no search is in the order of the labels** (its own order; a list of a
+document type keeps the newest first, and either may ask for the other: `order="label"`, `order="newest"`; next
+section). What follows was measured of the newest first, which was every list's order before.
+
+A list with no search had **the newest first**. It is the order of the ids, descending: an id Pangloss makes is a
 UUID 7, which begins with the time it was made at (an id the writer gave, `create_with_id`, has the place of its
 text). It was the order of the ids ascending. Either way the class is read twice (to count, and to order) and all
 of it sorted, and **the sort is what may cost more descending**: for `Person` nothing, for `Factoid` 12 to 17 ms of a
@@ -191,6 +195,41 @@ in one read of the class, sliced, the same on both backends; the timings above a
 (59 ms without `by`), 46 ms for one who changed 40, 32 ms for one who made none; `Factoid` 83 ms (77 ms without), 45 ms
 for none; with `order="recent"` as well, 90 ms and 119 ms. (The median of 7, the same database. Starting from the user
 would be faster for a user with little, and was not built: the condition is the same in every kind of list.)
+
+**By the labels** (`order="label"`, an entity type's own order since 2026-12-08): the label of every node of the class
+is read and sorted before the page is cut, case and accents ignored (`n.label_folded`, `Dialect.folded_label`, the folded
+copy of the label both backends keep: on Memgraph the text index is on it; on Neo4j since 2026-12-08, shipped migration
+`pangloss_neo4j` 0010; before, Neo4j ordered by `toLower(n.label)`), the same label by id, no label last. The text is
+`_ordered_page`'s, the same shape as `recent`: the class read once for the count and the page, collected, sorted and
+sliced. Measured 2026-12-08, the median of 7 after a first run, a page of 50 with its facets, of the 100,000 people
+(`:Person:Entity:HeadNode:PGIndexableNode` with `label`, `label_folded`, `id`) of the made-up world of
+`notes/fulltext-search/load.py`, 800,000 nodes in all, on the scratch Memgraph 3.14 at 7710
+(`notes/list-order/measure.py`); and on a scratch Neo4j 2026.10.1 holding the same people (copied by id, label and type)
+and 100,000 documents, with indexes on `HeadNode(id)` and `PGIndexableNode(id)` (`notes/list-order/measure_neo4j.py`;
+the container was made for this and removed):
+
+| | Memgraph, page 1 | Memgraph, page 1,000 | Neo4j, page 1 | Neo4j, page 1,000 |
+|---|---|---|---|---|
+| newest first (the list's own before; Neo4j's own text, `list.plain.page`) | 98 ms | 96 ms | 54 ms | 53 ms |
+| **by the labels (built)** | **107 ms** | **103 ms** | **122 ms** | **117 ms** |
+| by the labels, `SKIP`/`LIMIT` after a count (tried, Memgraph) | 107 ms | 109 ms | | |
+| last made or changed first (`recent`, no update records in this world) | 114 ms | 111 ms | 129 ms | 126 ms |
+
+On Memgraph the labels cost about a tenth more than the ids; most of either is the test of each node (the head's
+lookup and the conditions of `fragments.listed`): the scan alone of the 100,000 is 4 ms, their sort by `label_folded`
+45 ms. On Neo4j the labels cost 2.2 times its own text of the newest first, which reads no head for an entity and sorts
+only ids; a Neo4j text that does the same for the labels (ids and lower-case labels collected, sorted, the page's nodes
+found by id) was 104 ms and 105 ms, not enough to make it a text of its own. Both are under 150 ms. A far page costs
+what the first does.
+
+Not built, for when it matters: **a label-and-property index on `(Class, label_folded)` does order a scan on Memgraph
+3.14** (seen 2026-12-08: `MATCH (n:Person) WHERE n.label_folded IS NOT NULL WITH n ORDER BY n.label_folded LIMIT 50` is
+planned as `ScanAllByLabelProperties` with no `OrderBy`, 0.7 ms against 44 ms without the index). It orders by that one
+property only, so ties by id and the count of the class would have to be had otherwise, and it is an index for each
+class, made by a migration. Neo4j keeps `label_folded` too since 2026-12-08 (written with every node, kept through
+migrations by the kit's `pangloss_cypher.folded_label`), so its order ignores accents as Memgraph's does ("élan" between
+"eagle" and "ember"), and the same index could be made there. The Neo4j timings above were taken with
+`toLower(n.label)`, before; ordering by a stored property was not measured again.
 
 Memgraph does not take a variable in `SKIP`, so the page cannot be cut from the end of an ascending sort in the same
 query. Not measured on Neo4j, whose text sorts the ids of the class and slices them either way. A reader who walks
@@ -245,7 +284,7 @@ pangloss memgraph bulk-load data.jsonl --user loader [--concurrency 4] [--valida
 2. Takes the **migration lock**: `migrate` and the API cannot write until it is done (the load's own writes are let through).
 3. **Drops the unique constraints**, which Memgraph will not allow in analytical mode (Pangloss has twelve: ids, URLs, users, tokens, the migration record). Their definitions are kept on the lock.
 4. Switches to `IN_MEMORY_ANALYTICAL`, and writes the records.
-5. However that went: switches back to `IN_MEMORY_TRANSACTIONAL`, **makes the constraints again**, makes the text index again, and releases the lock.
+5. However that went: switches back to `IN_MEMORY_TRANSACTIONAL`, **makes the constraints again**, makes the text indexes again (each of all its properties), and releases the lock.
 
 During the load the "slow transaction" warnings are raised to 10 seconds (`SLOW_QUERY_MS` is for the usual running), because with several writers most writes are over 500 ms. If `pangloss_history` is installed, it records each record written, as it does any write (250 records gave 250 history entries).
 

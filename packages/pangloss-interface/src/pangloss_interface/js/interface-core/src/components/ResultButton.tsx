@@ -1,7 +1,7 @@
 import { For, Show } from "solid-js";
 import { useModels, useModules, useTranslations } from "../context";
 import { kindRule, kindTint } from "../primitives";
-import { getModel } from "../schema";
+import { foundByWords, getModel } from "../schema";
 import type { ResultButtonProps } from "../types";
 import { Customised } from "./Customised";
 import { AssertionMark, SpaceBands } from "./SpaceBands";
@@ -27,6 +27,7 @@ export function ResultButton(props: ResultButtonProps) {
         spaces: props.spaces,
         context: "result",
         selected: props.selected,
+        foundBy: props.foundBy,
       }}
       fallback={<DefaultResultButton {...props} />}
     />
@@ -38,6 +39,7 @@ function DefaultResultButton(props: ResultButtonProps) {
   const { t, modelName } = useTranslations();
   const model = () => getModel(definitions, props.type);
   const marks = useModules().resultMarks();
+  const foundBy = () => foundByWords(props.foundBy);
   return (
     // (an item inside a document has a button to it, always at the right end: the button's colour is the whole
     // row's, under the rounded corners of what is next to it)
@@ -75,9 +77,27 @@ function DefaultResultButton(props: ResultButtonProps) {
               <span class="min-w-0 truncate">{modelName(props.type)}</span>
             </span>
             {/* (a block, not a flex container, so that what does not fit ends in "…"; the line breaks of a label are spaces here) */}
-            <span class="min-w-0 flex-1 truncate border-y-[0.5px] border-slate-400/70 px-3 py-1.5 text-sm">
+            <span
+              class={[
+                "min-w-0 truncate border-y-[0.5px] border-slate-400/70 px-3 py-1.5 text-sm",
+                { "flex-1": !foundBy() },
+              ]}
+            >
               {props.label}
             </span>
+            {/* (what it was found by, where the label lacks a word of the search: after the label, on its line, cut short
+            with "…" and whole in the title, so that the row is as tall as any other) */}
+            <Show when={foundBy()}>
+              {(words) => (
+                <span
+                  data-testid="found-by"
+                  title={t("found_by", "found by {words}", { words: words() })}
+                  class="min-w-0 flex-1 truncate border-y-[0.5px] border-slate-400/70 py-1.5 pr-3 text-xs leading-5 text-slate-500"
+                >
+                  {t("found_by", "found by {words}", { words: words() })}
+                </span>
+              )}
+            </Show>
             {/* (what its path says of it, where that is not simply that it is so) */}
             <AssertionMark path={props.path} class="flex shrink-0 items-center border-y-[0.5px] border-slate-400/70 pr-3" />
             <Show when={props.useCount !== undefined}>

@@ -75,6 +75,7 @@ traps, what is open); the full text of each is in the history of the repository.
 | [Typed search patterns](search-where-implementation.md) ✅ | `Model.Where` and `Model.Order`: the same patterns typed, for Python and the SDK |
 | [The search form](search-form.md) ✅ | The form on a list page that builds a pattern |
 | [Deep search](deep-search.md) ✅ | Why a search through everything in a document was slow, what was rewritten, what remains |
+| [Searching more than the label](search-text.md) ✅ | Other fields, lists, and the text of related nodes (a naming, an identification) in a search of a class (`Searchable`): measured, decided (a kept field), stored, kept by a worker, read by the searches, shown as "found by" in the interface; the library's and the demo's markers. What is left is listed at its end |
 
 ## The API, users and tools
 
@@ -94,7 +95,7 @@ traps, what is open); the full text of each is in the history of the repository.
 |---|---|
 | [The interface](interface.md) 🚧 | `pangloss-interface`: the architecture, the tooling, the build in a project |
 | [Still to document](interface-to-document.md) | The running list of what is built and not yet written up in the page above |
-| [Features, as built](interface-features.md) ✅ | Collapsed wrappers, form validation, unsaved changes and the stash, the hooks for modules |
+| [Features, as built](interface-features.md) ✅ | Collapsed wrappers, form validation, unsaved changes and the stash, the hooks for modules, the order of a list |
 | [Interface modules](interface-modules-implementation.md) 🚧 | A Solid library in an installed app: its pages, cards and sections |
 | [The homepage and a project's pages](homepage-and-pages.md) ✅ | The default homepage, "search everything", `new-homepage` and `new-page` |
 | [Translations](translations.md) 🚧 | The files of each app and project, keeping edits when the models change, the commands |

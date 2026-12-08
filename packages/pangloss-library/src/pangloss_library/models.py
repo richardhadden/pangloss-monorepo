@@ -40,6 +40,7 @@ from pangloss_models import (
     PanglossModelWarning,
     ReifiedRelation,
     ReifiedRelationDocument,
+    Searchable,
     SumsTo,
     ViaEdge,
     before_create,
@@ -310,7 +311,8 @@ class IdentificationFromText[T](Identification[T]):
     """An identification that keeps what the source wrote: the source says "Smith" (`text`), and this says who that
     is. A person may make one in a form; a confirmed `IdentificationByToolchainFromText` becomes one"""
 
-    text: str
+    # (a search of the class identified finds it by what the source wrote: "Karolus" finds Charlemagne)
+    text: Annotated[str, Searchable(of="target")]
     """What the source wrote, as it stands there"""
 
 
@@ -326,7 +328,9 @@ class IdentificationByToolchainFromText[T](IdentificationByToolchain[T]):
     _meta = ReifiedRelation.Meta(label_index=True, label_template="{text}")
     locals().update(SUGGESTION_FROM_TEXT_META)
 
-    text: str
+    # (counted before a person confirms it, as each of several candidates: search leans towards finding, decided
+    # 2026-12-08, implementation_docs/search-text.md)
+    text: Annotated[str, Searchable(of="target")]
     """What the source wrote, as it stands there"""
 
 

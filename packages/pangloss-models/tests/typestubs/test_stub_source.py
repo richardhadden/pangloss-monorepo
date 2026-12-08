@@ -284,7 +284,8 @@ def test_a_model_with_operations_has_search_in_its_stub_taking_its_where_or_a_ma
         # (a list takes an order, and whose it is)
         assert (
             "used_only: bool = False, use_counts: bool = False, "
-            "order: _pg_typing.Literal['recent', 'oldest'] | None = None, by: str | None = None) "
+            "order: _pg_typing.Literal['label', 'newest', 'recent', 'oldest'] | None = None, "
+            "by: str | None = None) "
             "-> _PgListItems[Ship.ReferenceView]"
         ) in source
 

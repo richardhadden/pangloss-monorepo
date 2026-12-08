@@ -114,6 +114,9 @@ class BaseSettings[TDatabaseSettings: DatabaseSettings](ClientSettings):
     # The most hits the text index gives for each word of a search of a list (`?q=`, with or without `deep`):
     # more than this are not looked at, and the page says `truncated`. (The index gives 1000 unless asked for more)
     SEARCH_HIT_LIMIT: int = 100_000
+    # Whether the API server runs the worker that keeps the text other nodes say of an entity (`Searchable(of=...)`),
+    # when the models have any; False to run it on its own (`pangloss search-text worker`)
+    SEARCH_TEXT_WORKER_IN_SERVER: bool = True
 
     # A merge of two entities (`Entity.merge`; implementation_docs/entity-identity.md) that would write more documents and entities than
     # this is made only when asked for as a large one (by an admin), in batches; up to it, a merge is one transaction

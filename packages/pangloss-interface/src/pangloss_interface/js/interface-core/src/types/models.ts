@@ -76,6 +76,8 @@ export interface ListField extends FieldBase {
   /** The list's own (`MinLen`, `MaxLen`; `Unique` for a set) */
   validators: Validator[];
   itemValidators: Validator[];
+  /** What the field is annotated with that says something of it (`Searchable()`: `searchable`, `of`); only if it has any */
+  markers?: FieldMarker[];
   default?: unknown;
 }
 
@@ -348,6 +350,12 @@ export interface ModelDefinition {
   acceptUrlAsId: boolean;
   /** Whether "search everything" finds it (`global_search`) */
   globalSearch: boolean;
+  /**
+   * `true` for a class a search of which reads more text than labels: it, or a class below it, has a field marked
+   * `Searchable()`, or is an entity that text is said of (`Searchable(of=...)`; implementation_docs/search-text.md).
+   * Absent for the others
+   */
+  searchText?: boolean;
   requireLabel: boolean;
   /**
    * How its label is worked out from what it holds (`Meta(label_template=...)`, implementation_docs/label-templates.md):

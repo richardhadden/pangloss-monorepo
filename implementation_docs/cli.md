@@ -96,6 +96,15 @@ The core commands do not know about any database. The storage backend named by `
 
 For Memgraph this is `pangloss_memgraph.databases.memgraph.setup`; the SDK has a stub.
 
+Some core commands use operations only some storages have, found by name on `Storage.operations` (`getattr`), and
+say so when the storage has none: `pangloss merge` and the like (`merge_entities`, `list_merges`), and
+`pangloss search-text status | rebuild | worker [--once]` (`search_text_status`, `search_text_rebuild`,
+`search_text_worker`, `search_text_run_pending`; the Cypher backends have them, from `pangloss_cypher.operations`:
+[search-text.md](search-text.md), "As built: step 3"). `pangloss migrate` asks `search_text_declared` and
+`search_text_status` after applying migrations, and says in one line when a rebuild of the search text is due; it does
+not run it. The backends' `bulk-load` ends with the rebuild's work (`search_text_after_bulk_load`) where the models
+declare search text.
+
 ## SDK commands
 
 With `pangloss_sdk_server` in `INSTALLED_APPS` (see [the SDK](sdk.md)): `pangloss sdk build [--force]` builds the SDK of the project into `.pangloss/sdk/package` (only if the models changed, and after trying it on a clean client), `pangloss sdk status` says what is built and whether the models have changed since (exit 2 if so), and `pangloss sdk show [--diff]` lists the files, or the change since the last build.

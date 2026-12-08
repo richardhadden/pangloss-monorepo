@@ -40,6 +40,9 @@ lazy from pangloss_models.initialise_models.check_label_templates import (
     check_label_templates,
 )
 lazy from pangloss_models.initialise_models.check_grounds import check_grounds
+lazy from pangloss_models.initialise_models.check_searchable import (
+    check_searchable,
+)
 lazy from pangloss_models.initialise_models.check_semantic_spaces import (
     check_semantic_spaces,
 )
@@ -192,9 +195,10 @@ class ModelRegistry:
 
         clear_caches()
 
-        from pangloss_models import computed
+        from pangloss_models import computed, search_text
 
         computed.clear()
+        search_text.clear()
         _clear_caches_of_others()
 
     _models: ClassVar[list[type[_DeclaredClass]]] = []
@@ -226,10 +230,11 @@ class ModelRegistry:
 
         if model not in cls._model_set:
             if cls._models:
-                # (what was worked out of the models' computed fields is of the models before this one)
-                from pangloss_models import computed
+                # (what was worked out of the models' computed fields and search text is of the models before this one)
+                from pangloss_models import computed, search_text
 
                 computed.clear()
+                search_text.clear()
             cls._models.append(model)
             cls._model_set.add(model)
             cls._model_dict[model.__name__] = model
@@ -453,10 +458,12 @@ class ModelRegistry:
             cls._bind_database_functions()
             logger.debug("Database functions bound to the models")
 
-        # (asked before the fields were defined, the models had no computed field)
-        from pangloss_models import computed
+        # (asked before the fields were defined, the models had no computed field, and no search text; the checks of
+        # `Searchable` asked while the incoming relations were not made)
+        from pangloss_models import computed, search_text
 
         computed.clear()
+        search_text.clear()
 
         for after in cls.after_finalise:
             after()
@@ -496,6 +503,7 @@ class ModelRegistry:
             check_semantic_spaces(list(cls._model_dict.values()))
             check_attributions(list(cls._model_dict.values()))
             check_degree_fields(list(cls._model_dict.values()))
+            check_searchable(list(cls._model_dict.values()))
             check_grounds(list(cls._model_dict.values()))
             check_companions(list(cls._model_dict.values()))
 

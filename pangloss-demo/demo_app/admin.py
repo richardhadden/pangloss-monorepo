@@ -34,7 +34,8 @@ async def count(context: JobContext) -> None:
         sources = 0
         page = 1
         while True:
-            listed = await Source.list(page_number=page, page_size=100)
+            # (the newest first, by id: a cheap order, and one that does not move while the labels change)
+            listed = await Source.list(page_number=page, page_size=100, order="newest")
             for reference in listed.results:
                 source = await Source.get(reference.id)
                 if source is None:

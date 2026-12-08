@@ -264,3 +264,47 @@ test("the entity the form is of is not offered, and Enter chooses the first of t
   box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   expect(picked.map((entity) => entity.id)).toEqual(["2"]);
 });
+
+test("an entity found by other words than its label says them after the label; picked, it is the entity", async () => {
+  const { client, answer } = slowClient();
+  const picked: Summary[] = [];
+  const box = show(client, picked);
+  box.focus();
+  box.dispatchEvent(new FocusEvent("focus"));
+  type(box, "karol");
+  await settle(300);
+  answer("karol", [
+    { ...person("1", "Charlemagne"), foundBy: ["karolus"] },
+    person("2", "Karolus the Bald"),
+  ]);
+  await settle();
+  expect(options()).toEqual(['PersonCharlemagnefound by "karolus"', "PersonKarolus the Bald"]);
+  const said = document.body.querySelector("[data-testid=found-by]")!;
+  expect(said.getAttribute("title")).toBe('found by "karolus"');
+  box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  expect(picked.map((entity) => [entity.id, entity.label])).toEqual([["1", "Charlemagne"]]);
+});
+
+test("an entity found by the label of one merged into it says so first, then the words; picked, it is the entity", async () => {
+  const { client, answer } = slowClient();
+  const picked: Summary[] = [];
+  const box = show(client, picked);
+  box.focus();
+  box.dispatchEvent(new FocusEvent("focus"));
+  type(box, "karol");
+  await settle(300);
+  answer("karol", [
+    { ...person("1", "Charlemagne"), mergedLabel: "Karolus Rex", foundBy: ["karolus"] },
+    { ...person("2", "Carloman"), mergedLabel: "Karolus minor" },
+  ]);
+  await settle();
+  expect(options()).toEqual([
+    'PersonCharlemagnemerged: Karolus Rexfound by "karolus"',
+    "PersonCarlomanmerged: Karolus minor",
+  ]);
+  const said = document.body.querySelector("[data-testid=merged-label]")!;
+  expect(said.getAttribute("title")).toBe("merged: Karolus Rex");
+  expect(said.className).toContain("text-slate-500");
+  box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  expect(picked.map((entity) => [entity.id, entity.label])).toEqual([["1", "Charlemagne"]]);
+});

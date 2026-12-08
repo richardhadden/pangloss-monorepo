@@ -11,6 +11,8 @@ not do. Each was written as the plan of its feature and is kept as built. The ar
 | [Unsaved changes and the stash](#unsaved-changes-and-stashed-items) | A form asks before it is left with changes; a new document can be stashed and taken up again |
 | [Hooks for modules](#interface-hooks-the-timeline-in-pangloss-dates-the-derived-section-in-pangloss-derived) | `itemSections`, `incomingViews` and the rest: how a package adds to the item page without core knowing it |
 | [What kind of space a band is](#what-kind-of-space-a-band-is-) | A semantic space's band is a flat tint; a class with no colour of its own has one by what it says of what it holds (no patterns) |
+| [Why an item was found](#why-an-item-was-found-) | "found by "karolus"" after an item a search of a class found by an alias or a name a document gives it |
+| [The order of a list](#the-order-of-a-list-) | A list of entities by the labels, of documents the newest first; the console's menu of the orders |
 
 ## Interface: collapsed reified relations and conjunctions (view only)
 
@@ -563,3 +565,68 @@ nest without lines doubling).
 **Tests.** Vitest: `schema/spaceKind.test.ts` (each kind, the order, a name that is no space),
 `primitives/spaceBand.test.ts` (the class's colour over the kind's; the same at any depth; no image, no shadow).
 Browser: `e2e/test_space_bands.py` (no `background-image` on a band that denies, a plain one, or the tab round a row).
+
+## Why an item was found ✅
+
+Built 2026-12-08 (step 5 of [search-text.md](search-text.md)). A search of a class with search text (`Searchable()`)
+finds items whose label lacks a word typed: Charlemagne for "karolus", by an alias or by what a naming says of him.
+Without a word of why, such a result looks wrong. So the interface says it: after the item, small and muted,
+`found by "karolus"` (several: `found by "karolus", "karl"`). The words are what the API gives (`foundBy`): stored,
+so in lower case and without accents, at most five, and only for an item whose label lacks a word.
+
+| Where | From | How |
+|---|---|---|
+| The list page of a class (its search box) | `Page.foundBy`, a map by id that each page of the list carries for its own items: `withFoundBy(results, page.foundBy)` (core, `schema/globalSearch.ts`) puts each item's words on it, page by page as the virtual list asks for them | `ResultButton`'s `foundBy`: a `<span>` after the label, inside the row's link, `min-w-0 flex-1 truncate … py-1.5 text-xs leading-5 text-slate-500`, with the label no longer `flex-1`. On the row's line, cut short with "…", whole in its `title`: the row is as tall as any other |
+| The quick search, once a type is chosen (and the citation picker, `GlobalSearch inForm`) | Each item's `foundBy` | After the `ReferenceChip` in the item's row (the `li` a flex row), never in the chip; in a form, after the label |
+| A relation's search in a form (`EntityPicker`) | Each item's `foundBy` (autocomplete) | After the label of the option. What is picked is the entity, `{type, id, label}`: the field's chip has its label alone |
+
+The text is the slot `found_by` ("found by {words}"; German "gefunden über", French "trouvé par"), the words quoted
+and joined by `foundByWords` (core, `schema/globalSearch.ts`). It is read after the chip by a screen reader, as text.
+No new control and no toggle (the user's decision, 2026-12-08: a search with a class simply finds more). The list's
+search box says "Search", not "search labels", so its placeholder is unchanged. Deep search gives no `foundBy`, and
+shows nothing. A model whose `view_card` replaces `ResultButton` is given the words as its prop `foundBy`
+(`ViewCardProps`, with `context: "result"`) and shows them or not, as it likes: the list draws nothing for a card
+(2026-12-08).
+
+**"merged: label"** (2026-12-08). Where autocomplete found an entity by the label of an entity merged into it
+(`mergedLabel`), the field's picker (`EntityPicker`) and the quick search (`GlobalSearch`, in a form and with chips)
+say so as "found by" is said, in the same small muted span after the label: `merged: Rex Francorum` (the slot
+`merged_label`, in English, German and French), and before "found by" when both are there.
+
+**Tests.** Vitest: `schema/globalSearch.test.ts` (the words quoted and joined; a page's map put on its items),
+`components/ResultButton.test.tsx`, `components/GlobalSearch.test.tsx` (the quick search and in a form),
+`components/form/EntityPicker.test.tsx` (shown, and the entity picked without them; "merged:" too, in these two),
+`components/CustomCards.test.tsx` (a card given `foundBy`). Browser:
+`e2e/test_found_by.py` (the list by an alias, by a naming saved through the API once the worker has written it, a
+word of the label showing nothing; the quick search with a type; a field's search, and the chip it puts in the
+field), and `e2e/test_dev_mode.py` (`test_what_an_item_was_found_by`).
+
+## The order of a list ✅
+
+Built 2026-12-08. A list page that is not searched is in its type's own order: **by the labels for an entity type**
+("A–Z"; case and accents ignored on Memgraph, case only on Neo4j), **the newest made first for a document type**
+("Newest"). The rule is in two places, kept together: `default_list_order` in `pangloss_models.search` (what the API
+does with no `order`) and `defaultOrderOf(kind)` in core's `schema/listOrder.ts` (what the menu says);
+`test_models_match_typescript.py` checks that they agree, and that `ListOrder` (core's `types/components.ts`) has the
+API's values. A document type keeps the newest first by decision (the user asked about entities, 2026-12-08): to
+order documents by their labels too, change both.
+
+**The control.** In the console's search bar, where the button that went round the orders was, a `MenuSelect`
+(`look="small"`, `over`, `w-44`, after a hairline, as users' "Made or changed by" menu) named "Order" (`list_order`).
+It offers the type's own order first, then the other of the two, then "Latest changes first" (`recent`) and "Latest
+changes last" (`oldest`): slots `order_label` ("A–Z"), `order_newest` ("Newest"), `order_changed_first`,
+`order_changed_last`, in English, German and French. The one in use is marked (the menu's chosen option). While
+something is searched for (words in the box, or the search form in use) the menu is greyed and says "As searched"
+(`order_searched`; `MenuSelect`'s `disabled`), and the order waits in the address.
+
+**The address.** `?order=` holds an order only when it is not the type's own (`orderParam`): `/Person` is A–Z,
+`/Person?order=newest` the newest first, and choosing A–Z again takes the parameter away. An address that names the
+type's own order is read as it. A change of order starts the list at the top (`?at=` is taken away). `orderOf`,
+`orderAsked` and `ordersOffered` are in `schema/listOrder.ts` (moved from the application's `queries.ts`, which had a
+round of three, `nextOrder`).
+
+**Tests.** Vitest: `schema/listOrder.test.ts`, `components/ConsoleSearch.test.tsx` (the options in order, the one in
+use, what is chosen, greyed while searched). Browser: `e2e/test_lists_and_items.py`
+(`test_the_menu_of_the_order_chooses_the_order_of_a_list`, `test_a_list_of_documents_has_the_newest_first`) and the dev
+build (`test_dev_mode.py::test_lists_items_and_searching`). The orders themselves: the conformance suite's
+`test_list_order.py`, on both backends.

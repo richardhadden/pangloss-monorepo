@@ -81,7 +81,15 @@ Do the same in a scratch script that declares classes twice.
 | `merged_into` (on an entity), `PGMerge`, `PGMergeMove` | An entity merged into another (a property, not an edge), the record of the merge, and of each edge it moved (`pangloss_cypher.merge`, `implementation_docs/entity-identity.md`) |
 
 The acting user is a context variable (`current_request_username` in `pangloss_users`); a write as a user who does not
-exist or is disabled is refused. The text index is on `label` of `PGIndexableNode`. Details: `implementation_docs/memgraph.md`,
+exist or is disabled is refused. The text index `label_text` is on the label of `PGIndexableNode` (Memgraph: its folded copy, `label_folded`, which
+both backends keep beside every `label`, `pangloss_cypher.folded_label`, and order a list by the labels with; Neo4j makes
+the property keys its queries name up front, as a key the database never had makes a query be planned at every run); a second,
+`search_text`, on `search_folded` (the words of a node's fields marked `Searchable()`, written with the node by the
+kit's write plan) and `search_arriving` (what other nodes say of an entity, `Searchable(of=...)`, with `search_public`
+beside it, kept by the core's worker `pangloss_cypher.search_text_worker`; an update keeps them): none of these is a field
+or is ever read (`pangloss_cypher.search_text`, `implementation_docs/search-text.md`). `PGSearchText` nodes hold that
+worker's lease and the digest of the last `pangloss search-text rebuild` (and `stale: true` after `pangloss migrate`
+applied a change of data or models, until a rebuild). Details: `implementation_docs/memgraph.md`,
 "Graph schema".
 
 ## Storage backends
@@ -179,7 +187,9 @@ The general hooks in the core that packages use, instead of the core knowing abo
   update, delete, undelete, merge, unmerge: history records from it); `before_merge` (an app refuses a merge of two
   entities: typology refuses a type with subtypes, Zotero an item of the library as the one absorbed); `new_head_properties` and `updated_head_properties` (review's
   `published`); `pending_work` (work left in the write's own transaction for a background worker: derived, criteria; a kind in
-  `pending_keeps_before` has on its mark what an update took away, `pangloss_cypher.pending`; review's index of the
+  `pending_keeps_before` has on its mark what an update took away, `pangloss_cypher.pending`; the core's own kind,
+  `search_text`, is asked by `pending` itself, `search_text.kinds_of`, not through the hook, and marks only heads of
+  `holding_heads()`, and the entities a merge or relink moves edges between, `mark_said_of`; review's index of the
   URIs that parts of documents name, `PGUriClaim`, nodes with no edges so that no read of a document meets them);
   `instructed_work` with `declare_write_instruction` (what one create or update says, `save(instructions={...})` or a
   declared query parameter of the model write routes, decides a kind of pending work for that write: `True` marks,
@@ -298,7 +308,9 @@ All measured; the numbers and query plans are in `implementation_docs/backend-pr
   (the bound `n` last) as a scan of every node for each row; `[(n)<-[e]-(h:PGIndexableNode) | h]` follows `n`'s edges
   (a merge's query went from 66 s to 47 ms). Tests on small databases do not show it.
 - **A label-and-property index does not serve a scan by label alone**; classes of documents and entities have label
-  indexes for that. An index for searching a field's values is `Meta(indexes=[...])`, made by a migration.
+  indexes for that. An index for searching a field's values is `Meta(indexes=[...])`, made by a migration. On Memgraph
+  3.14 such an index does order a scan by its one property (`WHERE n.p IS NOT NULL ... ORDER BY n.p LIMIT`: no
+  `OrderBy` in the plan); a list in the order of the labels does not use one (`implementation_docs/large-data.md`).
 - **The text index costs per commit, not per node** (a few milliseconds each, and writers queue behind it). The lever
   for write throughput is more nodes per transaction; a bulk load into an empty Memgraph uses analytical mode.
 - **A transaction timeout arrives as a transient error, which the driver retries** for many seconds. It is translated

@@ -2,13 +2,13 @@
 implementation_docs/deep-search.md), for the backend in use: its dialect gives the call of the text index, the patterns, the `meta`, and
 may give its own text for a part (`Dialect.query`)"""
 
-from typing import LiteralString, cast
+from typing import LiteralString, cast, get_args
 
 from pangloss_models import Document, Entity, PanglossSearchError
-from pangloss_models.search import ListOrder
+from pangloss_models.search import ListOrder, default_list_order
 
 from pangloss_models import hooks
-from pangloss_cypher import fragments
+from pangloss_cypher import fragments, search_text
 from pangloss_cypher.dialect import Dialect
 from pangloss_cypher.transactions import dialect
 from pangloss_cypher.visibility import unpublished_visible
@@ -175,10 +175,31 @@ def search_patterns(search_terms: str | None) -> list[str]:
     return dialect().search_patterns(search_terms)
 
 
+# `truncation_query` of a search that asks both indexes (`search_text.hits`): whether some word had more hits than
+# `$limit` in either. Every hit of the other text is counted, read or not
+def text_truncation_query(d: Dialect) -> LiteralString:
+    return cast(
+        LiteralString,
+        f"""
+    UNWIND $patterns AS pattern
+    CALL (pattern) {{
+      CALL {d.text_search("label_text", "pattern", "{limit: $limit + 1}")} YIELD node
+      RETURN count(node) AS hits
+      UNION ALL
+      CALL {d.text_search(search_text.INDEX_NAME, "pattern", "{limit: $limit + 1}")} YIELD node
+      RETURN count(node) AS hits
+    }}
+    RETURN coalesce(max(hits), 0) > $limit AS truncated
+""",
+    )
+
+
 def build_truncation_query(
-    search_terms: str | None, hit_limit: int = DEFAULT_HIT_LIMIT
+    search_terms: str | None, hit_limit: int = DEFAULT_HIT_LIMIT, text: bool = False
 ) -> tuple[LiteralString, dict]:
-    return truncation_query(dialect()), {
+    """`text`: the search asked the index of search text too (`search_list_query`)"""
+    d = dialect()
+    return (text_truncation_query(d) if text else truncation_query(d)), {
         "patterns": search_patterns(search_terms),
         "limit": hit_limit,
     }
@@ -232,9 +253,10 @@ def _build_list_query(
 ) -> tuple[LiteralString, dict]:
     d = dialect()
     patterns = d.search_patterns(search_terms)
-    if order is not None and order not in ("recent", "oldest"):
+    if order is not None and order not in get_args(ListOrder):
         raise PanglossSearchError(
-            f"{object_class.__name__}.list(order={order!r}): the order is 'recent' or 'oldest', or none"
+            f"{object_class.__name__}.list(order={order!r}): the order is 'label', 'newest', 'recent' or 'oldest', "
+            "or none"
         )
     if order is not None and patterns:
         # (what a search finds is in the order of how well it fits, or of its labels)
@@ -258,6 +280,16 @@ def _build_list_query(
         else:
             found = _deep_entities(used, by is not None)
         return cast(LiteralString, _deep_roots(d) + found + _deep_page(d)), params
+    if patterns and search_text.searched([object_class]):
+        # (the class has search text: its words are looked for in the label and in that text, `search_list_query`)
+        params = {
+            "node_type": object_class.__name__,
+            "page_number": page_number or 1,
+            "page_size": page_size or 50,
+            "terms": search_text.terms(d, search_terms),
+            "limit": hit_limit,
+        }
+        return search_list_query(d, used_only, by is not None, text=True), params
     if patterns:
         params = {
             "node_type": object_class.__name__,
@@ -266,10 +298,39 @@ def _build_list_query(
             "patterns": patterns,
             "limit": hit_limit,
         }
-        return (
-            cast(
-                LiteralString,
-                f"""
+        return search_list_query(d, used_only, by is not None), params
+
+    else:
+        params = {
+            "node_type": object_class.__name__,
+            "page_number": page_number or 1,
+            "page_size": page_size or 50,
+        }
+        # (none asked for: the class's own, by the labels for an entity, the newest first for a document)
+        order = order or default_list_order(object_class)
+        if order != "newest" or by is not None:
+            page = _ordered_page(d, object_class, order, used_only, by is not None)
+        elif used_only:
+            page = _used_page(object_class)
+        else:
+            page = d.query("list.plain.page", _plain_page(), object_class=object_class)
+        return cast(LiteralString, page + _plain_items(d)), params
+
+
+def search_list_query(
+    d: Dialect, used_only: bool = False, by: bool = False, *, text: bool = False
+) -> LiteralString:
+    """The query of a list searched by words (`?q=`, not deep): what the label index finds, the best scores first.
+    With `text` (the class, or one below it, has search text: `search_text.searched`) the words are looked for in the
+    label and in the search text (`search_text.hits`), each word in either: what has every word in its label comes
+    first, in the same order among itself; the other text's scores do not count. Its page then also gives `found`: for
+    each item of the page whose label lacks a word, `{id, text}`, the search text the reader reads, which the list makes
+    `found_by` of"""
+    if text:
+        return _text_list_query(d, used_only, by)
+    return cast(
+        LiteralString,
+        f"""
             UNWIND $patterns AS pattern
             CALL {d.text_search("label_text", "pattern", "{limit: $limit}")} YIELD node, score
             WITH node AS n, pattern, max(score) AS patternScore
@@ -280,7 +341,7 @@ def _build_list_query(
             // (what has been deleted is not listed: a deleted entity, or a node of a deleted document)
             {N_HEAD.match}
             WITH n, totalScore, n_head
-            WHERE {fragments.listed("n", N_HEAD, filters=True, by=by is not None)}
+            WHERE {fragments.listed("n", N_HEAD, filters=True, by=by)}
             {fragments.only_used("n", "totalScore") if used_only else ""}
             WITH n, totalScore
             ORDER BY totalScore DESC, {d.tie_break("n")}
@@ -321,23 +382,72 @@ def _build_list_query(
                 next_page: CASE WHEN $page_number < totalPages THEN $page_number + 1 ELSE null END
             }} AS result;
         """,
-            ),
-            params,
-        )
+    )
 
-    else:
-        params = {
-            "node_type": object_class.__name__,
-            "page_number": page_number or 1,
-            "page_size": page_size or 50,
-        }
-        if order is not None or by is not None:
-            page = _ordered_page(object_class, order, used_only, by is not None)
-        elif used_only:
-            page = _used_page(object_class)
-        else:
-            page = d.query("list.plain.page", _plain_page(), object_class=object_class)
-        return cast(LiteralString, page + _plain_items(d)), params
+
+def _text_list_query(d: Dialect, used_only: bool, by: bool) -> LiteralString:
+    """`search_list_query` with `text`: $terms (`search_text.terms`) in place of $patterns, and $see_unpublished.
+
+    An item is found when each word is in its label or in the search text it may read (`search_text.hits`); a word
+    found in both counts once (`max`). `inLabel`: every word is in its label. (The two lists are collected side by
+    side, in the same order, and cut alike: the page knows which of its items need `found`)"""
+    return cast(
+        LiteralString,
+        f"""{search_text.hits(d)}
+            WITH node AS n, term.word AS word, max(score) AS wordScore, max(inLabel) AS wordInLabel
+            WITH n, count(*) AS matchedWords, sum(wordScore) AS totalScore, sum(wordInLabel) AS labelWords
+            WHERE matchedWords = size($terms)
+              AND $node_type IN labels(n)
+            WITH n, totalScore, labelWords = size($terms) AS inLabel
+            // (what has been deleted is not listed: a deleted entity, or a node of a deleted document)
+            {N_HEAD.match}
+            WITH n, totalScore, inLabel, n_head
+            WHERE {fragments.listed("n", N_HEAD, filters=True, by=by)}
+            {fragments.only_used("n", "totalScore", "inLabel") if used_only else ""}
+            WITH n, totalScore, inLabel
+            ORDER BY CASE WHEN inLabel THEN 0 ELSE 1 END, totalScore DESC, {d.tie_break("n")}
+            WITH collect(n) AS allNodes, collect(inLabel) AS allInLabel
+            WITH allNodes, allInLabel,
+                 size(allNodes) AS total,
+                 toInteger(ceil(toFloat(size(allNodes)) / $page_size)) AS totalPages
+            WITH allNodes[($page_number - 1) * $page_size .. $page_number * $page_size] AS pageNodes,
+                 allInLabel[($page_number - 1) * $page_size .. $page_number * $page_size] AS pageInLabel,
+                 total, totalPages
+            CALL {{
+                WITH pageNodes, pageInLabel
+                UNWIND range(0, size(pageNodes) - 1) AS i
+                WITH pageNodes[i] AS n, pageInLabel[i] AS inLabel
+                OPTIONAL MATCH (hn:HeadNode {{id: n.head_node_id}})
+                WITH n, inLabel, coalesce(hn, n) AS headnode
+                OPTIONAL MATCH (headnode)<-[:is_creation_of]-(creation:PGCreation)
+                RETURN collect(n{{.*, meta: {{
+                    created_by: {fragments.creators("creation")},
+                    uploaded_by: creation.uploaded_by,
+                    created_when: creation.created_when,
+                    updated_by: null,
+                    updated_when: null,
+                    semantic_spaces: coalesce({d.meta_property("n", "semantic_spaces")}, []),
+                    {d.meta_entry("n", "path")},
+                    head_node_id: n.head_node_id,
+                    head_node_type: n.head_node_type,
+                    is_head_node: n:HeadNode,
+                    published: coalesce(headnode.published, true),
+                    review_status: headnode.review_status
+                }}}}) AS items,
+                collect(CASE WHEN inLabel THEN null ELSE {{id: n.id, text: {search_text.visible_text("n")}}} END) AS found
+            }}
+            RETURN {{
+                results: items,
+                count: total,
+                page: $page_number,
+                page_size: $page_size,
+                page_count: totalPages,
+                previous_page: CASE WHEN $page_number > 1 THEN $page_number - 1 ELSE null END,
+                next_page: CASE WHEN $page_number < totalPages THEN $page_number + 1 ELSE null END,
+                found: found
+            }} AS result;
+        """,
+    )
 
 
 def _plain_page() -> str:
@@ -387,21 +497,24 @@ def _used_page(object_class: type[Document | Entity]) -> str:
 
 
 def _ordered_page(
+    d: Dialect,
     object_class: type[Document | Entity],
-    order: ListOrder | None,
+    order: ListOrder,
     used_only: bool,
     by: bool = False,
 ) -> str:
-    """As `_plain_page`, in the order of when each was last written: the time of the newest record of an update of its
-    head node (`PGUpdate`), or, never updated, that of its creation (`PGCreation`); the latest first (`"recent"`) or last
-    (`"oldest"`). What has no record of either comes last both ways, and what was written at the same time is in the
-    order of the ids. With no order it is the list's own (the newest made first, by id), for a list of only what a
-    user made or changed (`by`), which is not in the backends' own texts for a plain page.
+    """As `_plain_page`, in another order. `"label"`: by the labels, case and accents ignored (`Dialect.folded_label`:
+    on Memgraph the folded copy the text index is on, on Neo4j the label in lower case), what has no label last, the
+    same label in the order of the ids. `"recent"`, `"oldest"`: by when each was last written, the time of the newest
+    record of an update of its head node (`PGUpdate`), or, never updated, that of its creation (`PGCreation`), the
+    latest first or last; what has no record of either comes last both ways, and what was written at the same time is
+    in the order of the ids. `"newest"`: the newest made first (by id), for a list of only what a user made or changed
+    (`by`), which is not in the backends' own texts for a plain page.
 
-    The records are read for every node of the class before the page is cut, which is why it is not the order of a
-    list unless asked: 95 ms for a page of 60,000 people against 57 ms, implementation_docs/large-data.md. The class is
-    read once, for the number and the page together, and sliced (not `SKIP`/`LIMIT`, which Neo4j plans as a `Top` that
-    runs out of memory far down a long list), with the text the same on every backend"""
+    Every node of the class is read (its label, or its records) before the page is cut: the records cost 95 ms for a
+    page of 60,000 people against 57 ms; the labels, implementation_docs/large-data.md, "The order of a plain list". The
+    class is read once, for the number and the page together, and sliced (not `SKIP`/`LIMIT`, which Neo4j plans as a
+    `Top` that runs out of memory far down a long list), with the text the same on every backend but for the label"""
     finding = f"""
             MATCH (n:{fragments.label(object_class.__name__)})
             {LISTED_HEAD.match}
@@ -414,10 +527,14 @@ def _ordered_page(
             UNWIND listed[($page_number - 1) * $page_size .. $page_number * $page_size] AS n
             WITH n, total
 """
-    if order is None:
+    if order == "newest":
         return f"""{finding}
             WITH n
             ORDER BY n.id DESC{cutting}"""
+    if order == "label":
+        return f"""{finding}
+            WITH n, {d.folded_label("n")} AS sort_label
+            ORDER BY sort_label IS NULL, sort_label, n.id{cutting}"""
     way = "DESC" if order == "recent" else "ASC"
     return f"""{finding}
             WITH n, {LISTED_HEAD} AS ordered_head

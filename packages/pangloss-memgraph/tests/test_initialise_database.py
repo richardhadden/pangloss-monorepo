@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import neo4j
 import pytest
+from pangloss_cypher import search_text
 from pangloss_memgraph.databases.memgraph.initialise_database import (
     INDEXES,
     TEXT_INDEX_NAME,
@@ -74,6 +75,13 @@ async def test_database_has_indexes_constraints_and_text_index(db_driver):
         and row["property"] == ["label_folded"]
         for row in existing
     )
+    # (what a search of a class reads beside labels: one index of two properties)
+    assert any(
+        row["index type"] == f"label_text (name: {search_text.INDEX_NAME})"
+        and row["label"] == "PGIndexableNode"
+        and row["property"] == ["search_folded", "search_arriving"]
+        for row in existing
+    )
 
     for label, property_name in UNIQUE_CONSTRAINTS:
         assert any(
@@ -114,6 +122,29 @@ async def test_initialise_database_recreates_what_is_missing(db_driver):
         row["index type"] == f"label_text (name: {TEXT_INDEX_NAME})"
         for row in indexes(db_driver)
     )
+
+
+async def test_the_search_text_index_is_made_again_if_it_is_missing(
+    db_driver, clear_database
+):
+    run_alone(db_driver, f"DROP TEXT INDEX {search_text.INDEX_NAME}")
+
+    setup = await initialise_database()
+
+    assert setup.created == [
+        f"text index {search_text.INDEX_NAME} on :PGIndexableNode(search_folded, search_arriving)"
+    ]
+    run(
+        db_driver,
+        "CREATE (:PGIndexableNode {id: 'a', search_folded: 'karolus magnus'})",
+    )
+    run(db_driver, "CREATE (:PGIndexableNode {id: 'b', search_arriving: 'carolus'})")
+    rows = run(
+        db_driver,
+        f'CALL text_search.regex_search("{search_text.INDEX_NAME}", ".*arolu.*") '
+        "YIELD node RETURN node.id AS id ORDER BY id",
+    )
+    assert rows == [{"id": "a"}, {"id": "b"}]
 
 
 @pytest.mark.parametrize("label, property_name", UNIQUE_CONSTRAINTS)

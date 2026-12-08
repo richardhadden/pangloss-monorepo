@@ -14,6 +14,7 @@ from typing import Any
 import neo4j
 
 from pangloss_cypher import Database
+from pangloss_cypher import search_text
 from pangloss_models.indexes import installed_app_structure, model_indexes
 
 from pangloss_memgraph.databases.memgraph.database import current
@@ -42,6 +43,8 @@ UNIQUE_CONSTRAINTS = [
     ("PGPending", "key"),
     # (a merge of two entities: `pangloss_cypher.merge`)
     ("PGMerge", "id"),
+    # (the lease of the worker of search text, and what its last rebuild left: `pangloss_cypher.search_text_worker`)
+    ("PGSearchText", "key"),
 ]
 
 # (label, properties). Each unique property is indexed, for finding a node; and an id
@@ -90,6 +93,8 @@ def structure() -> dict[str, list[dict[str, Any]]]:
     indexes.append(
         {"kind": "text", "label": label, "properties": [property_name], "name": name}
     )
+    # (the text a search of a class reads beside labels: `pangloss_cypher.search_text`)
+    indexes.append(search_text.index_entry())
     constraints = [
         {"kind": "unique", "label": label, "properties": [property_name]}
         for label, property_name in UNIQUE_CONSTRAINTS
@@ -208,7 +213,9 @@ async def initialise_database(database: Database | None = None) -> DatabaseSetup
     - an index of `id` and `head_node_id` together, and one of `id` for head nodes;
     - the text index `label_text` on the folded label (`label_folded`) of every
       `PGIndexableNode`, used for searching. (One on `label`, from before, is moved,
-      and the folded labels are written.)
+      and the folded labels are written);
+    - the text index `search_text` on `search_folded` and `search_arriving` of every
+      `PGIndexableNode` (`pangloss_cypher.search_text`).
 
     Uses the default `Database`, unless given one.
     """
@@ -269,6 +276,19 @@ async def initialise_database(database: Database | None = None) -> DatabaseSetup
     if not existed:
         await run(f"CREATE TEXT INDEX {name} ON :{label}({property_name})")
     record(f"text index {name} on :{label}({property_name})", existed)
+
+    # The text index of what a search of a class reads beside labels (`pangloss_cypher.search_text`)
+    entry = search_text.index_entry()
+    properties = ", ".join(entry["properties"])
+    existed = any(
+        row["index type"] == f"label_text (name: {entry['name']})"
+        for row in existing_indexes
+    )
+    if not existed:
+        await run(
+            f"CREATE TEXT INDEX {entry['name']} ON :{entry['label']}({properties})"
+        )
+    record(f"text index {entry['name']} on :{entry['label']}({properties})", existed)
 
     # Uniqueness of ids
     existing_constraints = await run("SHOW CONSTRAINT INFO")

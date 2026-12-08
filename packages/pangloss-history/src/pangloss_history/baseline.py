@@ -60,7 +60,10 @@ async def head_nodes(model: Any) -> Iterable[Any]:
     found = []
     page = 1
     while True:
-        listed = await called(model.list(page_number=page, page_size=PAGE_SIZE))
+        # (the newest first, by id: a cheap order, and one that does not move while the labels change)
+        listed = await called(
+            model.list(page_number=page, page_size=PAGE_SIZE, order="newest")
+        )
         for item in listed.results:
             if item.type == model.__name__ and is_head(item):
                 found.append(item)

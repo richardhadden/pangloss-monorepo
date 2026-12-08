@@ -18,6 +18,10 @@ import {
   wrappingSpaces,
   Spinner,
   PageFrame,
+  withFoundBy,
+  defaultOrderOf,
+  orderAsked,
+  orderParam,
 } from "@pangloss/interface-core";
 import type { ListOrder, Page as ListPage, Summary } from "@pangloss/interface-core";
 import { useNavigate, useSearchParams } from "@solidjs/router";
@@ -38,8 +42,6 @@ import {
   LIST_PAGE_SIZE,
   filtersKey,
   listQuery,
-  nextOrder,
-  orderAsked,
   pageOf,
   searchOf,
   startOf,
@@ -129,12 +131,14 @@ function ListOfItems(props: RouteProps<"/:type">) {
     position = 0;
     setSearch({ all: uses() === "used" ? "1" : null, at: null }, { replace: true });
   };
-  // The order (`?order=recent`): kept in the address while something is searched for, and used again after it
+  // The order (`?order=newest`): in the address only when it is not the type's own (by the labels for an entity, the
+  // newest made first for a document); kept there while something is searched for, and used again after it
+  const defaultOrder = () => defaultOrderOf(getModel(definitions, props.params.type)?.kind);
   const order = () => searchOf(search).order;
   const ordered = () => orderAsked(order(), text(), request());
-  const cycleOrder = () => {
+  const chooseOrder = (chosen: ListOrder) => {
     position = 0;
-    setSearch({ order: nextOrder(order()) || null, at: null }, { replace: true });
+    setSearch({ order: orderParam(chosen, defaultOrder()), at: null }, { replace: true });
   };
   // What the modules' controls narrow the list by (`listFilters`: a review status, who made or changed it): their
   // parameters, in the address by the names the API takes them
@@ -235,8 +239,9 @@ function ListOfItems(props: RouteProps<"/:type">) {
         onToggleUsed={uses() === "none" ? undefined : toggleUsed}
         showingAll={uses() === "all"}
         structured={structured()}
-        onCycleOrder={cycleOrder}
-        order={order() || undefined}
+        onOrder={chooseOrder}
+        order={order() || defaultOrder()}
+        defaultOrder={defaultOrder()}
         filterValues={filterValues()}
         onFilter={filterControls.length > 0 ? setFilters : undefined}
         onListKey={(key) => listKey?.(key)}
@@ -292,9 +297,12 @@ const BAR_HEIGHT = 48;
 // (how long scrolling has to stop for before where the list is is written in the address)
 const SAVE_POSITION_MS = 300;
 
-/** The items of a page, each with how many things refer to it, where that was asked for */
+/**
+ * The items of a page, each with how many things refer to it, where that was asked for, and the words it was found
+ * by, where its label lacks a word of the search (each page carries its own of both)
+ */
 function counted(page: ListPage<Summary>) {
-  return page.results.map((item) => ({ ...item, useCount: page.useCounts?.[item.id] }));
+  return withFoundBy(page.results, page.foundBy).map((item) => ({ ...item, useCount: page.useCounts?.[item.id] }));
 }
 
 /**
@@ -312,7 +320,7 @@ function Results(props: {
   request: string;
   /** Whether what is used is asked for, and how much is said of it */
   uses: ListUses;
-  /** The order asked for: "" for the list's own */
+  /** The order asked for: "" for the type's own */
   order: ListOrder | "";
   /** What the modules' controls narrow it by, as `listQuery` takes it */
   filters: string;
@@ -442,6 +450,7 @@ function Results(props: {
                   head={headOf(item())}
                   selected={props.showSelected && selected() === row().index}
                   useCount={item().useCount}
+                  foundBy={item().foundBy}
                   item={item() as unknown as Record<string, unknown>}
                 />
               )}

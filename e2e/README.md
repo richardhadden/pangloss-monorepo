@@ -21,7 +21,8 @@ documents, people, roles and types first). `test_changed_project.py` (its projec
 Needs the test Memgraph on :7687 (**wiped**, as the other tests do) and Node. The session fixture (`conftest.py`) makes a
 new project in a temporary directory with the commands a user runs (`new-project`, `makemigrations`, `migrate`,
 `interface build`, …), starts `pangloss run` and `pangloss interface serve`, and puts a small proxy in front so that `/api` is
-beside the interface, as it is when deployed.
+beside the interface, as it is when deployed. The project's app `roles` has its models in `conftest.py` (`MODELS`) and
+an interface module of its own, copied from `roles_interface/` (a project's own cards: `roles:CodexCard`).
 
 One project is built for the whole session. What needs the models changed after there is data, or other settings (no
 span for the calendar, a login cookie that lasts a minute), is in `test_changed_project.py`, which builds a second,

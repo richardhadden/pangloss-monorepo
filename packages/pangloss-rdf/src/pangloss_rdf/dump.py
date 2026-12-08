@@ -58,7 +58,11 @@ async def _head_ids(model: Any, used_only: bool = False) -> Any:
     page = 1
     while True:
         listing = await model.list(
-            page_number=page, page_size=PAGE_SIZE, used_only=used_only
+            # (the newest first, by id: a cheap order, and one that does not move while the labels change)
+            page_number=page,
+            page_size=PAGE_SIZE,
+            used_only=used_only,
+            order="newest",
         )
         ids = [item.id for item in listing.results if item.type == model.__name__]
         if ids:

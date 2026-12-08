@@ -93,9 +93,10 @@ async def test_list_basic_and_search(clear_database):
 
 
 @no_type_check
-async def test_a_plain_list_has_the_newest_first(clear_database):
-    """A list with no search is in the order of making, the newest first, page after page, and so is the list of only
-    what something refers to"""
+async def test_a_plain_list_can_have_the_newest_first(clear_database):
+    """A list with no search asked for `order="newest"` is in the order of making, the newest first, page after page,
+    and so is the list of only what something refers to (a list of entities is otherwise by the labels:
+    test_list_order.py)"""
 
     class Person(Entity):
         pass
@@ -112,14 +113,17 @@ async def test_a_plain_list_has_the_newest_first(clear_database):
     ]
     newest_first = list(reversed(made))
 
-    pages = [await Person.list(page_size=2, page_number=n) for n in (1, 2, 3)]
+    pages = [
+        await Person.list(page_size=2, page_number=n, order="newest") for n in (1, 2, 3)
+    ]
     assert [r.id for page in pages for r in page.results] == newest_first
 
     await Letter.Create(
         label="A letter", to=[{"type": "Person", "id": id} for id in made[:4]]
     ).save()
     used = [
-        await Person.list(used_only=True, page_size=3, page_number=n) for n in (1, 2)
+        await Person.list(used_only=True, page_size=3, page_number=n, order="newest")
+        for n in (1, 2)
     ]
     assert [r.id for page in used for r in page.results] == newest_first[1:]
 
@@ -152,7 +156,7 @@ async def test_a_list_can_be_in_the_order_of_what_was_last_made_or_changed(
         assert {page.count for page in pages} == {pages[0].count}
         return [r.label for page in pages for r in page.results]
 
-    assert await labels() == ["delta", "charlie", "bravo", "alpha"]
+    assert await labels(order="newest") == ["delta", "charlie", "bravo", "alpha"]
     assert await labels(order="recent") == ["delta", "charlie", "bravo", "alpha"]
     assert await labels(order="oldest") == ["alpha", "bravo", "charlie", "delta"]
 
@@ -160,7 +164,7 @@ async def test_a_list_can_be_in_the_order_of_what_was_last_made_or_changed(
     await Person.Update(id=made["bravo"], label="bravo").save()
     await Person.Update(id=made["alpha"], label="alpha").save()
     await Person.Update(id=made["bravo"], label="bravo").save()
-    assert await labels() == ["delta", "charlie", "bravo", "alpha"]
+    assert await labels(order="newest") == ["delta", "charlie", "bravo", "alpha"]
     assert await labels(order="recent") == ["bravo", "alpha", "delta", "charlie"]
     assert await labels(order="oldest") == ["charlie", "delta", "alpha", "bravo"]
 
@@ -214,7 +218,7 @@ async def test_a_searched_list_is_not_put_in_an_order(clear_database):
         with pytest.raises(PanglossSearchError, match="only when it is not searched"):
             await Person.list(order="recent", **asked)
     with pytest.raises(PanglossSearchError, match="'recent' or 'oldest'"):
-        await Person.list(order="newest")
+        await Person.list(order="latest")
     # (words that are no words search for nothing)
     assert (await Person.list("  ", order="recent")).count == 1
 
@@ -278,9 +282,11 @@ async def test_a_list_can_be_of_what_one_user_made_or_changed(
         assert found.count == len(found.results)
         return [r.label for r in found.results]
 
-    assert await labels() == ["Bea Smith", "Abe Smith", "Ada Smith"]
+    # (a list of entities is by the labels)
+    assert await labels() == ["Abe Smith", "Ada Smith", "Bea Smith"]
     assert await labels(by="ann") == ["Abe Smith", "Ada Smith"]
-    assert await labels(by="bob") == ["Bea Smith", "Abe Smith"]
+    assert await labels(by="bob") == ["Abe Smith", "Bea Smith"]
+    assert await labels(by="bob", order="newest") == ["Bea Smith", "Abe Smith"]
     assert await labels(by="cat") == [] and await labels(by="nobody") == []
     # (a page past the end still counts)
     past = await Person.list(by="ann", page_number=4, page_size=1)
@@ -790,6 +796,45 @@ async def test_a_search_with_more_hits_than_the_limit_says_it_was_truncated(
     assert not (await Person.list()).truncated
     # (and a search that finds nothing, because of a word with no hits, is not truncated by the other word)
     assert not (await Person.list(search_terms="nobody", deep_search=True)).truncated
+
+
+@no_type_check
+async def test_a_word_typed_twice_is_one_word_in_every_search_of_labels(
+    clear_database, monkeypatch
+):
+    """("ka ka": the searches count the words found against the patterns asked for, so a word asked twice found
+    nothing: `Dialect.search_terms` gives each word once, in the order typed)"""
+    from pangloss_models.autocomplete import search_everything
+    from pangloss_cypher.transactions import dialect
+
+    class Action(Document):
+        carried_out_by: Person
+
+    class Person(Entity):
+        pass
+
+    initialise()
+    assert [
+        term["word"] for term in dialect().search_terms("Smith jones SMITH smíth")
+    ] == [
+        "smith",
+        "jones",
+    ]
+    for label in [f"Smith {number}" for number in range(5)] + ["Jones"]:
+        person = await Person.Create(label=label).save()
+        await Action.Create(
+            label="An Action", carried_out_by=Person.ReferenceSet(id=person.id)
+        ).save()
+
+    for deep in (False, True):
+        found = await Person.list(search_terms="smith Smith", deep_search=deep)
+        assert (found.count, found.truncated) == (5, False)
+    assert (await Person.autocomplete("smith smith")).count == 5
+    assert len((await search_everything("smith SMITH", [Person])).results) == 5
+    assert len((await search_everything("smith SMITH")).results) == 5
+    # (the truncation check counts the word once too)
+    monkeypatch.setattr(current().settings, "SEARCH_HIT_LIMIT", 3, raising=False)
+    assert (await Person.list(search_terms="smith smith")).truncated is True
 
 
 @no_type_check

@@ -131,3 +131,30 @@ test("the button to the head is last in the row, after what a module adds", () =
   const marked = host.querySelector("[data-testid=mark]")!;
   expect(marked.compareDocumentPosition(links[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
+
+test("an item found by other words than its label says them after the label, on its line, in the link", () => {
+  const host = document.createElement("div");
+  render(
+    () => (
+      <ModelsProvider definitions={{ models: {}, enums: {} }}>
+        <ResultButton href="/Person/1" type="Person" label="Charlemagne" foundBy={["karolus", "karl"]} />
+      </ModelsProvider>
+    ),
+    host,
+  );
+  const said = host.querySelector("[data-testid=found-by]")!;
+  expect(said.textContent).toBe('found by "karolus", "karl"');
+  expect(said.getAttribute("title")).toBe('found by "karolus", "karl"');
+  expect(said.closest("a")).not.toBeNull();
+  // (after the label, which no longer takes the rest of the line: the words do)
+  const label = said.previousElementSibling!;
+  expect(label.textContent).toBe("Charlemagne");
+  expect(label.classList.contains("flex-1")).toBe(false);
+  expect(said.classList.contains("truncate")).toBe(true);
+});
+
+test("an item with nothing it was found by shows no words, and its label takes the line", () => {
+  const host = show([]);
+  expect(host.querySelector("[data-testid=found-by]")).toBeNull();
+  expect([...host.querySelectorAll("a span")].some((span) => span.classList.contains("flex-1"))).toBe(true);
+});

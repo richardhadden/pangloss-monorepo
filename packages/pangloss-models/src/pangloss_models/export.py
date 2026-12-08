@@ -9,7 +9,9 @@ Python names, because both are needed: `key` is what is in the JSON of a request
 Its shape (`ModelsExport`), for each model:
 
     name, kind, abstract, description, parent, concreteTypes, typeParameters,
-    createWithId, acceptUrlAsId, requireLabel, useInSemanticSpaceLabel, fields, incoming
+    createWithId, acceptUrlAsId, requireLabel, useInSemanticSpaceLabel, fields, incoming, and `searchText: true`
+    for a class a search of which reads more than labels (`pangloss_models.search_text.has_search_text`; absent for
+    the others. Not data: the snapshot leaves it out, `migrations.snapshot.CLASS_KEYS`)
 
 and a semantic space (implementation_docs/semantic-space-fields.md; a parametrisation or a subclass gives what its
 class has, set or inherited) has what it says of its contents: `veridical` (`1`, `0` or `-1`, what holds: set, or what
@@ -29,7 +31,8 @@ a field being `{name, key}`.
 and each field has a `kind`:
 
     literal         type (see below), validators
-    list            item (a type), validators, itemValidators
+    list            item (a type), validators, itemValidators, markers (as a literal's: only if it has any,
+                    `Searchable()`)
     annotatedValue  model, valueType
     typeVar         typeVar
     embedded        model, types, markers (what the field is annotated with that the server applies to
@@ -89,6 +92,7 @@ from pangloss_models.field_definitions import (
 from pangloss_models.model_bases.ground import ground_of, has_ground
 from pangloss_models.model_bases.semantic_space import Modal, SemanticSpaceMeta
 from pangloss_models.model_registry import ModelRegistry
+from pangloss_models.search_text import has_search_text
 
 
 class Exporter:
@@ -197,6 +201,9 @@ class Exporter:
                 "itemValidators": self.validators(definition.inner_type_validators),
                 "default": self.default(definition),
             }
+            # (only a list that has any says so, `Searchable()`: the export of the others is as it was)
+            if definition.markers:
+                entry["markers"] = self.markers(definition.markers)
         elif isinstance(definition, LiteralFieldDefinition):
             entry |= {
                 "kind": "literal",
@@ -449,6 +456,9 @@ class Exporter:
                 for n, d in meta.field_definitions.fields.items()
             ],
             "incoming": self.incoming(meta.field_definitions.incoming_fields),
+            # (implementation_docs/search-text.md: a search of it reads more than labels, `Searchable`. Left out of the
+            # others)
+            **({"searchText": True} if has_search_text(model) else {}),
             # (the traits it has, by name: a module can tell "anything dateable" without reading its fields)
             "traits": sorted(c.__name__ for c in traits),
             # (those of them that mean something as a class, `SemanticTrait`: a package may give them a meaning)

@@ -5,6 +5,8 @@
     POST   /api/admin/jobs/{id}/cancel
     DELETE /api/admin/jobs/{id}                the job and its files (409 while it is running)
     GET    /api/admin/jobs/{id}/files/{name}   download what it made
+    GET    /api/admin/search-text              the state of the search text, beside its job (404 where it is not
+                                               offered): read by the page once, and again when a rebuild ends
 
 The routes are plain functions, so that their files are read on FastAPI's threads and not on the event loop.
 """
@@ -18,6 +20,7 @@ from pangloss_api.dependencies import CurrentAdmin
 from pangloss_core import settings as core_settings
 from pydantic import BaseModel
 
+from pangloss_admin import admin as admin_jobs
 from pangloss_admin import store as job_store
 from pangloss_admin.kinds import JobKind, job_kinds
 from pangloss_admin.store import JobConflict, JobStore, jobs_directory
@@ -62,7 +65,7 @@ def _public(job: dict[str, Any]) -> dict[str, Any]:
 @router.get("/jobs", operation_id="admin_jobs")
 def list_jobs(admin: CurrentAdmin) -> dict[str, Any]:
     return {
-        "kinds": [kind.describe() for kind in _kinds().values()],
+        "kinds": [kind.describe() for kind in _kinds().values() if kind.is_offered()],
         "jobs": [_public(job) for job in _store().recent()],
     }
 
@@ -70,7 +73,7 @@ def list_jobs(admin: CurrentAdmin) -> dict[str, Any]:
 @router.post("/jobs", status_code=201, operation_id="admin_start_job")
 def start_job(body: NewJob, admin: CurrentAdmin) -> dict[str, Any]:
     kind = _kinds().get(body.kind)
-    if kind is None:
+    if kind is None or not kind.is_offered():
         raise HTTPException(422, detail=f"There is no job {body.kind}")
     try:
         options = kind.checked_options(body.options)
@@ -103,6 +106,25 @@ def delete_job(job_id: UUID, admin: CurrentAdmin) -> None:
         _store().delete(str(job_id))
     except JobConflict as error:
         raise HTTPException(409, detail=str(error)) from None
+
+
+@router.get("/search-text", operation_id="admin_search_text")
+async def search_text_state(admin: CurrentAdmin) -> dict[str, Any]:
+    """What `pangloss search-text status` says (the storage's `search_text_status`, by name): marks waiting and
+    claimed, whether a rebuild is due and why (`why`: `changed`, `migrated`, `never`), when it was last rebuilt. Writes
+    nothing. (Not part of `GET /jobs`, which the page's feed asks again and again)"""
+    if not admin_jobs.search_text_offered():
+        raise HTTPException(404, "This project keeps no search text")
+    found = await admin_jobs._operations().search_text_status(store_if_fresh=False)
+    return {
+        "pending": found.pending,
+        "claimed": found.claimed,
+        "oldest": found.oldest,
+        "worker": found.worker,
+        "rebuildDue": found.rebuild_due,
+        "why": getattr(found, "why", None),
+        "rebuiltAt": found.rebuilt_at,
+    }
 
 
 @router.get("/jobs/{job_id}/files/{name}", operation_id="admin_job_file")

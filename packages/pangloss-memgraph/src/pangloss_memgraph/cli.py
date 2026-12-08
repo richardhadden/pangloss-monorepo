@@ -146,19 +146,31 @@ def bulk_load(
         if done % 5000 == 0:
             typer.echo(f"  {done} of {total} ...", err=True)
 
-    async def load() -> dict[str, int]:
+    async def load() -> tuple[dict[str, int], Any]:
+        from pangloss_cypher.search_text_worker import after_bulk_load
+
         if not await user_exists(user):
             raise PanglossBulkLoadError(
                 f"There is no user called {user!r}: `pangloss users create` makes one"
             )
         current_request_username.set(user)
         async with bulk_ingest(who=user):
-            return await upload(
+            written = await upload(
                 read_records(file), concurrency=concurrency, progress=progress
             )
+        # (a load leaves nothing pending for the search text's worker: its rebuild is run here, once the database is
+        # back to its usual mode, so that what one record says of another's entity is found)
+        try:
+            rebuilt = await after_bulk_load()
+        except Exception as error:
+            raise PanglossBulkLoadError(
+                f"The {sum(written.values())} records were written, but the search text was not built ({error}): "
+                "run `pangloss search-text rebuild`"
+            ) from error
+        return written, rebuilt
 
     try:
-        written = run_connected(load)
+        written, rebuilt = run_connected(load)
     except PanglossBulkRecordError as error:
         raise fail(
             f"{file}, {error}\nThe records before it were written, and the database is back to "
@@ -173,6 +185,11 @@ def bulk_load(
         f"({sum(written.values()) / seconds:.0f} a second)",
         fg="green",
     )
+    if rebuilt is not None:
+        typer.echo(
+            f"Search text built: {rebuilt.nodes:,} nodes of their own text, "
+            f"{rebuilt.entities:,} entities of what others say of them ({rebuilt.seconds:.1f} s)"
+        )
 
 
 @cli.command("bulk-recover")

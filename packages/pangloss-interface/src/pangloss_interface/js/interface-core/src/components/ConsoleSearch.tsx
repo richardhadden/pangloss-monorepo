@@ -10,7 +10,9 @@ import {
 } from "solid-js";
 import { useTranslations } from "../context";
 import { ConsoleButton, Spinner } from "../primitives";
-import type { ConsoleSearchProps } from "../types";
+import { ordersOffered } from "../schema";
+import type { ConsoleSearchProps, ListOrder } from "../types";
+import { MenuSelect } from "./search/MenuSelect";
 import { dialogIsOpen, startsTyping, isNewItemShortcut } from "./keys";
 
 // (how long after the last key the search is made)
@@ -92,13 +94,16 @@ export function ConsoleSearch(props: ConsoleSearchProps) {
     (props.structured || (props.deep ?? false) === deepOn());
   // (what is found is in the order of how well it fits, or the search form's: the list's order waits)
   const searched = () => (props.query ?? "") !== "" || !!props.structured;
-  // (the button says the order the list is in; pressing it goes on to the next)
-  const orderLabel = () => {
-    if (searched()) return t("order_searched", "Order: of what was searched for");
-    if (props.order === "recent") return t("order_recent", "Order: last made or changed first");
-    if (props.order === "oldest") return t("order_oldest", "Order: last made or changed last");
-    return t("order_made", "Order: newest made first");
+  // (the menu of the orders, the list's own first: it says the order the list is in, and while something is searched
+  // for, that what is found is in the search's)
+  const orderName = (order: ListOrder) => {
+    if (order === "label") return t("order_label", "A–Z");
+    if (order === "newest") return t("order_newest", "Newest");
+    if (order === "recent") return t("order_changed_first", "Latest changes first");
+    return t("order_changed_last", "Latest changes last");
   };
+  const orderOptions = () =>
+    ordersOffered(props.defaultOrder ?? "newest").map((order) => ({ value: order, label: orderName(order) }));
   // (a count that is not all there is says so: the search has to be narrowed)
   const foundTitle = () => {
     if (props.truncated)
@@ -212,29 +217,20 @@ export function ConsoleSearch(props: ConsoleSearchProps) {
           </svg>
         </ConsoleButton>
       </Show>
-      <Show when={props.onCycleOrder}>
-        <ConsoleButton
-          label={orderLabel()}
-          pressed={props.order !== undefined && !searched()}
-          disabled={searched()}
-          onClick={() => props.onCycleOrder?.()}
-        >
-          {/* (a list: lines; in an order of time, an arrow beside them, down for the latest first, up for the latest last) */}
-          <svg
-            viewBox="0 0 24 24"
-            class="size-5 select-none fill-none stroke-current stroke-[1.5]"
-            stroke-linecap="square"
-            aria-hidden="true"
-            data-order={props.order ?? "made"}
-          >
-            <Show when={props.order !== undefined} fallback={<path d="M4 7h16M4 12h16M4 17h16" />}>
-              <path d="M4 7h9M4 12h7M4 17h5" />
-              <Show when={props.order === "recent"} fallback={<path d="M18 19V5M14.5 8.5L18 5l3.5 3.5" />}>
-                <path d="M18 5v14M14.5 15.5L18 19l3.5-3.5" />
-              </Show>
-            </Show>
-          </svg>
-        </ConsoleButton>
+      <Show when={props.onOrder}>
+        <div class="flex h-full shrink-0 items-center border-l-[0.5px] border-slate-400/70 px-2 font-normal normal-case">
+          <MenuSelect
+            label={t("list_order", "Order")}
+            look="small"
+            class="w-44"
+            over
+            disabled={searched()}
+            options={orderOptions()}
+            value={searched() ? undefined : (props.order ?? props.defaultOrder ?? "newest")}
+            placeholder={t("order_searched", "As searched")}
+            onChoose={(order) => props.onOrder?.(order as ListOrder)}
+          />
+        </div>
       </Show>
       <Show when={props.onToggleUsed}>
         <ConsoleButton

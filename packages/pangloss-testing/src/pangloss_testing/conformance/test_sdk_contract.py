@@ -8,6 +8,7 @@ raises must be what the database module raises.
 
 import pathlib
 import sys
+from typing import Annotated
 from uuid import uuid7
 
 import httpx2 as httpx
@@ -22,7 +23,9 @@ from pangloss_models import (
     PanglossEntityInUseError,
     PanglossNotFoundError,
     PanglossReferenceError,
+    PanglossSearchError,
     PanglossVersionConflictError,
+    Searchable,
     initialise,
 )
 from pangloss_sdk import PanglossSdkError, SdkSettings
@@ -195,6 +198,17 @@ async def test_lists_and_errors_are_those_of_the_database_module(through_the_api
         through = await sdk.list_items(Person, search_terms=terms, page_size=page_size)
         assert through.model_dump() == directly.model_dump()
     assert (await sdk.list_items(Person)).count == 2
+    # (in each order, and none with words)
+    for order in ("label", "newest", "recent", "oldest"):
+        directly = await Person.list(order=order, page_size=1, page_number=2)  # type: ignore[attr-defined]
+        through = await sdk.list_items(Person, order=order, page_size=1, page_number=2)
+        assert through.model_dump() == directly.model_dump()
+    assert [r.label for r in (await sdk.list_items(Person)).results] == ["Ada", "Bo"]
+    # (the route answers a 422 that names no error, which the SDK raises as a request refused)
+    with pytest.raises(PanglossSearchError, match="only when it is not searched"):
+        await Person.list(search_terms="a", order="label")  # type: ignore[attr-defined]
+    with pytest.raises(PanglossSdkError, match="only when it is not searched"):
+        await sdk.list_items(Person, search_terms="a", order="label")
 
     # versions
     edit = await sdk.get_entity_for_edit(Person, bo.id)
@@ -230,6 +244,30 @@ async def test_lists_and_errors_are_those_of_the_database_module(through_the_api
     assert await sdk.get_document(Statement, statement.id) is None
     await sdk.undelete_document(Statement, statement.id)
     assert await sdk.get_document(Statement, statement.id) is not None
+
+
+async def test_what_an_item_was_found_by_comes_through_the_sdk_as_it_is_read_directly(
+    through_the_api,
+):
+    class Person(Entity):
+        aliases: Annotated[list[str], Searchable()] = []
+
+    initialise()
+    await through_the_api(create_app())
+    karl = await sdk.create_head_node(
+        Person.Create(label="Charlemagne", aliases=["Karolus"])  # type: ignore[attr-defined]
+    )
+    await sdk.create_head_node(Person.Create(label="Karolus Rex"))  # type: ignore[attr-defined]
+
+    directly = await Person.list(search_terms="karolus")  # type: ignore[attr-defined]
+    through = await sdk.list_items(Person, search_terms="karolus")
+    assert through.found_by == directly.found_by == {str(karl.id): ["karolus"]}
+    assert through.model_dump() == directly.model_dump()
+
+    directly = await Entity.autocomplete("karolus", types=[Person])  # type: ignore[attr-defined]
+    through = await sdk.autocomplete(Entity, "karolus", types=[Person])
+    assert [i.found_by for i in through.results] == [None, ["karolus"]]
+    assert through.model_dump() == directly.model_dump()
 
 
 async def test_an_entity_is_made_with_its_companions_through_the_api(through_the_api):
@@ -281,8 +319,6 @@ async def test_an_entity_is_made_with_its_companions_through_the_api(through_the
 async def test_a_class_that_fulfils_another_is_listed_and_read_under_it_through_the_api(
     through_the_api,
 ):
-    from typing import Annotated
-
     from pangloss_models import FieldSubclassing, Fulfils, RelationConfig
 
     class Person(Entity):

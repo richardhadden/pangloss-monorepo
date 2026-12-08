@@ -12,6 +12,8 @@ import dataclasses
 from typing import Any
 
 from pangloss_cypher import Database
+from pangloss_cypher import search_text
+from pangloss_cypher.folded_label import FOLDED_LABEL
 from pangloss_models.indexes import installed_app_structure, model_indexes
 
 from pangloss_neo4j.databases.neo4j.database import current
@@ -48,6 +50,8 @@ UNIQUE_CONSTRAINTS = [
     ("PGPending", "key"),
     # (a merge of two entities: `pangloss_cypher.merge`)
     ("PGMerge", "id"),
+    # (the lease of the worker of search text, and what its last rebuild left: `pangloss_cypher.search_text_worker`)
+    ("PGSearchText", "key"),
 ]
 
 # (label, properties). Each unique property is indexed, for finding a node; and an id
@@ -68,6 +72,21 @@ INDEXES = [
 
 TEXT_INDEX = (TEXT_INDEX_NAME, "PGIndexableNode", "label")
 
+# The property keys the queries name that may be on no node yet: the folded label (written with every node from shipped
+# migration 0010 on) and the search text (`search_public` is written only where something unpublished says text of an
+# entity, so a project with everything published never has one). A query that names a key the database has never had
+# is planned again at every run, with Neo4j's warning that the property does not exist: measured 2026-12-08 on 200,000
+# nodes, autocomplete with search text took 19 ms where it takes 5 once the key exists
+# (implementation_docs/search-text.md, "As built: the last of what was left")
+PROPERTY_KEYS = (FOLDED_LABEL, *search_text.STORED)
+
+
+async def create_property_keys(tx: Any, state: Any = None) -> None:
+    """Make the `PROPERTY_KEYS` the database does not have (`db.createProperty` makes nothing for one it has): in
+    `initialise_database`, and in a migration (`RunPython`, shipped migration 0010)"""
+    for key in PROPERTY_KEYS:
+        await (await tx.run("CALL db.createProperty($key)", key=key)).consume()
+
 
 # The app whose migrations make this structure: this package (`pangloss_neo4j.migrations`), which
 # keeps the users and the records of creation as well. A project that does not install it has the
@@ -86,6 +105,8 @@ def structure() -> dict[str, list[dict[str, Any]]]:
     indexes.append(
         {"kind": "text", "label": label, "properties": [property_name], "name": name}
     )
+    # (the text a search of a class reads beside labels: `pangloss_cypher.search_text`)
+    indexes.append(search_text.index_entry())
     constraints = [
         {"kind": "unique", "label": label, "properties": [property_name]}
         for label, property_name in UNIQUE_CONSTRAINTS
@@ -133,7 +154,10 @@ async def initialise_database(database: Database | None = None) -> DatabaseSetup
       constraint (which makes an index of its own, so none is made for it);
     - an index of `id` and `head_node_id` together, and one of `id` for head nodes, and of the fields that models ask for
       (the index of a label is there already: every Neo4j database has one);
-    - the full-text index `label_text` on the `label` of every `PGIndexableNode`, used for searching.
+    - the full-text index `label_text` on the `label` of every `PGIndexableNode`, used for searching;
+    - the full-text index `search_text` on `search_folded` and `search_arriving` of every `PGIndexableNode`
+      (`pangloss_cypher.search_text`), with the same analyzer;
+    - the property keys the queries name that may be on no node yet (`PROPERTY_KEYS`).
 
     The constraints are made first (an index made before one fails it). Uses the default `Database`, unless given one.
     """
@@ -184,13 +208,19 @@ async def initialise_database(database: Database | None = None) -> DatabaseSetup
             record(description, False)
 
     name, label, property_name = TEXT_INDEX
-    text = {"kind": "text", "label": label, "properties": [property_name], "name": name}
-    existed = has_index(existing_indexes, text) is not None
-    if not existed:
-        statement = create_index_statement(text)
-        assert statement is not None
-        await run(statement)
-    record(describe_index(text), existed)
+    texts = [
+        {"kind": "text", "label": label, "properties": [property_name], "name": name},
+        # (what a search of a class reads beside labels: `pangloss_cypher.search_text`)
+        search_text.index_entry(),
+    ]
+    for text in texts:
+        existed = has_index(existing_indexes, text) is not None
+        if not existed:
+            statement = create_index_statement(text)
+            assert statement is not None
+            await run(statement)
+        record(describe_index(text), existed)
 
+    await database.write_transaction(create_property_keys)()
     await await_indexes(driver, database_name)
     return setup

@@ -61,6 +61,9 @@ class JobKind:
     run: Callable[[Any], Awaitable[None]]
     """`async def run(context: JobContext)`, in a process of its own, connected to the database"""
     options: tuple[Flag | Choice, ...] = ()
+    offered: Callable[[], bool] | None = None
+    """Whether the page offers it now (asked at each listing and start, with the models initialised): a job that has
+    nothing to do in some projects (the search text's rebuild, where the models declare none). None: always"""
 
     def __post_init__(self) -> None:
         if not NAME.match(self.name):
@@ -76,6 +79,9 @@ class JobKind:
             name: option.check(given[name]) if name in given else option.default
             for name, option in known.items()
         }
+
+    def is_offered(self) -> bool:
+        return self.offered is None or self.offered()
 
     def describe(self) -> dict[str, Any]:
         return {

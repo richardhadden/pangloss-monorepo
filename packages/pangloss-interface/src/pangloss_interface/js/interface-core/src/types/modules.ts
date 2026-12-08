@@ -45,6 +45,13 @@ export interface ViewCardProps {
   /** In a list (`context: "result"`): the keyboard has it selected. A card may draw that as it does being hovered */
   selected?: boolean;
   /**
+   * In a list (`context: "result"`) that was searched: the words it was found by, where its label lacks a word of the
+   * search (an alias, a name a document gives it; stored, folded). A card shows them as `foundByWords` and the slot
+   * `found_by` say them (`found by "karolus"`), small and muted after the label, or not at all: the list draws nothing
+   * for a card
+   */
+  foundBy?: readonly string[] | null;
+  /**
    * (`context: "embedded"`) It is a part of another document shown in a list of what refers to the page's item (an
    * entity's page): it is there for what it says of that item, not as it is on its own document's page
    */

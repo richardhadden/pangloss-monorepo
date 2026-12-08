@@ -6,6 +6,7 @@ import { firstParam, getModel, pluralNameOf, readableTime, shortenLabel, urlsFie
 
 export { firstParam, getModel, pluralNameOf, readableTime, shortenLabel, urlsField };
 export * from "./typeInfo";
+export * from "./listOrder";
 import type {
   FieldDefinition,
   ModelDefinition,

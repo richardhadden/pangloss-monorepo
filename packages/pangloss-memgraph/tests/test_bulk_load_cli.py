@@ -46,21 +46,30 @@ SETTINGS = """
 """
 
 MODELS = """
-    from pangloss_models import Cites, Document, Entity
+    from typing import Annotated
+
+    from pangloss_models import Cites, Document, Entity, Searchable
 
 
     class Person(Entity):
         _meta = Entity.Meta(create_with_id=True)
+        aliases: Annotated[list[str], Searchable()] = []
 
 
     class Note(Document):
-        text: str
+        text: Annotated[str, Searchable()]
         by: Person
 
 
     class Remark(Document):
         text: str
         about: list[Cites[Note]]
+
+
+    # (text said of a person: the worker's, which a load leaves nothing pending for)
+    class Naming(Document):
+        named: Person
+        called: Annotated[str, Searchable(of="named")]
 """
 
 
@@ -218,6 +227,73 @@ def test_a_file_is_loaded_and_the_database_is_normal_after(project, empty, tmp_p
     read = pangloss(project, "check-data")
     assert read.returncode == 0, read.stdout + read.stderr
     assert "All 500 can be read" in read.stdout
+
+
+def test_a_load_writes_the_search_text_of_what_it_loads_and_its_index_finds_it(
+    project, empty, tmp_path
+):
+    rows = records(5, 3)
+    rows[2]["aliases"] = ["Karolus Magnus", "Charles"]
+    path = jsonl(tmp_path / "data.jsonl", rows)
+
+    done = pangloss(project, "memgraph", "bulk-load", str(path), "--user", "loader")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    stored = {
+        row["label"]: row["text"]
+        for row in query(
+            "MATCH (n:PGIndexableNode) WHERE n.search_folded IS NOT NULL "
+            "RETURN n.label AS label, n.search_folded AS text"
+        )
+    }
+    assert stored == {
+        "Person 2": "karolus magnus charles",
+        "Note 0": "a note number 0",
+        "Note 1": "a note number 1",
+        "Note 2": "a note number 2",
+    }
+    # (the text index is made again after the load, of both its properties)
+    found = query(
+        "CALL text_search.regex_search('search_text', '.*karol.*') YIELD node "
+        "RETURN node.label AS label"
+    )
+    assert [row["label"] for row in found] == ["Person 2"]
+    assert any(
+        row["index type"] == "label_text (name: search_text)"
+        and row["property"] == ["search_folded", "search_arriving"]
+        for row in query("SHOW INDEX INFO")
+    )
+
+
+def test_a_load_ends_with_the_search_text_built_and_no_rebuild_due(
+    project, empty, tmp_path
+):
+    rows = records(5, 3)
+    rows.append(
+        {
+            "type": "Naming",
+            "label": "Naming of Person 1",
+            "named": {"type": "Person", "id": person_url(1)},
+            "called": "Carolus Calvus",
+        }
+    )
+    path = jsonl(tmp_path / "data.jsonl", rows)
+
+    done = pangloss(project, "memgraph", "bulk-load", str(path), "--user", "loader")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Search text built: 8 nodes of their own text, 5 entities" in done.stdout
+    # (what a naming says of a person arrives at the person, which nothing pending would have done)
+    assert query(
+        "MATCH (n:Person) WHERE n.search_arriving IS NOT NULL "
+        "RETURN n.label AS label, n.search_arriving AS text"
+    ) == [{"label": "Person 1", "text": "calvus carolus"}]
+    assert query(
+        "MATCH (s:PGSearchText {key: 'state'}) RETURN s.digest IS NOT NULL AS d"
+    ) == [{"d": True}]
+    status = pangloss(project, "search-text", "status")
+    assert status.returncode == 0, status.stdout + status.stderr
+    assert "rebuild due: no" in status.stdout
 
 
 def test_a_database_with_data_is_refused(project, empty, tmp_path):

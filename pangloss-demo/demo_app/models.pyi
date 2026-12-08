@@ -42,7 +42,7 @@ from pangloss_derived import DerivedDocument, DerivedDocumentMeta, DerivedFrom, 
 from pangloss_fastrp import FastRPMeta
 from pangloss_interface import Collapse, InterfaceMeta, Slider
 from pangloss_library import Excludes, Expectation, ExpectationMeta, Identification, IdentificationByToolchain, IdentificationByToolchainFromText, IdentificationFromText, IdentityClaim, SameEntity, WeightedAlternative
-from pangloss_models import AnnotatedValue, Attribution, Cites, Companion, CompanionPart, Computed, Conjunction, CopyFromOuter, DBField, Degree, DegreeStep, Document, EdgeModel, Embedded, Entity, FieldBinding, FieldSubclassing, Formatter, Fulfils, Ground, KeepOnMerge, LabelTemplate, Match, MergeRules, Modal, NonHeritableTrait, PanglossWriteRefused, Protection, ReifiedRelation, RelationConfig, SemanticSpace, SemanticTrait, Standalone, SumsTo, Trait, Usage, ViaEdge, Within, before_create, before_update, create_validator, register_label_formatter, server_only, update_validator
+from pangloss_models import AnnotatedValue, Attribution, Cites, Companion, CompanionPart, Computed, Conjunction, CopyFromOuter, DBField, Degree, DegreeStep, Document, EdgeModel, Embedded, Entity, FieldBinding, FieldSubclassing, Formatter, Fulfils, Ground, KeepOnMerge, LabelTemplate, Match, MergeRules, Modal, NonHeritableTrait, PanglossWriteRefused, Protection, ReifiedRelation, RelationConfig, Searchable, SemanticSpace, SemanticTrait, Standalone, SumsTo, Trait, Usage, ViaEdge, Within, before_create, before_update, create_validator, register_label_formatter, server_only, update_validator
 from pangloss_names import NamesMeta
 from pangloss_rdf import RDFField, RDFMeta
 from pangloss_rdf.ontologies.crm import E5_Event, E7_Activity, E21_Person, E39_Actor, E53_Place, E74_Group, P7_took_place_at, P14_carried_out_by
@@ -263,7 +263,7 @@ class Person(Entity, Agent, E21_Person):
     _criteria_meta = ...
     _vectors_meta = ...
     _names_meta = ...
-    aliases: Annotated[list[str], RDFField(name='alias')] = ...
+    aliases: Annotated[list[str], RDFField(name='alias'), Searchable()] = ...
     epithets: list[WithCertainty[str]]
     has_type: list[Typed[OccupationTypology]]
     class ReferenceSet(pangloss_models.model_bases.entity._EntityReferenceSetBase):  # type: ignore
@@ -1675,7 +1675,7 @@ class Group(Entity, Agent, E74_Group):
     _meta = ...
     _interface_meta = ...
     _names_meta = ...
-    name: Annotated[str, MinLen(2), MaxLen(100)]
+    name: Annotated[str, MinLen(2), MaxLen(100), Searchable()]
     class ReferenceSet(pangloss_models.model_bases.entity._EntityReferenceSetBase):  # type: ignore
         id: pydantic.networks.AnyHttpUrl | uuid.UUID  # type: ignore
         type: typing.Literal['Group'] = ...
@@ -1961,7 +1961,7 @@ class Source(Entity, HasNote):
     _rdf_meta = ...
     _fastrp_meta = ...
     kind: Literal['annals', 'chronicle', 'charter', 'letter', 'capitulary', 'life'] = 'chronicle'
-    siglum: Annotated[str | None, Field(pattern='^[A-Z][A-Za-z0-9.]*$')] = None
+    siglum: Annotated[str | None, Field(pattern='^[A-Z][A-Za-z0-9.]*$'), Searchable()] = None
     author: str | None = None
     written: Annotated[Date | None, SortDefault(SortBy.EARLIEST_FUZZY)] = None
     catalogued: datetime.date | None = None
@@ -1971,7 +1971,7 @@ class Source(Entity, HasNote):
     edition_url: AnyHttpUrl | None = None
     editor_email: Annotated[EmailStr | None, RDFField(exclude=True)] = None
     shelfmarks: Annotated[list[str], RDFField(ordered=True)] = ...
-    incipit: Annotated[str | None, AfterValidator(_stripped), RDFField(language='la')] = None
+    incipit: Annotated[str | None, AfterValidator(_stripped), RDFField(language='la'), Searchable()] = None
     held_at: Annotated[Place | None, RelationConfig(reverse_name='holds', description='The archive or library that holds the manuscript')] = None
     seal: Seal | None = None
     withdrawn: bool = False
@@ -2823,9 +2823,9 @@ class Naming(Statement):
     text: Annotated[str, MinLen(5)] | None = None
     date: Date | None = None
     named: Annotated[Person, involves(reverse_name='named_in')]
-    first_name: str | None = None
-    family_name: str | None = None
-    title: str | None = None
+    first_name: Annotated[str | None, Searchable(of='named')] = None
+    family_name: Annotated[str | None, Searchable(of='named')] = None
+    title: Annotated[str | None, Searchable(of='named')] = None
     class ReferenceView(pangloss_models.model_bases.document._DocumentReferenceViewBase):  # type: ignore
         type: typing.Literal['Naming'] = ...
         date_sort_day: int | None = ...

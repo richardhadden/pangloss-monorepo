@@ -1,7 +1,7 @@
 /**
  * The shapes the API answers with. The JSON is `camelCase`.
  */
-import type { Creator } from "../types";
+import type { Creator, ListOrder } from "../types";
 import type { DegreeStep } from "../types/models";
 
 /** A page of a list of things, as every list of the API is */
@@ -16,6 +16,12 @@ export interface Page<T> {
   truncated?: boolean;
   /** How many things refer to each item of the page, by id, if it was asked for (`useCounts`) */
   useCounts?: Record<string, number> | null;
+  /**
+   * (a search with `q` of a class with search text) the stored words, folded, that each item of the page whose label
+   * lacks a word of the search was found by (an alias, a name a document gives it), by id: at most five each. Null
+   * when every item has every word in its label
+   */
+  foundBy?: Record<string, string[]> | null;
 }
 
 /**
@@ -50,6 +56,13 @@ export interface Summary {
   id: string;
   type: string;
   label: string;
+  /**
+   * (an item of autocomplete or of search-everything with a type, of a class with search text, whose label lacks a word
+   * of the search) the stored words, folded, that it was found by: at most five
+   */
+  foundBy?: string[] | null;
+  /** (an item of autocomplete found by the label of an entity merged into it, not by its own) that label */
+  mergedLabel?: string | null;
   /** (the list has only these parts of the meta of an item) */
   meta?: {
     /** The types of the semantic spaces it is in, outermost first (those of its path) */
@@ -138,7 +151,7 @@ export interface ListParams {
   usedOnly?: boolean;
   /** With how many things refer to each item of the page */
   useCounts?: boolean;
-  /** By when each was last made or changed (not with `q`); without it, the newest made first */
+  /** The order (not with `q`); without it, the type's own: by the labels for an entity, the newest made first for a document */
   order?: ListOrder;
   /** Other parameters of the list, by the names the API takes them (`review_status`, `by`): what the modules' list filters set */
   filters?: Record<string, string>;
@@ -146,8 +159,6 @@ export interface ListParams {
   pageSize?: number;
 }
 
-/** An order a list that is not searched can be asked for: what was last made or changed first, or last */
-export type ListOrder = "recent" | "oldest";
 
 export interface AutocompleteParams {
   /** What was typed: without it, the entities of the types most used */

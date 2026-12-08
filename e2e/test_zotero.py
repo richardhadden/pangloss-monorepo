@@ -162,8 +162,8 @@ def test_the_list_of_items_is_of_what_is_used_until_asked_for_all(page: Page, it
     page.get_by_role("button", name="Show all").click()
     expect(main).to_contain_text("(Smith, E2ETWO)")
     assert "all=1" in page.url
-    # (the newest first: E2ETWO, which nothing cites, was made after E2EONE)
-    expect(page.get_by_test_id("use-count")).to_have_text(["0", "1"])
+    # (by the labels, as an entity's list is: E2EONE, which one item cites, then E2ETWO, which nothing cites)
+    expect(page.get_by_test_id("use-count")).to_have_text(["1", "0"])
 
     # (what is typed narrows either; a page opened at the address is the same list)
     page.reload()

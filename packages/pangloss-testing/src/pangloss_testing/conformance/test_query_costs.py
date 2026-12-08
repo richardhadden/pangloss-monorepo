@@ -18,12 +18,19 @@ import logging
 import re
 from collections.abc import Generator
 from dataclasses import dataclass, field
-from typing import Any, no_type_check
+from typing import Annotated, Any, no_type_check
 
 import pytest
 from pangloss_core import storage_of
 from pangloss_cypher.transactions import LoggedTransaction
-from pangloss_models import Document, Entity, Match, initialise
+from pangloss_models import (
+    Document,
+    Entity,
+    Match,
+    ModelRegistry,
+    Searchable,
+    initialise,
+)
 from pangloss_testing.backends import under_test
 from pangloss_testing.under_test.initialise_database import initialise_database
 
@@ -157,6 +164,11 @@ def models():
         text: str
         about: Person
 
+    # (a class with search text: its searches ask a second index, `pangloss_cypher.search_text`; the others' are as
+    # they were)
+    class Scholar(Entity):
+        aliases: Annotated[list[str], Searchable()] = []
+
     initialise()
     return Person, Place, Citation, Statement, Note
 
@@ -186,6 +198,11 @@ async def crowd(Person, Place, Note, size: int) -> None:
 async def made(Person, Place, Statement):
     """Ada, three places, a statement about her at one place with one citation, and one at all three with twenty"""
     ada = await Person.Create(label="Ada Lovelace").save()
+    await (
+        ModelRegistry.all_models()["Scholar"]
+        .Create(label="Augusta Ada King", aliases=["Ada Lovelace"])
+        .save()
+    )
     places = [await Place.Create(label=f"Place {n}").save() for n in range(3)]
     small = await statement_of(Statement, ada, places[:1], 1)
     big = await statement_of(Statement, ada, places, 20)
@@ -195,6 +212,7 @@ async def made(Person, Place, Statement):
 def reads(Person, Statement, ada, small, big) -> dict[str, Any]:
     """The reads of the item page, the list page, search and the field that finds an entity"""
     operations = storage_of().operations
+    scholar = ModelRegistry.all_models()["Scholar"]
     return {
         "a document": lambda: Statement.get(small.id),
         "a document of twenty nested documents": lambda: Statement.get(big.id),
@@ -216,6 +234,12 @@ def reads(Person, Statement, ada, small, big) -> dict[str, Any]:
         "the entities that start with what is typed": lambda: Entity.autocomplete(
             "ada", types=[Person]
         ),
+        "a page of a list of a class with search text, with words": lambda: (
+            scholar.list("ada lovelace", page_size=10)
+        ),
+        "the entities of a class with search text that have what is typed": lambda: (
+            Entity.autocomplete("lovelace", types=[scholar])
+        ),
     }
 
 
@@ -229,9 +253,15 @@ READ_BUDGETS = {
     "what refers to an entity, a few of each": (1, 2),
     "where a head stands": (1, 1),
     "a page of a list": (1, 1),
+    # (by the labels, the order of a list of entities: it reads the label of every one of the class before the page is
+    # cut, a scan that grows with the class, so it is not among the reads whose work is held below; `reads`)
+    "a page of a list of entities": (1, 1),
     "a page of a list, with words": (1, 2),
     "a structured search": (1, 1),
     "the entities that start with what is typed": (1, 1),
+    # (the list's own query and whether a word had more hits than were looked at, in both indexes: as without)
+    "a page of a list of a class with search text, with words": (1, 2),
+    "the entities of a class with search text that have what is typed": (1, 1),
 }
 
 # And each write: one transaction, and statements that do not grow with the document (`UNWIND` of rows): the
@@ -255,6 +285,9 @@ async def test_each_read_is_one_transaction_of_the_statements_it_has_always_had(
         with recorded() as r:
             await read()
         took[name] = (r.transactions, len(r.statements))
+    with recorded() as r:
+        await Person.list(page_size=10)
+    took["a page of a list of entities"] = (r.transactions, len(r.statements))
 
     over = {
         name: (took[name], budget)

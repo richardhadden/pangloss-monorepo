@@ -114,6 +114,13 @@ export interface Search {
   deep: boolean;
 }
 
+/**
+ * An order a list that is not searched can be asked for (`GET /api/NAME?order=`): by the labels, case and accents
+ * ignored; the newest made first; what was last made or changed first, or last. The API's `ListOrder`
+ * (`pangloss_models.search`)
+ */
+export type ListOrder = "label" | "newest" | "recent" | "oldest";
+
 export interface ConsoleSearchProps {
   /** What is searched for now */
   query?: string;
@@ -142,13 +149,14 @@ export interface ConsoleSearchProps {
   /** Whether a search by fields is in use: what is typed narrows it, and Deep search cannot be used */
   structured?: boolean;
   /**
-   * Gives the search a button for the order of the list, which calls this to go on to the next: the list's own (the
-   * newest made first), what was last made or changed first, the same last, and round again. It cannot be used while
-   * something is searched for: what is found has an order of its own
+   * Gives the search a menu of the orders of the list (`ListOrder`), its own first (`defaultOrder`), which calls this
+   * with the one chosen. It cannot be used while something is searched for: what is found has an order of its own
    */
-  onCycleOrder?: () => void;
-  /** The order the list is in: undefined for its own */
-  order?: "recent" | "oldest";
+  onOrder?: (order: ListOrder) => void;
+  /** The order the list is in (its own, `defaultOrder`, unless another was asked for) */
+  order?: ListOrder;
+  /** The list's own order, offered first: by the labels for a type of entity, the newest made first for a document */
+  defaultOrder?: ListOrder;
   /** Gives the box's arrows and Enter to a list on the page: to move what is selected in it, and to open that */
   onListKey?: (key: "next" | "previous" | "open") => void;
   /** Called when the box takes or loses the focus */
@@ -291,6 +299,11 @@ export interface ResultButtonProps {
   selected?: boolean;
   /** How many things refer to the item: a small bubble at the right, if it is given */
   useCount?: number;
+  /**
+   * The words it was found by, where its label lacks a word of the search (an alias, a name a document gives it: the
+   * list's `foundBy`): shown small and muted after the label, on the same line
+   */
+  foundBy?: readonly string[] | null;
   /** The item as the list sends it: what the modules' `resultMarks` are given. Without it they are not drawn */
   item?: Record<string, unknown>;
 }

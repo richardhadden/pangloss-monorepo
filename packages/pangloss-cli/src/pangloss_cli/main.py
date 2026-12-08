@@ -36,6 +36,7 @@ from pangloss_cli.project import (
     import_if_present,
     load_project,
 )
+from pangloss_cli.search_text import cli as search_text_cli
 from pangloss_cli.scaffold import (
     ScaffoldError,
     add_to_installed_apps,
@@ -371,6 +372,7 @@ def build_app(
     app.command("run")(run)
     app.command("dev")(dev)
     app.add_typer(users_cli, name="users")
+    app.add_typer(search_text_cli, name="search-text")
     add_app_commands(app, project)
     return app
 

@@ -500,9 +500,17 @@ def search_match(
     return match
 
 
-ListOrder = Literal["recent", "oldest"]
-"""An order a plain list can be asked for, other than its own (the newest made first, by id): by when each item was last
-written, made or changed, the latest first (`"recent"`) or last (`"oldest"`)"""
+ListOrder = Literal["label", "newest", "recent", "oldest"]
+"""An order a plain list can be asked for: by the labels, case and accents ignored (`"label"`); the newest made first, by
+id (`"newest"`); by when each item was last written, made or changed, the latest first (`"recent"`) or last
+(`"oldest"`). A list asked for in none is in its class's own (`default_list_order`)"""
+
+
+def default_list_order(model: type) -> ListOrder:
+    """The order of a plain list of the class when none is asked for: an entity's by the labels, a document's the newest
+    made first. (Decided 2026-12-08: people look an entity up by its name; a document's list is of what was done
+    lately. To change it, change this, and `defaultOrderOf` in interface-core's `schema/listOrder.ts`)"""
+    return "label" if getattr(model, "__metatype__", None) == "Entity" else "newest"
 
 
 class SearchRequest(Match):

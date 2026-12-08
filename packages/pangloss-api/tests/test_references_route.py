@@ -34,6 +34,7 @@ def test_it_asks_the_database_and_needs_no_login(settings, monkeypatch):
                 "label": "John Smith",
                 # (only what is offered while typing says by which merged label it was found)
                 "mergedLabel": None,
+                "foundBy": None,
             }
         ]
     }

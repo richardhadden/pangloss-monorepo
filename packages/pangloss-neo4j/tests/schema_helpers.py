@@ -27,7 +27,12 @@ def has_index(db_driver, entry: dict) -> bool:
         return True
     rows = indexes(db_driver)
     if entry["kind"] == "text":
-        return any(r["type"] == "FULLTEXT" and r["name"] == entry["name"] for r in rows)
+        return any(
+            r["type"] == "FULLTEXT"
+            and r["name"] == entry["name"]
+            and r["properties"] == list(entry["properties"])
+            for r in rows
+        )
     return any(
         r["type"] == "RANGE"
         and r["labelsOrTypes"] == [entry["label"]]

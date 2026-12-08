@@ -289,3 +289,64 @@ def test_a_real_process_that_was_taken_to_be_gone_stops_itself(store):
         return False
 
     until(gone)
+
+
+# -- the admin's own job: the search text's rebuild --
+
+
+class FakeOperations:
+    """A storage's operations as far as the job reaches them"""
+
+    def __init__(self, declared: bool):
+        self.declared = declared
+        self.rebuilt = 0
+
+    def search_text_declared(self) -> bool:
+        return self.declared
+
+    async def search_text_rebuild(self, progress):
+        self.rebuilt += 1
+        progress("own text", 2, 2)
+        progress("arriving text", 1, 1)
+        progress("stale", 0, 0)
+        return types.SimpleNamespace(nodes=2, folded=1, entities=1, arriving=1)
+
+
+def test_the_search_text_rebuild_is_the_admins_own_job_offered_only_with_search_text(
+    monkeypatch,
+):
+    import pangloss_admin.admin as own
+
+    kinds = job_kinds(["pangloss_admin"])
+    assert list(kinds) == ["search_text_rebuild"]
+    kind = kinds["search_text_rebuild"]
+    assert kind.checked_options({}) == {}
+
+    monkeypatch.setattr(own, "_operations", lambda: FakeOperations(declared=False))
+    assert kind.is_offered() is False
+    monkeypatch.setattr(own, "_operations", lambda: FakeOperations(declared=True))
+    assert kind.is_offered() is True
+    # (a storage that keeps no search text, as the SDK's, or none at all)
+    monkeypatch.setattr(own, "_operations", lambda: types.SimpleNamespace())
+    assert kind.is_offered() is False
+
+    def no_storage():
+        raise RuntimeError("no STORAGE")
+
+    monkeypatch.setattr(own, "_operations", no_storage)
+    assert kind.is_offered() is False
+
+
+def test_the_search_text_rebuild_runs_the_storages_rebuild_and_counts(
+    monkeypatch, store
+):
+    import pangloss_admin.admin as own
+
+    operations = FakeOperations(declared=True)
+    monkeypatch.setattr(own, "_operations", lambda: operations)
+    job = store.create("search_text_rebuild", {}, "me")
+    assert asyncio.run(run_job(store, job["id"], job_kinds(["pangloss_admin"])))
+    done = store.read(job["id"])
+    assert done["state"] == "finished", done["error"]
+    assert operations.rebuilt == 1
+    assert done["counts"] == {"nodes": 2, "folded": 1, "entities": 1, "arriving": 1}

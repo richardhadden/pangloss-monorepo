@@ -55,3 +55,16 @@ export const deleteJob = (api: ApiClient, id: string): Promise<void> => api.dele
 
 export const fileUrl = (id: string, name: string): string =>
   `/api/admin/jobs/${encodeURIComponent(id)}/files/${encodeURIComponent(name)}`;
+
+/** The state of the search text, beside its job (`GET /api/admin/search-text`): times are seconds since the epoch */
+export interface SearchTextState {
+  pending: number;
+  claimed: number;
+  oldest: number | null;
+  worker: boolean;
+  rebuildDue: boolean;
+  why: "changed" | "migrated" | "never" | null;
+  rebuiltAt: number | null;
+}
+
+export const getSearchTextState = (api: ApiClient): Promise<SearchTextState> => api.get("/admin/search-text");

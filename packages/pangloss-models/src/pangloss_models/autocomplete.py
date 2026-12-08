@@ -26,6 +26,9 @@ class AutocompleteItem(_BaseObject):
     label: str
     # If it was found by the label of an entity that was merged into it (`Entity.merge`), and not by its own: that label
     merged_label: str | None = None
+    # If its label lacks a word of the search (a class with search text, `Searchable`): the stored words, folded, that
+    # it was found by (an alias, a name a document gives it), at most five
+    found_by: list[str] | None = None
 
 
 class AutocompleteResults(_BaseObject):

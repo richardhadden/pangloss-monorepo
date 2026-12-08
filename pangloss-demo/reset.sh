@@ -93,12 +93,15 @@ step "7. The feasts on their days, derived facts, descriptions' candidates, deri
 "$pangloss" criteria rebuild
 "$pangloss" derive rebuild
 
-step "8. Similarity, then the reconcile worker's suggestions, then learning from the judgements"
+step "8. Similarity, then the reconcile worker's suggestions, then learning from the judgements, then the search text"
 "$pangloss" vectors rebuild
 "$python" populate.py --vectors-pending
 "$pangloss" reconcile suggest
 "$pangloss" reconcile worker --once
 "$pangloss" compare learn
+# (what namings and identifications say of each person, for a search of people: after the reconcile worker, whose
+# suggestions say text too)
+"$pangloss" search-text rebuild
 
 step "9. History of what is there, the RDF names checked, the SDK built"
 "$pangloss" history baseline

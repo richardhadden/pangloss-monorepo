@@ -27,7 +27,7 @@ from pangloss_models.utils import editable
 from pangloss_users import current_request_username
 from pydantic import ValidationError
 
-from pangloss_cypher import pending
+from pangloss_cypher import pending, search_text
 from pangloss_cypher.build_tree import POSITION
 from pangloss_cypher.checks import check_user_exists
 from pangloss_cypher.fragments import field_edge
@@ -241,6 +241,8 @@ async def relink_in(
     if not await move_edges(tx, field, reverse, from_id, to_id, ids):
         # (else the next batch would find the same edges, for ever)
         raise PanglossWriteError(f"The {field} edges to {from_id} were not removed")
+    # (what is said of the two is worked out again from the edges each has now: `search_text`)
+    await search_text.mark_said_of(tx, [from_id, to_id])
     return await record_updates(tx, heads)
 
 

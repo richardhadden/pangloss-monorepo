@@ -19,7 +19,7 @@ from uuid import UUID
 from annotated_types import Ge, Le, MaxLen, MinLen
 from pangloss_derived import DerivedMeta
 from pangloss_library.identity import IdentityClaim
-from pangloss_models import Conjunction, DegreeStep, Document, EdgeModel, Entity, ModelRegistry, PanglossModelError, PanglossModelWarning, ReifiedRelation, ReifiedRelationDocument, SumsTo, ViaEdge, before_create, before_update, create_validator, update_validator
+from pangloss_models import Conjunction, DegreeStep, Document, EdgeModel, Entity, ModelRegistry, PanglossModelError, PanglossModelWarning, ReifiedRelation, ReifiedRelationDocument, Searchable, SumsTo, ViaEdge, before_create, before_update, create_validator, update_validator
 from pangloss_models.creators import requested_creators
 from pydantic import AnyHttpUrl, BaseModel
 from pangloss_interface import InterfaceMeta, Slider
@@ -199,7 +199,7 @@ def _descends(model: Any, ancestor: str) -> bool:
     ...
 
 class IdentificationFromText[T](Identification[T]):
-    text: str
+    text: Annotated[str, Searchable(of='target')]
     class Create(pangloss_models.model_bases.reified_relation._ReifiedRelationCreateBase):  # type: ignore
         type: typing.Literal['IdentificationFromText'] = ...
         identified_by: str | None = ...
@@ -231,7 +231,7 @@ class IdentificationFromText[T](Identification[T]):
 class IdentificationByToolchainFromText[T](IdentificationByToolchain[T]):
     confirmed_as = ...
     _meta = ...
-    text: str
+    text: Annotated[str, Searchable(of='target')]
     class confirmed_as(Identification[TypeVar], typing.Generic):  # type: ignore
         text: str
 

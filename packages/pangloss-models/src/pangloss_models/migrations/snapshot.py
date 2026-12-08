@@ -62,6 +62,9 @@ SPACE_KEYS = {"veridical", "fit", "logical", "unary", "degree"}
 FIELD_KEYS = {"attribution"}
 # The ground of a head class (`export.export_ground`): of the class, not stored. Left out of a model only
 HEAD_KEYS = {"ground"}
+# Of a class, worked out from the markers of fields (`Searchable`, `export`'s `searchText`), which are not data. Left out
+# of a model only
+CLASS_KEYS = {"searchText"}
 
 
 def field_storage(definition: FieldDefinition) -> dict[str, Any]:
@@ -162,7 +165,7 @@ def data_view(snapshot: Any) -> Any:
                 if model.get("kind") == "SemanticSpace":
                     for key in SPACE_KEYS:
                         model.pop(key, None)
-                for key in HEAD_KEYS:
+                for key in HEAD_KEYS | CLASS_KEYS:
                     model.pop(key, None)
                 for field in model.get("fields", ()):
                     for key in FIELD_KEYS:

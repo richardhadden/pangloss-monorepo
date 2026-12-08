@@ -15,10 +15,14 @@ import { searchEverything } from "../api";
 import { useApi, useComponent, useModels, useSearchAddress, useTranslations } from "../context";
 import type { EverythingSearch } from "../context";
 import { kindRule, kindTint, Spinner } from "../primitives";
-import { beginsLongerName, foldWord, getModel, offerTypes, pluralNameOf, takeTypeWord, typeCandidates, typeCompletion, typeFinder } from "../schema";
+import { beginsLongerName, foldWord, foundByWords, getModel, offerTypes, pluralNameOf, takeTypeWord, typeCandidates, typeCompletion, typeFinder } from "../schema";
 import type { TypeOffer, TypeSuggestion } from "../schema";
 
 const DEBOUNCE_MS = 250;
+// (the words an item was found by, after its chip or label: small and muted, on its line, cut short with "…")
+const FOUND_BY_CLASS = "min-w-0 flex-1 truncate text-xs text-slate-500";
+// (the label of an entity merged into an item, which it was found by: as the words, and before them)
+const MERGED_CLASS = "min-w-0 truncate text-xs text-slate-500";
 
 interface TypeChip {
   model: string;
@@ -254,6 +258,13 @@ export function GlobalSearch(props: {
     timer = setTimeout(search, 0);
   };
   const chipModel = (name: string) => getModel(definitions, name);
+  // (the words an item was found by, said in a sentence: "found by "karolus"". A search with a type only)
+  const foundBy = (item: { foundBy?: string[] | null }) => {
+    const words = foundByWords(item.foundBy);
+    return words === undefined ? undefined : t("found_by", "found by {words}", { words });
+  };
+  const merged = (item: { mergedLabel?: string | null }) =>
+    item.mergedLabel ? t("merged_label", "merged: {label}", { label: item.mergedLabel }) : undefined;
   // (the types among the results, as they first come)
   const typesFound = () => [...new Set(found()?.page?.results.map((item) => item.type) ?? [])];
   const moreHref = (type: string) => {
@@ -321,7 +332,27 @@ export function GlobalSearch(props: {
                         >
                           {modelName(item().type)}
                         </span>
-                        <span class="min-w-0 flex-1 truncate">{item().label}</span>
+                        <span class={["min-w-0 truncate", { "flex-1": !foundBy(item()) && !merged(item()) }]}>
+                          {item().label}
+                        </span>
+                        <Show when={merged(item())}>
+                          {(text) => (
+                            <span
+                              data-testid="merged-label"
+                              title={text()}
+                              class={[MERGED_CLASS, { "flex-1": !foundBy(item()) }]}
+                            >
+                              {text()}
+                            </span>
+                          )}
+                        </Show>
+                        <Show when={foundBy(item())}>
+                          {(words) => (
+                            <span data-testid="found-by" title={words()} class={FOUND_BY_CLASS}>
+                              {words()}
+                            </span>
+                          )}
+                        </Show>
                       </li>
                     )}
                   </For>
@@ -345,7 +376,10 @@ export function GlobalSearch(props: {
                     data-item-label={item().label}
                     aria-current={activeResult() === index() ? "true" : undefined}
                     // (no wider than the list: a long label is cut short in its chip, and does not run off the page)
-                    class={["max-w-full min-w-0 scroll-my-16 rounded-xs", { "ring-2 ring-blue-400": activeResult() === index() }]}
+                    class={[
+                      "flex max-w-full min-w-0 scroll-my-16 items-center gap-2 rounded-xs",
+                      { "ring-2 ring-blue-400": activeResult() === index() },
+                    ]}
                   >
                     <ReferenceChip
                       type={item().type}
@@ -353,6 +387,26 @@ export function GlobalSearch(props: {
                       href={`/${encodeURIComponent(item().type)}/${encodeURIComponent(item().id)}`}
                       path={item().meta?.path}
                     />
+                    {/* (what it was found by, where its label lacks a word of the search: after the chip, never in it;
+                    the label of an entity merged into it first) */}
+                    <Show when={merged(item())}>
+                      {(text) => (
+                        <span
+                          data-testid="merged-label"
+                          title={text()}
+                          class={[MERGED_CLASS, { "flex-1": !foundBy(item()) }]}
+                        >
+                          {text()}
+                        </span>
+                      )}
+                    </Show>
+                    <Show when={foundBy(item())}>
+                      {(words) => (
+                        <span data-testid="found-by" title={words()} class={FOUND_BY_CLASS}>
+                          {words()}
+                        </span>
+                      )}
+                    </Show>
                   </li>
                 )}
               </For>

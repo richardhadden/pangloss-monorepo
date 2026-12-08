@@ -18,6 +18,7 @@ Tutorials and how-tos. The reference, with the design of each part and what is b
 | [Merging duplicate entities](merging/README.md) | Two entities that are one: merging them, undoing a merge, who may, in the web interface, from Python, the command line and the API |
 | [Citing another document](citations/README.md) | `Cites[T]`: a document that names a statement of another as evidence; what is cited is protected from silent change |
 | [Searching](search/README.md) | Lists, autocomplete, and structured search by a JSON pattern |
+| [Finding an item by more than its label](search/search-text.md) | `Searchable()`: aliases, and names that documents give a person, found by a search of the class; "found by" in the interface; the worker and `pangloss search-text rebuild` |
 | [Exporting as RDF](rdf/README.md) | Every item as RDF, the ontology, and aligning models to CIDOC-CRM |
 | [Users, logins and the API](accounts/README.md) | Users, tokens (including personal access tokens for scripts), running the REST API |
 | [Choosing and running a database](backends/README.md) | Memgraph or Neo4j; settings, differences, tests of add-ons |
@@ -48,6 +49,7 @@ Tutorials and how-tos. The reference, with the design of each part and what is b
 | Make two entries for the same person one | [Merging duplicate entities](merging/README.md) |
 | Point at a statement in another document as evidence | [Citing another document](citations/README.md) |
 | Find "all letters from Smith before 1600" | [Searching](search/README.md) |
+| Find a person by an alias, or by a name a source gives them | [Finding an item by more than its label](search/search-text.md) |
 | Load hundreds of thousands of records | [Large data](../implementation_docs/large-data.md) |
 | Show the people (or documents) most like the one on the page | [Similar items](vectors/README.md) |
 | Find the people a name might be, whatever its spelling | [Finding people by name](vectors/names.md) |

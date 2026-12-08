@@ -191,3 +191,25 @@ export function typeCompletion(name: string, typed: string): string {
   }
   return name.slice(end);
 }
+
+/**
+ * The words an item was found by (`foundBy` of the API: stored words, folded, of an alias or a name a document gives
+ * it, where its label lacks a word of the search), as they are shown after its chip: `"karolus", "karl"`. Undefined
+ * when there are none, so nothing is shown
+ */
+export function foundByWords(words: readonly string[] | null | undefined): string | undefined {
+  if (!words || words.length === 0) return undefined;
+  return words.map((word) => `"${word}"`).join(", ");
+}
+
+/**
+ * The items of one page of a list, each with the words it was found by from that page's map (`Page.foundBy`, by id:
+ * each page of a list carries its own). An item the map does not name is as it was
+ */
+export function withFoundBy<T extends { id: string }>(
+  results: readonly T[],
+  foundBy: Readonly<Record<string, string[]>> | null | undefined,
+): (T & { foundBy?: string[] })[] {
+  if (!foundBy) return [...results];
+  return results.map((item) => (foundBy[item.id] ? { ...item, foundBy: foundBy[item.id] } : item));
+}

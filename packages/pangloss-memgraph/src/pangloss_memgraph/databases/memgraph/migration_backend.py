@@ -172,8 +172,10 @@ async def rebuild_text_indexes(database: Database) -> None:
         match = re.match(r"label_text \(name: (\w+)\)", row["index type"])
         if not match:
             continue
-        index, label, prop = match.group(1), row["label"], row["property"][0]
+        # (an index may be of several properties: `search_text`)
+        index, label = match.group(1), row["label"]
+        properties = ", ".join(row["property"])
         await run_statement(driver, name, f"DROP TEXT INDEX {index}")
         await run_statement(
-            driver, name, f"CREATE TEXT INDEX {index} ON :{label}({prop})"
+            driver, name, f"CREATE TEXT INDEX {index} ON :{label}({properties})"
         )

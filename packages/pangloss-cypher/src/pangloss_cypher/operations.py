@@ -52,6 +52,16 @@ from pangloss_cypher.merge import (
     unfinished_merges as unfinished_merges,
     settle_second_passes as settle_second_passes,
 )
+from pangloss_cypher.search_text_worker import (
+    status as search_text_status,
+    rebuild as search_text_rebuild,
+    run_worker as search_text_worker,
+    run_pending as search_text_run_pending,
+    models_say_text as search_text_said,
+    declares_anything as search_text_declared,
+    after_bulk_load as search_text_after_bulk_load,
+    after_migrate as search_text_after_migrate,
+)
 from pangloss_cypher.read_functions import (
     cited_by as cited_by,
     document_cited_by as document_cited_by,
@@ -102,6 +112,14 @@ from pangloss_cypher.write_functions import (
 )
 
 __all__ = [
+    "search_text_status",
+    "search_text_rebuild",
+    "search_text_worker",
+    "search_text_run_pending",
+    "search_text_said",
+    "search_text_declared",
+    "search_text_after_bulk_load",
+    "search_text_after_migrate",
     "set_computed",
     "set_computed_batch",
     "relink",

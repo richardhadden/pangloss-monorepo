@@ -87,6 +87,15 @@ library's `IdentityClaim()`) is left where it is when the entity it names is mer
 (`Annotated[Ordered[Statement], Attribution(...)]`) names the fields that say whose attitude or act it is and whom it
 is addressed to: each another relation of the class that reaches an entity, checked at `initialise()`, exported as
 the field's `attribution`, not data; `pangloss-compare` reads it (who was ordered, for what carries out an order).
+`Searchable()` on a field of text (`str`, `str | None`, `list[str]`) is text a search of the class is to read besides
+the label; `Searchable(of="named")` is text the node says of the entities its relation `named` reaches (a `Naming`'s
+`first_name`). Checked at `initialise()`, not data; `pangloss_models.search_text` says what the models declare. The text is
+stored beside the label (`search_folded` with the node, what arrives kept by a worker) and read by a list with `q`,
+autocomplete and search-everything with a type: each word in the label or in that text, label matches first, `found_by`
+for the rest (the interface shows it after the chip, "found by"); not by deep or structured search, nor
+search-everything without a type (`implementation_docs/search-text.md`; `pangloss search-text rebuild` after a change of
+markers or a migration that changes data, which `migrate`, the server and `/admin` say is due; a bulk load runs it
+itself; `guide/search/search-text.md`).
 The library's `SameEntity[Person]` is a ready-made statement that two entities are one (its `target` is an
 `IdentityClaim()`); an entity's page lists what it is said to be the same as. A relation's markers are exported to
 the interface (`markers`), which asks what a marker says (`identityClaim`), not its name. Nothing reads through
@@ -264,8 +273,8 @@ the narrower name. The table of cases is in `implementation_docs/models.md`, "Re
 
 ## Searching
 
-- `Model.list(search_terms=...)` / `GET /api/NAME?q=`: words in labels, through the text index; `deep` also finds
-  what refers to what matches.
+- `Model.list(search_terms=...)` / `GET /api/NAME?q=`: words in labels (and in the text of `Searchable` fields, above),
+  through the text index; `deep` also finds what refers to what matches.
 - `GET /api/autocomplete`: entities by label over a set of types.
 - Structured search, `POST /api/search` and `Model.search(...)`: a JSON pattern of fields and conditions, nested
   through relations, with `$all`, `$any_of`, `$not`, `$any`, `$somewhere`, `$mentions`, `$spaces`, `$incoming` and

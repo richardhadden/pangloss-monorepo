@@ -2,6 +2,8 @@
 import { createSignal, flush } from "solid-js";
 import { render } from "@solidjs/web";
 import { afterEach, expect, test } from "vitest";
+import { ModelsProvider } from "../context";
+import type { ListOrder, ModelDefinitions } from "../types";
 import { ConsoleSearch } from "./ConsoleSearch";
 
 let dispose: (() => void) | undefined;
@@ -251,57 +253,86 @@ test("a list that cannot has no such button", () => {
   expect([...host.querySelectorAll("button")].some((b) => /Show/.test(b.textContent ?? ""))).toBe(false);
 });
 
-test("the button of the order says the order the list is in, and asks for the next", () => {
-  const [order, setOrder] = createSignal<"recent" | "oldest" | undefined>(undefined);
-  let cycled = 0;
-  const host = document.createElement("div");
-  document.body.append(host);
-  dispose = render(() => <ConsoleSearch order={order()} onCycleOrder={() => cycled++} />, host);
-  const button = () => [...host.querySelectorAll("button")].find((b) => /^Order/.test(b.getAttribute("aria-label") ?? ""))!;
-  expect(button().getAttribute("aria-label")).toBe("Order: newest made first");
-  expect(button().getAttribute("aria-pressed")).toBe("false");
-  expect(button().querySelector("svg")!.dataset.order).toBe("made");
-  button().click();
-  expect(cycled).toBe(1);
-  setOrder("recent");
-  flush();
-  expect(button().getAttribute("aria-label")).toBe("Order: last made or changed first");
-  expect(button().getAttribute("aria-pressed")).toBe("true");
-  setOrder("oldest");
-  flush();
-  expect(button().getAttribute("aria-label")).toBe("Order: last made or changed last");
-  expect(button().querySelector("svg")!.dataset.order).toBe("oldest");
-});
-
-test("the order cannot be changed while something is searched for", () => {
-  const [query, setQuery] = createSignal("");
-  const [structured, setStructured] = createSignal(false);
+function withOrders(props: () => { order?: ListOrder; defaultOrder?: ListOrder; query?: string; structured?: boolean }) {
+  const chosen: ListOrder[] = [];
   const host = document.createElement("div");
   document.body.append(host);
   dispose = render(
-    () => <ConsoleSearch order="recent" query={query()} structured={structured()} onCycleOrder={() => {}} />,
+    () => (
+      <ModelsProvider definitions={{ models: {}, enums: {} } as unknown as ModelDefinitions}>
+        <ConsoleSearch
+          order={props().order}
+          defaultOrder={props().defaultOrder}
+          query={props().query}
+          structured={props().structured}
+          onOrder={(order) => chosen.push(order)}
+        />
+      </ModelsProvider>
+    ),
     host,
   );
-  const button = () => [...host.querySelectorAll("button")].find((b) => /^Order/.test(b.getAttribute("aria-label") ?? ""))!;
-  expect(button().disabled).toBe(false);
-  setQuery("rome");
+  const menu = () => host.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Order"]')!;
+  const offered = () =>
+    [...document.querySelectorAll('[role="option"]')].map((option) => [
+      option.getAttribute("data-value"),
+      option.textContent,
+      option.getAttribute("aria-selected"),
+    ]);
+  return { menu, offered, chosen };
+}
+
+test("the menu of the order offers the type's own first, says the one the list is in, and asks for the one chosen", () => {
+  const [asked, setAsked] = createSignal<{ order?: ListOrder; defaultOrder?: ListOrder }>({
+    order: "label",
+    defaultOrder: "label",
+  });
+  const { menu, offered, chosen } = withOrders(asked);
+  expect(menu().textContent).toBe("A–Z");
+  menu().click();
   flush();
-  expect(button().disabled).toBe(true);
-  expect(button().getAttribute("aria-label")).toBe("Order: of what was searched for");
-  expect(button().getAttribute("aria-pressed")).toBe("false");
-  setQuery("");
-  setStructured(true);
+  expect(offered()).toEqual([
+    ["label", "A–Z", "true"],
+    ["newest", "Newest", "false"],
+    ["recent", "Latest changes first", "false"],
+    ["oldest", "Latest changes last", "false"],
+  ]);
+  document.querySelector<HTMLElement>('[role="option"][data-value="newest"]')!.click();
+  expect(chosen).toEqual(["newest"]);
+  setAsked({ order: "newest", defaultOrder: "label" });
   flush();
-  expect(button().disabled).toBe(true);
-  setStructured(false);
+  expect(menu().textContent).toBe("Newest");
+  // (a type of document has the newest first of its own)
+  setAsked({ order: "newest", defaultOrder: "newest" });
   flush();
-  expect(button().disabled).toBe(false);
-  expect(button().getAttribute("aria-pressed")).toBe("true");
+  menu().click();
+  flush();
+  expect(offered().map(([value]) => value)).toEqual(["newest", "label", "recent", "oldest"]);
 });
 
-test("a list with no order to choose has no such button", () => {
+test("the order cannot be changed while something is searched for", () => {
+  const [asked, setAsked] = createSignal<{ order?: ListOrder; query?: string; structured?: boolean }>({
+    order: "recent",
+    query: "",
+  });
+  const { menu } = withOrders(() => ({ ...asked(), defaultOrder: "label" }));
+  expect(menu().disabled).toBe(false);
+  expect(menu().textContent).toBe("Latest changes first");
+  setAsked({ order: "recent", query: "rome" });
+  flush();
+  expect(menu().disabled).toBe(true);
+  expect(menu().textContent).toBe("As searched");
+  setAsked({ order: "recent", query: "", structured: true });
+  flush();
+  expect(menu().disabled).toBe(true);
+  setAsked({ order: "recent", query: "" });
+  flush();
+  expect(menu().disabled).toBe(false);
+  expect(menu().textContent).toBe("Latest changes first");
+});
+
+test("a list with no order to choose has no such menu", () => {
   const host = document.createElement("div");
   document.body.append(host);
   dispose = render(() => <ConsoleSearch />, host);
-  expect([...host.querySelectorAll("button")].some((b) => /^Order/.test(b.getAttribute("aria-label") ?? ""))).toBe(false);
+  expect(host.querySelector('[aria-label="Order"]')).toBeNull();
 });

@@ -370,3 +370,43 @@ def test_an_attribution_has_the_keys_of_its_type(exported, typescript):
             assert named is None or set(named) == types["CompanionField"]
     assert fields["believed"]["attribution"]["to"] is None
     assert "attribution" not in fields["ordered_by"]
+
+
+def test_a_page_and_an_item_found_have_the_keys_of_their_types_in_typescript():
+    from pangloss_models.autocomplete import AutocompleteItem
+    from pangloss_models.model_bases.base_models import _ListItems
+    from pydantic.alias_generators import to_camel
+
+    source = (MODELS_TS.parent.parent / "api/types.ts").read_text()
+    found = interfaces(re.sub(r"(export interface \w+)<[^>]*>", r"\1", source))
+    # (a page of a list, and of autocomplete and search-everything: `AutocompleteResults` has no `truncated`, `useCounts`
+    # or `foundBy`, which `Page` marks optional)
+    assert found["Page"] == {to_camel(name) for name in _ListItems.model_fields}
+    assert (
+        "foundBy"
+        in optional_keys(re.sub(r"(export interface \w+)<[^>]*>", r"\1", source))[
+            "Page"
+        ]
+    )
+    # (an item of autocomplete, with what it was found by: a merged entity's label, the words of its search text)
+    item = {to_camel(name) for name in AutocompleteItem.model_fields}
+    assert item <= found["Summary"]
+    assert re.search(r"^  foundBy\?: string\[\] \| null;", source, re.MULTILINE)
+    assert re.search(r"^  mergedLabel\?: string \| null;", source, re.MULTILINE)
+    assert re.search(
+        r"^  foundBy\?: Record<string, string\[\]> \| null;", source, re.MULTILINE
+    )
+
+
+def test_the_orders_of_a_list_are_the_same_in_python_and_typescript():
+    from typing import get_args
+
+    from pangloss_models.search import ListOrder
+
+    source = (MODELS_TS.parent.parent / "types/components.ts").read_text()
+    match = re.search(r"export type ListOrder =(.*?);\n", source, re.DOTALL)
+    assert match
+    assert re.findall(r'"(\w+)"', match.group(1)) == list(get_args(ListOrder))
+    # (and the type's own order is the same rule on both sides)
+    schema = (MODELS_TS.parent.parent / "schema/listOrder.ts").read_text()
+    assert 'return kind === "Entity" ? "label" : "newest";' in schema

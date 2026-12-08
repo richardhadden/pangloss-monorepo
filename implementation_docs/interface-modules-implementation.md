@@ -308,7 +308,9 @@ return <Show when={Custom()} fallback={<DefaultList {...props} />}>{(C) => <C() 
   (the same for `Item.tsx` with `itemPage`). The page's `preload` is unchanged, so the data is already being read; a module's own
   `preload` is added by route only for routes the module declares.
 - `ResultButton`, `ReferenceChip` and `EntityCard` ask `useCustom(type, "viewCard")` and render it if there is one, so a card is
-  used in every list and reference without each page knowing. `ItemContents` does the same for an embedded item. This is the
+  used in every list and reference without each page knowing. In a list (`context: "result"`) the card is given
+  `selected` and `foundBy` (the words a search found the item by, where its label lacks one: `ViewCardProps`); the
+  list draws nothing beside a card. `ItemContents` does the same for an embedded item. This is the
   one place the library asks the registry; it does it through a context (`useModules()`), so `interface-core` imports nothing
   of a module.
 - `NavBar`: with no `InterfaceConfig` anywhere, `NavModelList` is as it is now. With one, the bar is built from the exported `nav`

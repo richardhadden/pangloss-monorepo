@@ -4,7 +4,9 @@ One endpoint in `pangloss-api` that finds existing entities by what the user has
 
 ## What it searches
 
-Every entity has a `label` (a required `str`), and it is in the `label_text` text index (all `PGIndexableNode`s are). The label is the only thing searched. Only **entities** are found: a document cannot refer to a document that is not contained in its own head document, so nothing needs to look one up.
+Every entity has a `label` (a required `str`), and it is in the `label_text` text index (all `PGIndexableNode`s are). For types with no search text the label is the only thing searched.
+
+Of types of which one has search text (a field marked `Searchable()` of its own, or a class that documents say text of with `Searchable(of=...)`; `pangloss_models.search_text.has_search_text`), each word may be in the label or in that text (the second index, `search_text`), for what the reader may read: a name only unpublished documents give finds the entity only for someone who sees unpublished documents. Built 2026-12-08: [Search text](search-text.md#as-built-step-4-2026-12-08). Only **entities** are found: a document cannot refer to a document that is not contained in its own head document, so nothing needs to look one up.
 
 ## The endpoint
 
@@ -14,7 +16,7 @@ GET /api/autocomplete?q=smi&type=Person&type=Organisation&page=1&page_size=10
 
 | Parameter | Meaning |
 |-----------|---------|
-| `q` | What was typed. Every word of it has to occur in the label (as in `list`), as the start or the middle of a word, in any case. Without it (or blank), the entities of the types most used (below) |
+| `q` | What was typed. Every word of it has to occur in the label (as in `list`), as the start or the middle of a word, in any case; or, for a type with search text, in that text. Without it (or blank), the entities of the types most used (below) |
 | `type` | An entity class, or a trait that only entities have, or `Entity` (any entity). Repeat it for several. At least one is required |
 | `page` | The page, from 1 (default 1) |
 | `page_size` | Items on a page: 10 by default, at most 50 |
@@ -24,8 +26,9 @@ It answers one page, best match first:
 ```json
 {
   "results": [
-    {"id": "0194…", "type": "Person", "label": "Smith, John"},
-    {"id": "0194…", "type": "Organisation", "label": "Smith & Sons"}
+    {"id": "0194…", "type": "Person", "label": "Smith, John", "mergedLabel": null, "foundBy": null},
+    {"id": "0194…", "type": "Organisation", "label": "Smith & Sons", "mergedLabel": null, "foundBy": null},
+    {"id": "0194…", "type": "Person", "label": "Charlemagne", "mergedLabel": null, "foundBy": ["smithson"]}
   ],
   "count": 2, "page": 1, "pageSize": 10, "nextPage": null, "previousPage": null
 }
@@ -34,6 +37,11 @@ It answers one page, best match first:
 `type` of an item is the class the entity was created as (its subclass, if it is one), so the interface can show it and open the right route. The `id` is the entity's id; an entity's URLs are not part of the answer.
 
 - The order is: labels that **begin with** what was typed first, then by the text index's score, then alphabetically.
+  Of a type with search text, what has every word in a label comes first in that order, then what was found by other
+  text, alphabetically.
+- `mergedLabel`: the entity was found by the label of one merged into it. `foundBy`: its label lacks a word, and these
+  stored words (folded, at most five) are what it was found by: an alias, a name a document gives it. An entity
+  merged into another found by its own aliases gives the one it was merged into, as by its label.
 - An entity that has been deleted is not found.
 - A `type` that is not an entity type (a document, an embedded model, a name that does not exist) is a 422 that names it. It is never ignored.
 - Text with no letters or digits (`(`, `.*`) finds nothing; it is not an error. Blank text is as if nothing was typed.

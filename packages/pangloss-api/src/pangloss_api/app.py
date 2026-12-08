@@ -30,6 +30,7 @@ from pangloss_api.migration_watch import MigrationGate, MigrationWatch
 from pangloss_api.openapi import add_rapidoc, make_openapi_in_a_thread
 from pangloss_api.query import QueryNames, known_parameters
 from pangloss_api.request_log import RequestLogger
+from pangloss_api.search_text import add_search_text
 from pangloss_api.routes import (
     autocomplete,
     merges,
@@ -277,6 +278,8 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestLogger)
     register_error_handlers(app)
     configure_apps(app, settings)
+    # (the core's own: the check of the search text at start, and its worker; see `search_text.py`)
+    add_search_text(app, settings)
     # (added last, so outermost: everything else, an app's middleware too, reads the parameters in snake_case)
     app.add_middleware(QueryNames)
     app.include_router(users.router)

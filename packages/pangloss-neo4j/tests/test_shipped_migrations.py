@@ -7,7 +7,18 @@ import textwrap
 from pangloss_models.migrations.files import graph_of
 
 SHIPPED = {
-    "pangloss_neo4j": ["0001_initial", "0002", "0003", "0004", "0005", "0006", "0007"],
+    "pangloss_neo4j": [
+        "0001_initial",
+        "0002",
+        "0003",
+        "0004",
+        "0005",
+        "0006",
+        "0007",
+        "0008",
+        "0009",
+        "0010",
+    ],
     "pangloss_dates": ["0001_initial", "0002"],
     "pangloss_calendar": ["0001_initial", "0002", "0003", "0004"],
     "pangloss_zotero": ["0001_initial"],

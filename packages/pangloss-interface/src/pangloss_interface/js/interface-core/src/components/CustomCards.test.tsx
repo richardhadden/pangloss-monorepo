@@ -29,8 +29,18 @@ const ms = defineModule({
   components: {
     Card: () =>
       Promise.resolve({
-        default: (props: { label: string; context: string; type: string; selected?: boolean }) => (
-          <p data-card={props.context} data-selected={props.selected ? "" : undefined}>
+        default: (props: {
+          label: string;
+          context: string;
+          type: string;
+          selected?: boolean;
+          foundBy?: readonly string[] | null;
+        }) => (
+          <p
+            data-card={props.context}
+            data-selected={props.selected ? "" : undefined}
+            data-found-by={props.foundBy ? props.foundBy.join(" ") : undefined}
+          >
             card of {props.type}: {props.label}
           </p>
         ),
@@ -92,4 +102,13 @@ test("with no modules at all nothing changes", async () => {
     host,
   );
   expect(host.querySelector("a")?.textContent).toContain("Codex A");
+});
+
+
+test("a model's own card in a list is given the words the item was found by, and the list draws none for it", async () => {
+  const host = await show(() => (
+    <ResultButton href="/Manuscript/1" type="Manuscript" label="Codex A" foundBy={["karolus", "karl"]} />
+  ));
+  expect(host.querySelector("[data-card=result]")?.getAttribute("data-found-by")).toBe("karolus karl");
+  expect(host.querySelector("[data-testid=found-by]")).toBeNull();
 });

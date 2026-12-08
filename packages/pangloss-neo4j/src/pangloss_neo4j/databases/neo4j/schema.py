@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import neo4j
+from pangloss_cypher.dialect import SearchTerm
 from pangloss_models import fold
 
 TEXT_INDEX_NAME = "label_text"
@@ -251,8 +252,15 @@ def has_index(
 ) -> ExistingIndex | None:
     """The index that is the entry, if there is one: by kind, label and properties, whatever it is called"""
     if entry["kind"] == "text":
+        # (by its properties too: a label can have more than one, `label_text` and `search_text`)
         return next(
-            (i for i in existing if i.kind == "fulltext" and i.label == entry["label"]),
+            (
+                i
+                for i in existing
+                if i.kind == "fulltext"
+                and i.label == entry["label"]
+                and i.properties == tuple(entry["properties"])
+            ),
             None,
         )
     return next(
@@ -295,5 +303,13 @@ def search_patterns(search_terms: str | None) -> list[str]:
     """A pattern for each word of a search: `*word*`, folded. The text is cut where the index cuts a label into words (at
     anything that is not a letter, a digit or an underscore), so what Lucene reads as syntax (`( ) - * ? :` ...) never
     reaches the query, and `max-planck` is the words `max` and `planck`. Nothing to search for gives no pattern."""
+    return [term["pattern"] for term in search_terms_of(search_terms)]
+
+
+def search_terms_of(search_terms: str | None) -> list[SearchTerm]:
+    """Each word of a search as `search_patterns` asks for it, with the word in the pattern (`Dialect.search_terms`)"""
     words = re.split(r"[^\w]+", fold(search_terms or ""))
-    return [f"*{word[:LONGEST_WORD]}*" for word in words if word]
+    # (each word once, in the order typed: the searches count the words found against the patterns asked for, so
+    # "ka ka" asked twice would find nothing)
+    cuts = (word[:LONGEST_WORD] for word in words if word)
+    return [{"pattern": f"*{cut}*", "word": cut} for cut in dict.fromkeys(cuts)]

@@ -275,3 +275,49 @@ async def test_a_refused_login_is_an_authentication_error():
     server.answer = lambda request: (401, {"detail": "Not logged in"})
     with pytest.raises(PanglossAuthenticationError):
         await Person.delete(uuid7())
+
+
+async def test_search_everything_is_one_request_and_its_answer_a_page():
+    from pangloss_models.autocomplete import search_everything
+
+    Person = make_models()
+    id = uuid7()
+    payload = {
+        "results": [
+            {"id": str(id), "type": "Person", "label": "Ada", "foundBy": ["lovelace"]}
+        ],
+        "count": 1,
+        "page": 1,
+        "pageSize": 10,
+        "nextPage": None,
+        "previousPage": None,
+    }
+    server = FakeServer(lambda request: (200, payload))
+    async_client(server)
+
+    found = await search_everything("love", [Person], page_size=10)
+
+    assert [(i.id, i.label, i.found_by) for i in found.results] == [
+        (id, "Ada", ["lovelace"])
+    ]
+    request = server.requests[0]
+    assert (request.method, request.url.path) == ("GET", "/api/search-everything")
+    assert request.url.params.get_list("type") == ["Person"]
+    assert request.url.params["q"] == "love"
+
+
+async def test_the_async_and_the_sync_sdk_have_the_same_functions():
+    """(each operation the API has is in both flavours: the async one lacked `search_everything`)"""
+    import inspect
+
+    from pangloss_sdk.databases.api_sync import exposed_functions as sync_api
+
+    def functions(module) -> set[str]:
+        return {
+            name
+            for name, value in vars(module).items()
+            if inspect.isfunction(value) and value.__module__ == module.__name__
+        }
+
+    assert functions(api) == functions(sync_api)
+    assert "search_everything" in functions(api)

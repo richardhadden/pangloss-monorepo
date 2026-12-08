@@ -120,6 +120,21 @@ to the document without the edge's values, where a wrapped one gives them.
 
 A relation that a subclass narrows is shown only under the narrower name. If `Action` is a `Statement`, and its `carried_out_by` subclasses `Statement.concerns_person`, then an `Action` appears under `carried_out_by_reverse` and not under `concerns_person_reverse`, although both are stored in the graph. (This follows the incoming relations that the models define for the entity, so a document type that is not a possible source of a relation is left out of that field.)
 
+## Text a search reads besides the label (`Searchable`) ✅
+
+A field marker, not data (no migration), checked at `initialise()`
+([search-text.md](search-text.md); how to use it, [guide](../guide/search/search-text.md)):
+
+| Marker | On | Means |
+|---|---|---|
+| `Searchable()` | A field of text of a document or entity (`str`, `str \| None`, `list[str]`) | A search of the class reads it besides the label: `aliases: Annotated[list[str], Searchable()] = []`. Stored with the node (`search_folded`) |
+| `Searchable(of="named")` | A field of text of a class that has the relation `named` | What this node says of the entities `named` reaches, directly or through wrappers: a `Naming`'s `first_name` finds the person named. Kept on each entity by the core's worker (`search_arriving`, `search_public`) |
+
+A list with `q`, autocomplete and search-everything with a type read it; deep search, structured search and
+search-everything without a type do not. An item whose label lacks a word of the search is given the words it was
+found by (`found_by`). The library's `IdentificationFromText.text` and `IdentificationByToolchainFromText.text` are
+`Searchable(of="target")`.
+
 ## Deleting
 
 `Statement.delete(id)` and `Person.delete(id)` delete nothing for good: the node is flagged `deleted`, with a record of who deleted it and when, and everything that reads the database leaves it out (`get` returns `None`, `list` and searches do not find it, it can no longer be updated or referred to, and it no longer counts as referring to an entity). Its `id` stays in use.

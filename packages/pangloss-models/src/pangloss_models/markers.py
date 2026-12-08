@@ -2,7 +2,8 @@
 (`Annotated[int, Ge(1), Le(100), Slider()]`): exported with the field (`markers`), by the class's name and what
 `export()` gives, for the interface to act on. Not part of the data, nor of the migration snapshot. On a relation a marker is kept on
 the field's definition and exported (`markers`, by name and what `export()` gives), except `Attribution`, which is
-exported as the field's `attribution`; on a list or an annotated value it is kept on the definition, not exported."""
+exported as the field's `attribution`; on a list it is kept and exported only if the list has any (`Searchable()`); on
+an annotated value it is kept on the definition, not exported."""
 
 from dataclasses import dataclass
 from typing import Any
@@ -116,6 +117,41 @@ class Degree(FieldMarker):
     nor denied. Checked at `initialise()`.
 
     `how_likely: Annotated[DegreeStep | None, Degree()] = None`"""
+
+
+@dataclass(frozen=True, repr=False)
+class Searchable(FieldMarker):
+    """On a field of text (`str`, `str | None`, `list[str]`): a search of a class finds an item by this text too, not
+    by its label alone (implementation_docs/search-text.md).
+
+    `Searchable()`: the text is the item's own (`aliases: Annotated[list[str], Searchable()] = []`).
+    `Searchable(of="named")`: the text is what this node says of the entity, or entities, that its relation `named`
+    reaches, directly or through wrappers (`first_name: Annotated[str | None, Searchable(of="named")] = None` on a
+    `Naming`): a search of the entity's class finds the entity by it. A field may be both, by two markers
+    (`Searchable(), Searchable(of="named")`).
+
+    Checked at `initialise()` (`initialise_models.check_searchable`); what the models say of it is
+    `pangloss_models.search_text`; exported among the field's `markers`, `{"searchable": true, "of": {name, key} or
+    null}`. Not data, and not in the migrations' snapshot"""
+
+    of: str | None = None
+
+    def __repr__(self) -> str:
+        # (as it is written: the stubs of a module write a field's markers by their repr)
+        return f"Searchable(of={self.of!r})" if self.of is not None else "Searchable()"
+
+    def export(self) -> dict[str, Any]:
+        from pydantic.alias_generators import to_camel
+
+        return {
+            "searchable": True,
+            "of": {"name": self.of, "key": to_camel(self.of)} if self.of else None,
+        }
+
+
+def searchable_markers(metadata: Any) -> list[Searchable]:
+    """The `Searchable` markers among what a field is annotated with (its `FieldInfo.metadata`)"""
+    return [m for m in metadata if isinstance(m, Searchable)]
 
 
 def degree_field(fields: Any) -> str | None:

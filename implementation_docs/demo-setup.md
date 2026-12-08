@@ -43,7 +43,7 @@ From `pangloss-demo/`, with the repository's environment installed (`uv sync --a
 | 5 | `pangloss calendar seed`; `pangloss typology load OccupationType demo_app/typologies/occupations.jsonc --user demo` | The days of 730 to 830; the occupations, with German and French labels |
 | 6 | `python populate.py` | The data (its sections are listed in its docstring). It brings derived facts and descriptions' candidates up to date itself, before the expectations and the description it resolves. Run again, it says "already has the demo data: nothing written" |
 | 7 | `pangloss calendar link`; `pangloss derive rebuild`; `pangloss criteria rebuild`; `pangloss derive rebuild` | Feasts on their days; derived facts; the candidates of descriptions; derived again, as rules read candidates |
-| 8 | `pangloss vectors rebuild`; `python populate.py --vectors-pending`; `pangloss reconcile suggest`; `pangloss reconcile worker --once`; `pangloss compare learn` | Similarity; the vectors of what was written (the reconcile worker waits for them); the worker's suggestions for the mentions not identified; a fit of the judgements |
+| 8 | `pangloss vectors rebuild`; `python populate.py --vectors-pending`; `pangloss reconcile suggest`; `pangloss reconcile worker --once`; `pangloss compare learn`; `pangloss search-text rebuild` | Similarity; the vectors of what was written (the reconcile worker waits for them); the worker's suggestions for the mentions not identified; a fit of the judgements; the search text (what namings and identifications say of each person, the worker's suggestions too) |
 | 9 | `pangloss history baseline`; `pangloss rdf check`; `pangloss sdk build` | History of what has none; the RDF names checked; the SDK. A failure of the last two is reported at the end, after the rest is made |
 
 To try it without touching the demo's database, copy the directory and give a port: `./reset.sh --yes --port 7696`
@@ -103,6 +103,7 @@ page, where each statement is a chip. `check_demo.py` asks for the data of each 
 | Merge rules; a relation kept on merge | `Person` (`label_into="aliases"`); `ResearchNote.about` | `/merges`; Charlemagne's aliases | "Carolus Magnus" merged into Charlemagne; "Alchuine" merged into Alcuin and undone |
 | Entities of interest only when referred to | `Place` (`Usage`) | `/Place`: Tours and Reims appear with "Show all" | Three places no statement names |
 | Indexes, extra fields in references and views | `Source.siglum`, `Group.name` | A source's chip shows its siglum | Every source |
+| Text a search reads besides the label (`Searchable`) | `Person.aliases`, `Group.name`, `Source.siglum`, `Source.incipit`; `Naming` (`first_name`, `family_name`, `title`, `of="named"`); the library's `IdentificationFromText.text` | `/Person?q=Albinus` and `/Person?q=Einhardus`: each person with "found by" after the row; the same in the quick search with the type Person, and in a field's search of a person | Alcuin's alias "Albinus"; a naming calls Einhard "Einhardus". Needs `pangloss search-text rebuild` (reset.sh step 8) |
 | Left out of "search everything"; no label | `Feast`, `ResearchNote` | The homepage's search does not find them | Two research notes, with no label |
 | Label templates (paths, groups, formatters, alternatives) | `Activity`, `Grant`, `Partition`, `Coronation`, ... | Every label: none is written by hand | "Charlemagne divided the realm among 3 heirs, from Charles the Younger to Louis the Pious" |
 | A field binding; a field that holds a statement | `Order.thing_ordered` (`FieldBinding`) | An order's form: who receives it gives what is ordered | The chain of orders of 803 |
@@ -130,6 +131,21 @@ page, where each statement is a chip. `check_demo.py` asks for the data of each 
 | Judgements learnt from | `COMPARE_LEARN_FROM = 10` | `pangloss compare status` | 20 judged pairs of assemblies; a change of mind on the coronation |
 | Near pairs | `COMPARE_PROFILE = "who"` | "If these are the same person" on "Wido met the king's son at Pavia" | Guido of Spoleto, never merged |
 | **Similarity and reconciliation** | `VectorsMeta`, `FastRPMeta`, `NamesMeta`, `VECTORS_*`, the profiles; `judges.py` | "Similar" on every page; `pangloss names search "Guido" --type Person`; "Suggested" in the reconcile dialog | The worker's suggestions in Alcuin's letters (none for Ganelon: the judge leaves him) |
+
+## A demo made before 2026-12-08: the search text
+
+The demo's models have `Searchable` markers since 2026-12-08 ([search-text.md](search-text.md)). The markers are no
+migration of the demo's (`pangloss makemigrations --check` says "No changes"), but the core ships two migrations for
+the new index and its state (`pangloss_memgraph` `0010_addindex` and `0011_addindex_addconstraint`), and the stored
+nodes have no search text yet. On a database made before then, from `pangloss-demo/`, with the server stopped:
+
+```bash
+../.venv/bin/pangloss migrate              # the two shipped migrations; the server does not start before
+../.venv/bin/pangloss search-text rebuild  # the aliases, sigla, incipits, and what namings and identifications say of each person
+../.venv/bin/python check_demo.py          # the row "A person found by an alias and by a naming's name"
+```
+
+A database made by `reset.sh` since then has both.
 
 ## Found while making it
 

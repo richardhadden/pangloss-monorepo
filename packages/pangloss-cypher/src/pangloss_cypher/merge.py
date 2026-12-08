@@ -64,7 +64,7 @@ from pydantic import ValidationError
 
 from pangloss_models.computed import has_computed_relations
 
-from pangloss_cypher import computed, fragments, pending
+from pangloss_cypher import computed, fragments, pending, search_text
 from pangloss_cypher.build_tree import POSITION
 from pangloss_cypher.checks import check_user_exists
 from pangloss_cypher.fragments import field_edge
@@ -1007,6 +1007,8 @@ async def _merge_in(
         await _set_merge(tx, merge_id, merge)
     for model, id in ((prepared.result_model, a), (prepared.absorbed_model, b)):
         await pending.mark_written(tx, model, id)
+    # (what is said of each is worked out again from the edges each has now: `search_text`)
+    await search_text.mark_said_of(tx, [a, b])
     if dry_run:
         raise _RolledBack(outcome)
     return outcome
@@ -1120,6 +1122,7 @@ async def _batch_transaction(
     if not moves.rows:
         return _Moved()
     moved = await _move(tx, merge_id, a, b, moves, late=late)
+    await search_text.mark_said_of(tx, [a, b])
     await (
         await tx.run(
             """
@@ -1738,6 +1741,7 @@ async def _unmerge_in(
         model = _model(type_name)
         if model is not None:
             await pending.mark_written(tx, model, id)
+    await search_text.mark_said_of(tx, [a, b])
     if has_computed_relations():
         # (what was computed to be related to the survivor may have rested on what is the other entity's again)
         await computed.mark_heads_with_edges_to(tx, a)

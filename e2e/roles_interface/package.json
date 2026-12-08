@@ -1,0 +1,22 @@
+{
+  "name": "@pangloss-module/roles",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The interface module of the e2e project's app roles",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "@pangloss/interface-core": "*",
+    "@solidjs/router": "^2.0.0",
+    "@solidjs/web": "^2.0.1",
+    "solid-js": "^2.0.1"
+  }
+}

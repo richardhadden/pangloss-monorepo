@@ -47,6 +47,7 @@ from pangloss_users import current_request_username
 from pydantic import AnyUrl
 
 from pangloss_cypher.build_tree import EDGE_MODEL
+from pangloss_cypher.search_text import SEARCH_FOLDED, own_text_of
 from pangloss_cypher.values import convert_type_for_writing, native_datetime
 
 type _AllCreateDBModels = (
@@ -350,6 +351,11 @@ def get_node_fields_as_writable_dict(
                 if definition.many
                 else annotated_value.model_dump()
             )
+
+    # The words of its fields marked `Searchable()`, which the text index `search_text` is on (none: no property, so
+    # an update that empties the fields takes it away)
+    if (own_text := own_text_of(instance)) is not None:
+        node_data[SEARCH_FOLDED] = own_text
     return node_data
 
 

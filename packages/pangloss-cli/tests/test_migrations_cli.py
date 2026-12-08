@@ -337,6 +337,86 @@ def test_migrate_applies_what_is_pending_once(models_project: Path):
     assert len([c for c in backend().CALLS if isinstance(c, tuple)]) == 2
 
 
+def test_migrate_says_when_a_rebuild_of_the_search_text_is_due_and_does_not_run_it(
+    models_project: Path, monkeypatch
+):
+    import pangloss_cli.migrations as module
+
+    asked: list[Path] = []
+
+    def due(project):
+        asked.append(project)
+        return True
+
+    monkeypatch.setattr(module, "search_text_rebuild_due", due)
+    assert invoke("makemigrations")[0] == 0
+    exit_code, output = invoke("migrate")
+    assert exit_code == 0, output
+    assert "run `pangloss search-text rebuild`" in output
+    assert len(asked) == 1
+    # (nothing applied: nothing said)
+    exit_code, output = invoke("migrate")
+    assert "Nothing to apply" in output and "search-text" not in output
+    assert len(asked) == 1
+
+    monkeypatch.setattr(module, "search_text_rebuild_due", lambda project: False)
+    set_models(models_project, V2)
+    assert invoke("makemigrations", input="1900\n")[0] == 0
+    exit_code, output = invoke("migrate")
+    assert exit_code == 0, output
+    assert "search-text" not in output
+
+
+def test_migrate_tells_the_storage_whether_a_migration_changed_data_or_models(
+    models_project: Path, monkeypatch
+):
+    """(`search_text_after_migrate`: indexes and constraints alone are no change to the search text; a fake migrate
+    tells nothing)"""
+    from types import SimpleNamespace
+
+    import pangloss_cli.migrations as module
+    from pangloss_models.migrations import Migration
+    from pangloss_models.migrations import changes as c
+
+    told: list[bool] = []
+
+    async def after(changed: bool) -> None:
+        told.append(changed)
+
+    monkeypatch.setattr(
+        module,
+        "storage_of",
+        lambda *a: SimpleNamespace(
+            operations=SimpleNamespace(search_text_after_migrate=after)
+        ),
+    )
+    monkeypatch.setattr(module, "run_with_database", lambda project, f: _run(f()))
+    index = c.AddIndex(index={"kind": "label", "label": "Person", "properties": []})
+    field = c.AddField(
+        model="Person", name="nickname", field_kind="literal", needs_value=False
+    )
+    module.note_migrated_for_search_text(
+        models_project, [Migration(app="x", name="0001", changes=(index,))]
+    )
+    module.note_migrated_for_search_text(
+        models_project, [Migration(app="x", name="0002", changes=(index, field))]
+    )
+    assert told == [False, True]
+
+
+def _run(awaitable):
+    import asyncio
+
+    return asyncio.run(awaitable)
+
+
+def test_a_storage_without_search_text_is_never_due(models_project: Path):
+    import pangloss_cli.migrations as module
+
+    # (the fake project's storage has no search text operations, or no storage at all)
+    assert module.search_text_rebuild_due(models_project) is None
+
+
 def test_migrate_can_record_without_running(models_project: Path):
     assert invoke("makemigrations")[0] == 0
     exit_code, output = invoke("migrate", "--fake")

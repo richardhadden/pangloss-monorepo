@@ -113,6 +113,19 @@ def test_a_wrong_job_or_option_is_refused(body, launched):
     assert launched == []
 
 
+def test_a_job_not_offered_is_not_listed_and_cannot_be_started(launched, monkeypatch):
+    hidden = JobKind("hidden_job", nothing, offered=lambda: False)
+    monkeypatch.setattr(
+        admin_api, "_kinds", lambda: {"a_job": KIND, "hidden_job": hidden}
+    )
+    api = client(True)
+    assert [kind["name"] for kind in api.get("/api/admin/jobs").json()["kinds"]] == [
+        "a_job"
+    ]
+    assert api.post("/api/admin/jobs", json={"kind": "hidden_job"}).status_code == 422
+    assert launched == []
+
+
 def test_downloading_what_a_job_made(store):
     api = client(True)
     job = store.create("a_job", {}, "me")
@@ -137,3 +150,49 @@ def test_cancel_and_delete(store):
     assert api.delete(f"/api/admin/jobs/{job['id']}").status_code == 204
     assert api.get("/api/admin/jobs").json()["jobs"] == []
     assert api.post(f"/api/admin/jobs/{uuid4()}/cancel").status_code == 404
+
+
+def test_the_state_of_the_search_text_is_read_beside_its_job(launched, monkeypatch):
+    """(`GET /api/admin/search-text`: what `pangloss search-text status` says, read once by the page and again when a
+    rebuild ends; a 404 where the job is not offered)"""
+    import pangloss_admin.admin as own
+
+    asked = []
+
+    class Operations:
+        declared = True
+
+        def search_text_declared(self):
+            return self.declared
+
+        async def search_text_status(self, store_if_fresh=True):
+            asked.append(store_if_fresh)
+            return SimpleNamespace(
+                pending=3,
+                claimed=1,
+                oldest=1.5,
+                worker=True,
+                rebuild_due=True,
+                reason="a migration was applied since the last rebuild",
+                why="migrated",
+                rebuilt_at=100.0,
+            )
+
+    operations = Operations()
+    monkeypatch.setattr(own, "_operations", lambda: operations)
+    response = client(True).get("/api/admin/search-text")
+    assert response.status_code == 200
+    assert response.json() == {
+        "pending": 3,
+        "claimed": 1,
+        "oldest": 1.5,
+        "worker": True,
+        "rebuildDue": True,
+        "why": "migrated",
+        "rebuiltAt": 100.0,
+    }
+    # (it writes nothing: a fresh database is not given its state here)
+    assert asked == [False]
+
+    operations.declared = False
+    assert client(True).get("/api/admin/search-text").status_code == 404

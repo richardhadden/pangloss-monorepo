@@ -985,7 +985,79 @@ def migrate(
                 typer.echo(
                     "Nothing that exists is affected by these migrations: no data to read"
                 )
+    if not fake:
+        note_migrated_for_search_text(project, todo)
+    say_if_search_text_rebuild_due(project)
     warn_if_backup_gone(project, backend, taken)
+
+
+# The changes that touch no data and no model: a migration of only these leaves the search text as it was
+STRUCTURE_ONLY = (c.AddIndex, c.RemoveIndex, c.AddConstraint, c.RemoveConstraint)
+
+
+def note_migrated_for_search_text(
+    project: Project, migrations: list[Migration]
+) -> None:
+    """After migrations were applied, tell the storage (`search_text_after_migrate`, found by name): it marks its search
+    text stale when one of them changes data or models (any change but of indexes and constraints: which moved a marked
+    field's values is not told apart), and stores the state of a database with nothing to rebuild. Nothing where the
+    storage keeps no search text; a failure is said, and is no failure of the migrate"""
+    try:
+        operations = storage_of().operations
+    except Exception:
+        return
+    after = getattr(operations, "search_text_after_migrate", None)
+    if after is None:
+        return
+    changed = any(
+        not isinstance(change, STRUCTURE_ONLY)
+        for migration in migrations
+        for change in migration.changes
+    )
+    try:
+        run_with_database(project, lambda: after(changed))
+    except Exception as error:
+        typer.secho(
+            f"Could not note the migration for the search text: {error}",
+            fg="yellow",
+            err=True,
+        )
+
+
+def search_text_rebuild_due(project: Project) -> str | bool | None:
+    """Why the storage's search text should be rebuilt (`search_text_status`'s `reason`, found by name as the API and
+    `pangloss search-text` find it), or None: None where the storage keeps none. Asked whatever the models declare
+    today: a digest stored of markers since taken away is a rebuild due. A failure to tell is said, and is no failure
+    of the migrate"""
+    try:
+        operations = storage_of().operations
+    except Exception:
+        return None
+    status = getattr(operations, "search_text_status", None)
+    if status is None:
+        return None
+    try:
+        found = run_with_database(project, lambda: status(store_if_fresh=False))
+    except Exception as error:
+        typer.secho(
+            f"Could not tell whether the search text needs a rebuild: {error}",
+            fg="yellow",
+            err=True,
+        )
+        return None
+    return (found.reason or True) if found.rebuild_due else None
+
+
+def say_if_search_text_rebuild_due(project: Project) -> None:
+    """After migrations are applied: one line when the search text should be rebuilt, and why. It is not run here: a
+    rebuild of a large database is the user's to start (implementation_docs/search-text.md)"""
+    due = search_text_rebuild_due(project)
+    if due:
+        why = f" ({due})" if isinstance(due, str) else ""
+        typer.secho(
+            f"The search text is out of date{why}: run `pangloss search-text rebuild`",
+            fg="yellow",
+        )
 
 
 def tell_apps_migrated(

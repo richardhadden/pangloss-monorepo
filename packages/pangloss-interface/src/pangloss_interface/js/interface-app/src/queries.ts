@@ -11,6 +11,7 @@ import {
   listItems,
   searchItems,
   firstParam,
+  orderOf,
 } from "@pangloss/interface-core";
 import type { ListOrder, ModelDefinitions } from "@pangloss/interface-core";
 import { query, revalidate } from "@solidjs/router";
@@ -92,7 +93,7 @@ export function revalidateAll() {
 }
 
 /**
- * The search in the address of a list (`?q=rome&deep=1`, the search form's `?form={...}`, and `?order=recent`), as the list query takes
+ * The search in the address of a list (`?q=rome&deep=1`, the search form's `?form={...}`, and `?order=recent`: core's `orderOf`, "" for the type's own), as the list query takes
  * it. (A parameter given more than once is the first.) The list page and its preload read it alike.
  */
 export function searchOf(search: Record<string, string | string[] | undefined>) {
@@ -105,27 +106,9 @@ export function searchOf(search: Record<string, string | string[] | undefined>) 
   };
 }
 
-/** The orders a list goes through, from its own (""): the newest made first; what was last made or changed first; the same last */
-export const LIST_ORDERS: (ListOrder | "")[] = ["", "recent", "oldest"];
-
-/** The order in the address of a list (`?order=recent`); anything else is the list's own, "" */
-export function orderOf(value: string | undefined): ListOrder | "" {
-  return value === "recent" || value === "oldest" ? value : "";
-}
-
-/** The order after this one, round again after the last */
-export function nextOrder(order: ListOrder | ""): ListOrder | "" {
-  return LIST_ORDERS[(LIST_ORDERS.indexOf(order) + 1) % LIST_ORDERS.length];
-}
-
 /** What narrows a list (`listFiltersOf`), as a plain value for `listQuery`: "" for nothing */
 export function filtersKey(filters: Record<string, string>): string {
   return Object.keys(filters).length > 0 ? JSON.stringify(filters) : "";
-}
-
-/** The order a list is asked for in: the address's, unless something is searched for (what is found has its own) */
-export function orderAsked(order: ListOrder | "", q: string, request: string): ListOrder | "" {
-  return q.trim() === "" && request === "" ? order : "";
 }
 
 /**

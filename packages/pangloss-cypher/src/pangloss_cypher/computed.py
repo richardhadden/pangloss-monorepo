@@ -44,7 +44,7 @@ from pangloss_models.initialise_models.builder import value_annotation
 from pangloss_users import current_request_username
 from pydantic import TypeAdapter, ValidationError
 
-from pangloss_cypher import fragments, pending
+from pangloss_cypher import fragments, pending, search_text
 from pangloss_cypher.build_tree import POSITION
 from pangloss_cypher.fragments import COMPUTED_EDGE
 from pangloss_cypher.heads import VERSION_OF_HEAD
@@ -65,8 +65,8 @@ from pangloss_cypher.write_plan import edge_names as names_of_field
 # computed), by which an update tells whether the node it writes is the one it deleted
 BASIS = "pg_computed_basis"
 
-# (not what a node says: when and by whom, and where it is)
-_NOT_SAID = {"meta", "head_node_id", "head_node_type", BASIS}
+# (not what a node says: when and by whom, and where it is; nor its search text, which is worked out of its fields)
+_NOT_SAID = {"meta", "head_node_id", "head_node_type", BASIS, *search_text.STORED}
 
 
 # --- the basis: what a node says ------------------------------------------------------------------------------------
@@ -319,7 +319,8 @@ async def mark_heads(tx: Transaction, heads: Iterable[tuple[str, str]]) -> list[
         model = ModelRegistry._model_dict.get(type_name)
         if model is None:
             continue
-        await pending.mark_written(tx, model, head_id)
+        # (a computed edge says no text of what it leads to: `search_text` follows none)
+        await pending.mark_written(tx, model, head_id, less=[search_text.KIND])
         if model not in models:
             models.append(model)
     return models
@@ -540,7 +541,8 @@ async def write(
             )
         ).consume()
 
-    await pending.mark_written(tx, head_model, head_id, less=less)
+    # (what is computed says no text of an entity: no `Searchable` field is computed, no computed edge is followed)
+    await pending.mark_written(tx, head_model, head_id, less=[*less, search_text.KIND])
     return Written(model=head_model, head_id=UUID(head_id), version=version)
 
 

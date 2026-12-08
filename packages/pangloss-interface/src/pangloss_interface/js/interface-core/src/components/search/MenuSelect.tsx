@@ -43,6 +43,8 @@ export function MenuSelect(props: {
    * goes outside it and does not scroll under the window (the console's bar)
    */
   over?: boolean;
+  /** Nothing can be chosen for now (the box is greyed, and says its `placeholder` where nothing is chosen) */
+  disabled?: boolean;
   onChoose: (value: string) => void;
 }) {
   const definitions = useModels();
@@ -107,6 +109,7 @@ export function MenuSelect(props: {
   const fieldFrame = () => [
     look() === "small" ? SMALL_FIELD : FIELD,
     { "rounded-xs border-slate-400/70 hover:border-slate-500 focus-visible:border-slate-600": !open() },
+    { "cursor-default opacity-60 hover:border-slate-400/70": !!props.disabled },
     { "rounded-t-xs border-slate-600": open() },
   ];
   const groupAt = (index: number) => {
@@ -184,6 +187,7 @@ export function MenuSelect(props: {
         aria-activedescendant={open() ? optionId(active()) : undefined}
         data-value={props.value}
         ref={button}
+        disabled={props.disabled}
         class={look() === "add" ? buttonClass("add", "sm") : fieldFrame()}
         onClick={() => (open() ? setOpen(false) : openAt(chosenIndex()))}
         onKeyDown={onKeyDown}

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { ModelDefinitions } from "../types";
-import { beginsLongerName, foldWord, offerTypes, takeTypeWord, typeCandidates, typeCompletion, typeFinder } from "./globalSearch";
+import { beginsLongerName, foldWord, foundByWords, offerTypes, takeTypeWord, typeCandidates, typeCompletion, typeFinder, withFoundBy } from "./globalSearch";
 
 const model = (name: string, extra = {}) => ({
   name,
@@ -143,4 +143,28 @@ test("a name that only goes on from a word holds back the chip", () => {
 
 test("a long name turned back from a chip is not offered again, nor is a part of it", () => {
   expect(offered("Creation of artwork", "creation of artwork")).toBeUndefined();
+});
+
+test("the words an item was found by are quoted and listed, and none are nothing", () => {
+  expect(foundByWords(["karolus"])).toBe('"karolus"');
+  expect(foundByWords(["karolus", "karl"])).toBe('"karolus", "karl"');
+  expect(foundByWords([])).toBeUndefined();
+  expect(foundByWords(null)).toBeUndefined();
+  expect(foundByWords(undefined)).toBeUndefined();
+});
+
+test("each item of a page takes its words from that page's map, by id", () => {
+  const results = [
+    { id: "a", label: "Charlemagne" },
+    { id: "b", label: "Karolus" },
+  ];
+  expect(withFoundBy(results, { a: ["karolus"] })).toEqual([
+    { id: "a", label: "Charlemagne", foundBy: ["karolus"] },
+    { id: "b", label: "Karolus" },
+  ]);
+  // (a page whose items all have every word in their label has no map)
+  expect(withFoundBy(results, null)).toEqual(results);
+  expect(withFoundBy(results, undefined)).toEqual(results);
+  // (another page's ids are not this page's)
+  expect(withFoundBy(results, { c: ["karl"] })).toEqual(results);
 });

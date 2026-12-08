@@ -10,13 +10,10 @@ from typing import Any
 import neo4j
 from pangloss_cypher.migrations.operations import ident
 from pangloss_cypher import Transaction
-from pangloss_models import PanglossMigrationError, fold
+from pangloss_cypher import folded_label as folding
+from pangloss_models import PanglossMigrationError
 from pangloss_models.migrations import changes as c
 
-from pangloss_memgraph.databases.memgraph.dialect import FOLDED_LABEL
-
-# What `rederive` reads and writes at a time
-REDERIVE_BATCH = 10_000
 
 INSERTED_NODE_META = """
     OPTIONAL MATCH (s)<-[:is_creation_of]-(creation:PGCreation)-[:created_by]->(creator:PGUser)
@@ -200,38 +197,8 @@ class MemgraphMigrations:
     # --- the folded labels ----------------------------------------------------------------------------------------
 
     async def rederive(self, tx: Transaction, labels: list[str] | None) -> None:
-        """The folded labels that are not the label folded are written again, by the database's ids of their nodes, a
-        batch at a time. (All are read, and only what differs is written: a write of a text-indexed property is what
-        costs)"""
-        matches = (
-            ["MATCH (n)"]
-            if labels is None
-            else [f"MATCH (n:{ident(label)})" for label in labels]
-        )
-        changed: dict[int, str | None] = {}
-        for match in matches:
-            query = f"""
-                {match} WHERE n.label IS NOT NULL OR n.{FOLDED_LABEL} IS NOT NULL
-                RETURN id(n) AS node, n.label AS label, n.{FOLDED_LABEL} AS folded
-                """
-            result = await tx.run(query)  # ty: ignore[invalid-argument-type]
-            async for row in result:
-                label = row["label"]
-                folded = fold(label) if isinstance(label, str) else None
-                if folded != row["folded"]:
-                    changed[row["node"]] = folded
-        rows = [{"node": node, "folded": folded} for node, folded in changed.items()]
-        for start in range(0, len(rows), REDERIVE_BATCH):
-            await (
-                await tx.run(
-                    f"""
-                    UNWIND $rows AS row
-                    MATCH (n) WHERE id(n) = row.node
-                    SET n.{FOLDED_LABEL} = row.folded
-                    """,
-                    rows=rows[start : start + REDERIVE_BATCH],
-                )
-            ).consume()
+        """The folded labels that are not the label folded are written again (`pangloss_cypher.folded_label.rederive`)"""
+        await folding.rederive(tx, labels, "id", ident)
 
     # --- indexes and constraints ------------------------------------------------------------------------------------
 

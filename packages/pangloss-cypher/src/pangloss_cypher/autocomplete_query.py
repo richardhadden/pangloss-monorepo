@@ -2,7 +2,7 @@
 
 from typing import LiteralString, cast
 
-from pangloss_cypher import fragments
+from pangloss_cypher import fragments, search_text
 from pangloss_cypher.dialect import Dialect
 
 
@@ -83,6 +83,59 @@ def autocomplete_query(d: Dialect) -> LiteralString:
     )
 
 
+# `autocomplete_query` of types of which one has search text (`search_text.searched`): the words are looked for in the
+# label and in the search text the reader may read (`search_text.hits`), each word in either.
+#
+# $terms (`search_text.terms`) in place of $patterns; $see_unpublished; the rest as above
+#
+# A hit is resolved as one by its label is: an entity merged into another gives the one it was merged into, whether it
+# was found by its label or by its own text (an absorbed entity has no arriving text). Each entity once: by a label that
+# has every word if there is one (its own, else of one merged into it), else by its own text, else by that of one merged
+# into it. What has every word in a label comes first, in the order of `autocomplete_query`; then what was found by
+# other text, by label. `found_text` is the search text the reader reads of the hit, for an item whose label lacks a
+# word (`found_by` is made of it)
+def autocomplete_text_query(d: Dialect) -> LiteralString:
+    return cast(
+        LiteralString,
+        f"""{search_text.hits(d)}
+    WITH node AS n, term.word AS word, max(score) AS wordScore, max(inLabel) AS wordInLabel
+    WITH n, count(*) AS matchedWords, sum(wordScore) AS totalScore, sum(wordInLabel) AS labelWords
+    WHERE matchedWords = size($terms)
+      AND n:Entity
+      AND {fragments.not_deleted("n")}
+      AND (n.merged_into IS NOT NULL OR any(label IN $labels WHERE label IN labels(n)))
+    CALL (n) {{
+      WITH n
+      WHERE n.merged_into IS NULL
+      RETURN n AS found
+      UNION
+      WITH n
+      WHERE n.merged_into IS NOT NULL
+      MATCH (s1:PGIndexableNode {{id: n.merged_into}})
+      OPTIONAL MATCH (s2:PGIndexableNode {{id: s1.merged_into}})
+      OPTIONAL MATCH (s3:PGIndexableNode {{id: s2.merged_into}})
+      RETURN coalesce(s3, s2, s1) AS found
+    }}
+    WITH n AS hit, found, totalScore, CASE WHEN labelWords = size($terms) THEN 0 ELSE 1 END AS byText,
+         CASE WHEN {d.folded_label("n")} STARTS WITH $start THEN 0 ELSE 1 END AS rank
+    WHERE {fragments.not_merged("found")}
+      AND {fragments.not_deleted("found")}
+      AND any(label IN $labels WHERE label IN labels(found))
+    WITH found, hit, byText, rank, totalScore
+    ORDER BY byText, CASE WHEN hit = found THEN 0 ELSE 1 END, rank, totalScore DESC
+    // (maps, not nodes: see `PAGE`)
+    WITH found AS n, collect({{
+        id: hit.id, label: hit.label, rank: rank, score: totalScore, byText: byText,
+        text: CASE WHEN byText = 1 THEN {search_text.visible_text("hit")} ELSE null END
+    }})[0] AS best
+    WITH n, best.byText AS byText, best.rank AS rank, best.score AS totalScore, best.text AS foundText,
+         CASE WHEN best.id = n.id THEN null ELSE best.label END AS mergedLabel
+    ORDER BY byText, CASE WHEN byText = 1 THEN 0 ELSE rank END,
+             CASE WHEN byText = 1 THEN 0 ELSE totalScore END DESC, toLower(n.label), {d.tie_break("n")}
+{page("merged_label: mergedLabel, found_text: foundText")}""",
+    )
+
+
 # $labels, $page, $page_size: as above
 #
 # What is offered before anything is typed: the entities of the types that have the most edges out of them (an entity's
@@ -140,6 +193,33 @@ def search_everything_query(d: Dialect) -> LiteralString:
     WITH n, count(edge) AS connections
     ORDER BY connections DESC, toLower(n.label), {d.tie_break("n")}
 {PAGE}""",
+    )
+
+
+# `search_everything_query` with types ($labels) of which one has search text (`search_text.searched`): the words are
+# looked for in the label and in the search text the reader may read (`search_text.hits`), each word in either. The
+# order is the same, the most connected first. `found_text`: as in `autocomplete_text_query`
+#
+# $terms (`search_text.terms`) in place of $patterns; the rest as for `search_everything_query`
+def search_everything_text_query(d: Dialect) -> LiteralString:
+    return cast(
+        LiteralString,
+        f"""{search_text.hits(d)}
+    WITH node AS n, term.word AS word, max(inLabel) AS wordInLabel
+    WITH n, count(*) AS matchedWords, sum(wordInLabel) AS labelWords
+    WHERE matchedWords = size($terms)
+      AND NOT n.type IN $excluded
+      AND NOT ($documents_only AND n:Entity)
+      AND any(label IN $labels WHERE label IN labels(n))
+    {EVERYTHING_HEAD.match}
+    WITH n, labelWords = size($terms) AS inLabel, {EVERYTHING_HEAD.name}
+    WHERE {fragments.listed("n", EVERYTHING_HEAD)}
+    OPTIONAL MATCH (n)-[edge]->()
+    {fragments.counted_edge("edge")}
+    WITH n, inLabel, count(edge) AS connections
+    WITH n, connections, CASE WHEN inLabel THEN null ELSE {search_text.visible_text("n")} END AS foundText
+    ORDER BY connections DESC, toLower(n.label), {d.tie_break("n")}
+{page("found_text: foundText")}""",
     )
 
 

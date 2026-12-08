@@ -43,13 +43,15 @@ from pangloss_models.utils import get_concrete_types, get_listed_types
 from pydantic import AnyHttpUrl, TypeAdapter
 from pydantic.alias_generators import to_camel
 
-from pangloss_cypher import citations, fragments
+from pangloss_cypher import citations, fragments, search_text
 from pangloss_cypher.heads import VERSION_OF_HEAD
 from pangloss_cypher.autocomplete_query import (
     autocomplete_query,
+    autocomplete_text_query,
     most_connected_query,
     most_used_query,
     search_everything_query,
+    search_everything_text_query,
 )
 from pangloss_cypher.build_tree import GraphFragment
 from pangloss_cypher.list_query import (
@@ -143,9 +145,11 @@ async def list_items(
     by: str | None = None,
 ) -> _ListItems[_DocumentReferenceViewBase | _EntityReferenceViewBase]:
     """`used_only`: only what something the reader sees refers to. `use_counts`: how many things refer to each item of
-    the page (`use_counts` of the page, by id). `order`: a list that is not searched has the newest made first; `"recent"`
-    has what was last made or changed first, `"oldest"` last (slower: `list_query._ordered_page`). With words to search
-    for it raises `PanglossSearchError`. `by`: only what the user of that name made or has changed"""
+    the page (`use_counts` of the page, by id). `order`: a list that is not searched is in its class's own order
+    (`default_list_order`: an entity's by the labels, a document's the newest made first); `"label"` asks for the labels,
+    `"newest"` for the newest made first, `"recent"` for what was last made or changed first, `"oldest"` last
+    (`list_query._ordered_page`). With words to search for it raises `PanglossSearchError`: what is found is in the order
+    of how well it fits. `by`: only what the user of that name made or has changed"""
     hit_limit = getattr(current().settings, "SEARCH_HIT_LIMIT", DEFAULT_HIT_LIMIT)
     query, params = build_generic_list_query(
         cls,
@@ -176,10 +180,23 @@ async def list_items(
 
     # (whether the words had more hits than were looked at: asked apart, so that it is also known of an empty list)
     results["truncated"] = False
-    if "patterns" in params or "tokens" in params:
-        check, check_params = build_truncation_query(search_terms, hit_limit)
+    if "patterns" in params or "tokens" in params or "terms" in params:
+        check, check_params = build_truncation_query(
+            search_terms, hit_limit, text="terms" in params
+        )
         checked = await (await tx.run(check, **check_params)).value()
         results["truncated"] = bool(checked and checked[0])
+
+    # (the stored words each item of the page was found by whose label lacks a word: only the search text the
+    # reader reads reaches here, `search_text.visible_text`)
+    found = results.pop("found", None) or []
+    if "terms" in params:
+        words = [term["word"] for term in params["terms"]]
+        results["found_by"] = {
+            row["id"]: by
+            for row in found
+            if (by := search_text.found_by(row["text"], words))
+        } or None
 
     if "facets" in results:
         results["facets"] = dialect().read_facets(results["facets"])
@@ -421,17 +438,39 @@ async def autocomplete(
                 previous_page=page - 1 if page > 1 else None,
             )
         params |= {
-            "patterns": patterns,
             "start": d.autocomplete_start(search_terms),
             "limit": getattr(current().settings, "SEARCH_HIT_LIMIT", DEFAULT_HIT_LIMIT),
         }
-        query = autocomplete_query(d)
+        if search_text.searched(types or [cls]):
+            # (a type asked for has search text: the words are looked for in it too)
+            params |= {
+                "terms": search_text.terms(d, search_terms),
+                "see_unpublished": unpublished_visible(),
+            }
+            query = autocomplete_text_query(d)
+        else:
+            params["patterns"] = patterns
+            query = autocomplete_query(d)
     else:
         query = most_used_query(d)
     result = await tx.run(query, **params)
     rows = await result.value()
     found: dict = rows[0] if rows else await empty_page(tx, query, params)
-    return AutocompleteResults.model_validate(found)
+    return AutocompleteResults.model_validate(with_found_by(found, params))
+
+
+def with_found_by(page: dict, params: dict[str, Any]) -> dict:
+    """The page of an autocomplete or search-everything with each item's `found_by` made of its `found_text` (the
+    search text the reader reads, given only for an item whose label lacks a word: `search_text.visible_text`), which
+    is taken away"""
+    if "terms" not in params:
+        return page
+    words = [term["word"] for term in params["terms"]]
+    for item in page["results"]:
+        text = item.pop("found_text", None)
+        if text is not None:
+            item["found_by"] = search_text.found_by(text, words) or None
+    return page
 
 
 @read_transaction
@@ -469,15 +508,19 @@ async def search_everything(
             next_page=None,
             previous_page=None,
         )
-    query = (
-        search_everything_query(d)
-        if params["patterns"]
-        else most_connected_query(d, labels or [])
-    )
+    if params["patterns"] and labels and search_text.searched_names(labels):
+        # (a class asked for has search text: the words are looked for in it too. Without a class, labels only)
+        params["terms"] = search_text.terms(d, search_terms)
+        del params["patterns"]
+        query = search_everything_text_query(d)
+    elif params["patterns"]:
+        query = search_everything_query(d)
+    else:
+        query = most_connected_query(d, labels or [])
     result = await tx.run(query, **params)
     rows = await result.value()
     found: dict = rows[0] if rows else await empty_page(tx, query, params)
-    return AutocompleteResults.model_validate(found)
+    return AutocompleteResults.model_validate(with_found_by(found, params))
 
 
 # $ids: the ids looked for (strings)

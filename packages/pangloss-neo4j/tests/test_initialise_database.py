@@ -1,7 +1,9 @@
 import neo4j
 import pytest
+from pangloss_cypher import search_text
 from pangloss_neo4j.databases.neo4j.initialise_database import (
     INDEXES,
+    PROPERTY_KEYS,
     TEXT_INDEX_NAME,
     UNIQUE_CONSTRAINTS,
     initialise_database,
@@ -59,6 +61,14 @@ async def test_database_has_indexes_constraints_and_text_index(database):
         and i.properties == ("label",)
         for i in existing
     )
+    # (what a search of a class reads beside labels: one index of two properties)
+    assert any(
+        i.kind == "fulltext"
+        and i.name == search_text.INDEX_NAME
+        and i.label == "PGIndexableNode"
+        and i.properties == ("search_folded", "search_arriving")
+        for i in existing
+    )
 
     found = await constraints(database)
     for label, property_name in UNIQUE_CONSTRAINTS:
@@ -94,6 +104,20 @@ async def test_a_unique_constraint_brings_its_own_index_so_none_is_made_for_it(
             for i in existing
             if i.label == label and i.properties == (property_name,) and not i.owned
         ]
+
+
+async def test_the_property_keys_the_queries_name_are_made_with_the_database(
+    database,
+):
+    """(a query naming a key the database has never had is planned again at every run: `PROPERTY_KEYS`)"""
+    await initialise_database()
+    rows = await run_statement(
+        database.driver,
+        NEO4J_DATABASE,
+        "CALL db.propertyKeys() YIELD propertyKey RETURN collect(propertyKey) AS keys",
+    )
+    assert set(PROPERTY_KEYS) <= set(rows[0]["keys"])
+    assert {"label_folded", *search_text.STORED} <= set(PROPERTY_KEYS)
 
 
 async def test_initialise_database_can_be_run_again(database):
@@ -148,6 +172,32 @@ async def test_an_index_made_by_hand_under_another_name_is_recognised(database):
     finally:
         await run_statement(driver, NEO4J_DATABASE, "DROP INDEX made_by_hand")
         await initialise_database()
+
+
+async def test_the_search_text_index_is_made_again_if_it_is_missing(
+    database, db_driver, clear_database
+):
+    await run_statement(
+        database.driver, NEO4J_DATABASE, f"DROP INDEX {search_text.INDEX_NAME}"
+    )
+
+    setup = await initialise_database()
+
+    # (not taken for `label_text`, which is a full-text index of the same label)
+    assert setup.created == [
+        f"text index {search_text.INDEX_NAME} on :PGIndexableNode(search_folded, search_arriving)"
+    ]
+    run(
+        db_driver,
+        "CREATE (:PGIndexableNode {id: 'a', search_folded: 'karolus magnus'})",
+    )
+    run(db_driver, "CREATE (:PGIndexableNode {id: 'b', search_arriving: 'Carolus'})")
+    rows = run(
+        db_driver,
+        f"CALL db.index.fulltext.queryNodes('{search_text.INDEX_NAME}', '*arolu*') "
+        "YIELD node RETURN node.id AS id ORDER BY id",
+    )
+    assert [row["id"] for row in rows] == ["a", "b"]
 
 
 @pytest.mark.parametrize("label, property_name", UNIQUE_CONSTRAINTS)

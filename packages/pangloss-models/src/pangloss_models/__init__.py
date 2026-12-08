@@ -57,6 +57,7 @@ lazy from pangloss_models.markers import (
     Degree,
     FieldMarker,
     KeepOnMerge,
+    Searchable,
 )
 lazy from pangloss_models.computed import ComputedTarget, ComputedWrite
 lazy from pangloss_models.literals import (
@@ -208,6 +209,7 @@ __all__ = [
     "initialise",
     "Cites",
     "KeepOnMerge",
+    "Searchable",
     "MergeRules",
     "Items",
     "LabelTemplate",

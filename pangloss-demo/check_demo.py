@@ -78,7 +78,8 @@ async def every(model) -> list[Any]:
     """Every item of a class, read whole"""
     found, page = [], 1
     while True:
-        listed = await model.list(page_number=page, page_size=100)
+        # (the newest first, by id: a cheap order, and one that does not move while the labels change)
+        listed = await model.list(page_number=page, page_size=100, order="newest")
         for item in listed.results:
             read = await model.get(item.id)
             if read is not None:
@@ -227,6 +228,20 @@ async def core() -> None:
         return bool(coronations), f"{presences.count} presences, {len(coronations)} of them coronations"
 
     await check("A class that is also another (`Coronation` fulfils `PresenceAt`)", fulfils)
+
+    async def found_by():
+        # (after `pangloss search-text rebuild`: "Albinus" is only an alias of Alcuin, "Einhardus" only what a naming
+        # calls Einhard)
+        said = []
+        for word, label in (("Albinus", "Alcuin of York"), ("Einhardus", "Einhard")):
+            listed = await models.Person.list(search_terms=word, page_size=10)
+            hit = next((r for r in listed.results if r.label == label), None)
+            words = (listed.found_by or {}).get(str(hit.id), []) if hit else []
+            said.append((word, label, words))
+        ok = all(word.lower() in words for word, _, words in said)
+        return ok, "; ".join(f"{w!r}: {label} found by {words}" for w, label, words in said)
+
+    await check("A person found by an alias and by a naming's name (`Searchable`, `search-text rebuild`)", found_by)
 
 
 async def dates_and_calendar() -> None:

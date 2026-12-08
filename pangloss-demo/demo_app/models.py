@@ -36,6 +36,7 @@ demo-setup.md` says where to see it.
 | Where a merged entity's label goes (`MergeRules(label_into=)`) | `Person` (into `aliases`) |
 | Protection: fields people may not change, deletion only if a field is true (`Protection`) | `Source` (`siglum`; `withdrawn`) |
 | Entities of interest only when referred to (`Usage(include_only_when_referenced=True)`) | `Place` |
+| Text a search reads besides the label: the item's own (`Searchable()`), and what a document says of the entity it names (`Searchable(of=)`; the library's `IdentificationFromText.text` too) | `Person.aliases`, `Group.name`, `Source.siglum`, `Source.incipit`; `Naming` (`first_name`, `family_name`, `title`) |
 | Database indexes of fields (`indexes=`) | `Source.siglum`, `Group.name` |
 | Extra fields in references and views (`reference_view_extra_fields`, `view_extra_fields`) | `Source` (`siglum`), `Group` (`name`) |
 | Left out of "search everything" (`global_search=False`); no label needed (`require_label=False`) | `ResearchNote`, `Feast`; `ResearchNote` |
@@ -163,6 +164,7 @@ from pangloss_models import (
     Protection,
     ReifiedRelation,
     RelationConfig,
+    Searchable,
     SemanticSpace,
     SemanticTrait,
     Standalone,
@@ -425,7 +427,9 @@ class Person(Entity, Agent, E21_Person):
     # (the name part of similarity reads the label and the other names: "Karolus" finds Charlemagne)
     _names_meta = NamesMeta(fields=["label", "aliases"])
 
-    aliases: Annotated[list[str], RDFField(name="alias")] = []
+    # (a search of people reads the aliases besides the label: "Karolus" finds Charlemagne; and what namings and
+    # identifications say of a person, below)
+    aliases: Annotated[list[str], RDFField(name="alias"), Searchable()] = []
     """Other names the person is known by"""
     epithets: list[WithCertainty[str]]
     """"the Pious", "the Hunchback": each with how sure it is"""
@@ -449,7 +453,7 @@ class Group(Entity, Agent, E74_Group):
     _interface_meta = InterfaceMeta(list_used_only=True)
     _names_meta = NamesMeta(fields=["label", "name"])
 
-    name: Annotated[str, MinLen(2), MaxLen(100)]
+    name: Annotated[str, MinLen(2), MaxLen(100), Searchable()]
 
 
 class MonasticCommunity(Group, Dedicated):
@@ -509,7 +513,10 @@ class Source(Entity, HasNote):
     kind: Literal["annals", "chronicle", "charter", "letter", "capitulary", "life"] = (
         "chronicle"
     )
-    siglum: Annotated[str | None, Field(pattern=r"^[A-Z][A-Za-z0-9.]*$")] = None
+    # (a search of sources reads the siglum and the incipit besides the label)
+    siglum: Annotated[
+        str | None, Field(pattern=r"^[A-Z][A-Za-z0-9.]*$"), Searchable()
+    ] = None
     """The edition's short name: "ARF", "MGH.DD.Kar"""
     author: str | None = None
     written: Annotated[Date | None, SortDefault(SortBy.EARLIEST_FUZZY)] = None
@@ -525,7 +532,7 @@ class Source(Entity, HasNote):
     shelfmarks: Annotated[list[str], RDFField(ordered=True)] = []
     """The manuscripts' shelfmarks, kept by the import of the catalogue, the oldest first"""
     incipit: Annotated[
-        str | None, AfterValidator(_stripped), RDFField(language="la")
+        str | None, AfterValidator(_stripped), RDFField(language="la"), Searchable()
     ] = None
     """Its first words, in Latin"""
     held_at: Annotated[
@@ -834,9 +841,10 @@ class Naming(Statement):
     text: Annotated[str, MinLen(5)] | None = None
     date: Date | None = None
     named: Annotated[Person, involves(reverse_name="named_in")]
-    first_name: str | None = None
-    family_name: str | None = None
-    title: str | None = None
+    # (what a naming says is text a search of people reads, as the named person's: "Karolus" finds Charlemagne)
+    first_name: Annotated[str | None, Searchable(of="named")] = None
+    family_name: Annotated[str | None, Searchable(of="named")] = None
+    title: Annotated[str | None, Searchable(of="named")] = None
 
 
 class Gendering(Statement):

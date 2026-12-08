@@ -659,7 +659,14 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
         "", response_model=list_response_model(model), operation_id=f"list_{name}"
     )
     async def list_items(
-        q: Annotated[str | None, Query(description="Search the labels")] = None,
+        q: Annotated[
+            str | None,
+            Query(
+                description="Words to search for: each must be in the label, or (a class with search text, "
+                "`Searchable`) in the item's own marked fields or the names documents give it; `foundBy` says what "
+                "else an item whose label lacks a word was found by"
+            ),
+        ] = None,
         deep: Annotated[bool, Query(description="Search more than the labels")] = False,
         published: Annotated[
             bool | None,
@@ -679,8 +686,10 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
         order: Annotated[
             ListOrder | None,
             Query(
-                description="By when each was last made or changed: the latest first (`recent`) or last "
-                "(`oldest`). Without it the newest made is first. Not with `q`"
+                description="By the labels, case and accents ignored (`label`); the newest made first "
+                "(`newest`); by when each was last made or changed, the latest first (`recent`) or last "
+                "(`oldest`). Without it, the class's own: an entity's by the labels, a document's the newest "
+                "made first. Not with `q`: what is found is in the order of how well it fits"
             ),
         ] = None,
         by: Annotated[

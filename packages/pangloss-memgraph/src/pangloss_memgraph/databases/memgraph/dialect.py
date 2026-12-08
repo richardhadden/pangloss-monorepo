@@ -6,28 +6,20 @@ from typing import Any
 
 import neo4j
 from pangloss_models.autocomplete import search_words
-from pangloss_models import fold
 
-from pangloss_cypher.dialect import carried, index_argument
+from pangloss_cypher.dialect import SearchTerm, carried, index_argument
+from pangloss_cypher.folded_label import FOLDED_LABEL as FOLDED_LABEL, with_folded_label
 from pangloss_cypher.search_query import Compiler, wrapper
 from pangloss_cypher import Transaction
 
-# The property of a node that the text index is on: its label, folded (`pangloss_models.text.fold`)
-FOLDED_LABEL = "label_folded"
+# (The property of a node that the text index is on is its label folded, `FOLDED_LABEL`: kept by the kit,
+# `pangloss_cypher.folded_label`, as on Neo4j)
+
 # The text index (Tantivy) keeps no word of 40 bytes or more, so a longer word of a search finds nothing whatever
 # follows its fortieth character: the pattern is cut there. (Uncut, a word of some 490 characters was refused by the
 # index, "Compiled regex exceeds size limit", which reached the user as an internal error. Measured 2026-11-06: a word
 # of 39 characters in a label is found, one of 40 is not.)
 LONGEST_WORD = 40
-
-
-def with_folded_label(properties: dict[str, Any]) -> dict[str, Any]:
-    """The properties of a node, with `label_folded` beside its `label`. (A `label` of null gives a null `label_folded`,
-    so that `SET n += ...` takes away the old one with the label)"""
-    if "label" not in properties:
-        return properties
-    label = properties["label"]
-    return {**properties, FOLDED_LABEL: fold(label) if isinstance(label, str) else None}
 
 
 class MemgraphDialect:
@@ -108,9 +100,13 @@ class MemgraphDialect:
         """A regular expression for each word of the search. The words are cut as the index cuts a label (`search_words`),
         so no regular-expression character (`(`, `.`, `[`) gets into a pattern; nothing to search for is no pattern
         (`.*.*` would be every node of the index)"""
-        return [
-            f".*{word[:LONGEST_WORD]}.*" for word in search_words(search_terms or "")
-        ]
+        return [term["pattern"] for term in self.search_terms(search_terms)]
+
+    def search_terms(self, search_terms: str | None) -> list[SearchTerm]:
+        # (each word once, in the order typed: the searches count the words found against the patterns asked for, so
+        # "ka ka" asked twice would find nothing)
+        cuts = (word[:LONGEST_WORD] for word in search_words(search_terms or ""))
+        return [{"pattern": f".*{cut}.*", "word": cut} for cut in dict.fromkeys(cuts)]
 
     def autocomplete_start(self, search_terms: str) -> str:
         return " ".join(search_words(search_terms))

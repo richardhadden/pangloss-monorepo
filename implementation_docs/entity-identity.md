@@ -313,8 +313,8 @@ migrated since the merge, the dialog says so and the undo is asked for a second 
   icon), but has **no undo button**: the undo is reached from the notice, the console's dialog and `/merges`. The
   panel of the absorbed entity is not reachable in the interface while it is merged, since its page shows the
   survivor.
-- **The autocomplete does not mark "(merged: B's label)"** in its results: the API sends `mergedLabel`, and no picker
-  shows it yet.
+- ~~The autocomplete does not mark "(merged: B's label)"~~: since 2026-12-08 a field's picker and the quick search
+  say "merged: B's label" after the label ([interface-features.md](interface-features.md#why-an-item-was-found-)).
 - What refers to each entity is counts by type, not chips on demand; the entities' own pages list it.
 - A document shown inside the pages that names an absorbed entity under `KeepOnMerge()` has no "merged into A" mark
   on its chip.

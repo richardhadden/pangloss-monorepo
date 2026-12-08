@@ -1,7 +1,6 @@
 """Neo4j's answers where the Cypher backends differ (`pangloss_cypher.dialect.Dialect`)"""
 
 import functools
-import re
 from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
@@ -9,7 +8,9 @@ from uuid import UUID
 import neo4j
 from neo4j.exceptions import ConstraintError
 
-from pangloss_cypher.dialect import carried, index_argument
+from pangloss_cypher.dialect import SearchTerm, carried, index_argument
+from pangloss_cypher.folded_label import FOLDED_LABEL, with_folded_label
+from pangloss_models.autocomplete import search_words
 from pangloss_cypher.search_query import wrapper
 from pangloss_cypher import Transaction
 from pangloss_neo4j.databases.neo4j.properties import (
@@ -22,7 +23,7 @@ from pangloss_neo4j.databases.neo4j.properties import (
     prop,
 )
 from pangloss_neo4j.databases.neo4j.queries import QUERIES
-from pangloss_neo4j.databases.neo4j.schema import search_patterns
+from pangloss_neo4j.databases.neo4j.schema import search_patterns, search_terms_of
 from pangloss_neo4j.databases.neo4j.search import Neo4jCompiler, through
 from pangloss_neo4j.databases.neo4j.traversal import below, hops, up
 
@@ -147,8 +148,9 @@ class Neo4jDialect:
         self, properties: dict[str, Any], *, node: bool = True
     ) -> dict[str, Any]:
         # (Neo4j cannot store a map as a property: `meta` and annotated values are flattened. Its full-text index folds
-        # the label itself)
-        return flatten(properties)
+        # the label itself, and stays on `label`; a node's `label_folded` is what a list in the order of the labels is
+        # ordered by, and what autocomplete puts first the labels that begin with what was typed by, as on Memgraph)
+        return flatten(with_folded_label(properties) if node else properties)
 
     def has_meta(self, node: str) -> str:
         return f"{node}.`meta.created_by` IS NOT NULL"
@@ -184,12 +186,15 @@ class Neo4jDialect:
     def search_patterns(self, search_terms: str | None) -> list[str]:
         return search_patterns(search_terms)
 
+    def search_terms(self, search_terms: str | None) -> list[SearchTerm]:
+        return search_terms_of(search_terms)
+
     def autocomplete_start(self, search_terms: str) -> str:
-        # (as typed, in lower case: the label it is compared with is not folded, as Neo4j's index folds only its own copy)
-        return " ".join(re.findall(r"\w+", search_terms.lower()))
+        # (folded, as `label_folded` is: the same as Memgraph's)
+        return " ".join(search_words(search_terms))
 
     def folded_label(self, node: str) -> str:
-        return f"toLower({node}.label)"
+        return f"{node}.{FOLDED_LABEL}"
 
     def tie_break(self, node: str) -> str:
         return f"elementId({node})"
