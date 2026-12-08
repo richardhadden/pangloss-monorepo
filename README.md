@@ -4,17 +4,19 @@
 
 **Prosopography and Network Graph Labyrinth Orientation System ☀︎**
 
-Describe your research data as Python classes. Get validated models, a graph-database store and a REST API.
+Describe your research data as Python classes. Get validated models, a graph-database store, a REST API and a web interface.
 
 ![Python 3.15+](https://img.shields.io/badge/python-3.15%2B-3776AB?logo=python&logoColor=white)
 ![Memgraph](https://img.shields.io/badge/graph-Memgraph%20%7C%20Neo4j-FB6E00)
 ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)
 ![Pydantic v2](https://img.shields.io/badge/models-Pydantic%20v2-E92063)
-![Coverage 94%](https://img.shields.io/badge/coverage-94%25-brightgreen)
+![Coverage 95%](https://img.shields.io/badge/coverage-95%25-brightgreen)
+![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
 
 [All guides](guide/README.md) ·
 [Getting started](guide/getting-started/README.md) ·
+[Tutorial](guide/tutorial/README.md) ·
 [Every command](guide/cli.md) ·
 [Implementation docs](implementation_docs/README.md) ·
 [Migrations guide](guide/migrations/README.md) ·
@@ -55,6 +57,7 @@ and Pangloss generates, for every class:
 - **Storage** in a graph database, written and read with single Cypher statements, with ids, labels, versions
   and the reverse edge of every relation handled for you.
 - **A REST API**: CRUD routes for every document and entity, token and session login, personal access tokens, users and admins.
+- **A web interface**: lists, search, item pages and forms, drawn from an export of the same models.
 
 ```python
 statement = await Statement.Create(
@@ -70,18 +73,23 @@ loaded = await Statement.get(statement.id)        # a Statement.HeadView
 
 | | |
 |---|---|
-| 🧬 **Rich modelling** | Documents, entities, embedded objects, traits, reified relations, edge models, semantic spaces, and the path of each nested node. [Defining models](implementation_docs/models.md) |
+| 🧬 **Rich modelling** | Documents, entities, embedded objects, traits, reified relations, edge models, semantic spaces, and the path of each nested node; labels worked out from a template, documents made with a new entity, your own checks before a write. [Defining models](implementation_docs/models.md), [Labels](guide/labels/README.md), [Companions](guide/companions/README.md), [Checking data](guide/validation/README.md) |
+| 🗣️ **What a source says, and how** | Semantic spaces for what is denied, possible, reported or ordered, with whose claim it is; how expected a denial was. [Spaces](guide/spaces/README.md), [for people entering data](guide/spaces/entering-data.md) |
+| 🪪 **Identity and citation** | Duplicate entities merged, and a merge undone; claims that two entities are the same; a document citing a statement of another as evidence, protected from silent change. [Merging](guide/merging/README.md), [Citations](guide/citations/README.md) |
 | 🕸️ **Graph storage** | Memgraph or Neo4j; relations are real edges, with a text index for search. [Choosing a database](guide/backends/README.md) |
 | 🌐 **REST API** | FastAPI app built from your models, with optimistic locking (`If-Match`) and CORS for a frontend. [REST API](implementation_docs/api.md) |
 | 🔐 **Users and auth** | JWT tokens or cookie sessions, revocation, login throttling, long-lived personal access tokens. [Users](implementation_docs/users.md) |
 | 🚚 **Migrations** | `makemigrations` / `migrate` for changes to the models, with a dry run, batches, snapshots and undo. [Migrations guide](guide/migrations/README.md) |
 | 📦 **Generated SDK** | `pangloss sdk build` makes an installable, type-stubbed package of your models that talks to the API: the same `Person.get(...)` code in your own scripts, over HTTP, with no database access. [SDK guide](guide/sdk/README.md) |
 | 🔎 **Search** | Lists, autocomplete, and structured search by a JSON pattern across documents, entities and reverse relations. [Searching](guide/search/README.md) |
-| ✅ **Review, history** | Documents unpublished until checked, with comments; every version kept, with diffs and restore. [Review](guide/review/README.md), [History](guide/history/README.md) |
+| ✅ **Review, history** | Documents unpublished until checked, with comments; mentions of people not yet identified, reconciled later; every version kept, with diffs and restore. [Review](guide/review/README.md), [History](guide/history/README.md) |
 | 📅 **Dates and calendar** | Uncertain dates, periods, recurrence, feasts and Easter, in the Julian or Gregorian calendar. [Dates](guide/dates/README.md), [Calendar](guide/calendar/README.md) |
 | 🌳 **Typology, Zotero** | Hierarchical vocabularies; a Zotero library kept as sources. [Typology](guide/typology/README.md), [Zotero](guide/zotero/README.md) |
 | 🧮 **Derived relations** | Rules that make networks (person to person) from what documents say, each with its justification, kept up to date in the background. [Derived](guide/derived/README.md) |
-| 🖥️ **Interface** | A Solid 2.0 web interface: lists, search and a structured search form, item pages, forms to make and edit items (checked before saving, with a clipboard and a stash of unsaved work), review, history, calendar pages, a typology tree, and your own components as interface modules. [Guide](guide/interface/README.md) |
+| 🧭 **Similarity** | "Items like this one" on every page and over the API, by class, by what an item is connected to, by name (other spellings and variants) and by date; suggestions of who an unidentified person may be, learning from what people choose. [Similar items](guide/vectors/README.md), [By name](guide/vectors/names.md), [By date](guide/vectors/time.md), [Reconciliation](guide/vectors/reconcile.md) |
+| ⚖️ **Comparison** | Where sources agree and where they do not: statements of the same event side by side (agreement, contradiction, an order carried out or breached), people's judgements recorded over what is worked out. [Comparison](guide/compare/README.md) |
+| 🎯 **Matches criteria** | Someone described and not named, as a stored search linked to everyone it fits, kept up to date in the background (partly built). [Matches criteria](implementation_docs/matches-criteria.md) |
+| 🖥️ **Interface** | A Solid 2.0 web interface: lists, search and a structured search form, item pages, forms to make and edit items (checked before saving, with a clipboard and a stash of unsaved work), several people editing one item together, review, history, calendar pages, a typology tree, an admin page with long-running jobs, and your own components as interface modules. [Guide](guide/interface/README.md), [Editing together](implementation_docs/live-editing.md) |
 | 🕊️ **RDF export** | Every document and entity as RDF, an ontology made from the models, alignment to CIDOC-CRM and the like. [Exporting as RDF](guide/rdf/README.md) |
 | ✏️ **In your editor** | `pangloss check` and a language server: a mistake in a model at its line, with a fix; type stubs for the generated classes. [Language server](implementation_docs/language-server.md) |
 | 🔭 **Observability** | Structured, secret-safe logging with request ids, audit lines for logins and writes, and slow-query warnings. [Logging](implementation_docs/logging.md) |
@@ -111,8 +119,9 @@ pangloss users create --admin
 pangloss dev                     # the API on http://127.0.0.1:8000, reloading as you edit
 ```
 
-The [getting started guide](guide/getting-started/README.md) goes through this step by step, and
-[`pangloss-demo/`](implementation_docs/demo-setup.md) is a finished project (factoids about people, groups and places) you can run.
+The [getting started guide](guide/getting-started/README.md) goes through this step by step, the
+[tutorial](guide/tutorial/README.md) builds a whole application and says why as well as how, and
+[`pangloss-demo/`](implementation_docs/demo-setup.md) is a finished project (factoids about people, groups and places, using nearly every feature) you can run.
 
 ## Using your data from a script
 
@@ -153,10 +162,17 @@ separate distributable package.
 | [`pangloss-derived`](packages/pangloss-derived) | Relations derived from documents by rules, kept up to date in the background |
 | [`pangloss-rdf`](packages/pangloss-rdf) | Every item as RDF, an ontology made from the models, mixins for CIDOC-CRM |
 | [`pangloss-admin`](packages/pangloss-admin) | The page `/admin`, and long-running jobs in a process of their own |
-| [`pangloss-library`](packages/pangloss-library) | Ready-made models built from the primitives (`WeightedAlternative`) |
+| [`pangloss-criteria`](packages/pangloss-criteria) | Someone described and not named: a stored search, linked to everyone it fits |
+| [`pangloss-vectors`](packages/pangloss-vectors) | Similarity: parts that other packages register, profiles that weigh them, "Similar" on every page |
+| [`pangloss-fastrp`](packages/pangloss-fastrp) · [`-names`](packages/pangloss-names) · [`-dates-vectors`](packages/pangloss-dates-vectors) | The parts of similarity: what an item is connected to, its name, its dates |
+| [`pangloss-reconcile`](packages/pangloss-reconcile) | Who an unidentified person may be: candidates, suggestions written by a toolchain, learning from people's choices |
+| [`pangloss-compare`](packages/pangloss-compare) | Statements of the same event compared, and people's judgements of them |
+| [`pangloss-learn`](packages/pangloss-learn) | A small library with no database in it: the fitting that reconciliation and comparison learn with |
+| [`pangloss-library`](packages/pangloss-library) | Ready-made models built from the primitives: weighted alternatives, identifications and suggestions of them, `SameEntity`, `Expectation` |
 | [`pangloss-lsp`](packages/pangloss-lsp) | A language server: what `initialise()` refuses at the line, fresh stubs, what a field means |
 | [`pangloss-interface`](packages/pangloss-interface) | The web interface (Solid 2.0) |
-| [`pangloss-testing`](packages/pangloss-testing) | Live-database fixtures for the tests of add-ons, on either backend |
+| [`pangloss-testing`](packages/pangloss-testing) | Live-database fixtures for the tests of add-ons, on either backend; the conformance suite a backend passes |
+| [`pangloss-framework`](packages/pangloss-framework) | Pangloss in one install: no code of its own, only dependencies on the others |
 
 The guide to each is listed in [the packages guide](guide/packages.md), and the commands each adds in
 [the command line](guide/cli.md).
@@ -188,10 +204,14 @@ See [Development](implementation_docs/development.md) for the test layout, cover
 
 ### Test coverage
 
-About 3,600 Python tests, 285 browser tests (Playwright; four of them on a second project, on Neo4j) and 63 files of
-unit tests of the interface's core and application (Vitest, 518 tests), with more in each interface module, which the
-browser suite runs too (counted on 2026-11-12). Line coverage of the Python packages is **95%** (31,752 statements;
-measured 2026-11-12 with the runs below; the code of `pangloss-testing` is left out, as it is mostly tests):
+About 7,980 Python tests (176 of them the Neo4j package's own; the conformance suite and the add-ons' live tests run a
+second time on Neo4j), 450 browser tests (Playwright) and 99 files of unit tests of the interface (Vitest), with more
+in each interface module, which the browser suite runs too (counted on 2026-12-08).
+
+Line coverage of the Python packages was **95%** when last measured (31,752 statements, 2026-11-12, with the runs
+below; the code of `pangloss-testing` is left out, as it is mostly tests). The packages added since
+(`pangloss-criteria`, `-vectors`, `-fastrp`, `-names`, `-dates-vectors`, `-reconcile`, `-compare`, `-learn`) are not in
+the table, nor yet in `.coveragerc-all`:
 
 | Package | Statements | Covered | | Package | Statements | Covered |
 |---|--:|--:|---|---|--:|--:|
@@ -208,8 +228,8 @@ measured 2026-11-12 with the runs below; the code of `pangloss-testing` is left 
 | | | | | `pangloss-users` | 219 | 97% |
 | | | | | `pangloss-zotero` | 1,153 | 91% |
 
-To measure it again (with the test Memgraph and Neo4j as for `./run_tests.sh`; `.coveragerc-all` names every package
-and follows the xdist workers):
+To measure it again (with the test Memgraph and Neo4j as for `./run_tests.sh`; `.coveragerc-all` names the packages
+measured and follows the xdist workers):
 
 ```bash
 export COVERAGE_RCFILE=.coveragerc-all
@@ -217,7 +237,8 @@ uv run coverage run -m pytest --dist=loadgroup -n auto --ignore=packages/panglos
 PANGLOSS_TEST_DATABASE_PER_WORKER=1 uv run coverage run -m pytest --dist=loadgroup -n 4 --ignore=packages/pangloss-neo4j -m database
 uv run coverage run -m pytest packages/pangloss-neo4j
 PANGLOSS_TEST_BACKEND=neo4j PANGLOSS_TEST_DATABASE_PER_WORKER=1 uv run coverage run -m pytest --dist=loadgroup -n 2 \
-    packages/pangloss-testing/src/pangloss_testing/conformance packages/pangloss-{typology,calendar,dates,zotero,rdf}/tests/live
+    packages/pangloss-testing/src/pangloss_testing/conformance \
+    packages/pangloss-{typology,calendar,dates,zotero,rdf,derived,criteria,vectors,fastrp,names,dates-vectors,reconcile,compare}/tests/live
 uv run coverage combine && uv run coverage report
 ```
 
@@ -228,13 +249,18 @@ What the browser tests cover, feature by feature, is in [`e2e/COVERAGE.md`](e2e/
 
 ## Status
 
-Pangloss is in active development and **not yet released**: nothing is published to PyPI, and the APIs may change.
-The model layer, the Memgraph and Neo4j backends, REST API, users, migrations, history, review, search, dates, calendar,
-typology, derived relations and the SDK work and are tested; Zotero is tested against a fake Zotero only; the RDF export
-and the admin page are partly built. The interface reads, searches and edits, in the languages a project sets.
-Permissions finer than logged in / admin are still to come. Each feature in the docs is marked ✅ implemented,
-🚧 partial or ⏳ planned, and [Status and roadmap](implementation_docs/status.md) has the full list.
+Pangloss is in active development and **not yet released**: nothing is published to PyPI (the release script,
+`scripts/release.py`, is written and has not been used), and the APIs may change. Until then it is used from a checkout
+of this repository.
+
+The model layer with semantic spaces, the Memgraph and Neo4j backends, REST API, users, migrations, history, review,
+search, dates, calendar, typology, derived relations, citations and the SDK work and are tested; Zotero is tested
+against a fake Zotero only; merging, similarity, reconciliation, comparison, matches criteria, label templates, the RDF
+export and the admin page are partly built, each with its gaps said. The interface reads, searches and edits, with several people in one form,
+in the languages a project sets. Permissions finer than logged in / admin are still to come. Each feature in the docs is
+marked ✅ implemented, 🚧 partial or ⏳ planned, and [Status and roadmap](implementation_docs/status.md) has the full
+list.
 
 ## Licence
 
-No licence has been chosen yet.
+[MIT](LICENCE.txt).
