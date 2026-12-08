@@ -153,6 +153,18 @@ factoid): up to ten items, nearest first, each a chip with a bar and the similar
 it narrow it to a group ("All types", or `Person`, …) and, if there is more than one, choose a profile (below). A
 reader who is not logged in never sees there what they could not open.
 
+On an **entity's** page the section lists only what is very similar, 0.95 and above (what may be the same person or
+place entered twice), and is not there at all when nothing is. A document's page lists everything. To change it:
+
+```python
+VECTORS_ENTITIES_LISTED_FROM = 0.8     # in the settings: every entity's page (0: everything; None: no section)
+
+class Person(Entity):
+    _vectors_meta = VectorsMeta(listed_from=0)      # this class's page (a document class may say one too)
+```
+
+This changes only what the page shows, not the vectors nor what the API gives.
+
 **On `/admin`** (with `pangloss_admin`), the part "Similarity": each part and profile, when it was built, how many
 vectors, how many are stale, whether a rebuild is due and why, and **Rebuild**, which runs the rebuild as a job. The
 figures follow the rebuild while it runs, whoever started it.

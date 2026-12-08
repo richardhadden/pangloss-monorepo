@@ -7,7 +7,7 @@
 
 Divide meta statements (said to be the same etc.) from actual statements
 
-Similarity view: only show on documents page; or entity, if really high probability (useful to see duplicates??)
+[x] Similarity view: only show on documents page; or entity, if really high probability (useful to see duplicates??)
 
 [x] When viewing expanded reified relation on entity page, the entity that *is* the page being viewed should be highlighted and not a link
 

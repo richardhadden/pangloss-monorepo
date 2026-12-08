@@ -31,6 +31,9 @@ export interface SimilarAnswer {
   profiles: string[];
   /** The classes a search can be narrowed to (`VectorsMeta(searchable=True)`) */
   groups: string[];
+  /** The least similarity at which the item's page lists a result (`VectorsMeta(listed_from=...)`; an entity's
+   *  `VECTORS_ENTITIES_LISTED_FROM`): 0 or absent, everything; null, the page has no section */
+  listedFrom?: number | null;
 }
 
 export interface PartStatus {

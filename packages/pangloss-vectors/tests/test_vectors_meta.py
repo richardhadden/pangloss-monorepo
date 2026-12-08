@@ -14,7 +14,14 @@ from pangloss_models import ReifiedRelation, hooks
 from pangloss_models.exceptions import PanglossInitialisationError
 from pangloss_vectors import VectorsMeta
 from pangloss_vectors.class_part import PART
-from pangloss_vectors.meta import excluded, groups, groups_of, included, vectors_meta
+from pangloss_vectors.meta import (
+    excluded,
+    groups,
+    groups_of,
+    included,
+    listed_from,
+    vectors_meta,
+)
 from pangloss_vectors.store import part_signature
 
 
@@ -134,7 +141,9 @@ def project(settings):
     """Makes settings of the project with `VECTORS_EXCLUDE` and `VECTORS_INCLUDE` (as importing a project's settings
     module does), and gives the tests' settings back after"""
 
-    def make(exclude=None, include=None, installed=("pangloss_vectors",)):
+    def make(
+        exclude=None, include=None, installed=("pangloss_vectors",), listed_from=0.95
+    ):
         class Settings(BaseSettings):
             PROJECT_NAME: str = "Test"
             BACKEND_CORS_ORIGINS: list[typing.Any] = []
@@ -145,6 +154,7 @@ def project(settings):
             ENTITY_BASE_URL: typing.Any = "http://test.com/"
             VECTORS_EXCLUDE: typing.Any = exclude
             VECTORS_INCLUDE: typing.Any = include
+            VECTORS_ENTITIES_LISTED_FROM: typing.Any = listed_from
 
         return Settings()
 
@@ -309,6 +319,73 @@ def test_a_setting_that_is_not_a_list_of_names_is_refused(project, setting, valu
     project(**{setting.removeprefix("VECTORS_").lower(): value})
     with pytest.raises(PanglossInitialisationError, match=f"{setting} is a list"):
         mentions_and_notes()
+
+
+@no_type_check
+def people_and_letters():
+    class Person(Entity):
+        pass
+
+    class Place(Entity):
+        _vectors_meta = VectorsMeta(listed_from=0.5)
+
+    class Town(Place):
+        pass
+
+    class Letter(Document):
+        pass
+
+    class Rumour(Document):
+        _vectors_meta = VectorsMeta(listed_from=0.8)
+
+    initialise()
+
+
+def test_an_entity_s_page_lists_only_what_is_very_similar_and_a_document_s_everything(
+    project,
+):
+    """Unless the class says: its own `listed_from`, or its parent's"""
+    project()
+    people_and_letters()
+    assert listed_from("Person") == 0.95
+    assert listed_from("Letter") == 0
+    assert (listed_from("Place"), listed_from("Town")) == (0.5, 0.5)
+    assert listed_from("Rumour") == 0.8
+
+
+@pytest.mark.parametrize(
+    "value, least", [(0, 0.0), (1, 1.0), (0.75, 0.75), (None, None)]
+)
+def test_the_project_says_what_an_entity_s_page_lists_from_or_that_it_has_no_section(
+    project, value, least
+):
+    project(listed_from=value)
+    people_and_letters()
+    assert listed_from("Person") == least
+    # (not what a document's page lists, nor a class that says its own)
+    assert (listed_from("Letter"), listed_from("Place")) == (0, 0.5)
+
+
+@pytest.mark.parametrize("value", [-0.1, 1.5, "0.9", True])
+def test_a_least_similarity_that_is_not_a_number_from_0_to_1_is_refused(project, value):
+    project(listed_from=value)
+    with pytest.raises(
+        PanglossInitialisationError,
+        match="VECTORS_ENTITIES_LISTED_FROM is a number from 0 to 1",
+    ):
+        people_and_letters()
+
+
+@no_type_check
+@pytest.mark.parametrize("value", [-0.1, 1.5, "0.9", True])
+def test_a_class_s_least_similarity_that_is_not_a_number_from_0_to_1_is_refused_by_name(
+    value,
+):
+    class Person(Entity):
+        _vectors_meta = VectorsMeta(listed_from=value)
+
+    with pytest.raises(PanglossMetaError, match=r"Person: VectorsMeta\(listed_from"):
+        initialise()
 
 
 def test_the_settings_are_not_checked_when_the_app_is_not_installed(project):

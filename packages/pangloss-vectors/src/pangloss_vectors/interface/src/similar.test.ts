@@ -5,9 +5,11 @@ import {
   barWidth,
   filtered,
   filtersOf,
+  listedOf,
   profileOptions,
   reasonsOf,
   resultHref,
+  sectionShown,
   similarityText,
   similarPath,
   similarQuery,
@@ -28,6 +30,34 @@ const part = (changes: Partial<PartStatus> = {}): PartStatus => ({
   reasons: [],
   unavailable: null,
   ...changes,
+});
+
+describe("what an item's page lists", () => {
+  const found = [{ similarity: 0.95 }, { similarity: 0.9 }, { similarity: 0.5 }, { similarity: -0.2 }];
+
+  it("is everything, unless the answer says from what similarity", () => {
+    expect(listedOf(found, 0)).toEqual(found);
+    expect(listedOf(found, undefined)).toEqual(found);
+    expect(listedOf(found, 0.9)).toEqual([{ similarity: 0.95 }, { similarity: 0.9 }]);
+    expect(listedOf(found, 0.99)).toEqual([]);
+  });
+
+  it("has no section for a class without vectors, nor where the answer says none", () => {
+    expect(sectionShown({ status: "excluded" }, 0, false)).toBe(false);
+    expect(sectionShown({ status: "ok", listedFrom: null }, 3, true)).toBe(false);
+  });
+
+  it("has the section whatever is found where everything is listed", () => {
+    expect(sectionShown({ status: "ok" }, 0, false)).toBe(true);
+    expect(sectionShown({ status: "pending", listedFrom: 0 }, 0, false)).toBe(true);
+  });
+
+  it("has it only with something to list where only the very similar is, or once the reader has chosen in its menus", () => {
+    expect(sectionShown({ status: "ok", listedFrom: 0.9 }, 0, false)).toBe(false);
+    expect(sectionShown({ status: "pending", listedFrom: 0.9 }, 0, false)).toBe(false);
+    expect(sectionShown({ status: "ok", listedFrom: 0.9 }, 1, false)).toBe(true);
+    expect(sectionShown({ status: "ok", listedFrom: 0.9 }, 0, true)).toBe(true);
+  });
 });
 
 describe("the request", () => {

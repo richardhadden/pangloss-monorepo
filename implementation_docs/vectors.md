@@ -264,6 +264,7 @@ nothing is excluded). The similar route of an excluded item is `excluded`, as be
 | `VECTORS_REBUILD_AFTER` | none | A number of stale vectors of a part past which the worker starts its rebuild |
 | `VECTORS_EXCLUDE` | none | Classes of documents or entities, by name, whose items (and those of the classes below) have no vectors ([Which classes have no vectors](#which-classes-have-no-vectors)) |
 | `VECTORS_INCLUDE` | none | Stand-ins (review's `Unreconciled`) that have vectors all the same |
+| `VECTORS_ENTITIES_LISTED_FROM` | 0.95 | The least similarity at which "Similar" on an **entity's** page lists an item; with nothing that similar the page has no section. 0: everything, as on a document's page. None: no section on any entity's page. A class says its own with `VectorsMeta(listed_from=...)` (a document class too). Only what the page shows: the route gives all it finds, and the figure as `listedFrom` |
 
 ## Generations and the switch
 
@@ -507,6 +508,15 @@ chosen) itself, in a memo under the boundary `ItemSections` gives each section, 
 Under the bar, on the right, a `MenuSelect` of the profile (only with more than one) and one of the type, "All types"
 and then each group by its model's name (only if there is a group). A choice changes the request, not the address. A
 person is not narrowed to people by default, though `Person` is a group: the default is all types.
+
+**What an entity's page lists.** On a document's page the section lists everything found. On an entity's page it
+lists only what is very similar (0.95 and above: what may be the same one, a duplicate), and with nothing that
+similar the page has no section at all; once the reader has chosen in its menus the section stays, whatever the
+choice finds. The figure is the class's `VectorsMeta(listed_from=...)` or its parent's, else 0 for a document and
+`VECTORS_ENTITIES_LISTED_FROM` for an entity (`meta.listed_from`); the route's answer has it as `listedFrom` (null:
+no section) and leaves nothing out itself, and the section applies it (`listedOf`, `sectionShown` in `similar.ts`).
+0.95 was chosen on the test project (three entities named in one document are at 1.00 to one another, the document
+itself at 0.91 to each); it has not been measured on a project's data.
 
 **Labels and filters of another module** ✅ (step 7.6 of [the spaces plan](spaces-and-comparison-plan.md#phase-7-the-interface)):
 the list is named `"similar"`, and a module that labels it through core's `listLabels` (`pangloss-compare`, each

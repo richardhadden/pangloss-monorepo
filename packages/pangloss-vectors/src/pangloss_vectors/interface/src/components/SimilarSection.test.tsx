@@ -120,6 +120,36 @@ describe("SimilarSection", () => {
     expect(root.textContent).toBe("");
   });
 
+  it("lists only what is very similar where the answer says so (an entity's page), and nothing below it", async () => {
+    const root = show(vi.fn(async () => answer({ ...listed, listedFrom: 0.9 })));
+    await settle();
+    expect(rows(root)).toHaveLength(1);
+    expect(section(root)?.textContent).toContain("Bertha");
+    expect(section(root)?.textContent).not.toContain("A statement");
+  });
+
+  it("has no section where nothing is that similar, nor where the answer says none", async () => {
+    const none = show(vi.fn(async () => answer({ ...listed, listedFrom: 0.95 })));
+    const never = show(vi.fn(async () => answer({ ...listed, listedFrom: null })));
+    await settle();
+    expect(section(none)).toBeNull();
+    expect(none.textContent).toBe("");
+    expect(section(never)).toBeNull();
+  });
+
+  it("keeps the section when a choice in its menus finds nothing that similar", async () => {
+    const get = vi.fn(async (_path: string, query: { profile?: string }) =>
+      answer({ ...listed, profiles: ["default", "broad"], listedFrom: query.profile ? 0.95 : 0.9 }),
+    );
+    const root = show(get as never);
+    await settle();
+    expect(rows(root)).toHaveLength(1);
+    await choose(root, "Profile", "broad");
+    expect(rows(root)).toEqual([]);
+    expect(section(root)?.textContent).toContain("Nothing similar found");
+    expect(menu(root, "Profile")).not.toBeNull();
+  });
+
   it("says that the similar are not worked out yet while the item is pending", async () => {
     const root = show(vi.fn(async () => answer({ status: "pending" })));
     await settle();

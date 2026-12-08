@@ -129,6 +129,31 @@ def test_the_menu_of_types_narrows_the_similar_to_people(page: Page, families):
     assert page.url.endswith(f"/Person/{families.ann}")
 
 
+def test_an_entity_s_page_lists_only_what_is_very_similar(page: Page, types: Stack):
+    """Three guilds that met: the page of one (a `Group`, which says nothing of its own: the default of entities,
+    0.95) lists the two others, and not their meeting, which the route finds too, less similar"""
+    forget("Meeting")
+    api = types.admin()
+    guilds = [made(api, "Group", f"The {name} guild") for name in ("Weavers'", "Dyers'", "Fullers'")]
+    meeting = made(api, "Meeting", "The guilds meet", attendees=[ref("Group", id_) for id_ in guilds])
+    first, others = guilds[0], set(guilds[1:])
+
+    def worked_out(answer: dict) -> bool:
+        found = {r["id"]: r["similarity"] for r in answer["results"]}
+        return others <= set(found) and all(found[id_] >= 0.95 for id_ in others) and 0 < found.get(meeting, 0) < 0.95
+
+    answer = until_similar(api, "Group", first, worked_out)
+    assert answer["listedFrom"] == 0.95
+
+    page.goto(f"/Group/{first}")
+    hydrated(page)
+    expect(rows_of(page).first).to_be_visible()
+    shown = {href.rsplit("/", 1)[-1] for href in hrefs(page)}
+    assert others <= shown and meeting not in shown
+    figures = [float(row.get_attribute("data-similarity") or "nan") for row in rows_of(page).all()]
+    assert all(figure >= 0.95 for figure in figures)
+
+
 def test_a_nested_document_s_page_has_the_section(page: Page, types: Stack):
     """A bequest is part of a will: its page shows it inside the will, and the similar of the bequest itself"""
     forget("Will", "Bequest")

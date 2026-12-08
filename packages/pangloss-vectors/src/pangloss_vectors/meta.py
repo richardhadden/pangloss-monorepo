@@ -17,6 +17,11 @@ A subclass has its parent's setting unless it sets its own; a class with none an
   a class that says `searchable=True` itself: a subclass that inherits the setting is in its parent's group, and is
   not a group of its own unless it says so too (a group of each subclass would be an index of each).
 
+- `listed_from=0.8`: the least similarity at which the section "Similar" of the page of an item of the class lists
+  an item, from 0 (everything) to 1; with nothing that near, the page has no such section. A class that does not say
+  has a document's 0, or an entity's `VECTORS_ENTITIES_LISTED_FROM` (0.95: on an entity's page, only what may be the
+  same one). Only what the page shows: `listed_from` has the rule.
+
 (implementation_docs/similarity-build-plan.md, step 2.2)
 """
 
@@ -34,7 +39,11 @@ from pangloss_models import (
 from pangloss_models.exceptions import PanglossInitialisationError
 from pangloss_models.meta_slots import declared_slots
 
-from pangloss_vectors.settings import vectors_exclude, vectors_include
+from pangloss_vectors.settings import (
+    entities_listed_from,
+    vectors_exclude,
+    vectors_include,
+)
 
 SLOT = "_vectors_meta"
 
@@ -46,6 +55,10 @@ class VectorsMeta:
 
     include: bool = True
     """Whether the items of the class have vectors"""
+
+    listed_from: float | None = None
+    """The least similarity at which "Similar" on the page of an item of the class lists an item (None: a document's
+    0, an entity's `VECTORS_ENTITIES_LISTED_FROM`)"""
 
 
 register_meta_slot(SLOT, VectorsMeta)
@@ -126,6 +139,21 @@ def included(type_name: str) -> bool:
     return model is None or model_included(model)
 
 
+def listed_from(type_name: str, settings: Any = None) -> float | None:
+    """The least similarity at which the section "Similar" of the page of an item of this class lists an item (`None`:
+    the page has no such section). The class's own `VectorsMeta(listed_from=...)`, or its parent's; or else 0 for a
+    document (everything) and `VECTORS_ENTITIES_LISTED_FROM` for an entity"""
+    model = model_named(type_name)
+    if model is None:
+        return 0.0
+    own = vectors_meta(model).listed_from
+    if own is not None:
+        return float(own)
+    if issubclass(model, Entity):
+        return entities_listed_from(settings)
+    return 0.0
+
+
 def excluded() -> list[str]:
     """The registered classes of documents and entities whose items have no vectors, in the order of their names:
     part of what a rebuild depends on (`store.part_signature`), and what a search leaves out"""
@@ -142,6 +170,7 @@ def check_settings(settings: Any = None) -> None:
     """(`pangloss_vectors.check_profiles`, at `initialise()`) `VECTORS_EXCLUDE` and `VECTORS_INCLUDE` name classes
     of documents or entities, and no class is named in both"""
     exclude, include = vectors_exclude(settings), vectors_include(settings)
+    entities_listed_from(settings)
     for setting, names in (("VECTORS_EXCLUDE", exclude), ("VECTORS_INCLUDE", include)):
         for name in names:
             model = model_named(name)
@@ -199,9 +228,26 @@ def check_searchable() -> None:
             )
 
 
+def check_listed_from() -> None:
+    """(`ModelRegistry.before_finalise`) `listed_from` is a number from 0 to 1"""
+    for name, model in ModelRegistry._model_dict.items():
+        value = vectors_meta(model).listed_from
+        if SLOT in declared_slots(model) and value is not None:
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not 0 <= value <= 1
+            ):
+                raise PanglossMetaError(
+                    f"{name}: VectorsMeta(listed_from=...) is a number from 0 to 1 (the least similarity at which "
+                    f"the section 'Similar' of its page lists an item), not {value!r}"
+                )
+
+
 def install() -> None:
-    if check_searchable not in ModelRegistry.before_finalise:
-        ModelRegistry.before_finalise.append(check_searchable)
+    for check in (check_searchable, check_listed_from):
+        if check not in ModelRegistry.before_finalise:
+            ModelRegistry.before_finalise.append(check)
 
 
 # (done as soon as a model can say it, whether or not the app is installed)

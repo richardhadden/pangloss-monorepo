@@ -30,6 +30,12 @@
 - `VECTORS_INCLUDE` (none): the documents that stand in for an entity (`hooks.stand_ins`: review's `Unreconciled`)
   have no vectors unless this names them (or a class above them). Both lists are checked at `initialise()`
   (`meta.check_settings`).
+- `VECTORS_ENTITIES_LISTED_FROM` (0.95): the least similarity at which the section "Similar" of an **entity's** page
+  lists an item; with nothing that near, the page has no such section. On an entity's page only what is nearly the
+  same is worth showing (a likely duplicate); a document's page lists everything. A number from 0 (everything, as on
+  a document's page) to 1, or None: no section on any entity's page. A class says its own with
+  `VectorsMeta(listed_from=...)` (`meta.listed_from`). It changes what the page shows, not the vectors nor what the
+  route finds.
 """
 
 from typing import Any, Literal
@@ -119,6 +125,31 @@ def rebuild_after(settings: Any = None) -> int | None:
 def worker_in_server(settings: Any = None) -> bool:
     """`VECTORS_WORKER_IN_SERVER`: whether the worker runs in the server (true)"""
     return bool(getattr(_settings(settings), "VECTORS_WORKER_IN_SERVER", True))
+
+
+DEFAULT_ENTITIES_LISTED_FROM = 0.95
+
+
+def entities_listed_from(settings: Any = None) -> float | None:
+    """`VECTORS_ENTITIES_LISTED_FROM`: the least similarity at which "Similar" on an entity's page lists an item (0.95;
+    None: no section there)"""
+    value = getattr(
+        _settings(settings),
+        "VECTORS_ENTITIES_LISTED_FROM",
+        DEFAULT_ENTITIES_LISTED_FROM,
+    )
+    if value is None:
+        return None
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not 0 <= value <= 1
+    ):
+        raise PanglossInitialisationError(
+            f"VECTORS_ENTITIES_LISTED_FROM is a number from 0 to 1 (the least similarity at which the section "
+            f"'Similar' of an entity's page lists an item), or None (no section there), not {value!r}"
+        )
+    return float(value)
 
 
 def _names(setting: str, settings: Any) -> list[str]:

@@ -21,6 +21,25 @@ export function similarQuery(profile: string | undefined, group: string | undefi
   };
 }
 
+/** What the item's page lists of what was found: only what is at least as similar as `from` says (0 or none:
+ *  everything) */
+export const listedOf = <R extends { similarity: number }>(results: readonly R[], from: number | null | undefined): readonly R[] =>
+  from ? results.filter((result) => result.similarity >= from) : results;
+
+/**
+ * Whether the page has the section at all. Not for a class without vectors, nor where `from` is null. Where only
+ * what is very similar is listed (`from` above 0: an entity's page), only when something is, or the reader has chosen
+ * in its menus (`chosen`: a choice that finds nothing does not take the menus away with it)
+ */
+export function sectionShown(
+  answer: { status: string; listedFrom?: number | null },
+  listed: number,
+  chosen: boolean,
+): boolean {
+  if (answer.status === "excluded" || answer.listedFrom === null) return false;
+  return !answer.listedFrom || listed > 0 || chosen;
+}
+
 /** The width of a similarity's bar: a cosine below zero is no bar, and none is longer than the track */
 export const barWidth = (similarity: number) => `${Math.min(1, Math.max(0, similarity)) * 100}%`;
 

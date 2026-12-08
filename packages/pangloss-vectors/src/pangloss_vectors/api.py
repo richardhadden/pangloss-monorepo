@@ -8,7 +8,8 @@
         stand-in: it has none and never will, and no search is made), and `results` the reference view of each, as a
         list gives it, with its `similarity` (the cosine of the two vectors), nearest first, never one of a class that
         has no vectors (left out by `nearest`, before a rebuild has removed its vectors), those of a similarity of 0 (below 0.005) or less left out; `profiles` the names of the profiles (`default` first, then the others in order)
-        and `groups` those a search can be narrowed to, for what the interface offers. What
+        and `groups` those a search can be narrowed to, for what the interface offers; `listedFrom` the least
+        similarity at which the item's page lists one of these (`meta.listed_from`; null: no section there). What
         the reader may see, as for `GET /api/NAME/{id}`: 404 if the item is not there or the reader may not see it.
         The item may be a document nested in another (a statement in a factoid; what the reader may see of it is its
         head's), and so may the results: the reference view of a nested document is the one the core's search gives
@@ -192,6 +193,8 @@ async def similar(
     offered = {
         "profiles": sorted(known, key=lambda name: (name != DEFAULT_PROFILE, name)),
         "groups": meta.groups(),
+        # (the least similarity at which the item's page lists one of these: null, no section there)
+        "listedFrom": meta.listed_from(item.type),
     }
     if not meta.included(item.type):
         return {"status": "excluded", "results": [], **offered}

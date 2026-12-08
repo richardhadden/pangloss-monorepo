@@ -372,6 +372,20 @@ async def test_an_item_of_a_class_without_vectors_is_excluded_and_nothing_is_sea
 
 
 @no_type_check
+async def test_the_answer_says_from_what_similarity_the_item_s_page_lists(
+    client,
+):
+    """A letter's page lists everything (0), a person's only what is very similar (0.95, unless the project says)"""
+    m = declare_with_notes()
+    made = await built(m, Letter=["letter 1", "letter 2"], Person=["Anna", "Bert"])
+    letter = (await client.get(f"/api/Letter/{made['letter 1']}/similar")).json()
+    assert letter["listedFrom"] == 0
+    person = (await client.get(f"/api/Person/{made['Anna']}/similar")).json()
+    assert person["listedFrom"] == 0.95
+    assert labels(person) == ["Bert"]
+
+
+@no_type_check
 async def test_a_mention_is_among_no_similar_and_once_it_is_excluded_is_left_out_before_the_rebuild(
     client, db_driver, parts_of_the_test, monkeypatch
 ):

@@ -107,9 +107,11 @@ MODELS = textwrap.dedent(
         _typology_meta = TypologyMeta(name="RoleType", also=Role)
 
 
-    # (a group of similarity: the menu of types of the section "Similar" offers people: `test_similar.py`)
+    # (a group of similarity: the menu of types of the section "Similar" offers people; and its page lists everything
+    # found, as a document's does, where the page of any other entity lists only what is very similar, the default:
+    # `test_similar.py`)
     class Person(Entity):
-        _vectors_meta = VectorsMeta(searchable=True)
+        _vectors_meta = VectorsMeta(searchable=True, listed_from=0)
 
         has_role: list[Role]
 

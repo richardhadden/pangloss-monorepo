@@ -19,8 +19,10 @@ import {
   barWidth,
   filtered,
   filtersOf,
+  listedOf,
   profileOptions,
   resultHref,
+  sectionShown,
   similarityText,
   similarPath,
   similarQuery,
@@ -170,6 +172,9 @@ function Controls(props: {
  * come, and it never shows before what refers to the item. Read again on login and logout (`useSessionKey`): what a
  * reader may see among the results is not the same. An item whose class has no vectors shows nothing at all.
  *
+ * On an entity's page only what is very similar is listed (the answer's `listedFrom`: a likely duplicate), and with
+ * nothing that similar there is no section; a document's page lists everything.
+ *
  * Another module may say something of what is listed (`listLabels` of the list `"similar"`: comparison labels each
  * statement with its relation to this one): its component is drawn in the browser only, after the list, in a boundary
  * of its own, and tells the section what it read; each row then has its label at its end and the head the module's
@@ -210,7 +215,9 @@ export default function SimilarSection(props: ItemSectionProps) {
     session();
     return getSimilar(api, similarPath(props.type, props.id), similarQuery(profile(), group()));
   });
-  const results = () => answer().results;
+  // (what the page lists: on an entity's page only what is very similar, `listedFrom`)
+  const results = createMemo(() => listedOf(answer().results, answer().listedFrom));
+  const chosen = () => profile() !== undefined || group() !== ALL_TYPES;
   // (what the labellers are told is listed: the same array while the answer is)
   const items = createMemo(() => results().map((result) => ({ id: result.id, type: result.type })));
   const filters = createMemo(() => filtersOf(reads()));
@@ -218,7 +225,7 @@ export default function SimilarSection(props: ItemSectionProps) {
   const read = (name: string, found: ListedLabels | undefined) => setTold((was) => new Map(was).set(name, found));
   const labelOf = (id: string) => () => reads().map((each) => each.read?.label(id));
   return (
-    <Show when={answer().status !== "excluded"}>
+    <Show when={sectionShown(answer(), results().length, chosen())}>
       <section data-testid="similar-section">
         <SectionBar>{t("vectors_heading", "Similar")}</SectionBar>
         <Controls
