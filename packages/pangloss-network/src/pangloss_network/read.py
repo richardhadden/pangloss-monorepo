@@ -50,10 +50,11 @@ async def ego_network(
     kinds: Sequence[Kind],
     see_unpublished: bool,
     available: Sequence[Kind] | None = None,
+    ties: bool = False,
 ) -> dict[str, Any] | None:
     """The ego network of the item `id` by a view of its class, `hops` out, of the `kinds` of edge given (a view's
     own, `available`, or some of them); None where the reader sees no such item of the class `asked` (or one below
-    it)"""
+    it); with `ties`, with the edges among the nodes of the last hop too"""
     owner = owner_of(asked)
     if owner is None:
         return None
@@ -72,7 +73,7 @@ async def ego_network(
                 return []
             return await view.source.edges_at(tx, owner, ids, names, see_unpublished)
 
-        walked = await walk(id, hops, limits, edges_at)
+        walked = await walk(id, hops, limits, edges_at, ties)
         others = [node for node in walked.hop if node != id]
         known = {id: ego, **(await _nodes(tx, others, see_unpublished))}
         walked.without(set(walked.hop) - set(known))

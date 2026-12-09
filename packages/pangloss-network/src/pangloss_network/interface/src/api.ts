@@ -64,6 +64,8 @@ export interface Asked {
   view?: string;
   hops?: number;
   kinds?: readonly string[];
+  /** Also the edges among the nodes of the last hop (asked to add one node's own network to a graph) */
+  ties?: boolean;
 }
 
 export const getNetwork = (api: ApiClient, type: string, id: string, asked: Asked = {}): Promise<Network> =>
@@ -71,6 +73,7 @@ export const getNetwork = (api: ApiClient, type: string, id: string, asked: Aske
     ...(asked.view ? { view: asked.view } : {}),
     ...(asked.hops ? { hops: String(asked.hops) } : {}),
     ...(asked.kinds ? { kinds: asked.kinds.join(",") } : {}),
+    ...(asked.ties ? { ties: "true" } : {}),
   });
 
 /**

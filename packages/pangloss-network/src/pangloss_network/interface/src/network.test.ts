@@ -10,9 +10,16 @@ import {
   isFaint,
   kindColours,
   kindWords,
+  marksOf,
+  merged,
+  MINUS,
   networkHref,
   nodeColour,
+  openedOf,
+  placesBeside,
+  PLUS,
   shownDegrees,
+  shownNeighbours,
   startingPlaces,
   toggledKinds,
   viewsOf,
@@ -286,5 +293,100 @@ describe("the list", () => {
       ["c", "SameGroup:a:c"],
     ]);
     expect(edgesOf(small(), "nobody")).toEqual([]);
+  });
+});
+
+describe("a node's own network added to the graph", () => {
+  // The graph: ego - a, ego - b, a - c (c two away, not asked). a's own network: a - ego, a - c, a - x, c - x.
+  const base = () =>
+    network(
+      [node("ego", 0, { degree: 2 }), node("a", 1, { degree: 3 }), node("b", 1, { degree: 1 }), node("c", 2)],
+      [edge("ego", "a"), edge("ego", "b"), edge("a", "c")],
+    );
+  const ofA = () =>
+    network(
+      [node("a", 0, { degree: 3 }), node("c", 1, { degree: 2 }), node("ego", 1, { degree: 2 }), node("x", 1, { degree: 3 })],
+      [edge("ego", "a"), edge("a", "c"), edge("a", "x"), edge("c", "x")],
+      { ego: "a", hops: 1 },
+    );
+  // (x's own: x - a, x - c, x - y)
+  const ofX = () =>
+    network(
+      [node("x", 0, { degree: 3 }), node("a", 1, { degree: 3 }), node("c", 1, { degree: 2 }), node("y", 1, { degree: 1 })],
+      [edge("a", "x"), edge("c", "x"), edge("x", "y")],
+      { ego: "x", hops: 1 },
+    );
+
+  it("has the nodes and edges of both, each once, and what was added is a step beyond its node", () => {
+    const found = merged(base(), [{ id: "a", network: ofA() }]);
+    expect(found.opened).toEqual(["a"]);
+    expect(found.network.nodes.map((one) => [one.id, one.hop])).toEqual([["ego", 0], ["a", 1], ["b", 1], ["c", 2], ["x", 2]]);
+    expect(found.network.edges.map((one) => one.id).sort()).toEqual(
+      ["SameGroup:a:c", "SameGroup:a:x", "SameGroup:c:x", "SameGroup:ego:a", "SameGroup:ego:b"].sort(),
+    );
+    // (what the added network knows of a node of the graph, the graph now knows: c was not asked before)
+    expect(found.network.nodes.find((one) => one.id === "c")!.degree).toBe(2);
+    expect(found.network.ego).toBe("ego");
+    expect(found.cut).toEqual([]);
+  });
+
+  it("adds a network from a node that was itself added, in any order, and drops it with the one it hung from", () => {
+    const both = merged(base(), [{ id: "x", network: ofX() }, { id: "a", network: ofA() }]);
+    expect(both.opened).toEqual(["a", "x"]);
+    expect(both.network.nodes.find((one) => one.id === "y")!.hop).toBe(3);
+    // (a taken out: x is no node of the graph, so its network is not added)
+    const without = merged(base(), [{ id: "x", network: ofX() }]);
+    expect(without.opened).toEqual([]);
+    expect(without.network.nodes.map((one) => one.id)).toEqual(["ego", "a", "b", "c"]);
+  });
+
+  it("never adds the item's own, nor one twice, and says which were cut", () => {
+    const cut = { ...ofA(), cut: { neighbours: { shown: 3, of: 9 }, nodes: null, edges: null } };
+    const found = merged(base(), [
+      { id: "ego", network: base() },
+      { id: "a", network: cut },
+      { id: "a", network: ofA() },
+    ]);
+    expect(found.opened).toEqual(["a"]);
+    expect(found.cut).toEqual(["a"]);
+  });
+
+  it("a node added is as far as the shortest way to it", () => {
+    // (b's own network has x too: x is two away by b, whichever was opened first)
+    const ofB = network([node("b", 0), node("x", 1), node("ego", 1)], [edge("ego", "b"), edge("b", "x")], { ego: "b" });
+    const deep = merged(base(), [{ id: "a", network: ofA() }, { id: "x", network: ofX() }, { id: "b", network: ofB }]);
+    expect(deep.network.nodes.find((one) => one.id === "x")!.hop).toBe(2);
+    expect(deep.network.nodes.find((one) => one.id === "y")!.hop).toBe(3);
+  });
+
+  it("reads the ids an address names, each once", () => {
+    expect(openedOf(undefined)).toEqual([]);
+    expect(openedOf(" a, b ,a,,")).toEqual(["a", "b"]);
+  });
+
+  it("marks with a plus what may have more, with a minus what was opened, and never the item itself", () => {
+    const found = merged(base(), [{ id: "a", network: ofA() }]);
+    expect(shownNeighbours(found.network).get("a")).toBe(3);
+    const marks = marksOf(found.network, found.opened, () => true);
+    // (b is known to be connected to one, which is shown; c to two, both shown; x to three, of which two are)
+    expect([...marks]).toEqual([["a", MINUS], ["x", PLUS]]);
+    // (before: a's three are not all shown, and c, of the last hop, is not known)
+    expect([...marksOf(base(), [], () => true)]).toEqual([["a", PLUS], ["c", PLUS]]);
+    // (a type with no such view cannot be opened)
+    expect([...marksOf(base(), [], () => false)]).toEqual([]);
+    const marked = drawn(found.network, { node: () => "#000", kind: () => "#000" }, marks);
+    expect(marked.nodes.map((one) => one.mark)).toEqual([0, 2, 0, 0, 1]);
+  });
+
+  it("starts new nodes beside the drawn node that leads to them, on its far side from the item", () => {
+    const kept = new Map([["ego", { x: 0, y: 0 }], ["a", { x: 100, y: 0 }], ["b", { x: -100, y: 0 }]]);
+    const places = placesBeside(kept, ["x", "y", "lone"], [edge("a", "x"), edge("a", "y"), edge("x", "y")], "ego");
+    expect([...places.keys()]).toEqual(["x", "y"]);
+    for (const place of places.values()) {
+      expect(place.x).toBeGreaterThan(100);
+      expect(Math.hypot(place.x - 100, place.y)).toBeLessThan(40);
+    }
+    expect(places.get("x")).not.toEqual(places.get("y"));
+    expect(placesBeside(new Map(), ["x"], [edge("a", "x")], "ego").size).toBe(0);
   });
 });

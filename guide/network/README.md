@@ -88,6 +88,10 @@ The page then has a menu of views. A view's name is in the address and must be l
 - **Hover** over a node to light it and what it is connected to. **Click** a node or a line to see it beside the
   graph: a node with its connections here and a link that centres the network on it; a line with the two it
   connects and, for derived relations, the rule and the documents it rests on.
+- **A plus in a node** says it may be connected to more than is shown. **Double-click** it (or use "Add the
+  connections from here" beside the graph) to add its own connections, and the lines among them, to the graph. It
+  then has a **minus**: double-click that to take them out again. The address keeps what you opened, so the page
+  can be reloaded or sent to someone as it is. The item the page is of has neither sign.
 - **Drag** a node to move it; it stays where you put it. The buttons at the top right arrange the graph again and
   show the whole of it. To zoom, hold Ctrl (⌘ on a Mac) and scroll.
 - **The list** under the graph is the same network in words, by how far each is from the item. Each row can be shown
@@ -98,8 +102,8 @@ one line, a little thicker, and the panel says how many it stands for. A fainter
 simply asserted (a source only reports it, or another source denies it).
 
 Two people who are both two steps from the item are not joined to each other in the graph, even if a relation
-between them exists: only the connections of the item and of those one step away are read. Centre the network on
-one of them to see theirs.
+between them exists: only the connections of the item and of those one step away are read. Open one of them (its
+plus) to add theirs, or centre the network on it.
 
 ## Large networks
 
@@ -120,6 +124,7 @@ and the page says how many are shown of how many. A view can have limits of its 
 ```
 GET /api/network/Person/{id}
 GET /api/network/Person/{id}?view=gifts&hops=1&kinds=GaveTo&max_nodes=100
+GET /api/network/Person/{id}?hops=1&ties=true      # with the connections among those one step away
 ```
 
 The answer has `nodes` (each with its `hop` from the item and its `degree` in the whole network), `edges` (each with

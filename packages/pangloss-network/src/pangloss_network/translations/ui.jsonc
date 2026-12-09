@@ -23,11 +23,13 @@
   "network_kind_show": { "en": "Show these too", "de": "Diese auch zeigen", "fr": "Les montrer aussi" },
   "network_counts": { "en": "{nodes} shown, {edges} connections", "de": "{nodes} gezeigt, {edges} Verbindungen", "fr": "{nodes} affichés, {edges} liens" },
   "network_faint": { "en": "A fainter line is not simply asserted.", "de": "Eine blassere Linie ist nicht einfach behauptet.", "fr": "Un trait plus pâle n’est pas simplement affirmé." },
+  "network_marks": { "en": "Double-click a + to add its connections, a − to remove them.", "de": "Doppelklick auf ein + fügt dessen Verbindungen hinzu, auf ein − entfernt sie.", "fr": "Double-cliquez sur un + pour ajouter ses liens, sur un − pour les retirer." },
   "network_none": { "en": "No connections found.", "de": "Keine Verbindungen gefunden.", "fr": "Aucun lien trouvé." },
   // (what a limit left out)
   "network_cut_neighbours": { "en": "{shown} of the {of} one step away are shown: those with the strongest ties.", "de": "{shown} der {of} einen Schritt entfernten werden gezeigt: die mit den stärksten Verbindungen.", "fr": "{shown} des {of} à un pas sont affichés : ceux dont les liens sont les plus forts." },
   "network_cut_nodes": { "en": "{shown} of {of} found are shown: those with the strongest ties.", "de": "{shown} von {of} gefundenen werden gezeigt: die mit den stärksten Verbindungen.", "fr": "{shown} des {of} trouvés sont affichés : ceux dont les liens sont les plus forts." },
   "network_cut_edges": { "en": "{shown} of {of} connections are shown: the nearest, then the strongest.", "de": "{shown} von {of} Verbindungen werden gezeigt: die nächsten, dann die stärksten.", "fr": "{shown} des {of} liens sont affichés : les plus proches, puis les plus forts." },
+  "network_cut_opened": { "en": "Of {count} that were opened, not every connection was added: those with the strongest ties.", "de": "Bei {count} geöffneten wurden nicht alle Verbindungen hinzugefügt: die mit den stärksten Verbindungen.", "fr": "Pour {count} qui ont été ouverts, tous les liens n’ont pas été ajoutés : ceux dont les liens sont les plus forts." },
   // (the graph)
   "network_undrawn": { "en": "The graph cannot be drawn in this browser. It is listed below.", "de": "Der Graph kann in diesem Browser nicht gezeichnet werden. Er ist unten aufgelistet.", "fr": "Le graphe ne peut pas être dessiné dans ce navigateur. Il est listé ci-dessous." },
   "network_layout_stop": { "en": "Stop arranging", "de": "Anordnen anhalten", "fr": "Arrêter la disposition" },
@@ -43,12 +45,15 @@
   "network_ego": { "en": "The network is drawn from here", "de": "Von hier aus ist das Netzwerk gezeichnet", "fr": "Le réseau est tracé à partir d’ici" },
   "network_degree": { "en": "{count} connected in all", "de": "insgesamt {count} verbunden", "fr": "{count} reliés en tout" },
   "network_centre": { "en": "Centre the network here", "de": "Netzwerk hier zentrieren", "fr": "Centrer le réseau ici" },
+  "network_open": { "en": "Add the connections from here", "de": "Verbindungen von hier hinzufügen", "fr": "Ajouter les liens à partir d’ici" },
+  "network_close": { "en": "Remove the connections added from here", "de": "Von hier hinzugefügte Verbindungen entfernen", "fr": "Retirer les liens ajoutés à partir d’ici" },
   "network_show_edge": { "en": "Show this connection", "de": "Diese Verbindung zeigen", "fr": "Montrer ce lien" },
   "network_edge_count": { "en": "This line stands for {count} connections of the kind", "de": "Diese Linie steht für {count} Verbindungen dieser Art", "fr": "Ce trait représente {count} liens de ce type" },
   // (the list under the graph, by how far from the item)
   "network_hop_1": { "en": "One step away", "de": "Einen Schritt entfernt", "fr": "À un pas" },
   "network_hop_2": { "en": "Two steps away", "de": "Zwei Schritte entfernt", "fr": "À deux pas" },
   "network_hop_3": { "en": "Three steps away", "de": "Drei Schritte entfernt", "fr": "À trois pas" },
+  "network_hop_n": { "en": "{count} steps away", "de": "{count} Schritte entfernt", "fr": "À {count} pas" },
   "network_select": { "en": "Show in the graph", "de": "Im Graphen zeigen", "fr": "Montrer dans le graphe" },
   "network_list_all": { "en": "Show all {count}", "de": "Alle {count} zeigen", "fr": "Tout afficher ({count})" }
 }

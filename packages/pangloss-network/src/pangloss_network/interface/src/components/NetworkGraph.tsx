@@ -10,7 +10,8 @@ const drawer: Loader = () => import("../sigma");
 
 /**
  * A graph drawn with Sigma.js: nodes and edges as they are given (`network.ts`: `drawn`), a click told to
- * `onSelect`, the selection lit. It knows nothing of what the graph is of.
+ * `onSelect`, two clicks on a node with a sign (a plus or a minus) to `onToggle`, the selection lit. It knows
+ * nothing of what the graph is of.
  *
  * Only for the browser: draw it inside `<Show when={inBrowser()}>`. Sigma's code is fetched when the graph is first
  * shown, by a plain `import()` (not `lazy`: the server never draws it). Sigma empties its container when it is
@@ -21,6 +22,8 @@ export function NetworkGraph(props: {
   data: Drawn;
   selected: Focus;
   onSelect: (focus: Focus) => void;
+  /** A node with a plus or a minus in it was double-clicked */
+  onToggle?: (node: string) => void;
   /** (for tests) */
   loader?: Loader;
 }) {
@@ -39,6 +42,7 @@ export function NetworkGraph(props: {
         try {
           drawing = module.draw(container, untrack(() => props.data), {
             onSelect: (focus) => props.onSelect(focus),
+            onToggle: (node) => props.onToggle?.(node),
             onLayout: setRunning,
             words: {
               wheel: t("network_zoom_wheel", "Hold Ctrl and scroll to zoom the graph"),

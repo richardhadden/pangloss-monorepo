@@ -31,6 +31,8 @@ import type { Component } from "solid-js";
 import { getNetwork } from "../api";
 import type { Cut, Network, NetworkEdge, NetworkEdgeProps, NetworkKind, NetworkNode } from "../api";
 import {
+  MINUS,
+  PLUS,
   askedOf,
   byHop,
   drawn,
@@ -39,12 +41,15 @@ import {
   itemHref,
   kindColours,
   kindWords,
+  marksOf,
+  merged,
   networkHref,
   nodeColour,
+  openedOf,
   toggledKinds,
   viewsOf,
 } from "../network";
-import type { ListedNode, NetworkView } from "../network";
+import type { Added, ListedNode, Mark, NetworkView } from "../network";
 import type { Focus } from "../sigma";
 import { NetworkGraph } from "./NetworkGraph";
 import type { Loader } from "./NetworkGraph";
@@ -72,7 +77,9 @@ function useHopWords() {
       ? t("network_hop_1", "One step away")
       : hop === 2
         ? t("network_hop_2", "Two steps away")
-        : t("network_hop_3", "Three steps away");
+        : hop === 3
+          ? t("network_hop_3", "Three steps away")
+          : t("network_hop_n", "{count} steps away", { count: hop });
 }
 
 /** The line of a kind of edge, in its colour, with an arrowhead where its edges have a direction */
@@ -98,7 +105,7 @@ function Captioned(props: { caption: string; children: JSX.Element }) {
 }
 
 /** What a limit left out, in words */
-function CutNotice(props: { cut: Network["cut"] }) {
+function CutNotice(props: { cut: Network["cut"]; opened: number }) {
   const { t } = useTranslations();
   const said = (cut: Cut | null, slot: string, words: string) =>
     cut ? [t(slot, words, { shown: cut.shown, of: cut.of })] : [];
@@ -106,6 +113,15 @@ function CutNotice(props: { cut: Network["cut"] }) {
     ...said(props.cut.neighbours, "network_cut_neighbours", "{shown} of the {of} one step away are shown: those with the strongest ties."),
     ...said(props.cut.nodes, "network_cut_nodes", "{shown} of {of} found are shown: those with the strongest ties."),
     ...said(props.cut.edges, "network_cut_edges", "{shown} of {of} connections are shown: the nearest, then the strongest."),
+    ...(props.opened > 0
+      ? [
+          t(
+            "network_cut_opened",
+            "Of {count} that were opened, not every connection was added: those with the strongest ties.",
+            { count: props.opened },
+          ),
+        ]
+      : []),
   ];
   return (
     <Show when={lines().length > 0}>
@@ -144,7 +160,9 @@ function Panel(props: {
   focus: Focus;
   colours: Record<string, string>;
   asked: { view?: string };
+  marks: ReadonlyMap<string, Mark>;
   onSelect: (focus: Focus) => void;
+  onToggle: (node: string) => void;
 }) {
   const { t, modelName } = useTranslations();
   const definitions = useModels();
@@ -208,6 +226,24 @@ function Panel(props: {
                   <NetworkIcon class="size-3.5 stroke-2" />
                   {t("network_centre", "Centre the network here")}
                 </a>
+              </Show>
+              <Show when={props.marks.get(shown().id)}>
+                {(mark) => (
+                  <button
+                    type="button"
+                    class={`${buttonClass("ordinary")} self-start`}
+                    data-testid="network-toggle"
+                    data-open={mark() === MINUS ? "true" : "false"}
+                    onClick={() => props.onToggle(shown().id)}
+                  >
+                    <svg viewBox="0 0 24 24" class="size-3.5 select-none fill-none stroke-current stroke-2" stroke-linecap="square" aria-hidden="true">
+                      <path d={mark() === PLUS ? "M12 5v14M5 12h14" : "M5 12h14"} />
+                    </svg>
+                    <Show when={mark() === PLUS} fallback={t("network_close", "Remove the connections added from here")}>
+                      {t("network_open", "Add the connections from here")}
+                    </Show>
+                  </button>
+                )}
               </Show>
               <ul class="flex flex-col gap-1.5 border-t-[0.5px] border-slate-300 pt-3">
                 <For each={edgesOf(props.network, shown().id)}>
@@ -357,18 +393,67 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
       kinds: firstParam(search.kinds),
     }),
   );
-  // (read again on login and logout: what is unpublished is for someone logged in)
-  const network = createMemo(() => {
-    session();
+  // (the nodes whose own networks are added to the graph: double-clicked, or opened from the panel)
+  const open = createMemo(() => openedOf(firstParam(search.open)).filter((id) => id !== props.id));
+  // (each network is read once while the page is of one reader: opening one more does not read the rest again)
+  let held: { reader: unknown; reads: Map<string, Promise<Network>> } | undefined;
+  const once = (reader: unknown, id: string, asks: Parameters<typeof getNetwork>[3]): Promise<Network> => {
+    if (!held || held.reader !== reader) held = { reader, reads: new Map() };
+    const reads = held.reads;
+    const key = JSON.stringify([id, asks]);
+    if (!reads.has(key)) {
+      const read = getNetwork(api, props.type, id, asks);
+      reads.set(key, read);
+      read.catch(() => reads.delete(key));
+    }
+    return reads.get(key)!;
+  };
+  // (read again on login and logout: what is unpublished is for someone logged in. The item's own network and
+  // those added start together; one added that is not there, or not the reader's to see, is left out)
+  const parts = createMemo(() => {
+    const reader = session();
     const now = asked();
-    return getNetwork(api, props.type, props.id, { view: now.view?.name, hops: now.hops, kinds: now.kinds });
+    const same = { view: now.view?.name, kinds: now.kinds };
+    const added = open().map((id) =>
+      once(reader, id, { ...same, hops: 1, ties: true }).then(
+        (network): Added | null => ({ id, network }),
+        (error: unknown) => {
+          if (error instanceof ApiError && [404, 422].includes(error.status)) return null;
+          throw error;
+        },
+      ),
+    );
+    return Promise.all([once(reader, props.id, { ...same, hops: now.hops }), Promise.all(added)]).then(
+      ([base, found]) => ({ base, added: found.filter((one): one is Added => one !== null) }),
+    );
   });
+  // (what is read is what the server writes into the page; the one graph of it is worked out on each side)
+  const read = createMemo(() => ({ ...parts(), ...merged(parts().base, parts().added) }));
+  const network = () => read().network;
+  const canOpen = (type: string) =>
+    viewsOf(getModel(definitions, type)).some((view) => view.name === network().view);
+  const marks = createMemo(() => marksOf(network(), read().opened, canOpen));
+  // (a network taken out takes with it those that were opened from its own nodes)
+  const toggle = (id: string) => {
+    const now = read();
+    const mark = marks().get(id);
+    if (!mark) return;
+    const next =
+      mark === MINUS
+        ? merged(now.base, now.added.filter((one) => one.id !== id)).opened
+        : [...now.opened, id];
+    setSearch({ open: next.length ? next.join(",") : undefined }, { replace: true });
+  };
   const colours = createMemo(() => kindColours(network().available));
   const data = createMemo(() =>
-    drawn(network(), {
-      node: (type) => nodeColour(definitions, type),
-      kind: (name) => colours()[name] ?? OTHER,
-    }),
+    drawn(
+      network(),
+      {
+        node: (type) => nodeColour(definitions, type),
+        kind: (name) => colours()[name] ?? OTHER,
+      },
+      marks(),
+    ),
   );
   const ego = () => network().nodes.find((node) => node.hop === 0);
   // (what is selected, while the graph still has it)
@@ -431,7 +516,7 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
                     look="small"
                     options={viewOptions()}
                     value={network().view}
-                    onChoose={(view) => setSearch({ view, hops: undefined, kinds: undefined })}
+                    onChoose={(view) => setSearch({ view, hops: undefined, kinds: undefined, open: undefined })}
                   />
                 </Captioned>
               </Show>
@@ -482,8 +567,13 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
             <Show when={network().edges.some(isFaint)}>
               <span class={quiet}>{t("network_faint", "A fainter line is not simply asserted.")}</span>
             </Show>
+            <Show when={marks().size > 0}>
+              <span class={quiet} data-testid="network-marks">
+                {t("network_marks", "Double-click a + to add its connections, a − to remove them.")}
+              </span>
+            </Show>
           </div>
-          <CutNotice cut={network().cut} />
+          <CutNotice cut={network().cut} opened={read().cut.length} />
           <Show
             when={network().edges.length > 0}
             fallback={
@@ -505,10 +595,18 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
                   </div>
                 }
               >
-                <NetworkGraph data={data()} selected={focus()} onSelect={setChosen} loader={props.loader} />
+                <NetworkGraph data={data()} selected={focus()} onSelect={setChosen} onToggle={toggle} loader={props.loader} />
               </Show>
               <Show when={focus()}>
-                <Panel network={network()} focus={focus()} colours={colours()} asked={kept()} onSelect={setChosen} />
+                <Panel
+                  network={network()}
+                  focus={focus()}
+                  colours={colours()}
+                  asked={kept()}
+                  marks={marks()}
+                  onSelect={setChosen}
+                  onToggle={toggle}
+                />
               </Show>
             </div>
             <div class="mt-10 flex flex-col gap-8" data-testid="network-list">
@@ -527,7 +625,9 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
  * `/network/:type/:id` (the link "Network" in the console of an item's page): the item's ego network by a view of
  * its class, drawn with Sigma.js, and the same graph as a list under it (what the server renders, and what is read
  * where the graph cannot be drawn). The address says the view (`?view=`), fewer steps than the view's (`?hops=`) and
- * some of its kinds of connection (`?kinds=`); a click on a node or a line shows it beside the graph. A class with no
+ * some of its kinds of connection (`?kinds=`); a click on a node or a line shows it beside the graph. A node with a
+ * plus has more than is shown: two clicks on it (or the button in its panel) add its own network, one step out with
+ * the ties among those it finds, and it then has a minus, which takes it out again (`?open=`, the ids). A class with no
  * view, an item not there or not the reader's to see: the interface's ordinary not-found.
  * (implementation_docs/network.md, "The page")
  */

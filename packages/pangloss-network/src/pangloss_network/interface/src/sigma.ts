@@ -2,7 +2,9 @@ import { MultiGraph } from "graphology";
 import forceAtlas2 from "graphology-layout-forceatlas2";
 import FA2Layout from "graphology-layout-forceatlas2/worker";
 import Sigma from "sigma";
-import { extremityArrow, pathCurved, pathLine, pathLoop } from "sigma/rendering";
+import { extremityArrow, layerFill, pathCurved, pathLine, pathLoop } from "sigma/rendering";
+import type { FragmentLayer } from "sigma/rendering";
+import { placesBeside } from "./network";
 import type { Drawn, DrawnEdge, DrawnNode } from "./network";
 
 // The drawing of a graph with Sigma.js 4 (WebGL 2), graphology and ForceAtlas2. This is the one file that imports
@@ -19,6 +21,8 @@ export type Focus = { node: string } | { edge: string } | null;
 export interface Handlers {
   /** A node or an edge was clicked, or the space between them (null) */
   onSelect: (focus: Focus) => void;
+  /** A node with a sign in it (a plus or a minus) was double-clicked */
+  onToggle?: (node: string) => void;
   /** The layout has started or stopped moving the nodes */
   onLayout: (running: boolean) => void;
   /** What Sigma says over the graph when the wheel or one finger scrolls the page past it, in the reader's language */
@@ -44,13 +48,49 @@ const DIM = 0.12;
 /** How long the layout moves the nodes of a graph of this size, in milliseconds */
 export const layoutTime = (nodes: number) => Math.min(1500 + nodes * 6, 8000);
 
+/**
+ * The sign in a node, drawn over its colour in white: a plus where the node's `mark` is 1, a minus where it is 2,
+ * nothing where it is 0. Its lines are a pixel and a half thick at least; in a node too small to hold it (under
+ * some ten pixels across: `pixelToUV` is one pixel as a part of the node's radius) it is not drawn, and a node that is hovered is made large enough.
+ */
+function layerMark(): FragmentLayer {
+  return {
+    name: "mark",
+    uniforms: [],
+    attributes: [{ name: "mark", size: 1, type: WebGL2RenderingContext.FLOAT, source: "mark" }],
+    // language=GLSL
+    glsl: `
+vec4 layer_mark(float v_mark) {
+  if (v_mark < 0.5) return vec4(0.0);
+  float arm = 0.5 * context.shapeSize;
+  float thick = max(0.75 * context.pixelToUV, 0.085 * context.shapeSize);
+  vec2 at = abs(context.uv);
+  float away = max(at.x - arm, at.y - thick);
+  if (v_mark < 1.5) away = min(away, max(at.y - arm, at.x - thick));
+  float edge = 0.5 * context.pixelToUV;
+  float alpha = smoothstep(edge, -edge, away) * smoothstep(4.0, 5.5, 1.0 / context.pixelToUV);
+  return vec4(1.0, 1.0, 1.0, alpha);
+}
+`,
+  };
+}
+
 function fill(graph: MultiGraph<NodeAttributes, EdgeAttributes>, data: Drawn): void {
-  // (a node that was drawn keeps its place, so that a graph read again does not jump)
-  const kept = new Map<string, { x: number; y: number }>();
-  graph.forEachNode((key, attributes) => kept.set(key, { x: attributes.x, y: attributes.y }));
+  // (a node that was drawn keeps its place, and stays put if it was dragged, so that a graph read again does not
+  // jump; a node new to the drawing starts beside the one that leads to it)
+  const kept = new Map<string, { x: number; y: number; fixed?: boolean }>();
+  graph.forEachNode((key, attributes) =>
+    kept.set(key, { x: attributes.x, y: attributes.y, ...(attributes.fixed ? { fixed: true } : {}) }),
+  );
+  const beside = placesBeside(
+    kept,
+    data.nodes.filter((node) => !kept.has(node.id)).map((node) => node.id),
+    data.edges,
+    data.ego,
+  );
   graph.clear();
   for (const { id, ...attributes } of data.nodes) {
-    graph.addNode(id, { ...attributes, ...kept.get(id) });
+    graph.addNode(id, { ...attributes, ...beside.get(id), ...kept.get(id) });
   }
   for (const { id, source, target, ...attributes } of data.edges) {
     if (!graph.hasNode(source) || !graph.hasNode(target)) continue;
@@ -70,6 +110,8 @@ export function draw(container: HTMLElement, data: Drawn, handlers: Handlers): D
   const sigma = new Sigma(graph, container, {
     // (arrows and curves are not among Sigma's default primitives)
     primitives: {
+      // (the sign of a node that can be opened or closed is a layer over its colour, given the node's `mark`)
+      nodes: { variables: { mark: { type: "number", default: 0 } }, layers: [layerFill(), layerMark()] },
       edges: { paths: [pathLine(), pathCurved(), pathLoop()], extremities: [extremityArrow()] },
     },
     styles: {
@@ -78,7 +120,9 @@ export function draw(container: HTMLElement, data: Drawn, handlers: Handlers): D
         y: { attribute: "y" },
         label: { attribute: "label" },
         color: { attribute: "color", defaultValue: "#64748b" },
-        size: (attributes, state) => attributes.size + (state.isHovered ? 2 : 0),
+        // (hovered, a node with a sign is large enough to show it)
+        size: (attributes, state) =>
+          state.isHovered ? Math.max(attributes.size + 2, attributes.mark ? 7 : 0) : attributes.size,
         // (while something is lit, the rest steps back)
         opacity: (_attributes, state, graphState) =>
           graphState.hasHighlighted && !state.isHighlighted && !state.isHovered ? DIM : 1,
@@ -146,7 +190,22 @@ export function draw(container: HTMLElement, data: Drawn, handlers: Handlers): D
   sigma.on("leaveNode", () => light(selected));
   sigma.on("enterEdge", ({ edge }) => light({ edge }));
   sigma.on("leaveEdge", () => light(selected));
-  sigma.on("clickNode", ({ node }) => handlers.onSelect({ node }));
+  // (a click on a node with a sign waits to see whether it is the first of two: selecting it opens the panel beside
+  // the graph, which moves the node from under the second)
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+  const marked = (node: string) => graph.hasNode(node) && graph.getNodeAttribute(node, "mark") !== 0;
+  sigma.on("clickNode", ({ node }) => {
+    clearTimeout(waiting);
+    if (!handlers.onToggle || !marked(node)) return handlers.onSelect({ node });
+    waiting = setTimeout(() => handlers.onSelect({ node }), sigma.getSetting("doubleClickTimeout"));
+  });
+  sigma.on("doubleClickNode", (clicked) => {
+    if (!handlers.onToggle || !marked(clicked.node)) return;
+    // (Sigma's own answer to two clicks is to zoom in)
+    clicked.preventSigmaDefault();
+    clearTimeout(waiting);
+    handlers.onToggle(clicked.node);
+  });
   sigma.on("clickEdge", ({ edge }) => handlers.onSelect({ edge }));
   sigma.on("clickStage", () => handlers.onSelect(null));
   // (a node that is dragged stays where it is put: the layout leaves a `fixed` node alone)
@@ -224,6 +283,7 @@ export function draw(container: HTMLElement, data: Drawn, handlers: Handlers): D
     },
     size: () => ({ nodes: graph.order, edges: graph.size }),
     kill() {
+      clearTimeout(waiting);
       stop();
       watcher?.disconnect();
       sigma.kill();

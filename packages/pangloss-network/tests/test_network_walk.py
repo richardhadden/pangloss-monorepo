@@ -27,8 +27,14 @@ class Graph:
         return [e for e in self.edges if e.source in ids or e.target in ids]
 
 
-def walked(graph: Graph, hops: int = 2, limits: Limits = WIDE, ego: str = "ego"):
-    return asyncio.run(walk(ego, hops, limits, graph.at))
+def walked(
+    graph: Graph,
+    hops: int = 2,
+    limits: Limits = WIDE,
+    ego: str = "ego",
+    ties: bool = False,
+):
+    return asyncio.run(walk(ego, hops, limits, graph.at, ties))
 
 
 def pairs(found) -> set[tuple[str, str]]:
@@ -53,6 +59,33 @@ def test_one_hop_is_the_ego_and_what_it_has_an_edge_to():
     assert found.hop == {"ego": 0, "a": 1, "b": 1}
     # (the edge between a and b is not read: the edges at the last hop's nodes are never asked for)
     assert pairs(found) == {("a", "ego"), ("b", "ego")}
+
+
+def test_with_ties_the_edges_among_the_last_hop_are_there_and_nothing_further():
+    graph = chain()
+    found = walked(graph, hops=1, ties=True)
+    # (a - b, between two of the last hop, is read; c and d, which they lead to, are counted and not kept)
+    assert found.hop == {"ego": 0, "a": 1, "b": 1}
+    assert pairs(found) == {("a", "ego"), ("b", "ego"), ("a", "b")}
+    assert graph.asked == [["ego"], ["a", "b"]]
+    assert found.degree == {"ego": 2, "a": 3, "b": 3}
+    assert found.cut == {"neighbours": None, "nodes": None, "edges": None}
+
+
+def test_ties_are_among_the_nodes_kept_and_not_those_a_limit_cut():
+    graph = Graph(
+        knows("ego", "a", 3),
+        knows("ego", "b", 2),
+        knows("ego", "c", 1),
+        knows("a", "b"),
+        knows("a", "c"),
+    )
+    found = walked(
+        graph, hops=1, limits=Limits(neighbours=2, nodes=1000, edges=5000), ties=True
+    )
+    assert found.hop == {"ego": 0, "a": 1, "b": 1}
+    assert pairs(found) == {("a", "ego"), ("b", "ego"), ("a", "b")}
+    assert found.cut["neighbours"] == {"shown": 2, "of": 3}
 
 
 def test_two_hops_have_the_edges_at_the_ego_and_at_the_first_hop_only():

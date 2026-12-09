@@ -165,6 +165,8 @@ export interface DrawnNode {
   color: string;
   hop: number;
   ego: boolean;
+  /** The sign drawn in it: none, a plus (its own network can be added) or a minus (it was added, and can go) */
+  mark: Mark;
 }
 
 export interface DrawnEdge {
@@ -250,6 +252,7 @@ export function shownDegrees(network: Network): Map<string, number> {
 export function drawn(
   network: Network,
   colours: { node: (type: string) => string; kind: (name: string) => string },
+  marks: ReadonlyMap<string, Mark> = new Map(),
 ): Drawn {
   const places = startingPlaces(network);
   const degrees = shownDegrees(network);
@@ -268,6 +271,7 @@ export function drawn(
         color: node.hop === 0 ? EGO_COLOUR : colours.node(node.type),
         hop: node.hop,
         ego: node.hop === 0,
+        mark: marks.get(node.id) ?? NO_MARK,
       };
     }),
     edges: network.edges.map((edge) => ({
@@ -281,6 +285,167 @@ export function drawn(
       faint: isFaint(edge),
     })),
   };
+}
+
+// --- a node's own network, added to the graph ---------------------------------------------------------------------
+
+/** The network of one node of the graph, one step out with the ties among those it found, read to be added */
+export interface Added {
+  id: string;
+  network: Network;
+}
+
+/** A graph with the networks of some of its nodes added */
+export interface Merged {
+  network: Network;
+  /** The nodes whose networks are in it, in the order they were added */
+  opened: string[];
+  /** Those of them whose own network a limit cut */
+  cut: string[];
+}
+
+/** The ids an address names as opened (`?open=a,b`), each once */
+export const openedOf = (said: string | undefined): string[] => [
+  ...new Set((said ?? "").split(",").map((id) => id.trim()).filter(Boolean)),
+];
+
+/**
+ * The graph with the networks of some of its nodes added to it: the nodes and edges of both, each once. A network is
+ * added only while its node is in the graph (so one that hung from a network since taken out goes with it), and
+ * never that of the item the graph is of. A node that was added is as many steps away as the shortest way to it
+ * here; a node of the graph itself stays as far as the server said.
+ */
+export function merged(base: Network, added: readonly Added[]): Merged {
+  const nodes = new Map(base.nodes.map((node) => [node.id, { ...node }]));
+  const edges = new Map(base.edges.map((edge) => [edge.id, edge]));
+  const own = new Set(nodes.keys());
+  const opened: string[] = [];
+  const cut: string[] = [];
+  let waiting = added.filter((one, index) => one.id !== base.ego && added.findIndex((other) => other.id === one.id) === index);
+  for (;;) {
+    const next = waiting.find((one) => nodes.has(one.id));
+    if (!next) break;
+    waiting = waiting.filter((one) => one !== next);
+    opened.push(next.id);
+    if (Object.values(next.network.cut).some((said) => said !== null)) cut.push(next.id);
+    const from = nodes.get(next.id)!.hop;
+    for (const node of next.network.nodes) {
+      const had = nodes.get(node.id);
+      if (had) had.degree ??= node.degree;
+      else nodes.set(node.id, { ...node, hop: from + Math.max(node.hop, 1) });
+    }
+    for (const edge of next.network.edges) {
+      if (!edges.has(edge.id) && nodes.has(edge.source) && nodes.has(edge.target)) edges.set(edge.id, edge);
+    }
+  }
+  // (what was added may be nearer by another way than the one it was added by)
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const edge of edges.values()) {
+      const source = nodes.get(edge.source)!;
+      const target = nodes.get(edge.target)!;
+      for (const [near, far] of [[source, target], [target, source]] as const) {
+        if (!own.has(far.id) && far.hop > near.hop + 1) {
+          far.hop = near.hop + 1;
+          changed = true;
+        }
+      }
+    }
+  }
+  return {
+    network: {
+      ...base,
+      nodes: [...nodes.values()].sort(
+        (a, b) =>
+          a.hop - b.hop ||
+          (a.label ?? "").toLowerCase().localeCompare((b.label ?? "").toLowerCase()) ||
+          a.id.localeCompare(b.id),
+      ),
+      edges: [...edges.values()],
+    },
+    opened,
+    cut,
+  };
+}
+
+/** The sign drawn in a node (the numbers are what the drawing's shader is given) */
+export type Mark = 0 | 1 | 2;
+export const NO_MARK = 0;
+export const PLUS = 1;
+export const MINUS = 2;
+
+/** How many different nodes each node has an edge to in the graph as it is shown */
+export function shownNeighbours(network: Network): Map<string, number> {
+  const beside = new Map<string, Set<string>>();
+  for (const edge of network.edges) {
+    if (edge.source === edge.target) continue;
+    for (const [here, there] of [[edge.source, edge.target], [edge.target, edge.source]] as const) {
+      if (!beside.has(here)) beside.set(here, new Set());
+      beside.get(here)!.add(there);
+    }
+  }
+  return new Map([...beside].map(([id, others]) => [id, others.size]));
+}
+
+/**
+ * The sign of each node that has one: a minus where its own network was added (it can be taken out), a plus where it
+ * can be added and may bring something (a node known to be connected to no more than is shown has none). The item
+ * the graph is of has none: its network is the graph. `canOpen` says whether a type has the view at all.
+ */
+export function marksOf(
+  network: Network,
+  opened: readonly string[],
+  canOpen: (type: string) => boolean,
+): Map<string, Mark> {
+  const shown = shownNeighbours(network);
+  const has = new Set(opened);
+  const marks = new Map<string, Mark>();
+  for (const node of network.nodes) {
+    if (node.id === network.ego) continue;
+    if (has.has(node.id)) marks.set(node.id, MINUS);
+    else if (canOpen(node.type) && (node.degree === null || node.degree > (shown.get(node.id) ?? 0)))
+      marks.set(node.id, PLUS);
+  }
+  return marks;
+}
+
+/**
+ * Where nodes new to a drawing start: beside the node already drawn that they have an edge to (the first, as the
+ * edges are listed), fanned out on its far side from the item the graph is of, a small part of the drawing's width
+ * away. A node with no such neighbour has no place said (it keeps the one the graph's shape gives it).
+ */
+export function placesBeside(
+  kept: ReadonlyMap<string, { x: number; y: number }>,
+  fresh: readonly string[],
+  edges: readonly { source: string; target: string }[],
+  ego: string,
+): Map<string, { x: number; y: number }> {
+  const places = new Map<string, { x: number; y: number }>();
+  if (kept.size === 0 || fresh.length === 0) return places;
+  const wanted = new Set(fresh);
+  const beside = new Map<string, string[]>();
+  for (const edge of edges) {
+    for (const [here, there] of [[edge.source, edge.target], [edge.target, edge.source]] as const) {
+      if (!wanted.has(here) || !kept.has(there)) continue;
+      wanted.delete(here);
+      beside.set(there, [...(beside.get(there) ?? []), here]);
+    }
+  }
+  const xs = [...kept.values()].map((place) => place.x);
+  const ys = [...kept.values()].map((place) => place.y);
+  const width = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 1);
+  const middle = kept.get(ego) ?? { x: 0, y: 0 };
+  for (const [anchor, nodes] of beside) {
+    const at = kept.get(anchor)!;
+    const away = Math.atan2(at.y - middle.y, at.x - middle.x);
+    const fan = Math.min(TURN * 0.6, nodes.length * 0.3);
+    nodes.forEach((id, index) => {
+      const turned = away + (nodes.length === 1 ? 0 : (index / (nodes.length - 1) - 0.5) * fan);
+      const far = width * (0.08 + 0.02 * (index % 3));
+      places.set(id, { x: at.x + Math.cos(turned) * far, y: at.y + Math.sin(turned) * far });
+    });
+  }
+  return places;
 }
 
 // --- what the list and the panel say ----------------------------------------------------------------------------

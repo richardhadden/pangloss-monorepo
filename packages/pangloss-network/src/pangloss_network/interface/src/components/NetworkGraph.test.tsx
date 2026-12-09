@@ -25,7 +25,7 @@ async function settle() {
 
 const graph = (...ids: string[]): Drawn => ({
   ego: ids[0]!,
-  nodes: ids.map((id, index) => ({ id, label: id, x: index, y: 0, size: 5, color: "#000", hop: index ? 1 : 0, ego: !index })),
+  nodes: ids.map((id, index) => ({ id, label: id, x: index, y: 0, size: 5, color: "#000", hop: index ? 1 : 0, ego: !index, mark: 0 })),
   edges: [],
 });
 
@@ -49,13 +49,18 @@ function standIn(fail?: "load" | "draw") {
   return { drawing, given, draw, loader };
 }
 
-function show(loader: Loader, first: Drawn, onSelect: (focus: Focus) => void = () => {}) {
+function show(
+  loader: Loader,
+  first: Drawn,
+  onSelect: (focus: Focus) => void = () => {},
+  onToggle?: (node: string) => void,
+) {
   const [data, setData] = createSignal(first);
   const [selected, setSelected] = createSignal<Focus>(null);
   const host = document.createElement("div");
   document.body.append(host);
   dispose = render(
-    () => <NetworkGraph data={data()} selected={selected()} onSelect={onSelect} loader={loader} />,
+    () => <NetworkGraph data={data()} selected={selected()} onSelect={onSelect} onToggle={onToggle} loader={loader} />,
     host,
   );
   flush();
@@ -97,10 +102,14 @@ test("a graph read again is given to the same drawing, and the selection is lit"
 test("a click in the graph is told, and the buttons arrange and fit", async () => {
   const { drawing, given, loader } = standIn();
   const onSelect = vi.fn();
-  const shown = show(loader, graph("ego", "a"), onSelect);
+  const onToggle = vi.fn();
+  const shown = show(loader, graph("ego", "a"), onSelect, onToggle);
   await settle();
   given.handlers!.onSelect({ edge: "e1" });
   expect(onSelect).toHaveBeenCalledWith({ edge: "e1" });
+  // (two clicks on a node with a sign)
+  given.handlers!.onToggle!("a");
+  expect(onToggle).toHaveBeenCalledWith("a");
 
   const layout = shown.host.querySelector<HTMLButtonElement>('[data-testid="network-layout"]')!;
   expect(layout.getAttribute("aria-pressed")).toBe("false");

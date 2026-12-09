@@ -252,6 +252,13 @@ async def test_fewer_hops_other_views_and_some_kinds_may_be_asked(clear_database
         assert lines(one) == {("SameGroup", "A", "B"), ("LordOf", "E", "A")}
         assert one["hops"] == 1
 
+        # (with the ties among those one away: the edges at B and E are read too, so how many each is connected to
+        # is known; they have none to each other, and C, which both lead to, is no node)
+        tied = (await api.get(path, params={"hops": 1, "ties": "true"})).json()
+        assert labels(tied) == {"A": 0, "B": 1, "E": 1} and lines(tied) == lines(one)
+        assert {node["label"]: node["degree"] for node in tied["nodes"]} == {"A": 2, "B": 2, "E": 2}  # fmt: skip
+        assert {node["label"]: node["degree"] for node in one["nodes"]} == {"A": 2, "B": None, "E": None}  # fmt: skip
+
         lords = (await api.get(path, params={"view": "lords"})).json()
         assert lords["view"] == "lords" and lords["hops"] == 1
         assert lines(lords) == {("LordOf", "E", "A")}

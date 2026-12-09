@@ -18,6 +18,8 @@ GET /api/network/{type}/{id}
 ?kinds=A,B      only these of the view's kinds of edge (one it does not have is a 422)
 ?max_neighbours=N, ?max_nodes=N, ?max_edges=N
                 lower limits than the view's (1 or more; more than the view's is a 422)
+?ties=true      also the edges among the nodes of the last hop, whose `degree` is then known: what the page asks,
+                with `hops=1`, to add one node's own network to a graph already drawn
 """
 
 from typing import Annotated, Any
@@ -82,6 +84,13 @@ async def ego_network(
         int | None,
         Query(ge=1, description="The most edges: at most the view's"),
     ] = None,
+    ties: Annotated[
+        bool,
+        Query(
+            description="Also the edges among the nodes of the last hop (what a page asks to add one node's own "
+            "network to a graph already drawn)"
+        ),
+    ] = False,
 ) -> dict[str, Any]:
     """The ego network of an item: it, what is one edge away, what is two, and the edges between them"""
     from pangloss_core import backend
@@ -123,6 +132,7 @@ async def ego_network(
         known,
         backend.current().unpublished_visible(),
         available,
+        ties,
     )
     if found is None:
         raise none_for(model_name, ref)

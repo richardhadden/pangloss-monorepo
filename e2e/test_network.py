@@ -144,6 +144,46 @@ def test_one_listed_is_shown_beside_the_graph_with_why_a_line_is_there(page: Pag
 
 
 
+def test_the_network_of_one_in_the_graph_is_added_to_it_and_taken_out_again(page: Page, grouped):
+    # (Pieter, one step out: Jan and Margriet, and nothing known of what else they are connected to)
+    page.goto(f"/network/Person/{grouped.pieter}?hops=1")
+    hydrated(page)
+    expect(graph(page)).to_have_attribute("data-state", "drawn", timeout=20_000)
+    counts = page.get_by_test_id("network-counts")
+    expect(counts).to_have_text("3 shown, 2 connections")
+    expect(page.get_by_test_id("network-marks")).to_contain_text("Double-click a +")
+    row_of(page, "Jan").get_by_role("button", name="Show in the graph").click()
+    panel = page.get_by_test_id("network-panel")
+    toggle = panel.get_by_test_id("network-toggle")
+    expect(toggle).to_have_text("Add the connections from here")
+    toggle.click()
+    # (Jan's own: the 25 councillors, a step beyond him, the 300 lines among them, and his line to Margriet)
+    expect(counts).to_have_text("28 shown, 328 connections")
+    expect(listed(page, 1)).to_have_count(2)
+    expect(listed(page, 2)).to_have_count(25)
+    assert page.url.endswith(f"open={grouped.jan}")
+    expect(toggle).to_have_text("Remove the connections added from here")
+    expect(graph(page)).to_have_attribute("data-state", "drawn")
+    # (Margriet is now known to be connected to Jan and Pieter only, both shown: nothing of hers to add)
+    row_of(page, "Margriet").get_by_role("button", name="Show in the graph").click()
+    expect(panel).to_contain_text("One step away")
+    expect(toggle).to_have_count(0)
+    # (the item the graph is of is never opened: its network is the graph)
+    page.goto(f"/network/Person/{grouped.pieter}?hops=1&open={grouped.pieter}")
+    expect(counts).to_have_text("3 shown, 2 connections")
+
+    # (opened at that address, it is read so on the server; taken out again, the graph is as it was)
+    page.goto(f"/network/Person/{grouped.pieter}?hops=1&open={grouped.jan}")
+    expect(counts).to_have_text("28 shown, 328 connections")
+    hydrated(page)
+    row_of(page, "Jan").get_by_role("button", name="Show in the graph").click()
+    expect(toggle).to_have_text("Remove the connections added from here")
+    toggle.click()
+    expect(counts).to_have_text("3 shown, 2 connections")
+    expect(hop(page, 2)).to_have_count(0)
+    assert "open=" not in page.url
+
+
 def test_the_link_of_one_listed_centres_the_network_on_them(page: Page, grouped):
     page.goto(f"/network/Person/{grouped.jan}")
     hydrated(page)

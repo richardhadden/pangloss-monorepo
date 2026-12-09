@@ -117,6 +117,10 @@ their other ends are the next hop.
 - **`cut`** says, for each limit that left something out, `{shown, of}`.
 - **`degree`**: how many nodes a node has an edge to in the whole graph, before any cut. Known for the nodes whose
   edges were asked for (all but the last hop), so a node drawn with two edges can say it has two hundred.
+- **`ties`** (off unless asked): the edges at the last hop's nodes are read as well, and those between two kept
+  nodes are kept; no node is found by them. With one hop that is an ego network in the usual sense (the item, what
+  it is connected to, and the ties among those), and the degree of every node is known. It is what the page asks to
+  add one node's own network to a graph already drawn; the page's own graph does not ask it (decision 3).
 
 ## Limits ✅
 
@@ -131,6 +135,7 @@ GET /api/network/{type}/{id}
     ?hops=N                    fewer hops than the view's
     ?kinds=A,B                 only these of the view's kinds
     ?max_neighbours=N  ?max_nodes=N  ?max_edges=N      lower limits
+    ?ties=true                 also the edges among the nodes of the last hop
 ```
 
 It answers `{ego, type, view, hops, nodes, edges, kinds, available, cut, limits}`: each node `{id, type, label, hop,
@@ -151,7 +156,7 @@ An interface module with dependencies of its own, the first to have any: `sigma`
 are, with no `node_modules`: install them in the module's folder by hand for that.
 
 - **The link** (`consoleActions.Network`): "Network" in the console of the page of an item whose class has a view.
-- **The page**, `/network/:type/:id` (`?view=`, `?hops=`, `?kinds=`):
+- **The page**, `/network/:type/:id` (`?view=`, `?hops=`, `?kinds=`, `?open=`):
   - the head: "Network of" and the item's chip; menus, each after its caption, of the view (where there are several)
     and of how many steps;
   - the legend: each kind of edge with its line and colour. It is also the filter: a kind turned off is left out of
@@ -163,6 +168,22 @@ are, with no `node_modules`: install them in the module's folder by hand for tha
   - **the same graph as a list** under it, by how far from the item: each a chip with the kinds of its edges, a
     button that shows it in the graph and a link to its own network. It is what the server renders, what is read
     where the graph cannot be drawn, and what a test can assert.
+- **Opening a node** (2026-12-09; only this kind of view): a node that may have more than is shown has a **plus**
+  drawn in it. Two clicks on it, or "Add the connections from here" in its panel, read its own network (one hop,
+  `?ties=true`, the page's view and kinds) and add it to the graph: the nodes and edges of both, each once
+  (`network.ts`: `merged`). It then has a **minus**, and two clicks (or the panel's button) take its network out
+  again, with any that were opened from nodes only it brought. The address keeps which are open (`?open=` and the
+  ids, replaced, not added to the history), so the server renders the same graph and its list. Rules:
+  - the item the page is of has no sign: its network is the graph;
+  - a plus only where there may be more: a node whose `degree` is known and no more than the nodes it has an edge
+    to here has none (after an opening, the degree of everything it brought is known). A node of the page's last
+    hop has no known degree, so it has a plus, and opening it may add nothing;
+  - a node of a type without the page's view has none;
+  - a node added is as many steps away as the shortest way to it in the graph as merged, and the list has a
+    heading for each ("4 steps away");
+  - an opened network cut by a limit is said under the legend; one that cannot be read (a 404 or 422: an id in the
+    address that is not there) is left out;
+  - each network is read once while the page stays (and the reader the same): opening one more reads only that one.
 - **The place `networkEdge`** (`slots`): a component another module gives is drawn in the panel of a selected line,
   with `{edge, kind, source, target}`; it shows nothing for a kind that is not of its source. `pangloss_derived`
   gives one: each stored edge of the line with its qualifiers (the group of two members) and the rules and
@@ -188,8 +209,17 @@ the container. Where there is no WebGL 2 the page says so and the list stands in
 - **The layout**: each node starts where the graph's shape puts it (the item in the middle, the first hop on a ring,
   the rest beyond the node that leads to them), then ForceAtlas2 moves them in a worker for a time by the size of
   the graph (1.5 to 8 seconds). The item stays in the middle; a node that is dragged stays where it is put. With
-  "reduce motion", or no worker, the layout is worked out at once. A graph read again (other kinds or steps) keeps
-  the nodes it already had where they were. Positions are not stored.
+  "reduce motion", or no worker, the layout is worked out at once. A graph read again (other kinds or steps, a
+  node opened or closed) keeps the nodes it already had where they were, and a new node starts beside the drawn
+  node that leads to it, on its far side from the item (`placesBeside`). Positions are not stored.
+- **The plus and the minus** are a layer of the node's shader over its colour (`layerMark`, a `FragmentLayer` given
+  the node's attribute `mark` as a declared variable of the node primitives), not an image: white, lines a pixel
+  and a half at least, not drawn in a node under some ten pixels across; a node that is hovered is made large
+  enough to show it. In a layer's GLSL `context.pixelToUV` is one screen pixel as a part of the node's radius;
+  `context.pixelSize` is **not** pixels, whatever its comment says.
+- **Two clicks** on a node with a sign are told to the page (`doubleClickNode`, with Sigma's own zoom prevented);
+  on anything else they zoom, as Sigma has it. A single click on such a node waits Sigma's `doubleClickTimeout`
+  (300 ms) before it selects: selecting opens the panel, which moves the node from under a second click.
 - The wheel zooms the graph only with Ctrl or ⌘ held, since the page scrolls under it (`gestureTarget: "shared"`),
   and Sigma says so in the reader's language.
 - Sigma follows the window's size only; a `ResizeObserver` tells it when the panel opens beside it.
@@ -206,7 +236,7 @@ What was read of Sigma 4's API, from the package itself, is in
   parallel edges as one line, the parameters and refusals, the 404s, a deleted and an unpublished factoid, a merged
   person, a qualifier that is no end, nothing written).
 - The module's Vitest: `network.test.ts` (views, addresses, colours, starting places, what the canvas is given, the
-  list), `NetworkGraph.test.tsx` (with a stand-in for the drawing), `NetworkLink.test.tsx`.
+  list, a node's own network merged in, the signs, where new nodes start), `NetworkGraph.test.tsx` (with a stand-in for the drawing), `NetworkLink.test.tsx`.
 - In a browser: `e2e/test_network.py`, and the page in `e2e/test_dev_mode.py`.
 
 ## Not built

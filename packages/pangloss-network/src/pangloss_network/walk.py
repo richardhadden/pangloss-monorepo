@@ -12,7 +12,11 @@ with no edge goes with them.
 
 `degree` is how many different nodes a node has an edge to in the whole graph, before any cut: known for the nodes
 whose edges were asked for (the ego and every hop but the last), so that a node drawn with two edges can say it has
-two hundred."""
+two hundred.
+
+With `ties`, the edges at the last hop's nodes are asked for as well, and those between two kept nodes are kept
+(nothing new is found by them): the ties among what one node is connected to, which is what is added to a graph
+already drawn when one of its nodes is opened. The degree of every node is then known."""
 
 import dataclasses
 from collections.abc import Awaitable, Callable, Sequence
@@ -86,8 +90,10 @@ async def walk(
     hops: int,
     limits: Limits,
     edges_at: Callable[[list[str]], Awaitable[Sequence[Edge]]],
+    ties: bool = False,
 ) -> Walked:
-    """The ego network of `ego`: `hops` hops out (1 to 3), within `limits`"""
+    """The ego network of `ego`: `hops` hops out (1 to 3), within `limits`; with `ties`, with the edges among the
+    nodes of the last hop too"""
     if not 1 <= hops <= MOST_HOPS:
         raise ValueError(f"a walk is of 1 to {MOST_HOPS} hops, not {hops!r}")
     hop: dict[str, int] = {ego: 0}
@@ -134,6 +140,23 @@ async def walk(
         for node in frontier:
             hop[node] = step
     cut["nodes"] = _said(len(hop), len(hop) + left_out)
+    if ties and frontier:
+        asked = set(frontier)
+        beside = {node: set() for node in frontier}
+        for edge in await edges_at(list(frontier)):
+            if edge.source == edge.target or not {edge.source, edge.target} & asked:
+                continue
+            for here, there in (
+                (edge.source, edge.target),
+                (edge.target, edge.source),
+            ):
+                if here in asked:
+                    beside[here].add(there)
+            # (the nodes are settled: an edge that leads out of them is counted, and not kept)
+            if edge.source in hop and edge.target in hop:
+                found.setdefault(edge.key, edge)
+        for node, others in beside.items():
+            degree[node] = len(others)
 
     edges = [e for e in found.values() if e.source in hop and e.target in hop]
     # (those nearest the ego first, then the heaviest: the edges of the ego are the last to go)
