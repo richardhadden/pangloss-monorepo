@@ -1331,12 +1331,30 @@ class Worker:
                 return done
 
     async def run(self, settings: Any = None) -> None:
-        """Runs until cancelled (a `BackgroundTask`), or until the toolchain is refused (said, at error)"""
+        """Runs until cancelled (a `BackgroundTask`), or until the toolchain is refused (said, at error). While the
+        database is being migrated it waits, and says so once (a warning, no traceback), as the other workers go on
+        after a failed batch"""
         self._loop = asyncio.get_running_loop()
         self._wake = asyncio.Event()
-        try:
-            while not await self.take_lease():
+        migrating = False
+
+        def while_migrating(error: PanglossReadOnlyError) -> None:
+            nonlocal migrating
+            if not migrating:
+                logger.warning("Reconcile: the worker waits: %s", error)
+            migrating = True
+
+        async def lease() -> None:
+            while True:
+                try:
+                    if await self.take_lease():
+                        return
+                except PanglossReadOnlyError as error:
+                    while_migrating(error)
                 await asyncio.sleep(self.settings.idle)
+
+        try:
+            await lease()
             batch, delay = self.settings.batch, 1.0
             while True:
                 self._wake.clear()
@@ -1346,6 +1364,13 @@ class Worker:
                 except (ToolchainRefused, PanglossInitialisationError) as error:
                     logger.error("Reconcile: the worker stops: %s", error)
                     return
+                except PanglossReadOnlyError as error:
+                    # (no fault of the batch: not counted as a failure, its size kept; a claim that could not be
+                    # given back while the database took no writes runs out)
+                    while_migrating(error)
+                    await asyncio.sleep(self.settings.idle)
+                    await lease()
+                    continue
                 except Exception:
                     self.stats.failures += 1
                     self.settings.batch = max(1, self.settings.batch // 2)
@@ -1358,7 +1383,7 @@ class Worker:
                     await asyncio.sleep(delay)
                     delay = min(delay * 2, 60.0)
                     continue
-                delay = 1.0
+                delay, migrating = 1.0, False
                 self.settings.batch = batch
                 wait = (
                     self.settings.paused
@@ -1367,8 +1392,7 @@ class Worker:
                 )
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(self._wake.wait(), wait)
-                while not await self.take_lease():
-                    await asyncio.sleep(self.settings.idle)
+                await lease()
         finally:
             self._wake = None
             self._loop = None

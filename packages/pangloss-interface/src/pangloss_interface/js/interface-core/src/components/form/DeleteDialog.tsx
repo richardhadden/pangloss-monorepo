@@ -12,11 +12,15 @@ const dangerButtonClass = buttonClass("danger", "md");
  * "are you sure", and Delete deletes; if not, it says why (an entity that something refers to, with what does, as
  * links), and there is only Close. (Should something come to refer to an entity in between, the API refuses the
  * delete with a 409, and that is said instead.) What refers to it is shown as chips, as references are everywhere.
+ * Given the `version` the page has of the item, the delete is based on it, as an update is: if someone has saved the
+ * item since, the API refuses it (a 412), nothing is deleted, and the dialog says so.
  */
 export function DeleteDialog(props: {
   type: string;
   id: string;
   label: string | undefined;
+  /** The `meta.version` of the item as the page has it (sent as `If-Match`); without it, whatever the version is */
+  version?: number;
   onDeleted: () => void;
   onClose: () => void;
 }) {
@@ -32,14 +36,20 @@ export function DeleteDialog(props: {
 
   const send = action(function* () {
     setDeleting(true);
-    yield deleteItem(api, props.type, props.id);
+    yield deleteItem(api, props.type, props.id, props.version);
   });
 
   async function remove() {
     try {
       await send();
     } catch (error) {
-      setRefused(error instanceof ApiError ? error.detail : String(error));
+      setRefused(
+        error instanceof ApiError && error.status === 412
+          ? t("delete_stale", "Someone has saved it since this page was loaded: load the page again, and see what changed.")
+          : error instanceof ApiError
+            ? error.detail
+            : String(error),
+      );
       return;
     }
     toasts?.show(t("toast_deleted", "{type} “{label}” deleted", named()));

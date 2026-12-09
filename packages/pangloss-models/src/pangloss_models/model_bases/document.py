@@ -1,6 +1,6 @@
 import datetime
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Any, ClassVar, Literal, Self
+from typing import Annotated, Any, ClassVar, Literal, Protocol, Self
 from uuid import UUID
 
 from pydantic import AnyHttpUrl, ConfigDict, Field, field_validator, model_validator
@@ -217,6 +217,28 @@ class _DocumentReferenceSetBase(_ReferenceSetBase):
     pass
 
 
+class _DeleteDocument(Protocol):
+    """`Document.delete`, bound by the backend: flags a head document as deleted. `acknowledge_citations="removals"`
+    (an admin's) lets it through though a published document cites it; with `expected_version`, only if that is its
+    version now (`PanglossVersionConflictError`; `If-Match` over the API)"""
+
+    def __call__(
+        self,
+        id: UUID,
+        acknowledge_citations: Literal["changes", "removals"] | bool | None = None,
+        expected_version: int | None = None,
+    ) -> None | Awaitable[None]: ...
+
+
+class _UndeleteDocument(Protocol):
+    """`Document.undelete`, bound by the backend: a deleted head document is there again; with `expected_version`, only
+    if that is its version now"""
+
+    def __call__(
+        self, id: UUID, expected_version: int | None = None
+    ) -> None | Awaitable[None]: ...
+
+
 class Document(_DeclaredClass, WithMeta[DocumentMeta]):
     """An arbitrarily complex object, with nestable subdocuments and relations to Entities"""
 
@@ -248,12 +270,8 @@ class Document(_DeclaredClass, WithMeta[DocumentMeta]):
         ]
     ]
 
-    delete: ClassVar[
-        Callable[
-            [AnyHttpUrl | UUID],
-            None | Awaitable[None],
-        ]
-    ]
+    delete: ClassVar[_DeleteDocument]
+    undelete: ClassVar[_UndeleteDocument]
 
     list: ClassVar[
         Callable[

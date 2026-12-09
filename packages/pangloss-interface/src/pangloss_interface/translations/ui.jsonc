@@ -254,6 +254,7 @@
   "delete_title": { "en": "Delete {type}", "de": "{type} löschen", "fr": "Supprimer : {type}" },
   "delete_checking": { "en": "Checking whether this can be deleted…", "de": "Es wird geprüft, ob dies gelöscht werden kann …", "fr": "Vérification de la possibilité de supprimer…" },
   "delete_cannot": { "en": "“{label}” cannot be deleted.", "de": "„{label}“ kann nicht gelöscht werden.", "fr": "« {label} » ne peut pas être supprimé." },
+  "delete_stale": { "en": "Someone has saved it since this page was loaded: load the page again, and see what changed.", "de": "Jemand hat es gespeichert, seit diese Seite geladen wurde: Laden Sie die Seite erneut und sehen Sie nach, was sich geändert hat.", "fr": "Quelqu’un l’a enregistré depuis le chargement de cette page : rechargez la page pour voir ce qui a changé." },
   "delete_and_more": { "en": "and {count} more", "de": "und {count} weitere", "fr": "et {count} de plus" },
   "delete_confirm": { "en": "Are you sure you want to delete the {type} “{label}”?", "de": "Möchten Sie {type} „{label}“ wirklich löschen?", "fr": "Voulez-vous vraiment supprimer {type} « {label} » ?" },
   "toast_deleted": { "en": "{type} “{label}” deleted", "de": "{type} „{label}“ gelöscht", "fr": "{type} « {label} » supprimé" },

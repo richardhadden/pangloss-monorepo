@@ -447,7 +447,8 @@ A migration is a list of operations; `RunCypher` and `RunPython` (which gets the
 
 A failed non-atomic migration is `failed`, and the next `migrate` **resumes** it. An atomic one has changed nothing.
 
-While it runs the database is **read-only**: the lock a running `migrate` holds is checked in the transaction of every write (`Database.write_transaction`), and a write is refused with `PanglossReadOnlyError` (a `PanglossWriteError`; the API answers `503` with `Retry-After`). Reads are as usual. `pangloss run` also refuses to start with pending migrations (3.3). A write already running when the lock is taken is not waited for.
+While it runs the database is **read-only**: the lock a running `migrate` holds is checked in the transaction of every write (`Database.write_transaction`), and a write is refused with `PanglossReadOnlyError` (a `PanglossWriteError`; the API answers `503` with `Retry-After`; a `pangloss` command that writes stops with one line and exit code 1,
+`pangloss_cli.main.CommandGroup`). Reads are as usual. `pangloss run` also refuses to start with pending migrations (3.3). A write already running when the lock is taken is not waited for.
 
 ### 7.3a What an installed app keeps ✅
 
@@ -569,7 +570,7 @@ The property that makes it complete is tested on every case in the diff tests: *
 | `AlterNullability` | to non-null: `default` where there is none |
 | `AlterLiteralType`, `AlterListItemType` | converted in place (`str`, `int`, `float`, `bool`, `decimal`, `date`; an enum from a string, or from another enum by the name of the member or a `mapping` of names); what does not convert fails unless `on_failure` is `null` or `default` |
 | `LiteralToAnnotatedValue`, `AnnotatedValueToLiteral` | the value wrapped in (with `defaults` for the extra fields) or taken out of the map |
-| `AlterCardinality` | list to one: `keep: "first"` or it fails when a node has several; to one that is required (`required: True`, set by the planner) it fails, before anything is changed, when a node has none |
+| `AlterCardinality` | list to one: `keep: "first"` or it fails when a node has several; to one that is required (`required: True`, set by the planner) it fails, before anything is changed, when a node has none (`pangloss-history` upgrades a stored version with none to the blocking problem `missing-required`) |
 | `AlterRelationTarget` | narrowing: the edges to what is no longer allowed fail, or are removed (`on_narrowing: "remove"`). A wrapper (`Negative[Statement]`) that is in the field before and after is compared by what it holds (`options_difference`, 2026-11-07): a kind of statement added is "now also semanticSpace:Negative holding Death", safe; before, the whole wrapper counted as removed and added, "LOSES DATA" |
 | `AlterReverseName`, `AlterParentFields`, `AlterEdgeModel` | reverse edges replaced; the edge pair of a parent field written or deleted; properties (with `defaults`) set on, or removed from, both edges of each pair, which then say the edge model they are of now (`pg_edge_model`; so does `AlterRelationTarget`, for an edge model inside a wrapper) |
 | `RecordEdgeModels` (2026-11-20; not found by a diff: the backends ship it) | every edge of every relation is given the name of the edge model the models say it is of at that point, or loses one it should not have (`operations.record_edge_models`, `edge_model_places`); in batches; nothing a stored document says changes, so `pangloss-history` passes it by |

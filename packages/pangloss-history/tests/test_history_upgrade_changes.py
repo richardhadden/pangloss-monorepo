@@ -378,6 +378,7 @@ def test_one_becomes_many_and_many_becomes_one():
     assert (
         upgrade({"about": []}, [relation("about", True)], to_one).data["about"] is None
     )
+    assert upgrade({"about": []}, [relation("about", True)], to_one).problems == []
 
     several = upgrade({"about": [PERSON, PLACE]}, [relation("about", True)], to_one)
     assert kinds(several) == [("cardinality-changed", "about", True)]
@@ -390,6 +391,27 @@ def test_one_becomes_many_and_many_becomes_one():
         ]
         == PERSON
     )
+
+
+def test_an_empty_list_that_becomes_a_required_single_relation_is_a_blocking_problem():
+    """(`list[Person]` -> `Person`: the database's migration stops where a node has none; a stored version with none
+    cannot be restored without someone's decision, and is not quietly made `None`)"""
+    required = c.AlterCardinality(model="Note", name="about", many=False, required=True)
+    empty = upgrade({"about": []}, [relation("about", True)], required)
+    assert empty.data["about"] is None
+    assert kinds(empty) == [("missing-required", "about", True)]
+    problem = empty.problems[0]
+    assert (problem.model, problem.field, problem.migration) == (
+        "Note",
+        "about",
+        "letters.0002",
+    )
+    assert "may not be empty" in problem.message
+
+    # (one there: nothing to say)
+    one = upgrade({"about": [PERSON]}, [relation("about", True)], required)
+    assert one.data["about"] == PERSON
+    assert one.problems == []
 
 
 def test_problems_say_which_migration_and_can_be_written_as_json():

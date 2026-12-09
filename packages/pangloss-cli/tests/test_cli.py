@@ -188,3 +188,46 @@ def test_the_name_defaults_to_the_app_without_its_prefix(project: Path):
     assert result.exit_code == 0, result.output
     assert "going" in result.output
     del sys.modules["pangloss_thing.cli"], sys.modules["pangloss_thing"]
+
+
+def test_a_write_while_a_migration_runs_is_said_in_one_line_by_any_command(
+    project: Path,
+):
+    """(an app's command, as the core's: the `pangloss` group says it once, `CommandGroup`, with the error's own
+    words, and fails with 1; what is not that error is left as it was)"""
+    write(project, "pangloss_writer/__init__.py", "")
+    write(
+        project,
+        "pangloss_writer/cli.py",
+        """
+        import typer
+        from pangloss_models import PanglossReadOnlyError, PanglossWriteError
+        cli = typer.Typer()
+
+        @cli.command()
+        def write():
+            typer.echo("writing")
+            raise PanglossReadOnlyError("The database is being migrated")
+
+        @cli.command()
+        def refused():
+            raise PanglossWriteError("refused for another reason")
+        """,
+    )
+    write(
+        project,
+        "myproject/settings_writer.py",
+        SETTINGS.format(apps=["pangloss_writer"], database="fakedb"),
+    )
+    argv = ["--settings", "myproject.settings_writer"]
+    app = build_app(argv=argv, environment={})
+    said = runner.invoke(app, ["writer", "write"])
+    assert said.exit_code == 1
+    assert said.stdout.splitlines() == ["writing"]
+    assert said.stderr.splitlines() == ["Stopped: The database is being migrated"]
+    assert type(said.exception).__name__ != "PanglossReadOnlyError"
+
+    other = runner.invoke(app, ["writer", "refused"])
+    assert other.exit_code == 1
+    assert type(other.exception).__name__ == "PanglossWriteError"
+    del sys.modules["pangloss_writer.cli"], sys.modules["pangloss_writer"]

@@ -190,7 +190,8 @@ checks that every feature shows.
   files import from `pangloss_models.migrations`.
 - Errors are specific exception classes with a message that names the model, field or setting at fault
   (exported by `pangloss_models`). A command shows a message and exits with a status, not a traceback, for a mistake
-  the user can fix.
+  the user can fix. A write during a migration (`PanglossReadOnlyError`) is said once for every command by the
+  `pangloss` group (`pangloss_cli.main.CommandGroup`): a command need not catch it.
 - No new dependency, setting, shared component or public name without a reason the user would recognise; ask when in
   doubt.
 - When a design choice is the user's (a name in the public API, what a page should show, a permission rule), give a

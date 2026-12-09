@@ -49,6 +49,8 @@ from pangloss_models import (
     update_validator,
 )
 from pangloss_models.creators import requested_creators
+from pangloss_models.diagnostics import AlsoTake, FieldAs, reported
+from pangloss_models.exceptions import AtString, did_you_mean
 from pydantic import AnyHttpUrl, BaseModel
 
 # How the interface shows these, if it is installed (a client of the API, with the SDK, does not have it): the
@@ -355,42 +357,70 @@ def _as_declared(field: Any) -> tuple[Any, str]:
 def check_confirmed_classes() -> None:
     """(before the models are initialised) Every class of suggestion names a class to become that there is, that is
     an identification, and that is not itself a suggestion; that class needs no field the suggestion lacks (a
-    confirmation keeps only the fields the two have), and the fields the two have are of the same type"""
+    confirmation keeps only the fields the two have), and the fields the two have are of the same type. Each refusal
+    is at the `confirmed_as` or the field it is about, with its fix where there is one (`pangloss check`)"""
     models = ModelRegistry._model_dict
     for name, model in sorted(models.items()):
         if not name.isidentifier() or not _descends(model, "IdentificationByToolchain"):
             continue
-        becomes = confirmed_class_name(model)
-        found = models.get(becomes)
+        found: Any = None
+        with reported(model, "confirmed_as"):
+            found = _confirmed_class(name, model, models)
         if found is None:
-            raise PanglossModelError(
-                f"{name}: confirmed_as names {becomes!r}, which is not a model: name a subclass of Identification"
-            )
-        if not _descends(found, "Identification") or _descends(
-            found, "IdentificationByToolchain"
-        ):
-            raise PanglossModelError(
-                f"{name}: confirmed_as is {becomes}, which a confirmed suggestion cannot become: it has to be a "
-                "subclass of Identification that is not an IdentificationByToolchain"
-            )
+            continue
+        becomes = found.__name__
         own = _declared_fields(model)
         for field_name, field in sorted(_declared_fields(found).items()):
             if field_name in NOT_KEPT:
                 continue
-            if field_name not in own:
-                if field.is_required():
+            with reported(model, field_name):
+                if field_name not in own:
+                    if field.is_required():
+                        raise PanglossModelError(
+                            f"{name}: a confirmed {name} becomes a {becomes}, whose field {field_name!r} has no "
+                            f"default and is not a field of {name} (a confirmation keeps only the fields the two "
+                            f"have): give {name} the field {field_name!r}, or give {becomes}.{field_name} a default",
+                            fix=FieldAs(found),
+                        )
+                    continue
+                if _as_declared(own[field_name]) != _as_declared(field):
                     raise PanglossModelError(
-                        f"{name}: a confirmed {name} becomes a {becomes}, whose field {field_name!r} has no default "
-                        f"and is not a field of {name} (a confirmation keeps only the fields the two have): give "
-                        f"{name} the field {field_name!r}, or give {becomes}.{field_name} a default"
+                        f"{name}: the field {field_name!r} is {_type_text(own[field_name])} in {name} and "
+                        f"{_type_text(field)} in {becomes}, the class it becomes (a confirmation keeps the value): "
+                        f"declare {field_name!r} with the same type in both",
+                        fix=FieldAs(found),
                     )
-                continue
-            if _as_declared(own[field_name]) != _as_declared(field):
-                raise PanglossModelError(
-                    f"{name}: the field {field_name!r} is {_type_text(own[field_name])} in {name} and "
-                    f"{_type_text(field)} in {becomes}, the class it becomes (a confirmation keeps the value): "
-                    f"declare {field_name!r} with the same type in both"
-                )
+
+
+def _confirmed_class(name: str, model: Any, models: dict[str, Any]) -> Any:
+    """The class a suggestion becomes, or the refusal of what it names"""
+    becomes = confirmed_class_name(model)
+    found = models.get(becomes)
+    if found is None:
+        # (the names it could have meant: the identifications that are not suggestions)
+        candidates = tuple(
+            sorted(
+                other
+                for other, cls in models.items()
+                if _descends(cls, "Identification")
+                and not _descends(cls, "IdentificationByToolchain")
+                and other.isidentifier()
+            )
+        )
+        raise PanglossModelError(
+            f"{name}: confirmed_as names {becomes!r}, which is not a model: name a subclass of "
+            f"Identification.{did_you_mean(becomes, candidates)}",
+            at_string=AtString("confirmed_as", becomes, candidates),
+        )
+    if not _descends(found, "Identification") or _descends(
+        found, "IdentificationByToolchain"
+    ):
+        # (no fix: which identification it should become is the author's to say)
+        raise PanglossModelError(
+            f"{name}: confirmed_as is {becomes}, which a confirmed suggestion cannot become: it has to be a "
+            "subclass of Identification that is not an IdentificationByToolchain"
+        )
+    return found
 
 
 def _type_text(field: Any) -> str:
@@ -465,15 +495,20 @@ def check_fields_take_confirmed() -> None:
             )
             # (a class whose parent is added too is taken with it: a field takes the subclasses of what it names)
             wanted = set(missing.values())
-            to_add = " and ".join(
-                sorted(
-                    becomes
-                    for becomes in wanted
-                    if not any(
-                        other != becomes and _descends(models.get(becomes), other)
-                        for other in wanted
-                    )
+            needed = sorted(
+                becomes
+                for becomes in wanted
+                if not any(
+                    other != becomes and _descends(models.get(becomes), other)
+                    for other in wanted
                 )
+            )
+            to_add = " and ".join(needed)
+            # (the fix adds each of them beside a suggestion that becomes it, where the annotation names one)
+            adding = tuple(
+                (suggestion, models[becomes])
+                for suggestion, becomes in sorted(missing.items())
+                if becomes in needed
             )
             warnings.warn(
                 PanglossModelWarning(
@@ -481,6 +516,7 @@ def check_fields_take_confirmed() -> None:
                     f"({pairs}): confirming one would be refused. Add {to_add} to what {field_name!r} takes",
                     model=declarer,
                     member=field_name,
+                    fix=AlsoTake(adding) if adding else None,
                 ),
                 stacklevel=2,
             )

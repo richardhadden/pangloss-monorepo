@@ -52,7 +52,11 @@ The module is imported, and so constructs the project's `BaseSettings` subclass 
 command gives its options. This page is how the command line works.
 
 Errors a person can fix (no such user, a mistake in the models, no settings) are shown as a message, with exit
-status 1, not as a traceback.
+status 1, not as a traceback. A write while `pangloss migrate` holds its lock (`PanglossReadOnlyError`) is said so
+for every command, of the core or of an app, in one place: the group of the `pangloss` command
+(`pangloss_cli.main.CommandGroup`) prints `Stopped: ` and the error's own words, and fails with 1 (2026-12-09). A
+command that says it otherwise catches it first (`pangloss history restore`: `Not restored: ...`). A test that runs
+an app's commands by themselves (`pangloss_testing.live.run_command`) puts them under that group to see the line.
 
 ## Commands from installed apps
 

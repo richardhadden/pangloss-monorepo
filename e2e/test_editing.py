@@ -288,6 +288,24 @@ def test_an_item_is_deleted_from_its_own_page(logged_in: Page, data):
     expect(page.get_by_role("status", name="Notifications")).to_contain_text("Statement “Court at Ghent” deleted")
 
 
+def test_a_delete_from_a_page_read_before_a_save_is_refused(logged_in: Page, data):
+    page = logged_in
+    page.goto(f"/Statement/{data.statement}")
+    hydrated(page)
+    # (something else saves the item after the page read it)
+    at = f"/api/Statement/{data.statement}"
+    edit = data.api.ok("GET", f"{at}/edit")
+    status, result = data.api.send("PUT", at, {**edit, "label": "Court at Lille"}, headers={"If-Match": "*"})
+    assert status < 300, result
+    page.get_by_role("button", name="Delete").click()
+    dialog = page.get_by_role("dialog", name="Delete Statement")
+    dialog.get_by_role("button", name="Delete", exact=True).click()
+    expect(dialog).to_contain_text("Someone has saved it since this page was loaded")
+    expect(dialog.get_by_role("button", name="Delete", exact=True)).to_have_count(0)
+    # (nothing was deleted)
+    assert data.api.ok("GET", at)["label"] == "Court at Lille"
+
+
 def test_what_is_referred_to_cannot_be_deleted_and_says_by_what(logged_in: Page, data):
     page = logged_in
     page.goto(f"/Person/{data.marie}/edit")

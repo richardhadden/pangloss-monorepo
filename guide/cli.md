@@ -31,6 +31,10 @@ The project is found from, in this order: `--settings MODULE`; the environment v
 `settings` under `[tool.pangloss]` in the nearest `pyproject.toml`. Commands can be run from any directory inside
 the project. Without a project, only `--help`, `new-project` and the like work.
 
+While `pangloss migrate` runs, the database takes no writes: a command that writes then stops with one line,
+`Stopped: The database is being migrated: ...`, and exit code 1. Run it again when the migration is done. A worker
+run on its own (`pangloss reconcile worker`) waits instead.
+
 In the tables, `[x]` is optional and `A | B` is a choice.
 
 ## `pangloss-cli` (always there)

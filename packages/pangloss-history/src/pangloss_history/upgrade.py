@@ -501,6 +501,16 @@ class Upgrader:
                     )
                 else:
                     node[change.name] = value[0] if value else None
+                    if not value and change.required:
+                        # (as the database's migration stops where a node has none: `list[Person]` -> `Person`)
+                        self.problem(
+                            "missing-required",
+                            f"{change.model}.{change.name} is now a single value that may not be empty, and "
+                            "this version has none",
+                            model=change.model,
+                            field=change.name,
+                            path=self.at(path, change.name),
+                        )
 
     def hand_written(self, change: c.Change) -> None:
         self.problem(

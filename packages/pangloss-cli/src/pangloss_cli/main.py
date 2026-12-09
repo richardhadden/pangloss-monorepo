@@ -12,8 +12,11 @@ import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 import typer
+from pangloss_models import PanglossReadOnlyError
+from typer.core import TyperGroup
 
 from pangloss_cli.migrations import (
     backups,
@@ -326,6 +329,20 @@ def add_app_commands(app: typer.Typer, project: Project) -> None:
         app.add_typer(group, name=name)
 
 
+class CommandGroup(TyperGroup):
+    """The `pangloss` command's group. What any command may meet that is no fault of its own, of the core or of an
+    app, is said here once, in one line with the error's own words, and the command fails (1), in place of a
+    traceback: a write while `pangloss migrate` holds its lock (`PanglossReadOnlyError`, which names the
+    migration's way out). A command that says it otherwise catches it first (`pangloss history restore`)"""
+
+    def invoke(self, ctx: Any) -> Any:
+        try:
+            return super().invoke(ctx)
+        except PanglossReadOnlyError as error:
+            typer.secho(f"Stopped: {error}", fg="red", err=True)
+            raise typer.Exit(1) from error
+
+
 def build_app(
     argv: Sequence[str] | None = None,
     environment: Mapping[str, str] | None = None,
@@ -338,6 +355,7 @@ def build_app(
         help="Pangloss",
         add_completion=False,
         no_args_is_help=True,
+        cls=CommandGroup,
     )
 
     @app.callback()

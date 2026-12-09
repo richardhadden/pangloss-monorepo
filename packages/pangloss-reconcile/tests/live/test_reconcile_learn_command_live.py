@@ -7,6 +7,8 @@ from typing import no_type_check
 
 import pangloss_core.settings as core_settings
 import pytest
+import typer
+from pangloss_cli.main import CommandGroup
 from pangloss_models.migrations.files import EMPTY_SNAPSHOT, load
 from pangloss_reconcile import decisions
 from pangloss_reconcile.cli import cli
@@ -138,23 +140,25 @@ def test_the_command_learn_use_puts_a_fit_in_use_or_none_and_says_why_it_refuses
 
 
 @no_type_check
-def test_the_command_learn_while_a_migration_runs_says_so_in_one_line_and_fails(
+def test_the_commands_that_write_while_a_migration_runs_say_so_in_one_line_and_fail(
     learnable, command_backend
 ):
     keep(command_backend, made(60))
     run(
         learnable, "CREATE (:PGMigrationLock {id: 'migration', acquired_by: 'someone'})"
     )
+    # (under the `pangloss` command's own group, which says it for every command)
+    pangloss = typer.Typer(cls=CommandGroup)
+    pangloss.add_typer(cli, name="reconcile")
     try:
-        for arguments, said in [
-            (["learn"], "Not learnt"),
-            (["learn", "--use", "none"], "Not put in use"),
-        ]:
-            result = run_command(cli, command_backend, *arguments)
+        for arguments in [["learn"], ["learn", "--use", "none"], ["sweep"]]:
+            result = run_command(pangloss, command_backend, "reconcile", *arguments)
             assert result.exit_code == 1, result.output
             assert result.output.splitlines() == [
-                f"{said}: The database is being migrated: it can be read, and not written to, until that is done "
-                "(if no migration is running, `pangloss migrate --unlock`)"
+                (
+                    "Stopped: The database is being migrated: it can be read, and not written to, until that is "
+                    "done (if no migration is running, `pangloss migrate --unlock`)"
+                )
             ]
     finally:
         run(learnable, "MATCH (l:PGMigrationLock) DELETE l")

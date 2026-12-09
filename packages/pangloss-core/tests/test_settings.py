@@ -59,3 +59,39 @@ def test_a_storage_reference_that_is_not_one_says_so():
     ]:
         with pytest.raises(storage.PanglossStorageError, match=message):
             storage.load(reference)
+
+
+def test_a_refused_setting_is_named_and_its_value_is_not_shown(tmp_path, monkeypatch):
+    """Pydantic quotes what it was given in an error, and for a missing field the whole of what was read: the
+    `.env` file, with its secret key. The error of settings says which setting, never the value."""
+    (tmp_path / ".env").write_text(
+        "AUTHJWT_SECRET_KEY=the-secret-key\nZOTERO_API_KEY=the-zotero-key\n"
+    )
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(ValidationError) as refused:
+        Settings(STORAGE="somewhere:storage")
+
+    said = str(refused.value)
+    assert "INSTALLED_APPS" in said and "AUTHJWT_SECRET_KEY" in said
+    assert "the-secret-key" not in said and "the-zotero-key" not in said
+
+    # (a project's own settings class, with a `model_config` of its own, and the database's settings, too)
+    class Database(settings.DatabaseSettings):
+        PASSWORD: int
+
+    class Project(settings.ClientSettings):
+        model_config = settings.SettingsConfigDict(env_prefix="")
+        DATABASE: Database
+
+    with pytest.raises(ValidationError) as refused:
+        Project(
+            INSTALLED_APPS=[],
+            STORAGE="somewhere:storage",
+            DATABASE={"PASSWORD": "the-password"},
+            AUTHJWT_SECRET_KEY="given-directly",
+        )
+    said = str(refused.value)
+    assert "PASSWORD" in said
+    for secret in ("the-password", "given-directly", "the-secret-key"):
+        assert secret not in said

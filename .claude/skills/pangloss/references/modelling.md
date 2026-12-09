@@ -252,7 +252,8 @@ A slot is inherited; a subclass's value replaces its parent's. A value of the wr
 After `initialise()`, on a `Document` or `Entity`, all async: `Create(...).save(detail=False)`,
 `Update(id=..., ...).save()`, `get(id)` (`None` if there is none or it is deleted), `get_for_edit(id)`,
 `list(search_terms=, page_number=, page_size=, deep_search=)`, `search(...)`, `autocomplete(...)` (entities),
-`delete(id)`, `undelete(id)`. `save()` returns a `ReferenceView`, or the `HeadView` with `detail=True`.
+`delete(id, expected_version=None)` (a document's also `acknowledge_citations=`), `undelete(id, expected_version=None)`
+(given a version that is not the latest: `PanglossVersionConflictError`, nothing changed). `save()` returns a `ReferenceView`, or the `HeadView` with `detail=True`.
 
 A node's class is set when it is made. The one way to change it is an update of an **entity**, or of a head
 **document**, as the new class (a document: everything in it is written again, what cites it must be acknowledged, and

@@ -14,6 +14,7 @@ import {
   groundFacts,
   ItemHeading,
   ItemSections,
+  itemTitle,
   markOf,
   signatureOf,
   spaceFacts,
@@ -70,7 +71,8 @@ function ItemNotFound() {
 interface Shown {
   id: string;
   type: string;
-  label: string;
+  /** What to call it (`itemTitle`): none for an item with no label and no text, which its type names */
+  label: string | undefined;
   meta: ItemMeta;
 }
 
@@ -79,6 +81,7 @@ function Track(props: {
   item: Accessor<Awaited<ReturnType<typeof itemQuery>>>;
   onShow: (shown: Shown | undefined) => void;
 }) {
+  const definitions = useModels();
   createEffect(
     () => props.item(),
     (item) => {
@@ -86,7 +89,8 @@ function Track(props: {
       props.onShow({
         id: item.id,
         type: item.type,
-        label: item.label ?? item.id,
+        // (an item with no label is called by the start of its text, or only by its type: never by its id)
+        label: itemTitle(definitions, item),
         meta: item.meta,
       });
     },
@@ -214,7 +218,7 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
   const Console = useComponent("Console");
   const ItemContents = useComponent("ItemContents");
   const ErrorMessage = useComponent("ErrorMessage");
-  const { t, fieldName } = useTranslations();
+  const { t, fieldName, modelName } = useTranslations();
   const navigate = useNavigate();
   const [search] = useSearchParams();
   // (`?show=<id>`: a document inside this one, to scroll to)
@@ -230,12 +234,7 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
   // What the console says of the item, kept in a signal of its own (set by `Track`, which is inside the error
   // boundary below and so goes with the item's page): the console is outside it, and an item that was there and
   // is not now (a document seen while logged in, not published after logging out) must not leave its label in the bar
-  const [shown, setShown] = createSignal<{
-    id: string;
-    type: string;
-    label: string;
-    meta: ItemMeta;
-  }>();
+  const [shown, setShown] = createSignal<Shown>();
   const definitions = useModels();
   const model = () => getModel(definitions, item().type);
   const ReferenceChip = useComponent("ReferenceChip");
@@ -260,6 +259,8 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
         meta={shown()?.meta}
         editHref={editHref(shown(), definitions)}
         item={consoleItem(shown())}
+        // (Delete is refused if the item has been saved since the page read it)
+        version={shown()?.meta.version}
         // (a document inside another is deleted only by taking it out of the one it is in)
         onDeleted={
           shown() && !headOf(shown()!) && deleted(shown()!, definitions)
@@ -331,7 +332,7 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
                   )}
                 </Show>
                 <ContextFrames path={path()}>
-                <ItemHeading text={item().label ?? item().id} />
+                <ItemHeading text={itemTitle(definitions, item()) ?? modelName(item().type)} />
                 {/* (a head's ground: the page of a nested item has its one mark in "Contained in" above) */}
                 <Show when={!head()}>
                   <HeadGround item={item()} />

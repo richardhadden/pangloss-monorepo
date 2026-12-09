@@ -9,6 +9,10 @@ pangloss reconcile worker [--batch N] [--once]
 pangloss reconcile suggest [--class NAME ...] [--again]
                            the documents stored that hold a stand-in, and have no mark, left for the worker
 pangloss reconcile status  what the worker has to do and has done
+
+A command that writes while `pangloss migrate` runs says so in one line and fails (1): the `pangloss` command's own
+group does that for every command (`pangloss_cli.main.CommandGroup`). The worker waits for the migration instead
+(`suggesting.Worker.run`), as the other workers do; `worker --once` stops with the line.
 """
 
 import asyncio
@@ -58,7 +62,6 @@ def learn(
     the "none of these" models, compare each with what it would replace, and write the fit, put in use only when it
     is of RECONCILE_LEARN_FROM decisions or more and its "none of these" model is no worse than always answering the
     commoner. Says what it did, line by line"""
-    from pangloss_models import PanglossReadOnlyError
     from pangloss_vectors.cli import run_connected
 
     from pangloss_reconcile import fits
@@ -80,11 +83,7 @@ def learn(
                 f"The fit {found['id']} is in use (of {found['decisions']:,} decisions)"
             )
 
-        try:
-            said = run_connected(ctx, using)
-        except PanglossReadOnlyError as error:
-            typer.secho(f"Not put in use: {error}", fg="red", err=True)
-            raise typer.Exit(1) from error
+        said = run_connected(ctx, using)
         typer.echo(said)
         if said.startswith("Refused: "):
             raise typer.Exit(1)
@@ -93,13 +92,7 @@ def learn(
     async def learning() -> list[str]:
         return (await fits.learn(dry_run=dry_run)).lines()
 
-    try:
-        said = run_connected(ctx, learning)
-    except PanglossReadOnlyError as error:
-        # (as `pangloss history restore` says it: one line, the error's own words, which name the migration)
-        typer.secho(f"Not learnt: {error}", fg="red", err=True)
-        raise typer.Exit(1) from error
-    for line in said:
+    for line in run_connected(ctx, learning):
         typer.echo(line)
 
 

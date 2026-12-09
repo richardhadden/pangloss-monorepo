@@ -3,6 +3,7 @@ the checks at `initialise()` that a class of suggestion can become the class it 
 
 import importlib
 import warnings
+from pathlib import Path
 from uuid import uuid7
 
 import pytest
@@ -211,3 +212,171 @@ def test_a_suggestion_inside_a_wrapper_is_checked_where_it_is():
 
     (caught,) = initialised()
     assert "Add IdentificationFromText to what 'suspect' takes" in str(caught.message)
+
+
+# What the language server is given for these: each refusal at what it is about, and its fix where there is one
+# (each class here has a name of its own: the fixes find the class in this file by its name)
+
+
+def _diagnostics() -> list:
+    from pangloss_models.diagnostics import check_models
+
+    return check_models()
+
+
+def _line(number: int) -> str:
+    return Path(__file__).read_text().splitlines()[number - 1]
+
+
+def test_a_misspelt_confirmed_as_is_underlined_with_the_names_it_could_be():
+    lib = library()
+
+    class FolioReading[T](lib.Identification[T]):
+        pass
+
+    class SuggestedFolioReading[T](lib.IdentificationByToolchain[T]):
+        confirmed_as = "FolioReadng"
+
+    with pytest.raises(
+        PanglossModelError,
+        match=r"SuggestedFolioReading: confirmed_as names 'FolioReadng', which is not a model: name a subclass of "
+        r"Identification\. Did you mean 'FolioReading'\?",
+    ) as raised:
+        initialise()
+    assert raised.value.at_string.value == "FolioReadng"
+
+
+def test_the_misspelt_name_is_underlined_and_the_closest_offered():
+    lib = library()
+
+    class LeafReading[T](lib.Identification[T]):
+        pass
+
+    class SuggestedLeafReading[T](lib.IdentificationByToolchain[T]):
+        confirmed_as = "LeafReadng"
+
+    (diagnostic,) = _diagnostics()
+    assert _line(diagnostic.line)[diagnostic.column : diagnostic.end_column] == (
+        '"LeafReadng"'
+    )
+    (fix,) = diagnostic.fixes
+    assert fix.title == 'Change to "LeafReading"'
+    (edit,) = fix.edits
+    assert (edit.old_text, edit.new_text) == ('"LeafReadng"', '"LeafReading"')
+
+
+def test_a_confirmed_as_that_is_no_identification_is_at_the_attribute_with_no_fix():
+    lib = library()
+
+    class SuggestedPlainReading[T](lib.IdentificationByToolchain[T]):
+        confirmed_as = "WeightedAlternative"
+
+    (diagnostic,) = _diagnostics()
+    assert "which a confirmed suggestion cannot become" in diagnostic.message
+    assert _line(diagnostic.line).strip() == 'confirmed_as = "WeightedAlternative"'
+    assert _line(diagnostic.line)[diagnostic.column : diagnostic.end_column] == (
+        "confirmed_as"
+    )
+    assert diagnostic.fixes == ()
+
+
+def test_a_field_the_suggestion_lacks_is_fixed_by_adding_it_as_the_confirmed_class_has_it():
+    lib = library()
+
+    class ShelfReading[T](lib.Identification[T]):
+        shelf: str
+
+    class SuggestedShelfReading[T](lib.IdentificationByToolchain[T]):
+        confirmed_as = ShelfReading
+
+    (diagnostic,) = _diagnostics()
+    assert "whose field 'shelf' has no default" in diagnostic.message
+    # (at the class: it has no such field)
+    assert "class SuggestedShelfReading" in _line(diagnostic.line)
+    (fix,) = diagnostic.fixes
+    assert fix.title == "Add `shelf: str`, as ShelfReading declares it"
+    (edit,) = fix.edits
+    assert _line(edit.line).strip() == "confirmed_as = ShelfReading"
+    assert (edit.column, edit.end_line, edit.end_column) == (
+        len(_line(edit.line)),
+        edit.line,
+        len(_line(edit.line)),
+    )
+    assert (edit.old_text, edit.new_text) == ("", "\n        shelf: str")
+
+
+def test_a_field_typed_differently_is_fixed_by_the_type_of_the_confirmed_class():
+    lib = library()
+
+    class NoteReading[T](lib.Identification[T]):
+        note: str | None = None
+
+    class SuggestedNoteReading[T](lib.IdentificationByToolchain[T]):
+        confirmed_as = NoteReading
+        note: int | None = None
+
+    (diagnostic,) = _diagnostics()
+    assert _line(diagnostic.line).strip() == "note: int | None = None"
+    (fix,) = diagnostic.fixes
+    assert fix.title == "Change to `str | None`, as NoteReading declares it"
+    (edit,) = fix.edits
+    assert (edit.old_text, edit.new_text) == ("int | None", "str | None")
+
+
+def test_a_field_with_a_name_the_suggestions_module_lacks_has_no_fix():
+    lib = library()
+
+    class PersonOfReading(Entity):
+        pass
+
+    class WitnessReading[T](lib.Identification[T]):
+        # (a class declared in this function: the suggestion's module cannot import it)
+        witness: PersonOfReading
+
+    class SuggestedWitnessReading[T](lib.IdentificationByToolchain[T]):
+        confirmed_as = WitnessReading
+
+    (diagnostic,) = _diagnostics()
+    assert "whose field 'witness' has no default" in diagnostic.message
+    assert diagnostic.fixes == ()
+
+
+def test_a_field_that_takes_a_suggestion_alone_is_fixed_by_adding_what_it_becomes():
+    lib = library()
+
+    class Writer(Entity):
+        pass
+
+    class Letter(Document):
+        written_by: lib.IdentificationByToolchain[Writer]  # ty: ignore[invalid-type-form]
+
+    (diagnostic,) = _diagnostics()
+    assert diagnostic.severity == "warning"
+    (fix,) = diagnostic.fixes
+    assert fix.title == "Add Identification"
+    (edit,) = fix.edits
+    assert _line(edit.line)[: edit.column].endswith(
+        "written_by: lib.IdentificationByToolchain[Writer]"
+    )
+    assert (edit.old_text, edit.new_text) == ("", " | lib.Identification[Writer]")
+
+
+def test_what_the_added_field_needs_is_imported_by_the_fix():
+    lib = library()
+
+    class SuggestedTextReading[T](lib.IdentificationByToolchain[T]):
+        confirmed_as = "IdentificationFromText"
+
+    (diagnostic,) = _diagnostics()
+    (fix,) = diagnostic.fixes
+    assert fix.title == (
+        'Add `text: Annotated[str, Searchable(of="target")]`, as IdentificationFromText declares it'
+    )
+    imports, edit = fix.edits
+    # (at the start of the line after the last import of this file)
+    assert (imports.column, imports.end_line, imports.old_text) == (0, imports.line, "")
+    assert _line(imports.line - 1) == ")" and _line(imports.line) == ""
+    assert imports.new_text == (
+        "from typing import Annotated\nfrom pangloss_models import Searchable\n"
+    )
+    assert edit.new_text == '\n        text: Annotated[str, Searchable(of="target")]'

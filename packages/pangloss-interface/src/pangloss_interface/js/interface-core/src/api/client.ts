@@ -13,7 +13,7 @@ export interface ApiClientOptions {
 /** Values of a query string; those that are `undefined` (or empty) are left out */
 export type QueryParams = Record<string, string | number | boolean | string[] | undefined>;
 
-/** What else a write can say: headers, such as `If-Match` (the version an update is based on) */
+/** What else a write can say: headers, such as `If-Match` (the version an update or a delete is based on) */
 export interface WriteOptions {
   headers?: Record<string, string>;
 }
@@ -26,7 +26,7 @@ export interface ApiClient {
   patch<T>(path: string, body?: unknown, options?: WriteOptions): Promise<T>;
   /** A form, as a browser sends one (`application/x-www-form-urlencoded`), which logging in wants */
   postForm<T>(path: string, fields: Record<string, string>): Promise<T>;
-  delete<T>(path: string): Promise<T>;
+  delete<T>(path: string, options?: WriteOptions): Promise<T>;
 }
 
 /**
@@ -137,7 +137,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams(fields).toString(),
       }),
-    delete: (path) => request(path, { method: "DELETE" }),
+    delete: (path, options) => request(path, { method: "DELETE", headers: { ...options?.headers } }),
   };
 }
 
@@ -238,7 +238,7 @@ export function withSessionRenewal(
     put: (path, body, options) => guarded(path, () => client.put(path, body, options)),
     patch: (path, body, options) => guarded(path, () => client.patch(path, body, options)),
     postForm: (path, fields) => guarded(path, () => client.postForm(path, fields)),
-    delete: (path) => guarded(path, () => client.delete(path)),
+    delete: (path, options) => guarded(path, () => client.delete(path, options)),
   };
 }
 

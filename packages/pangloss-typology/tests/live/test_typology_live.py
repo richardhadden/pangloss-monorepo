@@ -5,9 +5,9 @@ import asyncio
 from typing import no_type_check
 
 import pytest
-from pangloss_models import Entity, initialise
+from pangloss_models import Document, Entity, ReifiedRelation, initialise
 from pangloss_testing.live import run
-from pangloss_typology import Typed, Typology, TypologyMeta, service
+from pangloss_typology import Typed, Typology, TypologyMeta, graph, service
 from pangloss_typology.service import NotFound, Refused
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -412,6 +412,57 @@ async def test_a_type_used_as_a_role_is_not_switched_off(clear_database):
     ).save()
     with pytest.raises(Refused, match="Max"):
         await RoleTypology.set_concrete(secretary.id, False)
+
+
+def roles_through_a_wrapper():
+    class Role(Entity):
+        has_type: list[Typed[RoleTypology]]
+
+    class InRole[T](ReifiedRelation[T]):
+        pass
+
+    class Appointment(Document):
+        appointed_as: list[InRole[Role]]
+
+    class RoleTypology(Typology):
+        _typology_meta = TypologyMeta(name="RoleType", also=Role)
+
+    initialise()
+    return Appointment, RoleTypology
+
+
+@no_type_check
+async def test_a_type_used_as_a_role_only_through_a_wrapper_is_not_switched_off(
+    clear_database,
+):
+    """(the use is the wrapper's `target` edge: it counts by the wrapper's head, under the field that holds the
+    wrapper, and not once that head is deleted)"""
+    Appointment, RoleTypology = roles_through_a_wrapper()
+    secretary = await RoleTypology.create("Secretary")
+    await RoleTypology.set_concrete(secretary.id, True)
+    saved = await Appointment.Create(
+        label="Max appointed",
+        appointed_as=[
+            {
+                "type": "InRole",
+                "target": [{"type": "Role", "id": str(secretary.id)}],
+            }
+        ],
+    ).save()
+
+    found = await graph.uses("RoleType", str(secretary.id))
+    assert [(u["relation"], str(u["id"]), u["label"]) for u in found] == [
+        ("appointed_as", str(saved.id), "Max appointed")
+    ]
+    with pytest.raises(Refused, match=r"Max appointed \(appointed_as\)"):
+        await RoleTypology.set_concrete(secretary.id, False)
+    with pytest.raises(Refused, match="in use by Max appointed"):
+        await RoleTypology.delete(secretary.id)
+
+    await Appointment.delete(saved.id)
+    assert await graph.uses("RoleType", str(secretary.id)) == []
+    off = await RoleTypology.set_concrete(secretary.id, False)
+    assert off.is_concrete is False
 
 
 @no_type_check

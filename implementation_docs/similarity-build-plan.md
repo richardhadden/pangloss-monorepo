@@ -1133,7 +1133,7 @@ store works out an item's groups from its class (`meta.groups_of(type_name)`), s
     pair and does not count (is that "having it as a type" or "named where a Role goes"? the user's); **the
     typology lets a type used as a role only through a wrapper be switched off** (`pangloss_typology.graph.uses`
     counts only referrers that are documents or entities), after which the search still gives it as a role (in
-    `TODO.md`; not this step's).
+    `TODO.md`; not this step's; mended 2026-12-09: a wrapper's use counts by its head).
   - **No e2e test**: in the e2e project `RoleType` is `also=Role` but `Role` is not a group, and the interface's
     menu offers groups only; the models were left alone.
   - Found on the Neo4j run: 7a.4's plan test failed once of four (Neo4j planned as on an empty database before

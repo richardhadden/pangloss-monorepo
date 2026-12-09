@@ -182,7 +182,8 @@ An app is a Python package named in `INSTALLED_APPS`: a library (`pangloss_revie
 The general hooks in the core that packages use, instead of the core knowing about them:
 
 - **Meta slots** (`pangloss_models.meta_slots.register_meta_slot("_x_meta", XMeta)`): a typed, inherited setting on a
-  model class. Needed because pydantic turns a bare `_name = value` into a private attribute. See `implementation_docs/meta-slots.md`.
+  model class. Needed because pydantic turns a bare `_name = value` into a private attribute. A `_x_meta` no slot is
+  registered for is a warning at the end of `initialise()`, when the installed apps have registered theirs. See `implementation_docs/meta-slots.md`.
 - **`pangloss_models.hooks`**: lists a package appends to. `after_write` (a `WriteEvent` for each committed create,
   update, delete, undelete, merge, unmerge: history records from it); `before_merge` (an app refuses a merge of two
   entities: typology refuses a type with subtypes, Zotero an item of the library as the one absorbed); `new_head_properties` and `updated_head_properties` (review's

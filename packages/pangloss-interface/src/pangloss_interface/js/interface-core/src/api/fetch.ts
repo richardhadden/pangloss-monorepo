@@ -264,10 +264,15 @@ export function checkDeletable(client: ApiClient, type: string, id: string): Pro
 
 /**
  * Delete a document (that is not inside another) or an entity that nothing refers to. An entity that is referred
- * to is not deleted, but marked for deletion, and the answer is an `ApiError` with status 409. Needs a login
+ * to is not deleted, but marked for deletion, and the answer is an `ApiError` with status 409. `version` is the
+ * `meta.version` the page has of the item (`If-Match`, as an update sends it): if someone has saved it since, nothing
+ * is deleted and the answer is an `ApiError` with status 412. Without it, whatever the version is. Needs a login
  */
-export function deleteItem(client: ApiClient, type: string, id: string): Promise<void> {
-  return client.delete(`/${segment(type)}/${segment(id)}`);
+export function deleteItem(client: ApiClient, type: string, id: string, version?: number): Promise<void> {
+  return client.delete(
+    `/${segment(type)}/${segment(id)}`,
+    version === undefined ? undefined : { headers: { "If-Match": `"${version}"` } },
+  );
 }
 
 /** Entities whose label has every word of `q` (without it, those most used) */

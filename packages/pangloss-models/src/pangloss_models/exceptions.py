@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from difflib import get_close_matches
 
@@ -23,15 +23,21 @@ def did_you_mean(value: str, candidates: Iterable[str]) -> str:
     return f" Did you mean '{close[0]}'?" if close else ""
 
 
+# (a name of `pangloss_models.diagnostics.FIXES`, or a fix that needs more than the class and the member, such as
+# `diagnostics.FieldAs(Reading)`: called with the class and the member, it gives the `Fix` or `None`)
+type FixGiven = str | Callable[[type, str | None], object]
+
+
 class _Refusal(Exception):
     """What a declared class says that Pangloss refuses. `fix`, if the mistake has an obvious mechanical correction
-    in the source, names it (a key of `pangloss_models.diagnostics.FIXES`): the language server offers it.
+    in the source, names it (a key of `pangloss_models.diagnostics.FIXES`, or one of the fixes there that take more,
+    `FieldAs`, `AlsoTake`): the language server offers it.
     `at_string` says which string in the source it is about"""
 
     def __init__(
         self,
         *args: object,
-        fix: str | tuple[str, ...] | None = None,
+        fix: FixGiven | tuple[FixGiven, ...] | None = None,
         at_string: AtString | None = None,
     ):
         super().__init__(*args)
@@ -62,7 +68,7 @@ class PanglossModelWarning(UserWarning):
         *args: object,
         model: type | None = None,
         member: str | None = None,
-        fix: str | tuple[str, ...] | None = None,
+        fix: FixGiven | tuple[FixGiven, ...] | None = None,
     ):
         super().__init__(*args)
         self.model = model

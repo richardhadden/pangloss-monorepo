@@ -35,7 +35,8 @@ def normalise_cors_origins(value: typing.Any) -> list[str]:
 
 
 class DatabaseSettings(PydanticBaseSettings):
-    pass
+    # A refused setting is named, never shown: the values are passwords and keys (see `ClientSettings`)
+    model_config = SettingsConfigDict(hide_input_in_errors=True)
 
 
 class ClientSettings(PydanticBaseSettings):
@@ -55,7 +56,12 @@ class ClientSettings(PydanticBaseSettings):
     # not got the server's settings: the SDK of a project fills it in
     MODEL_SETTINGS: dict[str, typing.Any] = {}
 
-    model_config = SettingsConfigDict(case_sensitive=True, env_file=".env")
+    # `hide_input_in_errors`: pydantic's error for a refused setting quotes what was given, and for a missing one
+    # the whole of what was read, which is the `.env` file with its secret key and passwords. An error says
+    # which setting and why, and never the value
+    model_config = SettingsConfigDict(
+        case_sensitive=True, env_file=".env", hide_input_in_errors=True
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

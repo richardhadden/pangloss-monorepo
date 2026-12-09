@@ -152,10 +152,11 @@ A database made by `reset.sh` since then has both.
 
 Making the demo of 2026-12-03 showed these, not fixed in the demo:
 
-- A factoid whose source is a `Source` cannot be written again from what a read gives: the reference view of an
-  entity with `reference_view_extra_fields` (`siglum`) that can be made inline is taken as its `Create` in the
-  update's union, and refused. `populate.py` writes such updates from references alone (`for_update`); "This is..."
-  (`pangloss_criteria.resolving.resolve`), the reconcile worker and `pangloss history baseline` read and write again
-  as they are, so the demo's factoids that need them cite a `Letter`.
+- *Mended 2026-12-07 (a1f1c3b2, `tagged_union.py`).* A factoid whose source is a `Source` could not be written
+  again from what a read gives: the reference view of an entity with `reference_view_extra_fields` (`siglum`) that
+  can be made inline was taken as its `Create` in the update's union, and refused. `populate.py` now writes its
+  updates from the read as it is (its workaround, `for_update`, is gone). The factoids that wait for "This is..."
+  and the reconcile worker still cite a `Letter` (`Alcuini epistolae`), as they did when that was needed: the data
+  was left as it is.
 - `pangloss sdk build` refuses the SDK: the client's `Factoid.Update` schema is not the server's (the numbered
   `$defs` of bound models come out in another order).

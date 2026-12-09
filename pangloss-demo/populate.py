@@ -193,29 +193,10 @@ def find_part(value: Any, text: str) -> Any:
     return None
 
 
-def for_update(value: Any) -> Any:
-    """A document as read, made a payload of its update: every entity it names given as a reference (a read gives
-    the entity's reference view, which an update does not take), with the properties of its relation"""
-    from pangloss_models import Entity
-    from pangloss_models.model_registry import ModelRegistry
-
-    if isinstance(value, list):
-        return [for_update(item) for item in value]
-    if not isinstance(value, dict):
-        return value
-    model = ModelRegistry._model_dict.get(str(value.get("type")))
-    if isinstance(model, type) and issubclass(model, Entity) and "id" in value:
-        kept = {"type": value["type"], "id": value["id"]}
-        if value.get("edge_properties"):
-            kept["edge_properties"] = value["edge_properties"]
-        return kept
-    return {key: for_update(item) for key, item in value.items()}
-
-
 async def updated_factoid(key: str, change) -> None:
     """The factoid written again with a change (`change(data)`, on its payload), based on the version read"""
     read = await models.Factoid.get(F[key].id)
-    data = for_update(read.model_dump(mode="json"))
+    data = read.model_dump(mode="json")
     change(data)
     await models.Factoid.Update(**data).save(expected_version=read.meta.version)
 
@@ -428,10 +409,7 @@ async def sources_and_objects() -> None:
         item_type="letter", title="Alcuin to Charlemagne", creators="Alcuin", date="799",
     ).save()  # fmt: skip
     S["alcuin-letter"] = ref(letter)
-    # (the collection of Alcuin's letters: the factoids that wait for the reconcile worker cite it. A factoid whose
-    # source is a `Source` cannot be written again from what a read gives, which the worker and "This is..." do: a
-    # bug of pangloss-models, a reference view with `reference_view_extra_fields` of an entity that can be made
-    # inline, sent back in an update)
+    # (the collection of Alcuin's letters: the factoids that wait for the reconcile worker cite it)
     letters = await models.Letter.Create(
         id=url("source", "alcuini-epistolae"), create_new=True, label="Alcuini epistolae",
         item_type="letter", title="Letters of Alcuin", creators="Alcuin", date="796-804",

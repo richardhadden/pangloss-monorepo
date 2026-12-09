@@ -77,7 +77,9 @@ warning does not make `pangloss check` exit with 1.
 A refusal can name the correction: `PanglossModelError(..., fix="drop_optional")`, and likewise a
 `PanglossModelWarning(..., model=..., member=..., fix=...)`. The names are the keys of `diagnostics.FIXES`, each of
 which turns the field's source (found with `ast`) into an `Edit`: the range, the text that is there (`old_text`) and
-the text to put. The server offers it as a code action, and only if the buffer still has `old_text` at that range (it
+the text to put. A fix that needs more than the class and the member is given as an object in place of a name
+(`diagnostics.FieldAs(Reading)`, `diagnostics.AlsoTake(...)`), called in the same way; an add-on's refusal uses these,
+and raises inside `diagnostics.reported(model, member)` so that it is placed at what it is about. The server offers it as a code action, and only if the buffer still has `old_text` at that range (it
 was made from the saved file).
 
 | Refusal | Fix |
@@ -87,6 +89,11 @@ was made from the saved file).
 | a `model_config` of the class's own (warning, at the `model_config` line) | remove it |
 | a name in a string that is not one (`indexes=["nmae"]`) | change to the closest names (up to three) |
 | a semantic space's `veridical`, `unary` or `degree` against its `logical` (`SemanticSpace.Meta(logical="not", veridical=0)`) | `space_veridical`, `space_unary`, `space_degree`: leave the keyword out, change it, or add it where it is inherited, in the class's own `_meta`; `logical` is never changed ([semantic spaces](semantic-spaces.md#refused-at-initialise-)) |
+| a name shaped like a meta slot that no slot is registered for (`_vectrs_meta = VectorsMeta()`; warning, at the name) | `meta_slot_name`: change to the nearest registered slot, if there is one ([meta slots](meta-slots.md#an-unregistered-slot-is-a-warning)) |
+| `pangloss-library`: a suggestion's `confirmed_as` that names no model (`confirmed_as = "Readng"`) | change to the closest identifications (a name in a string, below: the string may be a class attribute as well as a keyword) |
+| `pangloss-library`: the class a suggestion becomes has a required field the suggestion lacks, or types a field the two have differently | `FieldAs(the class it becomes)`: add the field to the suggestion, or change its annotation, as that class declares it (with the imports it needs; none where a name it uses cannot be imported by its name) |
+| `pangloss-library`: a field that takes a suggestion and not the class it becomes (warning) | `AlsoTake`: add the class it becomes beside the suggestion, with the same arguments (`IdentificationByToolchain[Person] \| Identification[Person]`), and its import |
+| `pangloss-library`: a `confirmed_as` that is no identification, or is itself a suggestion | none: which class to become is the author's to say (the error is at `confirmed_as`) |
 
 **Names in strings.** A type checker cannot see `indexes=["nmae"]`, `reference_view_extra_fields`, or the names of a
 `FieldBinding`. `initialise()` refuses each (the bindings' `bound_field`, `child_fields`, `allowed_type_names` and

@@ -6,6 +6,7 @@ import {
   getContribution,
   autocomplete,
   createItem,
+  deleteItem,
   updateItem,
   getCurrentUser,
   getItem,
@@ -214,6 +215,19 @@ test("an item is created by a POST of the body, and updated by a PUT that says w
   expect(calls[1]!.init.method).toBe("PUT");
   expect(calls[1]!.init.headers).toMatchObject({ "If-Match": '"3"', "Content-Type": "application/json" });
   expect(calls[1]!.init.headers).not.toHaveProperty("Pangloss-Contributors");
+});
+
+test("a delete says the version it is based on when it is given one, as an update does, and nothing without", async () => {
+  const { client, calls } = clientAnswering(() => new Response(null, { status: 204 }));
+  await deleteItem(client, "Place", "n1", 3);
+  expect(calls[0]!.url).toBe("http://api.test/api/Place/n1");
+  expect(calls[0]!.init.method).toBe("DELETE");
+  expect(calls[0]!.init.headers).toMatchObject({ "If-Match": '"3"' });
+  await deleteItem(client, "Place", "n1");
+  expect(calls[1]!.init.headers).not.toHaveProperty("If-Match");
+  const stale = clientAnswering(() => json({ detail: "Stale" }, 412));
+  const error = (await deleteItem(stale.client, "Place", "n1", 3).catch((e: unknown) => e)) as ApiError;
+  expect(error.status).toBe(412);
 });
 
 test("an update of several people's changes is sent with the notes of the others; a note is asked by a POST as its own person", async () => {

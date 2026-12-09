@@ -290,6 +290,43 @@ def test_a_model_with_operations_has_search_in_its_stub_taking_its_where_or_a_ma
         ) in source
 
 
+def test_delete_and_undelete_in_the_stubs_take_the_version_they_are_based_on():
+    """As the functions the backends and the SDK bind do (`If-Match` over the API); a document's delete takes
+    `acknowledge_citations` too"""
+    from pangloss_models import Document, Entity, initialise
+    from pangloss_models.typestubs import operations_source
+
+    class Galley(Entity):
+        pass
+
+    class Logbook(Document):
+        pass
+
+    initialise()
+
+    entity = "_pg_uuid.UUID | _pg_pydantic.AnyHttpUrl"
+    for mode, define in (("async", "async def"), ("sync", "def")):
+        source = operations_source(Galley, "Galley", mode)
+        assert (
+            f"{define} delete(cls, id: {entity}, expected_version: int | None = None) -> None"
+            in source
+        )
+        assert (
+            f"{define} undelete(cls, id: {entity}, expected_version: int | None = None) -> None"
+            in source
+        )
+        source = operations_source(Logbook, "Logbook", mode)
+        assert (
+            f"{define} delete(cls, id: _pg_uuid.UUID, "
+            "acknowledge_citations: _pg_typing.Literal['changes', 'removals'] | bool | None = None, "
+            "expected_version: int | None = None) -> None"
+        ) in source
+        assert (
+            f"{define} undelete(cls, id: _pg_uuid.UUID, expected_version: int | None = None) -> None"
+            in source
+        )
+
+
 def test_a_generic_pydantic_class_with_its_parameters_is_written_as_the_generic_and_them():
     import datetime
 

@@ -40,7 +40,7 @@ class Statement(Document):
 | `abstract` | `False` (*not inherited*) | Excluded from the concrete types used for listing and for relations to a parent class |
 | `create_with_id` | `False` | Allow a client-supplied `id` in `Create` (and an accompanying `create_new` flag) |
 | `accept_url_as_id` | `False` | Allow an `AnyHttpUrl` as `id` as well as a UUID |
-| `require_label` | `True` | Whether `label` is required |
+| `require_label` | `True` | Whether `label` is required. The interface calls an item with none by the start of its first text field, or by its class (`itemTitle` of interface-core), never by its id |
 | `label_template` | `None` | 🚧 How the label is worked out from what the document holds, `"Will of {testator}[: {bequests\|join("; ")}]"`, or `LabelTemplate(...)` with alternatives; on every kind of model, inherited. The label may then be left out: the server works it out on each write unless it was written by hand (`label_auto`). Not data, so no migration. See [Label templates](label-templates.md) |
 | `create_directly` | `True` | Whether one can be made on its own, as a head document. With `False` it is only ever part of another document (a statement in a factoid): `Create(...).save()` raises `PanglossNotCreatableError` (in every backend, the SDK too, and a bulk load refuses the record), the API has no `POST /api/NAME`, and the interface has no "New" button. Its `Create` is still made, for nesting it; what there is of one can still be read, edited and deleted. Inherited, so setting it on a base class covers all its kinds; a subclass can set `True` again |
 | `global_search` | `True` | Whether "search everything", the box of the homepage, finds it. Not inherited: a class built on one that is left out is found unless it says otherwise. Not data, so no migration. See [The homepage](homepage-and-pages.md) |
@@ -143,6 +143,12 @@ found by (`found_by`). The library's `IdentificationFromText.text` and `Identifi
 - **An entity can only be deleted if nothing refers to it**: no document, and no other entity, that has not itself been deleted. This includes references through nested documents, embedded objects and reified relations.
 - **An entity that is referred to is not deleted, but marked.** `delete` raises `PanglossEntityInUseError` (it has `entity_id` and `referenced_by`, with the `id`, `type` and `label` of up to 10 of the head documents or entities that refer to it), and the entity is flagged `marked_for_deletion`, which its `HeadView` shows as `meta.marked_for_deletion`. The mark is kept although the call raised. Delete it again once nothing refers to it, and it is deleted, and the mark cleared. Nothing deletes it automatically.
 - A deleted document or entity that does not exist, or is of another type, raises `PanglossNotFoundError`.
+- ✅ **Based on a version**: `delete(id, expected_version=3)` and `undelete(id, expected_version=3)` are made only if
+  that is the item's version now, checked in the write's own transaction; otherwise `PanglossVersionConflictError`,
+  and nothing is changed (an entity referred to is not marked either). Without it, whatever the version is. Over the
+  API it is `If-Match` ([api.md](api.md)), which the SDK sends and the interface's Delete gives from the page's
+  `meta.version`. A document's `delete` also takes `acknowledge_citations` ([citations](../guide/citations/README.md)).
+  The declared signatures (`Document.delete`, `Entity.undelete`, …) and the stubs of `pangloss make-stubs` list both.
 
 ## Methods that only the server can run (`@server_only`)
 

@@ -108,3 +108,83 @@ def apply_meta_slots(cls: type[_DeclaredClass]) -> None:
         setattr(cls, OWN, frozenset())
     for name, meta_class in _slots.items():
         apply_meta_slot(cls, name, meta_class)
+
+
+def _shaped_like_a_slot(name: str) -> bool:
+    return (
+        name.startswith("_")
+        and not name.startswith("__")
+        and name.endswith("_meta")
+        and name != "_meta"
+    )
+
+
+def unregistered_slots(cls: type) -> dict[str, Any]:
+    """The names shaped like a meta slot (`_something_meta = ...`) that the class sets in its own body and that no
+    slot is registered for, with their values. Nothing reads them: pydantic keeps each as a private attribute"""
+    found: dict[str, Any] = {}
+    for name in getattr(cls, "__private_attributes__", {}):
+        if not _shaped_like_a_slot(name) or name in _slots:
+            continue
+        own, value = _own_value(cls, name)
+        if own:
+            found[name] = value
+    return found
+
+
+def nearest_slots(name: str, value: Any) -> list[str]:
+    """The registered slots that `name`, which is not one, was most likely meant to be: first the slot whose class
+    the value is an instance of (`_vectrs_meta = VectorsMeta()` is `_vectors_meta`), then the nearest in spelling"""
+    from difflib import get_close_matches
+
+    def stem(slot: str) -> str:
+        # (compared without the `_` and `_meta` that every slot has, which would make them all alike)
+        return slot.removeprefix("_").removesuffix("_meta")
+
+    by_class = [
+        slot
+        for slot, meta_class in _slots.items()
+        if type(value) is meta_class and meta_class.__module__ != "builtins"
+    ]
+    stems = {stem(slot): slot for slot in _slots}
+    by_name = [
+        stems[close]
+        for close in get_close_matches(stem(name), list(stems), n=3, cutoff=0.6)
+    ]
+    return list(dict.fromkeys([*by_class, *by_name]))
+
+
+def warn_of_unregistered_slots(models: list[type]) -> None:
+    """(At the end of `initialise()`, when the installed apps have been imported and have registered their slots) a
+    class that sets `_something_meta` that no slot is registered for is told of it, once, at the class that sets it: a
+    misspelt slot, or a package's setting whose package is not installed or not imported, is otherwise read by
+    nothing, without a word"""
+    import warnings
+
+    from pangloss_models.exceptions import PanglossModelWarning
+
+    for model in models:
+        for name, value in unregistered_slots(model).items():
+            nearest = nearest_slots(name, value)
+            meant = (
+                " Did you mean " + " or ".join(f"'{slot}'" for slot in nearest) + "?"
+                if nearest
+                else ""
+            )
+            of_class = type(value)
+            what = (
+                f" (it is a {of_class.__module__}.{of_class.__qualname__})"
+                if of_class.__module__ != "builtins"
+                else ""
+            )
+            warnings.warn(
+                PanglossModelWarning(
+                    f"{model.__name__}.{name} is shaped like a meta slot, but no slot of that name is "
+                    f"registered, so nothing reads it{what}.{meant} If it is the setting of an app, the app may "
+                    "not be installed (INSTALLED_APPS) or not imported before initialise()",
+                    model=model,
+                    member=name,
+                    fix="meta_slot_name" if nearest else None,
+                ),
+                stacklevel=2,
+            )

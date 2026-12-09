@@ -1,6 +1,8 @@
 """Meta slots: a setting that an optional package keeps on a model class (`pangloss_models.meta_slots`)"""
 
+import warnings
 from dataclasses import dataclass
+from pathlib import Path
 
 import pytest
 from pangloss_models import (
@@ -10,11 +12,14 @@ from pangloss_models import (
     Embedded,
     Entity,
     PanglossMetaError,
+    PanglossModelWarning,
     ReifiedRelation,
     SemanticSpace,
+    initialise,
     meta_slots,
     register_meta_slot,
 )
+from pangloss_models.diagnostics import FIXES
 from pangloss_models.meta_slots import declared_slots
 
 
@@ -230,3 +235,114 @@ def test_slots_are_kept_when_the_registry_is_reset():
     register_meta_slot("_colour_meta", ColourMeta)
     ModelRegistry._reset()
     assert "_colour_meta" in meta_slots.meta_slots()
+
+
+# What `initialise()` says of a name shaped like a slot that no slot is registered for
+
+
+def _slot_warnings() -> list[PanglossModelWarning]:
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", PanglossModelWarning)
+        initialise()
+    return [w.message for w in caught if isinstance(w.message, PanglossModelWarning)]
+
+
+def test_a_misspelt_slot_is_warned_of_at_initialise_with_the_nearest_name():
+    register_meta_slot("_colour_meta", ColourMeta)
+
+    class MisspeltPerson(Entity):
+        _colur_meta = ColourMeta("red")
+
+    (warning,) = _slot_warnings()
+    assert str(warning) == (
+        "MisspeltPerson._colur_meta is shaped like a meta slot, but no slot of that name is registered, so nothing "
+        "reads it (it is a test_meta_slots.ColourMeta). Did you mean '_colour_meta'? If it is the setting of an "
+        "app, the app may not be installed (INSTALLED_APPS) or not imported before initialise()"
+    )
+    assert (warning.model, warning.member, warning.fix) == (
+        MisspeltPerson,
+        "_colur_meta",
+        "meta_slot_name",
+    )
+
+
+def test_the_fix_renames_the_attribute_to_the_slot():
+    register_meta_slot("_colour_meta", ColourMeta)
+
+    class RenamedPerson(Entity):
+        _colur_meta = ColourMeta("red")
+
+    (warning,) = _slot_warnings()
+    fix = FIXES["meta_slot_name"](RenamedPerson, warning.member)
+    assert fix is not None and fix.title == "Change to `_colour_meta`"
+    (edit,) = fix.edits
+    assert edit.file == __file__
+    assert (edit.old_text, edit.new_text) == ("_colur_meta", "_colour_meta")
+    line = Path(__file__).read_text().splitlines()[edit.line - 1]
+    assert line[edit.column : edit.end_column] == "_colur_meta"
+
+
+def test_the_slot_whose_class_the_value_is_comes_first_whatever_its_name():
+    register_meta_slot("_colour_meta", ColourMeta)
+    register_meta_slot("_size_meta", OtherMeta)
+
+    class SizedPerson(Entity):
+        _sise_meta = ColourMeta("red")
+
+    (warning,) = _slot_warnings()
+    assert "Did you mean '_colour_meta' or '_size_meta'?" in str(warning)
+
+
+def test_a_name_close_to_no_slot_has_no_fix_and_says_the_app_may_not_be_installed():
+    register_meta_slot("_colour_meta", ColourMeta)
+
+    class UninstalledPerson(Entity):
+        _widget_meta = OtherMeta(3)
+
+    (warning,) = _slot_warnings()
+    assert "Did you mean" not in str(warning)
+    assert "the app may not be installed (INSTALLED_APPS)" in str(warning)
+    assert warning.fix is None
+    assert FIXES["meta_slot_name"](UninstalledPerson, warning.member) is None
+
+
+def test_an_unregistered_slot_is_warned_of_once_at_the_class_that_sets_it():
+    class Parent(Entity):
+        _meta = Entity.Meta(abstract=True)
+        _colour_meta = ColourMeta("red")
+
+    class Child(Parent):
+        pass
+
+    class Grandchild(Child):
+        pass
+
+    class Space[T](SemanticSpace[T]):
+        _colour_meta = ColourMeta("blue")
+
+    class Holder(Document):
+        thing: Space[Child]  # ty: ignore[invalid-type-form]
+
+    found = _slot_warnings()
+    assert sorted((w.model.__name__, w.member) for w in found) == [
+        ("Parent", "_colour_meta"),
+        ("Space", "_colour_meta"),
+    ]
+
+
+def test_a_registered_slot_and_a_slot_registered_before_initialise_are_not_warned_of():
+    register_meta_slot("_colour_meta", ColourMeta)
+
+    class Person(Entity):
+        _colour_meta = ColourMeta("red")
+        # (not shaped like a slot)
+        _private = 3
+
+    class Place(Entity):
+        _size_meta = OtherMeta(1)
+
+    # (an app imported after the class, but before `initialise()`)
+    register_meta_slot("_size_meta", OtherMeta)
+
+    assert _slot_warnings() == []
+    assert Place._size_meta == OtherMeta(1)

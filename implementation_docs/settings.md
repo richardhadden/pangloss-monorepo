@@ -26,7 +26,10 @@ class Settings(BaseSettings[MemgraphDatabaseSettings]):
 Settings()
 ```
 
-Values can also come from environment variables or a `.env` file (`pydantic-settings`, case sensitive).
+Values can also come from environment variables or a `.env` file (`pydantic-settings`, case sensitive). An error
+for a refused or missing setting names the setting and never shows a value (`hide_input_in_errors`, on
+`ClientSettings` and `DatabaseSettings` and so on every project's settings): pydantic would otherwise quote what it
+read, the secret key and passwords of `.env` with it.
 
 | Setting | Type | Used by |
 |---------|------|---------|

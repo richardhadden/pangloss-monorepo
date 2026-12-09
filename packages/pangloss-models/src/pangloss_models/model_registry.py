@@ -468,6 +468,11 @@ class ModelRegistry:
         for after in cls.after_finalise:
             after()
 
+        # (last: every installed app has been imported, and has registered its slots)
+        from pangloss_models.meta_slots import warn_of_unregistered_slots
+
+        warn_of_unregistered_slots(list(cls._models))
+
     # ----------------------------
     # Model initialisation
     # ----------------------------

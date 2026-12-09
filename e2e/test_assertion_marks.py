@@ -77,8 +77,11 @@ def test_a_claim_in_not_is_marked_denied_in_the_list_and_a_plain_one_is_not(page
     hydrated(page)
     main = page.locator("main")
     expect(main).to_contain_text("Contained in")
-    expect(main.locator("[data-assertion]")).to_have_count(1)
-    expect(main.locator("[data-assertion]")).to_have_text("Denied")
+    # (the page's own marks: what a module's section lists below, other items with marks of their own, is not counted;
+    # whether "Similar" is there depends on whether an earlier test on the worker had the vectors worked out)
+    own = main.locator("[data-assertion]:not(section [data-assertion])")
+    expect(own).to_have_count(1)
+    expect(own).to_have_text("Denied")
 
 
 def test_the_degree_is_beside_a_spaces_head_on_the_page_and_set_in_the_form(logged_in: Page, claims):

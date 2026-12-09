@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { firstParam, itemHref, readableTime } from "./lookup";
+import type { ModelDefinitions } from "../types";
+import { firstParam, itemHref, itemTitle, readableTime } from "./lookup";
 
 test("an item's page encodes both its type and its id", () => {
   expect(itemHref({ type: "Person", id: "abc" })).toBe("/Person/abc");
@@ -28,4 +29,35 @@ test("what cannot be read is left as it came, and nothing is the empty text", ()
   expect(readableTime("", "en")).toBe("");
   expect(readableTime(null, "en")).toBe("");
   expect(readableTime(undefined, "en")).toBe("");
+});
+
+test("an item is called by its label; one with none by the start of its first text that has something in it; else nothing", () => {
+  const literal = (key: string, type: Record<string, unknown>) => ({
+    kind: "literal",
+    name: key,
+    key,
+    type,
+    description: null,
+    dbField: false,
+    readOnly: false,
+    required: false,
+    nullable: true,
+    validators: [],
+  });
+  const definitions = {
+    models: {
+      Note: {
+        name: "Note",
+        kind: "Document",
+        requireLabel: false,
+        fields: [literal("count", { type: "int" }), literal("source", { type: "str", format: "url" }), literal("heading", { type: "str" }), literal("text", { type: "str" })],
+      },
+    },
+  } as unknown as ModelDefinitions;
+  expect(itemTitle(definitions, { type: "Note", label: "Kept", text: "The text" })).toBe("Kept");
+  // (a URL is no name; an empty text is passed over)
+  expect(itemTitle(definitions, { type: "Note", label: null, source: "https://example.org", heading: " ", text: "The text" })).toBe("The text");
+  expect(itemTitle(definitions, { type: "Note", label: "", text: `${"word ".repeat(30)}end` })).toBe(`${"word ".repeat(12).trim()}…`);
+  expect(itemTitle(definitions, { type: "Note", count: 3 })).toBeUndefined();
+  expect(itemTitle(definitions, { type: "Unknown", text: "x" })).toBeUndefined();
 });

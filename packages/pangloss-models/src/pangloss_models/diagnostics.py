@@ -5,6 +5,7 @@ The rules are those of `initialise()`, which is run: nothing here decides what i
 """
 
 import ast
+import builtins
 import difflib
 import functools
 import inspect
@@ -20,7 +21,12 @@ from typing import Any, Literal, get_origin
 
 from pydantic_core import PydanticUndefined
 
-from pangloss_models.exceptions import MODEL_ERRORS, AtString, PanglossModelWarning
+from pangloss_models.exceptions import (
+    MODEL_ERRORS,
+    AtString,
+    FixGiven,
+    PanglossModelWarning,
+)
 
 
 @dataclass(frozen=True)
@@ -347,7 +353,8 @@ def _find_string(
     model: type, member: str | None, at: AtString
 ) -> tuple[Path, list[str], str, ast.Constant] | None:
     """The string literal `at.value` given to the option `at.option`: in the field's statement if the refusal is about
-    a field, else in the class (or, for a name a class inherits, the class above that wrote it)"""
+    a field, else in the class (or, for a name a class inherits, the class above that wrote it). The option is a
+    keyword of a call (`indexes=["nmae"]`) or an attribute of the class (`confirmed_as = "Readng"`)"""
     for candidate in model.__mro__:
         found = _class_node(candidate)
         if found is None:
@@ -356,19 +363,21 @@ def _find_string(
         _, source = _parsed(str(path), path.stat().st_mtime_ns)
         located = _member_statement(node, member) if member else None
         statement = located[0] if located else None
+        attribute = _member_statement(node, at.option)
+        values: list[ast.AST] = []
+        if attribute is not None and isinstance(
+            attribute[0], (ast.Assign, ast.AnnAssign)
+        ):
+            values += [attribute[0].value] if attribute[0].value is not None else []
         for root in (statement, node) if statement is not None else (node,):
             for call in ast.walk(root):
                 if not isinstance(call, ast.Call):
                     continue
-                for keyword in call.keywords:
-                    if keyword.arg != at.option:
-                        continue
-                    for string in ast.walk(keyword.value):
-                        if (
-                            isinstance(string, ast.Constant)
-                            and string.value == at.value
-                        ):
-                            return path, lines, source, string
+                values += [k.value for k in call.keywords if k.arg == at.option]
+        for value in values:
+            for string in ast.walk(value):
+                if isinstance(string, ast.Constant) and string.value == at.value:
+                    return path, lines, source, string
     return None
 
 
@@ -527,6 +536,24 @@ def _edit_keyword(
     )
 
 
+def _meta_slot_name(model: type, member: str | None) -> Fix | None:
+    """A name shaped like a meta slot that no slot is registered for, renamed to the slot it most likely meant"""
+    from pangloss_models.meta_slots import nearest_slots, unregistered_slots
+
+    value = unregistered_slots(model).get(member or "")
+    nearest = nearest_slots(member or "", value) if member else []
+    found = _class_node(model)
+    located = _member_statement(found[1], member or "") if found and nearest else None
+    if found is None or located is None or not isinstance(located[1], ast.Name):
+        return None
+    path, _, lines = found
+    _, source = _parsed(str(path), path.stat().st_mtime_ns)
+    return Fix(
+        f"Change to `{nearest[0]}`",
+        (_edit(path, lines, source, located[1], nearest[0]),),
+    )
+
+
 FIXES: dict[str, Callable[[type, str | None], Fix | None]] = {
     "drop_optional": _drop_optional,
     "drop_none_in_items": _drop_none_in_items,
@@ -536,19 +563,186 @@ FIXES: dict[str, Callable[[type, str | None], Fix | None]] = {
     "space_unary": lambda model, _: _keyword_fix(model, "unary"),
     "space_degree": lambda model, _: _keyword_fix(model, "degree"),
     "ground_degree": lambda model, _: _ground_fix(model, "degree"),
+    "meta_slot_name": _meta_slot_name,
 }
 
 
+# ---------------------------------------------------------------------------
+# Fixes that need more than the class and the member: a refusal gives one of these (`fix=FieldAs(Reading)`) in place
+# of a name of `FIXES`. Each is called as a fix of `FIXES` is
+# ---------------------------------------------------------------------------
+
+
+def _module_names(model: type) -> dict[str, Any]:
+    module = sys.modules.get(model.__module__)
+    return {**vars(builtins), **(vars(module) if module else {})}
+
+
+def _import_edit(model: type, wanted: Mapping[str, Any]) -> Edit | Literal[True] | None:
+    """What has to be imported in the class's file for the names of `wanted` (each the object it is to be) to be
+    there: an `Edit` that adds the imports after the last of the file's own, `True` if nothing is needed, `None` if
+    one of them cannot be imported by its name"""
+    bound = _module_names(model)
+    lines_to_add: list[str] = []
+    for name, value in sorted(wanted.items()):
+        if bound.get(name) is value:
+            continue
+        module = getattr(value, "__module__", None)
+        if not module or getattr(value, "__name__", None) != name:
+            return None
+        # (from the package's root if it gives it there: `from pangloss_library import Identification`)
+        root = module.split(".")[0]
+        if getattr(sys.modules.get(root), name, None) is value:
+            module = root
+        lines_to_add.append(f"from {module} import {name}\n")
+    if not lines_to_add:
+        return True
+    found = _class_node(model)
+    if found is None:
+        return None
+    path = found[0]
+    tree, _ = _parsed(str(path), path.stat().st_mtime_ns)
+    imports = [
+        node for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom))
+    ]
+    line = (imports[-1].end_lineno or imports[-1].lineno) + 1 if imports else 1
+    return Edit(str(path), line, 0, line, 0, "", "".join(lines_to_add))
+
+
+def _names_used(annotation: ast.expr, model: type) -> dict[str, Any] | None:
+    """The names an annotation uses (of `a.b`, `a`), each the object it is in the class's module; `None` if one is not
+    there (a type parameter, a name imported inside a function)"""
+    bound = _module_names(model)
+    used: dict[str, Any] = {}
+    for node in ast.walk(annotation):
+        if isinstance(node, ast.Name):
+            if node.id not in bound:
+                return None
+            used[node.id] = bound[node.id]
+    return used
+
+
+@dataclass(frozen=True)
+class FieldAs:
+    """The field declared as `like` declares it: its annotation changed to that one, or, if the class has no such
+    field of its own, the field added at the end of the class (with what has to be imported for it)"""
+
+    like: type
+
+    def __call__(self, model: type, member: str | None) -> Fix | None:
+        source = _annotation_of(self.like, member or "")
+        found = _class_node(model)
+        if source is None or found is None or not member:
+            return None
+        _, _, source_text, annotation = source
+        text = ast.get_source_segment(source_text, annotation) or ""
+        used = _names_used(annotation, self.like)
+        imports = _import_edit(model, used) if used is not None else None
+        if not text or imports is None:
+            return None
+        path, node, lines = found
+        _, own_source = _parsed(str(path), path.stat().st_mtime_ns)
+        own = _member_statement(node, member)
+        if own is not None and isinstance(own[0], ast.AnnAssign):
+            edit = _edit(path, lines, own_source, own[0].annotation, text)
+            title = f"Change to `{text}`, as {self.like.__name__} declares it"
+        elif own is None:
+            last = node.body[-1]
+            end_line = last.end_lineno or last.lineno
+            indent = _column(lines, node.body[0].lineno, node.body[0].col_offset)
+            at = (end_line, len(lines[end_line - 1]))
+            edit = _text_edit(
+                path, lines, at, at, "\n" + " " * indent + f"{member}: {text}"
+            )
+            title = f"Add `{member}: {text}`, as {self.like.__name__} declares it"
+        else:
+            return None
+        return Fix(title, (edit,) if imports is True else (imports, edit))
+
+
+@dataclass(frozen=True)
+class AlsoTake:
+    """Beside each class of `pairs` that the field's annotation names (`A` or `A[...]`, or `module.A`), the class
+    paired with it, with the same arguments: `A[Person]` becomes `A[Person] | B[Person]` (and `B` is imported if it
+    has to be)"""
+
+    pairs: tuple[tuple[str, type], ...]
+
+    def __call__(self, model: type, member: str | None) -> Fix | None:
+        found = _annotation_of(model, member or "")
+        if found is None:
+            return None
+        path, lines, source, annotation = found
+        to_add = dict(self.pairs)
+        named: list[tuple[ast.expr, str, ast.expr]] = []
+        written: set[str] = set()
+        for node in ast.walk(annotation):
+            head = node.value if isinstance(node, ast.Subscript) else node
+            name = (
+                head.id
+                if isinstance(head, ast.Name)
+                else head.attr
+                if isinstance(head, ast.Attribute)
+                else None
+            )
+            if name is None or (node is head and _is_subscripted(annotation, node)):
+                continue
+            written.add(name)
+            if (
+                name in to_add
+                and isinstance(node, ast.expr)
+                and isinstance(head, ast.expr)
+            ):
+                named.append((node, name, head))
+        edits: list[Edit] = []
+        imports: dict[str, Any] = {}
+        added: set[str] = set()
+        for node, name, head in named:
+            becomes = to_add[name].__name__
+            if becomes in written or becomes in added:
+                continue
+            added.add(becomes)
+            text = ast.get_source_segment(source, node) or ""
+            head_text = ast.get_source_segment(source, head) or ""
+            new_head = head_text[: len(head_text) - len(name)] + becomes
+            if isinstance(head, ast.Name):
+                imports[becomes] = to_add[name]
+            end = _end(lines, node)
+            edits.append(
+                _text_edit(
+                    path, lines, end, end, f" | {new_head}{text[len(head_text) :]}"
+                )
+            )
+        if not edits:
+            return None
+        import_edit = _import_edit(model, imports)
+        if import_edit is None:
+            return None
+        if isinstance(import_edit, Edit):
+            edits.insert(0, import_edit)
+        return Fix(f"Add {' and '.join(sorted(added))}", tuple(edits))
+
+
+def _is_subscripted(annotation: ast.expr, node: ast.AST) -> bool:
+    """Whether the name is the `A` of an `A[...]` (taken with its subscript, not by itself)"""
+    return any(
+        isinstance(parent, ast.Subscript) and parent.value is node
+        for parent in ast.walk(annotation)
+    )
+
+
 def _fixes_of(
-    names: str | tuple[str, ...] | None, model: type | None, member: str | None
+    names: FixGiven | tuple[FixGiven, ...] | None,
+    model: type | None,
+    member: str | None,
 ) -> tuple[Fix, ...]:
     if names is None or model is None:
         return ()
     found = (
-        FIXES[name](model, member)
-        for name in ((names,) if isinstance(names, str) else names)
+        FIXES[name](model, member) if isinstance(name, str) else name(model, member)
+        for name in (names if isinstance(names, tuple) else (names,))
     )
-    return tuple(fix for fix in found if fix is not None)
+    return tuple(fix for fix in found if isinstance(fix, Fix))
 
 
 def diagnose_model(

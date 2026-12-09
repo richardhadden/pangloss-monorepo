@@ -142,7 +142,7 @@ delete it here, when it is written up.
 
 - [ ] **Reads** (`interface-core/src/api/fetch.ts`): `listItems`, `getItem`, `getEditView`, `autocomplete`, `searchItems`,
       `getCurrentUser` (undefined on a 401), each taking the client. `ApiClient` has `get` (with a query) and `post`; a failure
-      is an `ApiError` (`status`, `detail`). Types in `api/types.ts`. **Writes: `createItem` and `updateItem` (with `If-Match`) are built; delete and undelete are not.** `ApiClient.post/put/patch` take `{ headers }`; an `ApiError` keeps the rest of the answer (`body`, e.g. `currentVersion` of a 412) and `problemsOf(error)` reads a 422 into lines (the forms now use `serverProblems`, which keeps the paths).
+      is an `ApiError` (`status`, `detail`). Types in `api/types.ts`. **Writes: `createItem`, `updateItem` (with `If-Match`) and `deleteItem` (with `If-Match` when given the `meta.version` the page has: the Delete dialog's, whose 412 it says in the dialog) are built; undelete is not (the interface has no undelete).** `ApiClient.post/put/patch/delete` take `{ headers }`; an `ApiError` keeps the rest of the answer (`body`, e.g. `currentVersion` of a 412) and `problemsOf(error)` reads a 422 into lines (the forms now use `serverProblems`, which keeps the paths).
 - [ ] **Solid 2.0 way**: the app wraps them in the router's `query` (`interface-app/src/queries.ts`; cached by name and plain
       arguments) and a page reads them in an async `createMemo`, inside `<Loading>` (first load) and `<Errored>` (failures).
       There is no `createAsync`. In RC.19 the `Errored` fallback gets the error as an accessor: `(error) => … error()`.

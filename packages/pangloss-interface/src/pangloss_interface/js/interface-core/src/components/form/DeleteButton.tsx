@@ -17,7 +17,14 @@ export const DeleteItemDialog = DeleteDialog;
  * Delete, for the right of the console (of an item's page, and of its edit form): a bin that opens the
  * `DeleteDialog`, which asks first, or says why the item cannot be deleted
  */
-export function DeleteButton(props: { type: string; id: string; label: string | undefined; onDeleted: () => void }) {
+export function DeleteButton(props: {
+  type: string;
+  id: string;
+  label: string | undefined;
+  /** The `meta.version` the page has of the item: the delete is refused if it has been saved since (`DeleteDialog`) */
+  version?: number;
+  onDeleted: () => void;
+}) {
   const { t } = useTranslations();
   const [asking, setAsking] = createSignal(false);
   return (
@@ -38,6 +45,7 @@ export function DeleteButton(props: { type: string; id: string; label: string | 
           type={props.type}
           id={props.id}
           label={props.label}
+          version={props.version}
           onDeleted={() => {
             setAsking(false);
             props.onDeleted();

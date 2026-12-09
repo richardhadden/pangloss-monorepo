@@ -1,5 +1,5 @@
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Annotated, Any, ClassVar, Self
+from typing import Annotated, Any, ClassVar, Protocol, Self
 from uuid import UUID, uuid7
 
 from pydantic import AnyHttpUrl, ConfigDict, Field, model_validator
@@ -156,6 +156,25 @@ class _EntityEditViewBase(_EditViewBase):
     urls: list[AnyHttpUrl] = Field(default_factory=list)
 
 
+class _DeleteEntity(Protocol):
+    """`Entity.delete`, bound by the backend: flags an entity that nothing refers to as deleted (one that something
+    refers to is marked for deletion, `PanglossEntityInUseError`); with `expected_version`, only if that is its version
+    now (`PanglossVersionConflictError`, and nothing marked; `If-Match` over the API)"""
+
+    def __call__(
+        self, id: AnyHttpUrl | UUID, expected_version: int | None = None
+    ) -> None | Awaitable[None]: ...
+
+
+class _UndeleteEntity(Protocol):
+    """`Entity.undelete`, bound by the backend: a deleted entity is there again; with `expected_version`, only if that
+    is its version now"""
+
+    def __call__(
+        self, id: AnyHttpUrl | UUID, expected_version: int | None = None
+    ) -> None | Awaitable[None]: ...
+
+
 class Entity(_DeclaredClass, WithMeta[EntityMeta]):
     __metatype__ = "Entity"
     Meta: ClassVar[type[EntityMeta]] = EntityMeta
@@ -190,12 +209,8 @@ class Entity(_DeclaredClass, WithMeta[EntityMeta]):
         ]
     ]
 
-    delete: ClassVar[
-        Callable[
-            [AnyHttpUrl | UUID],
-            None | Awaitable[None],
-        ]
-    ]
+    delete: ClassVar[_DeleteEntity]
+    undelete: ClassVar[_UndeleteEntity]
 
     # (bound when the models are initialised: implementation_docs/entity-identity.md)
     merge: ClassVar[Callable[..., Any]]

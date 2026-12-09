@@ -307,7 +307,7 @@ the current models is, and what cannot is handed to the person, in the interface
 }
 ```
 
-`kind` is one of: `missing-required` (a field added since, with nothing to put), `removed-field` (the value is
+`kind` is one of: `missing-required` (a field added since, or one that may no longer be empty, with nothing to put), `removed-field` (the value is
 kept for reference), `type-changed` (the old value could not be converted), `model-removed` (there is no draft:
 only the raw old content, read-only), `reference-missing` (an entity that cannot be found), `unique-conflict`,
 `hand-written-migration` (structure after it may not mean what it did), `validation` (anything else the current
@@ -491,7 +491,7 @@ not walked.
 | `AlterLiteralType`, `AlterListItemType` | converted as `conversion.py` converts it in Cypher (`on_failure` `null` / `default`); otherwise `type-changed` |
 | `AlterNullability` (to not null) | the migration's default, else `missing-required` |
 | `AlterEnumMemberValue`, `RemoveEnumMember` | values mapped (the replacement, else `type-changed`) |
-| `AlterRelationTarget` (narrowing), `AlterCardinality` | a value none of whose class's labels the relation can now be to (its `options`, as the database's migration decides; until 2026-11-18 it was compared with `removed`, which the planner writes as `entity:Person`, and nothing was found): `reference-not-allowed` (or removed, with `on_narrowing = "remove"`); a list made single keeps the first (`keep = "first"`), else `cardinality-changed` |
+| `AlterRelationTarget` (narrowing), `AlterCardinality` | a value none of whose class's labels the relation can now be to (its `options`, as the database's migration decides; until 2026-11-18 it was compared with `removed`, which the planner writes as `entity:Person`, and nothing was found): `reference-not-allowed` (or removed, with `on_narrowing = "remove"`); a list made single keeps the first (`keep = "first"`), else `cardinality-changed`; an empty list made a single value that may not be absent (`required`, `list[Person]` → `Person`, where the database's migration stops) is `None` and the problem `missing-required` |
 | `DeleteModel` | `model-removed` |
 | `RunCypher`, `RunPython` | `hand-written-migration`: the structure around it is still upgraded |
 | Enum creation, renames, model labels and options, indexes, constraints, reverse names, parent fields, `RecomputeFulfils`, `StateOnly` | nothing: not in the stored document, or worked out again on write |

@@ -940,14 +940,18 @@ test("what a worker writes into a part we have not touched appears in the form, 
   });
 });
 
-both("Delete asks first, then deletes; a new item has no Delete, nor one without onDeleted", async () => {
+both("Delete asks first, then deletes, based on the version the form has; a new item has no Delete, nor one without onDeleted", async () => {
   const { client } = fakeClient(() => ({}));
   const deleted: string[] = [];
+  const headers: unknown[] = [];
   const asking = {
     ...client,
     get: async (path: string) =>
       path.endsWith("/deletable") ? { deletable: true, reason: null, referencedBy: [], referenceCount: 0 } : client.get(path),
-    delete: async (path: string) => void deleted.push(path),
+    delete: async (path: string, options?: { headers?: Record<string, string> }) => {
+      deleted.push(path);
+      headers.push(options?.headers);
+    },
   } as unknown as ApiClient;
   let gone = 0;
   show(asking, {
@@ -965,6 +969,7 @@ both("Delete asks first, then deletes; a new item has no Delete, nor one without
   click([...dialog.querySelectorAll("button")].find((b) => b.textContent === "Delete"));
   await settle();
   expect(deleted).toEqual(["/Factoid/f1"]);
+  expect(headers).toEqual([{ "If-Match": '"3"' }]);
   expect(gone).toBe(1);
   expect(toastText()).toContain("Factoid “Fall of Rome” deleted");
 
@@ -978,6 +983,37 @@ both("Delete asks first, then deletes; a new item has no Delete, nor one without
   show(asking, { initial: { id: "f1", type: "Factoid", label: "F", meta: { version: 3 } }, version: 3 });
   await settle();
   expect(button("Delete")).toBeUndefined();
+});
+
+both("a Delete refused as the item was saved since (a 412) says so, deletes nothing, and leaves only Close", async () => {
+  const { client } = fakeClient(() => ({}));
+  let gone = 0;
+  const asking = {
+    ...client,
+    get: async (path: string) =>
+      path.endsWith("/deletable") ? { deletable: true, reason: null, referencedBy: [], referenceCount: 0 } : client.get(path),
+    delete: async () => {
+      throw new ApiError(412, "Factoid f1 is at version 4, not 3", { currentVersion: 4 });
+    },
+  } as unknown as ApiClient;
+  show(asking, {
+    initial: { id: "f1", type: "Factoid", label: "Fall of Rome", year: 476, meta: { version: 3 } },
+    version: 3,
+    onDeleted: () => (gone += 1),
+  });
+  await settle();
+  click(button("Delete"));
+  await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).toBeTruthy());
+  await settle();
+  const dialog = document.body.querySelector('[role="dialog"]')!;
+  click([...dialog.querySelectorAll("button")].find((b) => b.textContent === "Delete"));
+  await settle();
+  expect(dialog.textContent).toContain(
+    "“Fall of Rome” cannot be deleted. Someone has saved it since this page was loaded: load the page again, and see what changed.",
+  );
+  const buttons = [...dialog.querySelectorAll("button")].map((b) => b.textContent || b.getAttribute("aria-label"));
+  expect(buttons).not.toContain("Delete");
+  expect(gone).toBe(0);
 });
 
 both("what cannot be deleted says why, with what refers to it, and only Close", async () => {

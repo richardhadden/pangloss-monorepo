@@ -34,6 +34,28 @@ export function shortenLabel(text: string, length = 40): string {
   return `${(word > length / 2 ? cut.slice(0, word) : cut).trimEnd()}…`;
 }
 
+/**
+ * What to call an item where its label would be (the heading of its page, the console, the window's title): its label;
+ * or, for one that has none (a class with `require_label=False`), the start of the first text field of its class that
+ * has something in it, shortened as `shortenLabel` does. Undefined if neither: name it by its class (`modelName`), never
+ * by its id
+ */
+export function itemTitle(
+  definitions: ModelDefinitions,
+  item: { type: string; label?: unknown; [key: string]: unknown },
+  length = 60,
+): string | undefined {
+  if (typeof item.label === "string" && item.label.trim() !== "") return item.label;
+  const model = getModel(definitions, item.type);
+  for (const field of model?.fields ?? []) {
+    // (a text of a kind, a URL or a uuid, is no name for it)
+    if (field.key === "label" || field.kind !== "literal" || field.type.type !== "str" || field.type.format) continue;
+    const value = item[field.key];
+    if (typeof value === "string" && value.trim() !== "") return shortenLabel(value, length);
+  }
+  return undefined;
+}
+
 // (what the name of a model is when the translations have no plural for it: an English stand-in)
 function pluralOf(name: string): string {
   if (/(s|x|ch|sh)$/.test(name)) return `${name}es`;

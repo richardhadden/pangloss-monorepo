@@ -461,6 +461,7 @@ export function ItemForm(props: ItemFormProps) {
               type={props.type}
               id={String(props.initial.id)}
               label={label()}
+              version={room ? room.room().version : (version() ?? props.version)}
               onDeleted={() => {
                 done = true;
                 props.onDeleted?.();

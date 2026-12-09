@@ -2,9 +2,9 @@
  * Questions of the definitions of the models, that need no components: what can be
  * shown or related to.
  */
-import { firstParam, getModel, itemHref, pluralNameOf, readableTime, shortenLabel, urlsField } from "./lookup";
+import { firstParam, getModel, itemHref, itemTitle, pluralNameOf, readableTime, shortenLabel, urlsField } from "./lookup";
 
-export { firstParam, getModel, itemHref, pluralNameOf, readableTime, shortenLabel, urlsField };
+export { firstParam, getModel, itemHref, itemTitle, pluralNameOf, readableTime, shortenLabel, urlsField };
 export * from "./typeInfo";
 export * from "./listOrder";
 import type {

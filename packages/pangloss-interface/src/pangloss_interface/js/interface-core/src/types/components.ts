@@ -187,6 +187,11 @@ export interface ConsoleProps extends ConsoleSearchProps {
   editHref?: string;
   /** Called once the item (`item`) has been deleted: with it, a Delete button for someone who is logged in, which asks first */
   onDeleted?: () => void;
+  /**
+   * The `meta.version` of the item as the page has it: Delete sends it (`If-Match`), and is refused if the item has
+   * been saved since. Without it, Delete deletes whatever the version is
+   */
+  version?: number;
   /** A list whose page makes a new item itself (a dialog): the New button calls this, and is no link to `/<type>/new` */
   onNew?: () => void;
   /**

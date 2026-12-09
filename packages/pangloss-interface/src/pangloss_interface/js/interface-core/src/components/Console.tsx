@@ -392,6 +392,7 @@ export function Console(props: ConsoleProps) {
                     type={props.item!.type}
                     id={props.item!.id}
                     label={props.label}
+                    version={props.version}
                     onDeleted={() => props.onDeleted?.()}
                   />
                 </Show>

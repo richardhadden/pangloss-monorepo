@@ -1,6 +1,6 @@
 # Meta slots: extra metas on a model class 🚧
 
-**Status: built in `pangloss_models` (`meta_slots.py`, 21 tests). `pangloss_interface` uses it: `InterfaceMeta(colour=...)` (see [below](#interfacemeta-built)); `card`, `view` and `edit` are not built.**
+**Status: built in `pangloss_models` (`meta_slots.py`, 28 tests, with the warning for an unregistered slot). `pangloss_interface` uses it: `InterfaceMeta(colour=...)` (see [below](#interfacemeta-built)); `card`, `view` and `edit` are not built.**
 The first users are `pangloss-zotero` (`_zotero_meta`, see [Zotero](zotero.md)) and the models' own
 `_protect_meta` ([Protection](#protection-a-slot-of-the-models-own)). What is below is the design; where the build
 differs, it says so ("Built:").
@@ -116,8 +116,8 @@ register_meta_slot("_interface_meta", InterfaceMeta)
 ```
 
 A project that never imports `pangloss_interface` never registers the slot. A model that sets
-`_interface_meta` without it being registered is, as now, an ordinary private attribute that nothing reads
-(see "Open questions": should core warn?).
+`_interface_meta` without it being registered is an ordinary private attribute that nothing reads, and
+`initialise()` says so (**Built:** [a warning](#an-unregistered-slot-is-a-warning)).
 
 Reading: `Person._interface_meta`, or `getattr(cls, "_interface_meta", None)` for a class from before the
 package was imported. The exporter (`typescript.py`) writes each model's slot into the generated
@@ -168,9 +168,33 @@ A type checker does not know `_interface_meta` exists on `Entity`. Two ways, bot
   it. This is the answer to "a subclass's value replaces its parent's": it does, but a package can ask who *said*
   it (`pangloss-zotero` takes only a class's own `_zotero_meta` as a claim on a Zotero type).
 - Slots belong to the process: `ModelRegistry._reset()` keeps them.
-- Not built: a warning for an unregistered `_x_meta`; accumulating slots; stubs (`make-stubs`) for slots; the
+- `initialise()` warns of a name shaped like a slot that no slot is registered for ([below](#an-unregistered-slot-is-a-warning)).
+- Not built: accumulating slots; stubs (`make-stubs`) for slots; the
   exporter writing a slot into `models.ts`. Instances do not see the slot differently from the class (tested: they
   read the class attribute).
+
+### An unregistered slot is a warning
+
+A class that sets `_something_meta = ...` (one leading underscore, ending `_meta`, not `_meta` itself) that no slot
+is registered for gets a `PanglossModelWarning` at the end of `initialise()`
+(`meta_slots.warn_of_unregistered_slots`, called last in `ModelRegistry.finalise`, after the `after_finalise` hooks):
+a misspelt slot (`_vectrs_meta`), or the setting of an app that is not installed or not imported, would otherwise be
+read by nothing, without a word. It is checked then, not when the class is made, because apps register their slots
+when they are imported, and a project's models may be imported before an app is; by the end of `initialise()` every
+installed app's `models` (and what they import) has been. The message names the class, the attribute, what the value
+is, the registered slots it most likely meant ("Did you mean '_vectors_meta'?": first the slot whose class the value
+is an instance of, then the nearest by spelling, compared without the `_` and `_meta` all slots share), and that the
+app may not be installed (`INSTALLED_APPS`) or not imported before `initialise()`.
+
+- **Once, at the class that sets it.** Pydantic keeps the attribute as a private attribute, which subclasses share; a
+  subclass that does not set it again is not warned of (nor a generic's parametrisation).
+- **Only the unannotated form** is looked at (`_x_meta = X(...)`, which pydantic makes private). A name a class
+  annotates (`_typology_meta: ClassVar[TypologyMeta]`) is its own attribute, and plain classes such as a `Typology`
+  are not models: neither is checked. A slot with a plain name (`_derives`) cannot be told from any other attribute.
+- **For the language server** (`pangloss check`), the warning is at the attribute, and its fix `meta_slot_name`
+  renames it to the nearest slot, when there is one.
+- Not checked: a slot that *is* registered, by an app imported but not in `INSTALLED_APPS` (most apps register
+  their slot when their meta class is imported, whether or not the app is installed).
 
 ### Usage: a slot of the models' own
 
@@ -218,9 +242,8 @@ blue for entities, green for documents, and a colour by depth for a space.
 
 ## Open questions
 
-- **Warn on an unregistered slot?** Core cannot tell `_interface_meta` from any private attribute, but
-  names ending `_meta` that are not registered could be reported by `initialise()` (a typo, or a missing
-  import).
+- ~~**Warn on an unregistered slot?**~~ Built: `initialise()` warns
+  ([above](#an-unregistered-slot-is-a-warning)).
 - **Slot names**: a convention (`_<package>_meta`) is enough; nothing stops two packages claiming one name.
   `register_meta_slot` should refuse a name that is taken by another class.
 - **Accumulating slots**: if a slot needs `ACCUMULATE` rules, its meta is a `BaseMeta` and `apply_meta_slots`

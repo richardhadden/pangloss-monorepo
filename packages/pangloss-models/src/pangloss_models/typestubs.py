@@ -331,6 +331,12 @@ def operations_source(model: type, qualified_name: str, mode: Operations) -> str
         "_pg_uuid.UUID | _pg_pydantic.AnyHttpUrl" if is_entity else "_pg_uuid.UUID"
     )
     head = f"{qualified_name}.HeadView"
+    # (a document's delete may be let through though something cites it: `acknowledge_citations`, as its update)
+    acknowledge = (
+        ""
+        if is_entity
+        else ", acknowledge_citations: _pg_typing.Literal['changes', 'removals'] | bool | None = None"
+    )
     # (what a search of it can be ordered by, as names: `order_by=["title"]`)
     order_fields = (
         "_pg_typing.Literal["
@@ -362,9 +368,9 @@ def operations_source(model: type, qualified_name: str, mode: Operations) -> str
         f"review_status: str | None = None, by: str | None = None) "
         f"-> _PgListItems[{qualified_name}.ReferenceView]: ...  # type: ignore",
         "@classmethod",
-        f"{define} delete(cls, id: {id_type}) -> None: ...  # type: ignore",
+        f"{define} delete(cls, id: {id_type}{acknowledge}, expected_version: int | None = None) -> None: ...  # type: ignore",
         "@classmethod",
-        f"{define} undelete(cls, id: {id_type}) -> None: ...  # type: ignore",
+        f"{define} undelete(cls, id: {id_type}, expected_version: int | None = None) -> None: ...  # type: ignore",
     ]
     return "\n".join(lines)
 
