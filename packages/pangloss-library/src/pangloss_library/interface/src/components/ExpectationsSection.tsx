@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, lazy, Show } from "solid-js";
 import {
   ApiError,
   buttonClass,
+  itemHref,
   readableTime,
   SectionBar,
   useApi,
@@ -20,7 +21,6 @@ import {
   HOW_DEFEATED_WORDS,
   HOW_EXPECTED,
   isGuards,
-  itemHref,
   reasonWords,
   ruleWords,
   stepOf,

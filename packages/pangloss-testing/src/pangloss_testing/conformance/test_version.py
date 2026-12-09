@@ -151,3 +151,56 @@ async def test_updating_something_that_is_not_there_is_not_found_not_a_conflict(
     initialise()
     with pytest.raises(PanglossNotFoundError):
         await Statement.Update(id=uuid7(), label="S", text="x").save(expected_version=1)
+
+
+@no_type_check
+async def test_a_delete_or_undelete_given_a_version_is_refused_if_it_is_not_the_latest(
+    db_driver, clear_database
+):
+    """`expected_version` on a delete and an undelete (the API's optional `If-Match`): checked in the write's own
+    transaction; a stale one changes nothing, and without one it is made whatever the version is"""
+
+    class Person(Entity):
+        pass
+
+    class Statement(Document):
+        text: str
+        about: list[Person]
+
+    initialise()
+    statement = await Statement.Create(label="S", text="one", about=[]).save()
+    await Statement.Update(id=statement.id, label="S", text="two", about=[]).save()
+
+    with pytest.raises(PanglossVersionConflictError) as error:
+        await Statement.delete(statement.id, expected_version=1)
+    assert error.value.current_version == 2
+    assert count_nodes(db_driver, "PGDeletion") == 0
+    await Statement.delete(statement.id, expected_version=2)
+    assert count_nodes(db_driver, "PGDeletion") == 1
+
+    with pytest.raises(PanglossVersionConflictError):
+        await Statement.undelete(statement.id, expected_version=3)
+    assert count_nodes(db_driver, "PGUndeletion") == 0
+    await Statement.undelete(statement.id, expected_version=2)
+    assert (await Statement.get(statement.id)).meta.version == 2
+
+    # An entity: a stale delete neither deletes it nor marks it for deletion
+    person = await Person.Create(label="John").save()
+    await Person.Update(id=person.id, label="John Smith").save()
+    with pytest.raises(PanglossVersionConflictError):
+        await Person.delete(person.id, expected_version=1)
+    used = await Person.Create(label="Ann").save()
+    await Statement.Create(
+        label="T", text="x", about=[{"type": "Person", "id": used.id}]
+    ).save()
+    with pytest.raises(PanglossVersionConflictError):
+        await Person.delete(used.id, expected_version=5)
+    assert not (await Person.get(used.id)).meta.marked_for_deletion
+    await Person.delete(person.id, expected_version=2)
+    with pytest.raises(PanglossVersionConflictError):
+        await Person.undelete(person.id, expected_version=1)
+    await Person.undelete(person.id, expected_version=2)
+
+    # (without a version, as before)
+    await Statement.delete(statement.id)
+    await Statement.undelete(statement.id)

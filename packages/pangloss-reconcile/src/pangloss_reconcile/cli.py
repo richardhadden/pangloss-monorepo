@@ -58,6 +58,7 @@ def learn(
     the "none of these" models, compare each with what it would replace, and write the fit, put in use only when it
     is of RECONCILE_LEARN_FROM decisions or more and its "none of these" model is no worse than always answering the
     commoner. Says what it did, line by line"""
+    from pangloss_models import PanglossReadOnlyError
     from pangloss_vectors.cli import run_connected
 
     from pangloss_reconcile import fits
@@ -79,7 +80,11 @@ def learn(
                 f"The fit {found['id']} is in use (of {found['decisions']:,} decisions)"
             )
 
-        said = run_connected(ctx, using)
+        try:
+            said = run_connected(ctx, using)
+        except PanglossReadOnlyError as error:
+            typer.secho(f"Not put in use: {error}", fg="red", err=True)
+            raise typer.Exit(1) from error
         typer.echo(said)
         if said.startswith("Refused: "):
             raise typer.Exit(1)
@@ -88,7 +93,13 @@ def learn(
     async def learning() -> list[str]:
         return (await fits.learn(dry_run=dry_run)).lines()
 
-    for line in run_connected(ctx, learning):
+    try:
+        said = run_connected(ctx, learning)
+    except PanglossReadOnlyError as error:
+        # (as `pangloss history restore` says it: one line, the error's own words, which name the migration)
+        typer.secho(f"Not learnt: {error}", fg="red", err=True)
+        raise typer.Exit(1) from error
+    for line in said:
         typer.echo(line)
 
 

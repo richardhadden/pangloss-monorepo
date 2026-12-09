@@ -194,7 +194,6 @@ export const rejectUndo = (api: ApiClient, id: string, reason: string): Promise<
 export const compareHref = (type: string, survivor: string, absorbed: string) =>
   `/${encodeURIComponent(type)}/${encodeURIComponent(survivor)}/merge/${encodeURIComponent(absorbed)}`;
 export const mergeHref = (id: string) => `/merges/${encodeURIComponent(id)}`;
-export const itemHref = (type: string, id: string) => `/${encodeURIComponent(type)}/${encodeURIComponent(id)}`;
 
 /** Whether a merge stands: made, and not undone */
 export const stands = (record: MergeRecord) => record.state === "done" || record.state === "running";

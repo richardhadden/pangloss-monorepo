@@ -206,7 +206,7 @@ def diff_structure(old: dict, new: dict, result: DiffResult) -> None:
         ("constraints", AddConstraint, RemoveConstraint, "constraint"),
     ):
         had, have = old.get(key, []), new.get(key, [])
-        # (what is removed first: a vector index of the same name as one added is removed in the same phase, and has
+        # (what is removed first: a vector or text index of the same name as one added is removed in the same phase, and has
         # to be gone before the other is made; `RemoveIndex.phase`)
         result.changes += [
             remove(**{attribute: e})
@@ -600,9 +600,25 @@ def diff_field(model: str, old: dict, new: dict, result: DiffResult) -> None:
         "embedded",
     ) and old.get("nullable") != new.get("nullable"):
         # (a relation or embedded object: `Person` <-> `Person | None`)
-        result.changes.append(
-            AlterNullability(model=model, name=name, nullable=bool(new.get("nullable")))
+        nullability = AlterNullability(
+            model=model, name=name, nullable=bool(new.get("nullable"))
         )
+        to_one = next(
+            (
+                n
+                for n, change in enumerate(result.changes)
+                if isinstance(change, AlterCardinality)
+                and (change.model, change.name) == (model, name)
+                and not change.many
+            ),
+            None,
+        )
+        if to_one is None:
+            result.changes.append(nullability)
+        else:
+            # (a list that becomes `Person | None`: optional first, so that the single value it becomes is optional
+            # where it becomes one, as the undoing of a single value that became a list reads it, `required`)
+            result.changes.insert(to_one, nullability)
 
 
 # --- relations ----------------------------------------------------------------------------------
@@ -750,7 +766,12 @@ def diff_relation(model: str, old: dict, new: dict, result: DiffResult) -> None:
 
     if old["many"] != new["many"]:
         result.changes.append(
-            AlterCardinality(model=model, name=name, many=new["many"])
+            AlterCardinality(
+                model=model,
+                name=name,
+                many=new["many"],
+                required=not new["many"] and not new.get("nullable"),
+            )
         )
 
     if old["reverseName"] != new["reverseName"]:

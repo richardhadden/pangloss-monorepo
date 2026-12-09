@@ -190,11 +190,14 @@ async def update_head_node(
 
 
 async def delete_document(
-    cls: type[Document], id: UUID, acknowledge_citations: Any = None
+    cls: type[Document],
+    id: UUID,
+    acknowledge_citations: Any = None,
+    expected_version: int | None = None,
 ) -> None:
     protocol.done(
         await current_async_client().send(
-            protocol.delete(cls, id, acknowledge_citations)
+            protocol.delete(cls, id, acknowledge_citations, expected_version)
         )
     )
 
@@ -206,16 +209,30 @@ async def document_cited_by(cls: type[Document], id: UUID) -> list[dict[str, Any
     )
 
 
-async def delete_entity(cls: type[Entity], id: UUID | AnyHttpUrl) -> None:
-    protocol.done(await current_async_client().send(protocol.delete(cls, id)))
+async def delete_entity(
+    cls: type[Entity], id: UUID | AnyHttpUrl, expected_version: int | None = None
+) -> None:
+    protocol.done(
+        await current_async_client().send(
+            protocol.delete(cls, id, expected_version=expected_version)
+        )
+    )
 
 
-async def undelete_document(cls: type[Document], id: UUID) -> None:
-    protocol.done(await current_async_client().send(protocol.undelete(cls, id)))
+async def undelete_document(
+    cls: type[Document], id: UUID, expected_version: int | None = None
+) -> None:
+    protocol.done(
+        await current_async_client().send(protocol.undelete(cls, id, expected_version))
+    )
 
 
-async def undelete_entity(cls: type[Entity], id: UUID | AnyHttpUrl) -> None:
-    protocol.done(await current_async_client().send(protocol.undelete(cls, id)))
+async def undelete_entity(
+    cls: type[Entity], id: UUID | AnyHttpUrl, expected_version: int | None = None
+) -> None:
+    protocol.done(
+        await current_async_client().send(protocol.undelete(cls, id, expected_version))
+    )
 
 
 # --- merging entities (implementation_docs/entity-identity.md): what the server lets this user do -----------------------

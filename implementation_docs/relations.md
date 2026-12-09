@@ -54,7 +54,7 @@ A single relation or embedded object may be declared optional: `spouse: Person |
 
 `list[Person] | None` is refused: a list may already be empty (`[]`), so there is nothing for the `None` to say.
 
-Migrations: `Person` → `Person | None` is a safe `AlterNullability` (nothing stored changes). `Person | None` → `Person` checks that every node has one, and fails saying how many have not (there is no default to give a relation or an embedded object: give each one first). `list[Person]` → `Person | None` is the `AlterCardinality` of any list becoming single (where there are several, `keep: "first"`), and `Person | None` → `list[Person]` needs nothing. (⏳ `list[Person]` → `Person`, required, does not check that every node has one.)
+Migrations: `Person` → `Person | None` is a safe `AlterNullability` (nothing stored changes). `Person | None` → `Person` checks that every node has one, and fails saying how many have not (there is no default to give a relation or an embedded object: give each one first). `list[Person]` → `Person | None` is the `AlterCardinality` of any list becoming single (where there are several, `keep: "first"`), and `Person | None` → `list[Person]` needs nothing. `list[Person]` → `Person`, required, is an `AlterCardinality` with `required: True`, which checks as `Person | None` → `Person` does, before anything is changed (2026-12-09).
 
 ## Relation fields
 

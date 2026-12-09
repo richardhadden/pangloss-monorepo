@@ -119,3 +119,49 @@ async def test_a_read_by_the_fulfilled_class_gives_the_node_as_its_own_type(
 
     assert found.type == "Coronation"
     assert found.title == "king"
+
+
+@no_type_check
+async def test_an_update_at_the_fulfilled_class_route_is_refused_as_at_a_parent_class(
+    clear_database,
+):
+    """`PUT /api/PresenceAt/{id}` of a `Coronation` is a 409 naming the route to use, as an update of a subclass's
+    item at its parent's route is, and nothing is written; one of a `PresenceAt` is made"""
+    import httpx2 as httpx
+    from pangloss_api import create_app
+    from pangloss_users import service
+
+    PresenceAt, crowned, _ = await written()
+    present = next(
+        item for item in (await PresenceAt.list()).results if item.type == "PresenceAt"
+    )
+    await service.create_user("john", "john@example.com", "correct horse")
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app()), base_url="http://test"
+    ) as client:
+        token = (
+            await client.post(
+                "/api/users/token",
+                data={"username": "john", "password": "correct horse"},
+            )
+        ).json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}", "If-Match": "*"}
+
+        as_presence = await client.get(
+            f"/api/PresenceAt/{present.id}/edit", headers=headers
+        )
+        body = {**as_presence.json(), "id": str(crowned.id), "label": "Changed"}
+        refused = await client.put(
+            f"/api/PresenceAt/{crowned.id}", json=body, headers=headers
+        )
+        assert refused.status_code == 409, refused.text
+        assert f"/api/Coronation/{crowned.id}" in refused.json()["detail"]
+        assert (await PresenceAt.get(crowned.id)).label == "Louis crowned at Reims"
+
+        made = await client.put(
+            f"/api/PresenceAt/{present.id}",
+            json={**as_presence.json(), "label": "Louis present at Reims"},
+            headers=headers,
+        )
+        assert made.status_code == 200, made.text
+        assert (await PresenceAt.get(present.id)).label == "Louis present at Reims"

@@ -73,9 +73,11 @@ All are `async`.
 | `authenticate(username, password)` | The `User`, or `None` if the password is wrong, there is no such user, or the user is disabled (it does not say which) |
 | `update_user(username, UserUpdate)` | `PanglossUserDoesNotExistError`; `PanglossUserExistsError` for an email in use |
 | `set_password(username, password)`, `change_password(username, old, new)` | `change_password` checks the old one |
-| `set_admin(username, admin)`, `set_disabled(username, disabled)` | A disabled user cannot log in or write; what they wrote stays |
+| `set_admin(username, admin)`, `set_disabled(username, disabled)` | A disabled user cannot log in or write; what they wrote stays. `PanglossLastAdminError` (409 over the API) for taking admin from, or disabling, the only admin who is not disabled (toolchains do not count) |
 
-`service` does not stop the last admin being disabled or demoted (the API does not let admins change their own status).
+The last admin is kept by `service` ✅, so the command line, the API and any backend all keep it; the check reads the
+users and then writes, in two transactions, so two admins demoting each other at the same moment could both pass.
+The API also refuses an admin's change of their own status.
 
 ## In the interface ✅
 

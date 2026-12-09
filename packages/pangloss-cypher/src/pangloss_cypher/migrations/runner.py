@@ -53,11 +53,13 @@ async def tell_apps(
     tx: Transaction,
     change: c.Change,
     before: dict[str, Any],
+    after: dict[str, Any],
     of: Of | None,
     dry_run: bool = False,
 ) -> None:
     """Give a change that has just been made to the installed apps, in its transaction: what they keep that the
-    change makes wrong is rewritten with it or not at all"""
+    change makes wrong is rewritten with it or not at all. `before` and `after` are the snapshots its caller has
+    worked out already"""
     if not hooks.migration_changes:
         return
     of = of or Of()
@@ -66,7 +68,7 @@ async def tell_apps(
         hooks.MigrationStep(
             change=change,
             before=before,
-            after=apply_to_snapshot(before, change),
+            after=after,
             migration=of.migration,
             undoing=of.undoing,
             dry_run=dry_run,
@@ -106,7 +108,7 @@ async def apply_changes(
     driver = await database.ensure_driver()
     database_name = database.settings.DATABASE.DATABASE_NAME
 
-    group: list[tuple[c.Change, dict[str, Any]]] = []
+    group: list[tuple[c.Change, dict[str, Any], dict[str, Any]]] = []
 
     async def flush() -> None:
         if not group:
@@ -115,21 +117,22 @@ async def apply_changes(
         group.clear()
 
         async def work(tx: Transaction) -> None:
-            for change, before in batch:
+            for change, before, after in batch:
                 await apply_change(tx, change, before)
-                await tell_apps(tx, change, before, of)
+                await tell_apps(tx, change, before, after, of)
 
         async with driver.session(database=database_name) as session:
             await session.execute_write(work)
 
     with using(database):
         for change in changes:
+            after = apply_to_snapshot(state, change)
             if is_ddl(change):
                 await flush()
                 await run_ddl(database, change, state)
             else:
-                group.append((change, state))
-            state = apply_to_snapshot(state, change)
+                group.append((change, state, after))
+            state = after
         await flush()
     return state
 
@@ -177,7 +180,7 @@ async def _dry_run(
                     token = COUNTERS.set(counters)
                     try:
                         await apply_change(tx, change, before)  # ty: ignore[invalid-argument-type]
-                        await tell_apps(tx, change, before, of, dry_run=True)  # ty: ignore[invalid-argument-type]
+                        await tell_apps(tx, change, before, state, of, dry_run=True)  # ty: ignore[invalid-argument-type]
                         reports.append(ChangeReport(change, "counted", dict(counters)))
                     except Exception as error:
                         failed = True
@@ -322,10 +325,13 @@ async def _apply_in_batches(
         else:
 
             async def whole_work(
-                tx: Transaction, change: c.Change = change, before: dict = before
+                tx: Transaction,
+                change: c.Change = change,
+                before: dict = before,
+                after: dict = state,
             ) -> None:
                 await apply_change(tx, change, before)
-                await tell_apps(tx, change, before, of)
+                await tell_apps(tx, change, before, after, of)
 
             await in_transaction(whole_work)
         if kind is not None and labels_written(change) != []:
@@ -340,9 +346,12 @@ async def _apply_in_batches(
             # again, which is why what they do must bear being done twice)
 
             async def apps_work(
-                tx: Transaction, change: c.Change = change, before: dict = before
+                tx: Transaction,
+                change: c.Change = change,
+                before: dict = before,
+                after: dict = state,
             ) -> None:
-                await tell_apps(tx, change, before, of)
+                await tell_apps(tx, change, before, after, of)
 
             await in_transaction(apps_work)
 

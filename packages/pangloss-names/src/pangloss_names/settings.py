@@ -12,12 +12,13 @@
   UTF-8; blank lines and lines that start with `#` are skipped; each cell is one word once folded (`maths.fold`). A
   word of a name that is a variant is replaced by its canonical form before its trigrams are made, so `Hans Mayer`
   and `Johannes Mayer` have the same name vector. Read once for a settings object (`variants()`), forgotten when the
-  models are reset; checked at `initialise()` when the app is installed (`check_variants`), each fault refused by the
-  file and the line. What the part's signature holds of it is `variants_hash()`, so a changed table makes a rebuild
-  due for the name part alone.
+  models are reset, with the table folded (`folded_variants()`) and its hash (`variants_hash()`); checked at
+  `initialise()` when the app is installed (`check_variants`), each fault refused by the file and the line. What the
+  part's signature holds of it is `variants_hash()`, so a changed table makes a rebuild due for the name part alone.
 """
 
 import csv
+import dataclasses
 import os
 import sys
 from collections.abc import Mapping, Sequence
@@ -33,10 +34,29 @@ DIMENSIONS = (8, 2048)
 APP = "pangloss_names"
 VARIANTS = "NAMES_VARIANTS"
 
-__all__ = ["check_variants", "dimension", "read_variants", "variants", "variants_hash"]
+__all__ = [
+    "check_variants",
+    "dimension",
+    "folded_variants",
+    "read_variants",
+    "variants",
+    "variants_hash",
+]
 
-# (the table read: for the settings object, the value of `NAMES_VARIANTS` it was read for, and what was read)
-_remembered: tuple[Any, Any, dict[str, list[str]]] | None = None
+
+@dataclasses.dataclass(slots=True)
+class _Read:
+    """The table read: for the settings object, the value of `NAMES_VARIANTS` it was read for, and what was read;
+    the table folded and its hash once asked for"""
+
+    settings: Any
+    value: Any
+    found: dict[str, list[str]]
+    folded: dict[str, str] | None = None
+    hash: str | None = None
+
+
+_remembered: _Read | None = None
 
 
 def _settings(settings: Any) -> Any:
@@ -173,27 +193,49 @@ def variants(settings: Any = None) -> Mapping[str, Sequence[str]]:
     """The table of variants: canonical forms of a word of a name, each with its variants (`{"Johannes": ["Hans",
     "Jan"]}`), as the file of `NAMES_VARIANTS` gives them and `maths.variants_table` takes them; `{}` if the setting
     names none. Read once for the settings object, and again after the models are reset"""
+    return _read(settings).found
+
+
+def _read(settings: Any) -> _Read:
+    """The table read for the settings object (`variants`), read now if it has not been"""
     global _remembered
     settings = _settings(settings)
     value = getattr(settings, VARIANTS, None)
     remembered = _remembered
-    if remembered is not None and remembered[0] is settings and remembered[1] == value:
-        return remembered[2]
+    if (
+        remembered is not None
+        and remembered.settings is settings
+        and remembered.value == value
+    ):
+        return remembered
     path = variants_path(settings)
     found = {} if path is None else read_variants(path)
-    _remembered = (settings, value, found)
-    return found
+    read = _Read(settings, value, found)
+    _remembered = read
+    return read
+
+
+def folded_variants(settings: Any = None) -> dict[str, str]:
+    """The table of variants folded (`maths.variants_table` of `variants()`): each variant to its canonical form.
+    Made once for the table read, and remembered with it"""
+    from pangloss_names.maths import variants_table
+
+    read = _read(settings)
+    if read.folded is None:
+        read.folded = variants_table(read.found)
+    return read.folded
 
 
 def variants_hash(settings: Any = None) -> str:
     """What the name part's signature holds of the table of variants: a hash of the table it makes
-    (`maths.variants_table`), so that a comment, a blank line, the order of the lines or the case of a word changes
-    nothing; with no table, the hash of the empty one"""
+    (`folded_variants`), so that a comment, a blank line, the order of the lines or the case of a word changes
+    nothing; with no table, the hash of the empty one. Made once for the table read, and remembered with it"""
     from pangloss_vectors.parts import signature_of
 
-    from pangloss_names.maths import variants_table
-
-    return signature_of(variants_table(variants(settings)))
+    read = _read(settings)
+    if read.hash is None:
+        read.hash = signature_of(folded_variants(read.settings))
+    return read.hash
 
 
 def forget() -> None:

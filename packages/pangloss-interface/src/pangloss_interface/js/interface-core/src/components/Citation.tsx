@@ -11,7 +11,7 @@ import {
   useTranslations,
 } from "../context";
 import { badgeClass, buttonClass } from "../primitives";
-import { CITATION, CITED_BASIS, getModel, isCitation, UNPROTECTED_CITATION } from "../schema";
+import { CITATION, CITED_BASIS, getModel, isCitation, itemHref, UNPROTECTED_CITATION } from "../schema";
 export { CITED_BASIS };
 import type { ModelDefinitions } from "../types";
 import { chipActionClass, joinedRemoveClass } from "./form/styles";
@@ -27,7 +27,7 @@ const text = (value: unknown): string | undefined =>
 
 /** Where a cited document is: its own page, or its document's with the part on show */
 export function citedHref(headType: string, headId: string, targetId: string): string {
-  const page = `/${encodeURIComponent(headType)}/${encodeURIComponent(headId)}`;
+  const page = itemHref({ type: headType, id: headId });
   return headId === targetId ? page : `${page}?show=${encodeURIComponent(targetId)}`;
 }
 

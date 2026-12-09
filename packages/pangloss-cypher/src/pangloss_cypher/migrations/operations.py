@@ -759,10 +759,11 @@ async def alter_nullability(
 
 
 async def check_each_has(
-    tx: Transaction, change: c.AlterNullability, field: dict
+    tx: Transaction, change: c.AlterNullability | c.AlterCardinality, field: dict
 ) -> None:
-    """A relation or an embedded object that may no longer be absent: every node of the model must have one
-    already (there is no default to give one), else the migration fails saying how many have not"""
+    """A relation or an embedded object that may no longer be absent (`Person | None` -> `Person`, or
+    `list[Person]` -> `Person`): every node of the model must have one already (there is no default to give one),
+    else the migration fails saying how many have not"""
     forward, _ = edge_pairs(field)[0]
     label = ident(change.model)
     without = (
@@ -945,8 +946,9 @@ async def annotated_to_literal(
 async def alter_cardinality(
     tx: Transaction, change: c.AlterCardinality, state: dict, limit: int | None = None
 ) -> int:
-    """A list that is now a single value: where a node has several, the first is kept (`keep`).
-    With a `limit`, that many nodes at a time (a node that has been dealt with has one)."""
+    """A list that is now a single value: where a node has several, the first is kept (`keep`); where the single
+    value is `required`, every node must already have one, checked before anything is changed. With a `limit`, that
+    many nodes at a time (a node that has been dealt with has one)."""
     if change.many:
         return 0
     field = field_of(state, change.model, change.name)
@@ -954,6 +956,10 @@ async def alter_cardinality(
         raise PanglossMigrationNotSupported(
             f"{change.describe()}: the extra nodes would have to be deleted; write it by hand"
         )
+    if change.required:
+        # (each batch asks again: a node with none is never changed, so the count is the same each time, and the
+        # first ask is before the first batch)
+        await check_each_has(tx, change, field)
     pairs = edge_pairs(field)
     (forward, reverse), others = pairs[0], pairs[1:]
     label = ident(change.model)

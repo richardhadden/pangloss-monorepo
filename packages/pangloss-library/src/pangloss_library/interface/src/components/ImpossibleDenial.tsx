@@ -1,6 +1,7 @@
 import { createMemo, For, Show } from "solid-js";
 import {
   canEdit,
+  itemHref,
   useApi,
   useComponent,
   useModels,
@@ -9,7 +10,7 @@ import {
   useTranslations,
 } from "@pangloss/interface-core";
 import type { ItemSectionProps } from "@pangloss/interface-core";
-import { getDenials, hasExpectations, isExpectation, itemHref } from "../expectations";
+import { getDenials, hasExpectations, isExpectation } from "../expectations";
 import type { Denial, Denials } from "../expectations";
 import { Ground, ReasonLine } from "./ExpectationsSection";
 

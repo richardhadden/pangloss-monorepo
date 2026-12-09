@@ -27,10 +27,11 @@ the reader, `pangloss_fastrp.judged`) is given to `weight` as `judged`, the step
 
 No database here; `maths` (numpy) is imported with it."""
 
-import json
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from typing import Any
+
+from pangloss_models import stored_path
 
 from pangloss_fastrp.maths import STOP, GraphMaps, Node
 
@@ -74,16 +75,6 @@ def liveness_of(said: Any, judged: str | None, liveness: Mapping[str, float]) ->
     if judged is None or not denied(said):
         return 1.0
     return float(liveness[judged])
-
-
-def stored_path(value: Any) -> list[Any]:
-    """A path as a query gives it: a list, or (on a database that cannot hold one, Neo4j) its JSON text; none is
-    empty"""
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return json.loads(value)
-    return list(value)
 
 
 def _has_space(value: Any) -> bool:

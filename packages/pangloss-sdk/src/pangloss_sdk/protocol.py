@@ -439,13 +439,20 @@ def create_with_companions(
     detail: bool = False,
     **options: Any,
 ) -> Call:
-    """`POST /api/NAME/with-companions` (implementation_docs/companion-documents.md)"""
+    """`POST /api/NAME/with-companions` (implementation_docs/companion-documents.md): `options` are those of
+    `create`"""
     owner = instance._owner
     params = {
-        **(write_params(detail, None, None) or {}),
+        **(
+            write_params(detail, options.get("published"), options.get("review_status"))
+            or {}
+        ),
         **creator_params(options.get("created_by"), options.get("toolchain")),
         **instruction_params(options.get("instructions")),
     }
+    if options.get("review_assigned_to") is not None:
+        # (with `pangloss-review`, as for `create`: who is to review the new documents)
+        params["review_assigned_to"] = options["review_assigned_to"]
     return Call(
         "POST",
         f"/api/{owner.__name__}/with-companions",
@@ -530,11 +537,22 @@ def acknowledge_params(acknowledge_citations: Any = None) -> dict[str, str]:
     return {"acknowledge_citations": "changes" if asked is True else str(asked)}
 
 
-def delete(cls: type, id: Any, acknowledge_citations: Any = None) -> Call:
+def version_header(expected_version: int | None) -> dict[str, str] | None:
+    """`If-Match` of a delete or undelete: only when a version is given (the header is optional there)"""
+    return None if expected_version is None else {"If-Match": f'"{expected_version}"'}
+
+
+def delete(
+    cls: type,
+    id: Any,
+    acknowledge_citations: Any = None,
+    expected_version: int | None = None,
+) -> Call:
     return Call(
         "DELETE",
         item_path(cls, id),
         params=acknowledge_params(acknowledge_citations) or None,
+        headers=version_header(expected_version),
         needs_login=True,
     )
 
@@ -550,8 +568,13 @@ def cited_by_rows(response: Any) -> list[dict[str, Any]]:
     ]
 
 
-def undelete(cls: type, id: Any) -> Call:
-    return Call("POST", f"{item_path(cls, id)}/undelete", needs_login=True)
+def undelete(cls: type, id: Any, expected_version: int | None = None) -> Call:
+    return Call(
+        "POST",
+        f"{item_path(cls, id)}/undelete",
+        headers=version_header(expected_version),
+        needs_login=True,
+    )
 
 
 def done(response: Any) -> None:

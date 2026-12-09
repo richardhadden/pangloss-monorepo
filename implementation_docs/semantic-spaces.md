@@ -510,6 +510,8 @@ When an instance is turned into its `CreateDB` or `UpdateDB` form, every node be
 - **`meta.path`**: the nodes it is nested in, from the head down to the node that holds it. Each entry is a `PathEntry` (exported from `pangloss_models`), `{kind, type, id, field}`, and on a space a degree was entered on, `degree` ([above](#a-degree-entered-on-a-space-degree-)):
   - `kind` is `document`, `entity`, `space`, `reified`, `conjunction` or `embedded`;
   - `field` is the relation of that node through which the next entry, or the node itself, is held (`statements`, `contents`, `cause`, `result`...).
+
+  A query that returns a stored path gives a list on Memgraph and JSON text on Neo4j (`meta.path#json`); code that reads one makes it a list with `pangloss_models.stored_path` (none is empty), not with a copy of its own.
 - **`meta.semantic_spaces`**: the types of the spaces of the path, outermost first (`["Doubt", "Negative"]`), made from the path by `pangloss_models.context.spaces_of`. This is what queries filter by: search's `$spaces`, derived rules' blocked spaces. (The RDF export's `pgo:inSpace` comes from its own walk of the document, not from the stored value.)
 
 **The rule**: a child's path is its parent's path and the parent. Nothing is shared between nodes or passed along between siblings, so the order of a class's fields does not matter, a node is never on its own path, and one sibling is never on another's. Every node on the way is on the path, whatever its class (reified relations, conjunctions and embedded objects too; embedded objects are followed, and have paths of their own).

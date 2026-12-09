@@ -1,7 +1,7 @@
-import { getModel, kindRule, kindTint, useModels, useTranslations } from "@pangloss/interface-core";
+import { getModel, itemHref, kindRule, kindTint, useModels, useTranslations } from "@pangloss/interface-core";
 import { For, Show } from "solid-js";
 import type { CalendarName, Characterised, DayOut, Hit, MonthDayOut, MonthReport, Spanning } from "../api";
-import { dayHref, itemHref, nameOf, sayBetween, sayDate, sayRef, weekHeadings } from "../days";
+import { dayHref, nameOf, sayBetween, sayDate, sayRef, weekHeadings } from "../days";
 import { weekBars, weekStart } from "../lanes";
 import type { Bar, Ranged } from "../lanes";
 
@@ -18,7 +18,7 @@ function HitChip(props: { hit: Hit }) {
   const model = () => getModel(definitions, props.hit.ref.type);
   return (
     <a
-      href={itemHref(props.hit.ref.type, props.hit.ref.id)}
+      href={itemHref(props.hit.ref)}
       title={sayRef(props.hit.ref, fieldName)}
       data-mark={props.hit.mark}
       class="mb-0.5 flex min-w-0 items-stretch overflow-hidden rounded-xs border-r-[0.5px] border-slate-400/70 bg-slate-100/70 text-[0.7rem] leading-4 hover:bg-slate-200/70"
@@ -42,7 +42,7 @@ function HitChip(props: { hit: Hit }) {
 function CharacterisationLine(props: { on: Characterised }) {
   return (
     <a
-      href={itemHref(props.on.characterisation.type, props.on.characterisation.id)}
+      href={itemHref(props.on.characterisation)}
       title={props.on.characterisation.label}
       class="block min-w-0 truncate text-[0.7rem] leading-5 text-amber-800 italic hover:underline"
     >
@@ -91,7 +91,7 @@ function SpanBar(props: { bar: Bar<BarItem>; calendar: CalendarName }) {
       : name();
   return (
     <a
-      href={itemHref(ref().type, ref().id)}
+      href={itemHref(ref())}
       title={title()}
       data-testid="calendar-bar"
       data-lane={props.bar.lane}

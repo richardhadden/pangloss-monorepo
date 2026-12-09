@@ -190,18 +190,28 @@ def analyse(root: type, items: list[Any]) -> Analysis:
     return Analysis(FAR if far else LOCAL, tuple(anchors), complete)
 
 
+# (the keys whose lists name classes, which `shape_of` keeps)
+_NAME_LISTS = ("through", SearchKey.SPACES.value)
+
+
 def shape_of(pattern: SearchPattern) -> str:
     """The pattern with its ids and values taken out, hashed: every "secretary of X" has one shape. (For counting
-    and for `explain`. What is evaluated together is decided by the text of the compiled query.)"""
+    and for `explain`. What is evaluated together is decided by the text of the compiled query.) What says what is
+    asked, not of what, is kept: the classes of `through` and `$spaces`, and whether `exists` is true or false"""
 
     def emptied(value: Any, key: str = "") -> Any:
         if isinstance(value, dict):
             return {k: emptied(v, k) for k, v in value.items()}
         if isinstance(value, list):
-            if key in ID_KEYS or not any(isinstance(v, (dict, list)) for v in value):
+            # (a list of class names is part of the shape; a list of ids or of values is not)
+            if key not in _NAME_LISTS and (
+                key in ID_KEYS or not any(isinstance(v, (dict, list)) for v in value)
+            ):
                 return "?"
             return [emptied(v, key) for v in value]
-        if key in ("type", "field", "through") and isinstance(value, str):
+        if key in ("type", "field", *_NAME_LISTS) and isinstance(value, str):
+            return value
+        if key == "exists" and isinstance(value, bool):
             return value
         return "?"
 

@@ -255,6 +255,44 @@ async def test_shared_descriptions_are_listed_by_type_label_and_in_pages(
 
 
 @no_type_check
+async def test_shared_descriptions_of_a_class_are_counted_and_paged_in_the_query(
+    clear_database, client
+):
+    court = await a_court(client)
+    Description = client.m["Description"]
+    for label, criteria in (
+        ("A monk", {"type": "Monk", "where": {}}),
+        ("B secretary", court.of()),
+        ("C company", {"type": "Group", "where": {}}),
+        ("D person", {"type": "Person", "where": {}}),
+        ("E monk", {"type": "Monk", "where": {"label": {"contains": "x"}}}),
+    ):
+        await Description.Create(label=label, criteria=criteria).save()
+    path = "/api/criteria/shared?types=Person&page_size=2"
+
+    first = (await client.get(path)).json()
+    second = (await client.get(f"{path}&page=2")).json()
+    third = (await client.get(f"{path}&page=3")).json()
+
+    # (the count is of the class and those below it, not of the page nor of all)
+    assert [first["count"], second["count"], third["count"]] == [4, 4, 4]
+    assert [r["label"] for r in first["results"]] == ["A monk", "B secretary"]
+    assert [r["label"] for r in second["results"]] == ["D person", "E monk"]
+    assert third["results"] == []
+    # (with a label to hold as well)
+    monks = (
+        await client.get("/api/criteria/shared?types=Monk&q=monk&page=2&page_size=1")
+    ).json()
+    assert monks["count"] == 2 and [r["label"] for r in monks["results"]] == ["E monk"]
+    assert (await client.get("/api/criteria/shared?types=Office")).json() == {
+        "count": 0,
+        "page": 1,
+        "pageSize": 25,
+        "results": [],
+    }
+
+
+@no_type_check
 async def test_the_mentions_of_a_shared_description_are_in_pages_and_hidden_heads_left_out(
     clear_database, client
 ):

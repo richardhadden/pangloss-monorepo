@@ -58,9 +58,12 @@ from pangloss_models.migrations import (
     RenameModel,
     UnwrapRelation,
     WrapRelation,
+    change_from_dict,
+    data_view,
     diff,
     snapshot_hash,
 )
+from pangloss_models.migrations.reverse import reverse_changes
 
 
 def kinds(result) -> list[str]:
@@ -1035,6 +1038,52 @@ def test_cardinality_and_the_reverse_name():
     reverse = one(result, AlterReverseName)
     assert (reverse.old, reverse.new) == ("about_reverse", "is_subject_of")
     assert one(changes(after, before), AlterCardinality).safety == "lossy"
+
+
+@no_type_check
+def test_a_list_that_becomes_a_required_single_relation_is_marked_required():
+    def listed():
+        class Person(Entity):
+            pass
+
+        class Statement(Document):
+            about: list[Person]
+
+    def single():
+        class Person(Entity):
+            pass
+
+        class Statement(Document):
+            about: Person
+
+    def optional():
+        class Person(Entity):
+            pass
+
+        class Statement(Document):
+            about: Person | None
+
+    required = one(changes(listed, single), AlterCardinality)
+    assert required.required is True
+    assert "each must have" in required.describe()
+    assert required.to_dict()["required"] is True
+    assert change_from_dict(required.to_dict()) == required
+
+    # (an optional single value may be absent; a list may be empty)
+    assert one(changes(listed, optional), AlterCardinality).required is False
+    assert one(changes(single, listed), AlterCardinality).required is False
+    # (not written when it is not required, so the checksum of a file written before it is the same)
+    assert "required" not in one(changes(listed, optional), AlterCardinality).to_dict()
+
+    # (undone: required where the single value was)
+    undone = reverse_changes(
+        changes(single, listed).changes, data_view(snapshot_of(single))
+    )
+    assert one(undone, AlterCardinality).required is True
+    undone = reverse_changes(
+        changes(optional, listed).changes, data_view(snapshot_of(optional))
+    )
+    assert one(undone, AlterCardinality).required is False
 
 
 @no_type_check

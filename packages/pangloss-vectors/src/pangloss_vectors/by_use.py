@@ -33,6 +33,8 @@ from typing import Any
 
 from pangloss_models import Entity, ModelRegistry
 
+from pangloss_vectors.meta import registered_above
+
 logger = logging.getLogger(__name__)
 
 
@@ -47,27 +49,18 @@ class ByUse:
     ambiguous: frozenset[tuple[str, str]] = frozenset()
 
 
-def _registered_above(model: type) -> list[str]:
-    """The names of the class and of each registered class above it, nearest first"""
-    return [
-        cls.__name__
-        for cls in model.__mro__
-        if ModelRegistry._model_dict.get(cls.__name__) is cls
-    ]
-
-
 def by_use_classes(model: type) -> frozenset[str]:
     """The registered classes above `model` that it is only by use: those whose names are among its
     `__labels_unmanaged__`. None for a class without unmanaged labels"""
     unmanaged = set(getattr(model, "__labels_unmanaged__", None) or ())
     if not unmanaged:
         return frozenset()
-    return frozenset(name for name in _registered_above(model)[1:] if name in unmanaged)
+    return frozenset(name for name in registered_above(model)[1:] if name in unmanaged)
 
 
 def by_class(model: type) -> frozenset[str]:
     """The class's name and the registered classes above it that it is by class (every one it is not by use)"""
-    return frozenset(_registered_above(model)) - by_use_classes(model)
+    return frozenset(registered_above(model)) - by_use_classes(model)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

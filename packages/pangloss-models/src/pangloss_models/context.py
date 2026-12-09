@@ -16,6 +16,7 @@ is what a query filters by.
 Which of a path's nodes a page shows is the interface's matter (`interface-core/src/api/context.ts`), not storage's.
 """
 
+import json
 from collections.abc import Iterable
 from typing import Any, NotRequired, Protocol, TypedDict
 
@@ -97,3 +98,14 @@ def _propagate(node: Any, path: list[PathEntry], view: ContextView) -> None:
 def spaces_of(path: Iterable[PathEntry]) -> list[str]:
     """`semantic_spaces`: the types of the spaces of a path, outermost first"""
     return [entry["type"] for entry in path if entry["kind"] == SPACE]
+
+
+def stored_path(value: Any) -> list[PathEntry]:
+    """A node's stored path (`meta.path`) as a query returns it, made a list: the read of every add-on that walks a
+    stored path. A list as it is, the JSON text of a database that cannot hold one (Neo4j's `meta.path#json`) parsed,
+    and none (a head, or a node written before paths) empty"""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return json.loads(value)
+    return list(value)

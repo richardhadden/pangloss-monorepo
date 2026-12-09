@@ -135,3 +135,27 @@ def test_the_command_learn_use_puts_a_fit_in_use_or_none_and_says_why_it_refuses
     both = run_command(cli, command_backend, "learn", "--use", "none", "--dry-run")
     assert both.exit_code != 0
     assert fits_of(learnable) == [{"id": fit["id"], "in_use": True}]
+
+
+@no_type_check
+def test_the_command_learn_while_a_migration_runs_says_so_in_one_line_and_fails(
+    learnable, command_backend
+):
+    keep(command_backend, made(60))
+    run(
+        learnable, "CREATE (:PGMigrationLock {id: 'migration', acquired_by: 'someone'})"
+    )
+    try:
+        for arguments, said in [
+            (["learn"], "Not learnt"),
+            (["learn", "--use", "none"], "Not put in use"),
+        ]:
+            result = run_command(cli, command_backend, *arguments)
+            assert result.exit_code == 1, result.output
+            assert result.output.splitlines() == [
+                f"{said}: The database is being migrated: it can be read, and not written to, until that is done "
+                "(if no migration is running, `pangloss migrate --unlock`)"
+            ]
+    finally:
+        run(learnable, "MATCH (l:PGMigrationLock) DELETE l")
+    assert fits_of(learnable) == []

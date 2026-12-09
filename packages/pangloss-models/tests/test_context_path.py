@@ -442,3 +442,30 @@ def test_an_entity_made_with_a_document_has_an_empty_path_and_holds_from_itself(
         {"kind": "entity", "type": "Person", "id": str(person_id), "field": "born"}
     ]
     assert person.born.semantic_spaces == []
+
+
+# --- a stored path, as a query returns it ------------------------------------------------------------------------
+
+
+def test_a_stored_path_is_read_alike_from_a_list_from_json_text_and_from_nothing():
+    import json
+
+    from pangloss_models import stored_path
+
+    entry = {
+        "kind": "space",
+        "type": "Not",
+        "id": str(uuid7()),
+        "field": "contents",
+        "degree": "likely",
+    }
+    # (Memgraph gives the list; a driver may give a tuple)
+    assert stored_path([entry]) == [entry]
+    assert stored_path((entry,)) == [entry]
+    # (Neo4j keeps it as JSON text, `meta.path#json`)
+    assert stored_path(json.dumps([entry])) == [entry]
+    assert stored_path("[]") == []
+    # (a head has none)
+    assert stored_path(None) == []
+    given = [entry]
+    assert stored_path(given) is not given

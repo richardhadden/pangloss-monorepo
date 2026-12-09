@@ -1,4 +1,4 @@
-import type { Candidate, CandidatesAnswer, ReferenceItem } from "./api";
+import type { Candidate, CandidatesAnswer } from "./api";
 import { LIMIT } from "./api";
 
 // What the candidates of the reconcile dialog work out, apart from drawing them (tested without a DOM)
@@ -46,9 +46,6 @@ export const partsText = (
     .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
     .map(([part, score]) => `${named(part)} ${scoreText(score, language)}`)
     .join(", ");
-
-/** Where an entity's chip goes: its own page */
-export const itemHref = (item: Pick<ReferenceItem, "type" | "id">) => `/${item.type}/${encodeURIComponent(item.id)}`;
 
 /** Whether a shared entity's count is said: only when it is in more than one document */
 export const countShown = (documents: number) => documents > 1;

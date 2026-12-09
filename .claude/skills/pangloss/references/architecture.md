@@ -70,7 +70,7 @@ Do the same in a scratch script that declares classes twice.
 |---|---|
 | Node labels | The class, each parent class, heritable traits, the kind (`Document`, `Entity`, …); `PGIndexableNode` on everything; `HeadNode` on the top-level node |
 | Node properties | `id` (a UUID7), `type`, `label`, the literal fields that are not `None`, `meta`; on nodes below the head, `head_node_id` and `head_node_type` |
-| `meta` | Stored: who made it and when; on a node below a head, `path` (the nodes it is nested in, from the head down, each `{kind, type, id, field}`, a space's entry with the `degree` entered on it if any: `pangloss_models.context`), and `semantic_spaces` (the types of the path's spaces, what a query filters by); what a path says of its node (asserted, denied, neither and leaning which way) is worked out when read by `pangloss_models.spaces.signature(path)`, never stored); Neo4j cannot hold a map as a property, so its dialect flattens `meta`, and keeps the path as JSON text (`meta.path#json`). A read adds `updated_by`/`updated_when` and `version` from the update records: the version is 1, and 1 more for each update |
+| `meta` | Stored: who made it and when; on a node below a head, `path` (the nodes it is nested in, from the head down, each `{kind, type, id, field}`, a space's entry with the `degree` entered on it if any: `pangloss_models.context`), and `semantic_spaces` (the types of the path's spaces, what a query filters by); what a path says of its node (asserted, denied, neither and leaning which way) is worked out when read by `pangloss_models.spaces.signature(path)`, never stored); Neo4j cannot hold a map as a property, so its dialect flattens `meta`, and keeps the path as JSON text (`meta.path#json`; code that reads a stored path makes it a list with `pangloss_models.stored_path`). A read adds `updated_by`/`updated_when` and `version` from the update records: the version is 1, and 1 more for each update |
 | A relation | `(a)-[:field]->(b)` and `(a)<-[:reverse_name {reverse: true}]-(b)`; edge properties on both |
 | An embedded object | A node, joined like a relation |
 | An annotated value | A map property on its node |
@@ -131,7 +131,7 @@ tested there. A backend's own `tests/` are for what only it has.
 
 - For every Document and Entity `NAME` (the class name): `GET /api/NAME` (list, `q`, `deep`, pages),
   `GET /api/NAME/{id}`, `POST /api/NAME`, `GET /api/NAME/{id}/edit`, `PUT /api/NAME/{id}` (needs `If-Match`),
-  `DELETE`, `/undelete`, `/deletable`, `/version` (where a head stands, deleted or merged ones too: what an open
+  `DELETE`, `/undelete` (`If-Match` optional), `/deletable`, `/version` (where a head stands, deleted or merged ones too: what an open
   form polls), `POST .../contribution` (a signed note that the user changed a draft of it: an update sent with the
   notes of others, `Pangloss-Contributors`, names them in `meta.updated_with`; in Python,
   `creators.writing_with([...])` around the save). An abstract class has only the reads. A read at a parent class answers as the

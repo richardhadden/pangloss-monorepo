@@ -4,6 +4,7 @@ from contextvars import ContextVar
 
 lazy from pangloss_users.exceptions import (
     PanglossInvalidUserError,
+    PanglossLastAdminError,
     PanglossUserDoesNotExistError,
     PanglossUserError,
     PanglossUserExistsError,
@@ -23,6 +24,7 @@ lazy from pangloss_users.models import (
 __all__ = [
     "AccessTokenInfo",
     "PanglossInvalidUserError",
+    "PanglossLastAdminError",
     "PanglossUserDoesNotExistError",
     "PanglossUserError",
     "PanglossUserExistsError",

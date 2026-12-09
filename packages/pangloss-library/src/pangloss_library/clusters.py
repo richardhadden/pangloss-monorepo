@@ -23,12 +23,13 @@ On the server this reads the graph (a backend that runs Cypher); with the SDK it
 (`/api/identity/{Type}/{id}/cluster`).
 """
 
-import json
 from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
+
+from pangloss_models import stored_path
 
 MAX_STEPS = 10
 """How far from the entity a cluster is followed: a member is at most this many claims away"""
@@ -146,15 +147,6 @@ def warning_size() -> int:
 
     settings = core_settings.__dict__.get("SETTINGS")
     return int(getattr(settings, "IDENTITY_CLUSTER_WARNING", DEFAULT_WARNING_SIZE))
-
-
-def stored_path(value: Any) -> list[Any]:
-    """A node's path as a query returns it: a list, or (on a database that cannot hold one) its JSON text"""
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return json.loads(value)
-    return list(value)
 
 
 # ---------------------------------------------------------------------------

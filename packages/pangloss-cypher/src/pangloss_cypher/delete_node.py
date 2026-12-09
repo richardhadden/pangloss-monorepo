@@ -27,6 +27,7 @@ from pangloss_models import (
     PanglossNotDeletableError,
     PanglossNotDeletedError,
     PanglossNotFoundError,
+    PanglossVersionConflictError,
 )
 from pangloss_users import current_request_username
 from pydantic import AnyHttpUrl
@@ -37,6 +38,7 @@ from pangloss_cypher.lookup import resolve_id
 from pangloss_cypher.checks import check_user_exists
 from pangloss_cypher.validate_write import merged_error
 from pangloss_cypher import citations, fragments
+from pangloss_cypher.transactions import dialect
 
 # How many of the things that refer to an entity are reported
 MAX_REFERENCES_REPORTED = 10
@@ -120,6 +122,24 @@ async def version_of(tx: Transaction, node_id: str) -> int:
     return records[0][0] if records else 1
 
 
+async def check_version(
+    tx: Transaction, cls: type, node_id: str, expected_version: int | None
+) -> None:
+    """Refuse a delete or undelete based on a version that is not the latest (`If-Match`), in its own transaction,
+    before anything is written: as an update's `expected_version`. None: whatever the version is"""
+    if expected_version is None:
+        return
+    # (the head node's lock first, where a database needs it, as an update takes it: `Dialect.before_replace`)
+    await dialect().before_replace(tx, node_id)
+    version = await version_of(tx, node_id)
+    if version != expected_version:
+        raise PanglossVersionConflictError(
+            f"{cls.__name__} {node_id} is at version {version}, not {expected_version}: it has been updated "
+            "since it was read",
+            current_version=version,
+        )
+
+
 @dataclasses.dataclass
 class DeletionCheck:
     deletable: bool
@@ -199,11 +219,15 @@ async def check_deletion(
 
 
 async def soft_delete(
-    tx: Transaction, cls: type[Document | Entity], id: UUID | AnyHttpUrl
+    tx: Transaction,
+    cls: type[Document | Entity],
+    id: UUID | AnyHttpUrl,
+    expected_version: int | None = None,
 ) -> DeletionResult:
     """Delete a head document or entity, or, if it is an entity that is referred to,
     mark it. (An entity cannot be marked and then rejected inside a transaction: the
-    caller raises the error, after the transaction has committed.)"""
+    caller raises the error, after the transaction has committed.) With `expected_version`, only if that is its
+    version now (`PanglossVersionConflictError`, nothing marked)."""
 
     is_entity = cls.__metatype__ == "Entity"
 
@@ -228,6 +252,8 @@ async def soft_delete(
             f"{cls.__name__} {id} is part of another document, and cannot be deleted "
             "on its own: only documents that are not nested in another can be deleted"
         )
+
+    await check_version(tx, cls, node_id, expected_version)
 
     if not is_entity:
         await citations.check_removal(tx, node_id)
@@ -276,9 +302,13 @@ UNDELETE_QUERY = """
 
 
 async def undelete(
-    tx: Transaction, cls: type[Document | Entity], id: UUID | AnyHttpUrl
+    tx: Transaction,
+    cls: type[Document | Entity],
+    id: UUID | AnyHttpUrl,
+    expected_version: int | None = None,
 ) -> tuple[UUID, int]:
-    """Restore a deleted head document or entity. Gives its id, and its version"""
+    """Restore a deleted head document or entity. Gives its id, and its version. With `expected_version`, only if
+    that is its version now (`PanglossVersionConflictError`)"""
 
     is_entity = cls.__metatype__ == "Entity"
 
@@ -305,6 +335,8 @@ async def undelete(
 
     if not found[0]["deleted"]:
         raise PanglossNotDeletedError(f"{cls.__name__} {id} has not been deleted")
+
+    await check_version(tx, cls, node_id, expected_version)
 
     result = await tx.run(
         UNDELETE_QUERY,

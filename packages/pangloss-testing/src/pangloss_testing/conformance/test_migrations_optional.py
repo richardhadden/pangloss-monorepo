@@ -1,6 +1,6 @@
 """A single relation or embedded object that becomes optional (`Person` -> `Person | None`), or required again, or a
-list that becomes an optional single one: what is stored does not change, and making one required checks that every
-node has one (there is no default to give)."""
+list that becomes a single one: what is stored does not change, and making one required (`Person | None` or
+`list[Person]` -> `Person`) checks that every node has one (there is no default to give)."""
 
 from types import SimpleNamespace as ns
 from typing import no_type_check
@@ -132,3 +132,47 @@ async def test_an_optional_relation_that_becomes_a_list_is_not_checked(clear_dat
 
     await migrate(old, new)
     assert (await new_models.Person.get(person.id)).home == []
+
+
+@no_type_check
+async def test_a_list_that_becomes_a_required_single_relation_fails_where_one_has_none_and_changes_nothing(
+    clear_database,
+):
+    old_models, old = declare(versions(many, one))
+    first = await old_models.Place.Create(label="First").save()
+    second = await old_models.Place.Create(label="Second").save()
+    both = await old_models.Person.Create(
+        label="Both",
+        home=[{"type": "Place", "id": first.id}, {"type": "Place", "id": second.id}],
+        born={"type": "Day", "year": 1},
+    ).save()
+    none = await old_models.Person.Create(
+        label="None", home=[], born={"type": "Day", "year": 1}
+    ).save()
+    _, new = declare(versions(one, one))
+
+    # (asked to keep the first of several, it still stops before it has removed any)
+    for batch_size in (None, 1):
+        with pytest.raises(PanglossMigrationNotSupported, match="1 nodes have none"):
+            await migrate(
+                old,
+                new,
+                batch_size=batch_size,
+                answer=with_answers(AlterCardinality={"keep": "first"}),
+            )
+        old_models, _ = declare(versions(many, one))
+        assert {p.id for p in (await old_models.Person.get(both.id)).home} == {
+            first.id,
+            second.id,
+        }
+
+    await old_models.Person.Update(
+        id=none.id,
+        label="One now",
+        home=[{"type": "Place", "id": second.id}],
+        born={"type": "Day", "year": 1},
+    ).save()
+    new_models, new = declare(versions(one, one))
+    await migrate(old, new, answer=with_answers(AlterCardinality={"keep": "first"}))
+    assert (await new_models.Person.get(both.id)).home.id == first.id
+    assert (await new_models.Person.get(none.id)).home.id == second.id

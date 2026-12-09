@@ -1,3 +1,4 @@
+import { itemHref } from "@pangloss/interface-core";
 import type { AlignedRow, AssertionStatus, FieldDefinition, ModelDefinition, ModelDefinitions } from "@pangloss/interface-core";
 import type {
   Comparison,
@@ -26,10 +27,6 @@ export const comparePath = (type: string, id: string) =>
  */
 export const pairHref = (type: string, a: string, b: string) =>
   `/compare/${encodeURIComponent(type)}/${encodeURIComponent(a)}/${encodeURIComponent(b)}`;
-
-/** The page of a statement or an entity, as the core's lists link it */
-export const itemHref = (item: { type: string; id: string }) =>
-  `/${encodeURIComponent(item.type)}/${encodeURIComponent(item.id)}`;
 
 /** The page of an entity of an answer: none where its class was not read (the route names it by its id alone, as it
  *  does an entity it could not read: one deleted since), so that no link leads to `//<id>` */

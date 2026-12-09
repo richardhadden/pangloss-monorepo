@@ -1,7 +1,7 @@
 import { createMemo, For, Show } from "solid-js";
-import { SectionBar, useApi, useComponent, useModels, useSessionKey, useTranslations } from "@pangloss/interface-core";
+import { itemHref, SectionBar, useApi, useComponent, useModels, useSessionKey, useTranslations } from "@pangloss/interface-core";
 import type { ItemSectionProps } from "@pangloss/interface-core";
-import { getAbsences, hasExpectations, itemHref, JUDGED_WORDS } from "../expectations";
+import { getAbsences, hasExpectations, JUDGED_WORDS } from "../expectations";
 import type { Absence, Absences as AbsencesRead } from "../expectations";
 import { Ground, Scale } from "./ExpectationsSection";
 

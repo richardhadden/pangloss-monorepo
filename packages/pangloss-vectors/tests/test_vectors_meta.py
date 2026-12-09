@@ -419,3 +419,60 @@ def test_the_class_part_s_signature_changes_when_either_setting_changes_what_is_
     # (the same classes excluded, said another way, is the same signature)
     project(exclude=["Note", "Margin"], include=["Mention"])
     assert part_signature(PART) == notes
+
+
+def test_the_classes_without_vectors_are_worked_out_once_until_the_models_or_settings_change(
+    project, mention, monkeypatch
+):
+    from pangloss_vectors import meta
+
+    project(exclude=["Note"])
+    mentions_and_notes()
+    asked: list[str] = []
+    model_included = meta.model_included
+
+    def counting(model, settings=None):
+        asked.append(model.__name__)
+        return model_included(model, settings)
+
+    monkeypatch.setattr(meta, "model_included", counting)
+    assert excluded() == ["Margin", "Mention", "Note", "QuotedMention"]
+    worked_out = len(asked)
+    assert worked_out > 0
+    # (what a caller does with the list is not kept)
+    excluded().clear()
+    assert excluded() == ["Margin", "Mention", "Note", "QuotedMention"]
+    assert len(asked) == worked_out
+    # (settings changed without the models: worked out again)
+    project(exclude=["Note"], include=["Mention"])
+    assert excluded() == ["Margin", "Note"]
+    assert len(asked) == 2 * worked_out
+
+
+@no_type_check
+def letters(with_notes: bool) -> None:
+    class Letter(Document):
+        pass
+
+    if with_notes:
+
+        class Note(Document):
+            _vectors_meta = VectorsMeta(include=False)
+
+    initialise()
+
+
+def test_the_classes_without_vectors_are_forgotten_with_the_models(project):
+    from pangloss_models import ModelRegistry
+
+    project(exclude=["Note"])
+    mentions_and_notes()
+    assert excluded() == ["Margin", "Note"]
+    ModelRegistry._reset()
+    project(exclude=["Letter"])
+    letters(with_notes=True)
+    assert excluded() == ["Letter", "Note"]
+    # (the same settings, other models: forgotten at `initialise()`)
+    ModelRegistry._reset()
+    letters(with_notes=False)
+    assert excluded() == ["Letter"]

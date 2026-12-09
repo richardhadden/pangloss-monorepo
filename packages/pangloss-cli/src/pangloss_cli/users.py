@@ -1,6 +1,7 @@
 """`pangloss users <command>`"""
 
 import asyncio
+import sys
 from collections.abc import Awaitable, Callable
 
 import typer
@@ -32,6 +33,20 @@ def run_with_database[T](project: Project, function: Callable[[], Awaitable[T]])
 
 def project_of(ctx: typer.Context) -> Project:
     return ctx.obj
+
+
+def at_a_terminal() -> bool:
+    """Whether there is someone to ask: with no terminal on stdin a prompt would wait for ever (a script, an agent)"""
+    return sys.stdin.isatty()
+
+
+def ask(prompt: str, option: str, **kwargs) -> str:
+    """What `typer.prompt` asks, at a terminal; with none, one line naming the option to give instead"""
+    if not at_a_terminal():
+        fail(
+            f"{prompt} was not given, and there is no terminal to ask on: give {option}"
+        )
+    return typer.prompt(prompt, **kwargs)
 
 
 def describe(user: User) -> str:
@@ -66,18 +81,19 @@ def create(
     full_name: str | None = typer.Option(None, help="The user's full name"),
     admin: bool | None = typer.Option(None, "--admin/--no-admin"),
 ) -> None:
-    """Add a new user (asking for what is not given)"""
+    """Add a new user (asking for what is not given, at a terminal; with none, not an admin unless --admin)"""
     # (asked for here, in this order, and not by the options: an option that asks does so before an argument it
     # does not expect is refused, and `users create admin` only said "Username: Aborted.")
     if name and username and name != username:
         fail(f"Two usernames were given: {name} and --username {username}")
-    username = name or username or typer.prompt("Username")
-    email = email or typer.prompt("Email")
-    password = password or typer.prompt(
-        "Password", hide_input=True, confirmation_prompt=True
+    username = name or username or ask("Username", "the username")
+    email = email or ask("Email", "--email")
+    password = password or ask(
+        "Password", "--password", hide_input=True, confirmation_prompt=True
     )
     if admin is None:
-        admin = typer.confirm("Make admin?", default=False)
+        # (with no terminal, the default: a script that says nothing makes no admin, and does not wait)
+        admin = at_a_terminal() and typer.confirm("Make admin?", default=False)
     project = project_of(ctx)
     user = run_with_database(
         project,
@@ -116,12 +132,17 @@ def list_users(ctx: typer.Context) -> None:
 def set_password(
     ctx: typer.Context,
     username: str,
-    password: str = typer.Option(
-        ..., prompt=True, confirmation_prompt=True, hide_input=True
+    password: str | None = typer.Option(
+        None, help="The new password (asked for, at a terminal, if not given)"
     ),
 ) -> None:
     """Set a user's password"""
-    run_with_database(project_of(ctx), lambda: service.set_password(username, password))
+    new_password = password or ask(
+        "Password", "--password", hide_input=True, confirmation_prompt=True
+    )
+    run_with_database(
+        project_of(ctx), lambda: service.set_password(username, new_password)
+    )
     typer.secho(f"Changed the password of '{username}'", fg="green")
 
 
@@ -177,14 +198,17 @@ users_cli.add_typer(tokens_cli, name="tokens")
 def create_token(
     ctx: typer.Context,
     username: str,
-    name: str = typer.Option(..., prompt="What is the token for?"),
+    name: str | None = typer.Option(
+        None, help="What the token is for (asked, at a terminal, if not given)"
+    ),
     scope: str = typer.Option("write", help="'read' (can only read) or 'write'"),
     expires_days: int | None = typer.Option(None, help="Days until it stops working"),
 ) -> None:
     """Make a token for a user. It is shown once: it is not kept, and cannot be found again"""
+    purpose = name or ask("What is the token for?", "--name")
     info, token = run_with_database(
         project_of(ctx),
-        lambda: service.create_access_token(username, name, scope, expires_days),
+        lambda: service.create_access_token(username, purpose, scope, expires_days),
     )
     typer.secho(
         f"Token '{info.name}' ({info.scope}) for '{username}', id {info.id}:",

@@ -209,6 +209,26 @@ async def test_a_vector_index_without_quantization_is_made_so_and_one_with_it_as
         assert quantized(db_driver, "pg_test_vectors_q") is True
 
 
+async def test_a_vector_index_of_the_same_name_made_quantized_is_refused_when_one_without_is_asked_for(
+    db_driver, no_test_indexes
+):
+    """(Neo4j: the quantization of the index there is read and compared; Memgraph has no such setting, and the index
+    there is the one asked for)"""
+    await apply_changes(current(), EMPTY_SNAPSHOT, [c.AddIndex(index=ENTRY)])
+    plain = {**ENTRY, "quantization": False}
+    if under_test().name == "neo4j":
+        with pytest.raises(PanglossMigrationError, match=NAME) as raised:
+            await apply_changes(current(), EMPTY_SNAPSHOT, [c.AddIndex(index=plain)])
+        assert ", quantized; " in str(raised.value)
+        assert str(raised.value).endswith(", not quantized")
+        assert quantized(db_driver, NAME) is True
+    else:
+        await apply_changes(current(), EMPTY_SNAPSHOT, [c.AddIndex(index=plain)])
+    # (an index there as asked for is not refused, nor made again)
+    await apply_changes(current(), EMPTY_SNAPSHOT, [c.AddIndex(index=ENTRY)])
+    assert vector_indexes(db_driver)[NAME] == (LABEL, "vector", 4)
+
+
 async def test_a_vector_index_on_a_label_and_property_that_have_one_already_says_it_was_not_made(
     db_driver, no_test_indexes
 ):

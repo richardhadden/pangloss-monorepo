@@ -34,8 +34,6 @@ export interface Asked {
   kinds?: string[];
 }
 
-export const itemHref = (type: string, id: string) => `/${type}/${encodeURIComponent(id)}`;
-
 /** The page of the network of an item */
 export function networkHref(type: string, id: string, asked: Asked = {}): string {
   const query = new URLSearchParams();

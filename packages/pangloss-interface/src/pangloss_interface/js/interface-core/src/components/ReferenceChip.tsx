@@ -1,7 +1,7 @@
 import { children, For, lazy, Loading, Show } from "solid-js";
 import { useModels, useTranslations } from "../context";
 import { kindRule, kindTint } from "../primitives";
-import { getModel } from "../schema";
+import { getModel, itemHref } from "../schema";
 import type { ReferenceChipProps } from "../types";
 import { Customised } from "./Customised";
 import { AssertionMark, SpaceBands } from "./SpaceBands";
@@ -45,7 +45,7 @@ function useHere(props: ReferenceChipProps): () => boolean {
   const entity = usePageEntity();
   return () => {
     const id = entity();
-    return id !== undefined && props.href?.split(/[?#]/)[0] === `/${props.type}/${encodeURIComponent(id)}`;
+    return id !== undefined && props.href?.split(/[?#]/)[0] === itemHref({ type: props.type, id });
   };
 }
 

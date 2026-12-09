@@ -127,3 +127,37 @@ def test_its_own_criteria_beside_a_description_are_checked_as_a_pattern_of_their
                 ],
             )
         )
+
+
+@no_type_check
+def test_the_list_of_shared_descriptions_knows_a_class_by_how_its_criteria_are_stored():
+    from pangloss_criteria.reading import _type_prefixes, types_named
+
+    importlib.reload(pangloss_criteria.models)
+
+    class Person(Entity):
+        pass
+
+    class Monk(Person):
+        pass
+
+    class Group(Entity):
+        pass
+
+    class PersonGroup(Entity):
+        pass
+
+    initialise()
+
+    def listed(criteria, types):
+        text = SearchPattern(criteria).text()
+        return any(text.startswith(p) for p in _type_prefixes(types_named(types)))
+
+    assert _type_prefixes(None) is None
+    # (a class and those below it, by the text a description stores; not one whose name starts the same)
+    assert listed({"type": "Person", "where": {"label": {"eq": "Monk"}}}, ["Person"])
+    assert listed({"type": "Monk", "where": {}}, ["Person"])
+    assert not listed({"type": "Person", "where": {}}, ["Monk"])
+    assert not listed({"type": "Group", "where": {}}, ["Person"])
+    assert not listed({"type": "PersonGroup", "where": {}}, ["Person"])
+    assert listed({"type": "Group", "where": {}}, ["Monk", "Group"])

@@ -31,6 +31,7 @@ from pangloss_models import (
 )
 from pangloss_users import (
     PanglossInvalidUserError,
+    PanglossLastAdminError,
     PanglossUserDoesNotExistError,
     PanglossUserError,
     PanglossUserExistsError,
@@ -47,6 +48,7 @@ STATUS_FOR_ERROR: list[tuple[type[Exception], int]] = [
     (PanglossUserExistsError, 409),
     (PanglossUserDoesNotExistError, 404),
     (PanglossInvalidUserError, 422),
+    (PanglossLastAdminError, 409),
     (PanglossUserError, 400),
     (PanglossNotFoundError, 404),
     (PanglossVersionConflictError, 412),

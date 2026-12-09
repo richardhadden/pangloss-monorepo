@@ -35,10 +35,10 @@ allows, is read as a plain space that neither asserts nor denies, as every space
 """
 
 import dataclasses
-import json
 from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
+from pangloss_models import stored_path
 from pangloss_models.context import KIND_OF, REIFIED, SPACE, PathEntry
 from pangloss_models.spaces import (
     AGAINST,
@@ -187,15 +187,6 @@ def walked_spaces(
                 abstract=known[name].get("abstract", False),
             )
     return known
-
-
-def stored_path(value: Any) -> list[PathEntry]:
-    """A node's path as a query returns it: a list, or (on a database that cannot hold one) its JSON text"""
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return json.loads(value)
-    return list(value)
 
 
 def walked_nodes(rule: CheckedRule) -> list[str]:

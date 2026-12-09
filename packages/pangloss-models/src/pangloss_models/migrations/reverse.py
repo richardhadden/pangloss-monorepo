@@ -273,8 +273,15 @@ def _alter_relation_target(change: c.AlterRelationTarget, before):
 
 
 def _alter_cardinality(change: c.AlterCardinality, before):
+    # (undoing a single value that became a list: required where the single value was)
+    required = change.many and not field_entry(before, change.model, change.name).get(
+        "nullable"
+    )
     return swapped(
-        change, many=not change.many, keep=None if change.many is False else "fail"
+        change,
+        many=not change.many,
+        keep=None if change.many is False else "fail",
+        required=required,
     )
 
 

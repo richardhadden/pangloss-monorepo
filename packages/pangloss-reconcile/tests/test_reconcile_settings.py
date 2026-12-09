@@ -246,6 +246,17 @@ def test_weights_that_leave_no_part_the_profile_weighs_above_0_are_refused(other
         )
 
 
+def test_a_part_named_shared_is_refused_with_what_to_do(monkeypatch):
+    """(reconciliation's own term would take the part's weight and overwrite its cosine)"""
+    monkeypatch.setitem(parts._PARTS, "shared", Plain("shared"))
+    with pytest.raises(
+        PanglossInitialisationError,
+        match=r"A part of similarity is named 'shared' \(registered by .*test_reconcile_settings\), which "
+        r"reconciliation keeps for the entities a candidate is named with: give the part another name",
+    ):
+        settings.weights(given(VECTORS_PROFILES=WHO))
+
+
 def test_weights_that_are_not_a_mapping_are_refused():
     with pytest.raises(
         PanglossInitialisationError,
@@ -490,6 +501,15 @@ def test_a_profile_that_is_wrong_is_refused_at_initialise(project_settings):
         )
     )
     with pytest.raises(PanglossInitialisationError, match="RECONCILE_PROFILE"):
+        people()
+
+
+def test_a_part_named_shared_is_refused_at_initialise(project_settings, monkeypatch):
+    monkeypatch.setitem(parts._PARTS, "shared", Plain("shared"))
+    configure(project_settings(INSTALLED_APPS=APPS, VECTORS_PROFILES=WHO))
+    with pytest.raises(
+        PanglossInitialisationError, match="A part of similarity is named 'shared'"
+    ):
         people()
 
 

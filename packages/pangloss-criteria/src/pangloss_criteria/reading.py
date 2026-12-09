@@ -3,6 +3,7 @@ criteria would find before they are saved (`preview`), and the candidates of a s
 (`candidates`). The routes are in `api.py`; from Python, and through the SDK, `pangloss_criteria.preview(...)` and
 `pangloss_criteria.candidates(...)` (`access`)."""
 
+import json
 from collections.abc import Iterable
 from typing import Any
 from uuid import UUID
@@ -334,14 +335,26 @@ async def broken(page: int = 1, page_size: int = 25) -> BrokenPage:
 
 # --- shared descriptions ----------------------------------------------------------------------------------------------
 
-# The shared descriptions the reader may see, by label (their criteria's class is in their text: tested in Python)
-SHARED_LIST_QUERY = f"""
+# The shared descriptions the reader may see whose label holds `$q`, and whose criteria are of a class of
+# `$prefixes` (each the start of the criteria's text, `_type_prefixes`; all, if null)
+SHARED_WHERE = f"""
     MATCH (s:{DESCRIPTION})
     WHERE {fragments.visible("s")}
       AND ($q IS NULL OR toLower(coalesce(s.label, '')) CONTAINS toLower($q))
+      AND ($prefixes IS NULL OR any(prefix IN $prefixes WHERE s.criteria STARTS WITH prefix))
+"""
+
+SHARED_COUNT_QUERY = SHARED_WHERE + "RETURN count(s) AS count"
+
+# (a page of them, by label)
+SHARED_LIST_QUERY = (
+    SHARED_WHERE
+    + """
     RETURN s.id AS id, s.type AS type, s.label AS label, s.criteria AS criteria
     ORDER BY s.label, s.id
+    SKIP $skip LIMIT $limit
 """
+)
 
 # The mentions that cite a shared description, in documents the reader may see
 CITING_WHERE = f"""
@@ -371,14 +384,21 @@ MENTIONS_QUERY = (
 )
 
 
-def _of_types(criteria: Any, types: list[type] | None) -> bool:
+def _type_prefixes(types: list[type] | None) -> list[str] | None:
+    """How the stored text of criteria of one of `types`, or of a class below one, starts: criteria are stored as
+    `SearchPattern.text()`, `{"type":NAME,"where":...}`, so the query tests their class by the text. (Each class a
+    search may be of: the names `resolve_search_type` takes.) None: of any class"""
     if types is None:
-        return True
-    try:
-        model = resolve_search_type(SearchPattern(criteria).type)
-    except PanglossSearchError, ValueError:
-        return False
-    return isinstance(model, type) and any(issubclass(model, cls) for cls in types)
+        return None
+    prefixes = []
+    for name in ModelRegistry.all_models():
+        try:
+            model = resolve_search_type(name)
+        except PanglossSearchError, PanglossUnknownTypeError:
+            continue
+        if any(issubclass(model, cls) for cls in types):
+            prefixes.append(f'{{"type":{json.dumps(name)},')
+    return prefixes
 
 
 def types_named(types: Iterable[str] | None) -> list[type] | None:
@@ -411,19 +431,26 @@ async def shared_descriptions(
     if DESCRIPTION not in ModelRegistry.all_models():
         return SharedPage(count=0, page=page, page_size=page_size, results=[])
 
+    asked = {
+        "q": q or None,
+        "prefixes": _type_prefixes(wanted),
+        "see_unpublished": see_unpublished,
+    }
+
     @current.database().read_transaction
     async def read(
         tx: Transaction,
     ) -> tuple[int, list[dict[str, Any]], dict[str, int]]:
-        rows = [
+        record = await (await tx.run(SHARED_COUNT_QUERY, **asked)).single()
+        shown = [
             dict(row)
             async for row in await tx.run(
-                SHARED_LIST_QUERY, q=q or None, see_unpublished=see_unpublished
+                SHARED_LIST_QUERY,
+                **asked,
+                skip=(page - 1) * page_size,
+                limit=page_size,
             )
         ]
-        rows = [row for row in rows if _of_types(row["criteria"], wanted)]
-        start = (page - 1) * page_size
-        shown = rows[start : start + page_size]
         counts = {
             row["id"]: row["mentions"]
             async for row in await tx.run(
@@ -432,7 +459,7 @@ async def shared_descriptions(
                 see_unpublished=see_unpublished,
             )
         }
-        return len(rows), shown, counts
+        return (record["count"] if record else 0), shown, counts
 
     count, shown, counts = await read()
     return SharedPage(

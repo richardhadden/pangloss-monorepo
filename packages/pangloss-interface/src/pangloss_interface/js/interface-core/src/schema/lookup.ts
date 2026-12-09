@@ -55,6 +55,11 @@ export function firstParam(value: string | string[] | undefined): string | undef
   return Array.isArray(value) ? value[0] : value;
 }
 
+/** The page of an item (`/TYPE/ID`), each part encoded: the one place the interface and its modules make it */
+export function itemHref(item: { type: string; id: string }): string {
+  return `/${encodeURIComponent(item.type)}/${encodeURIComponent(item.id)}`;
+}
+
 /**
  * A time (an ISO text, as the API sends it) as it is said in the language of the page; what cannot be read is left
  * as it came, and nothing is the empty text. `dateStyle`: how the day is written (`medium`: 5 Nov 2026)

@@ -490,14 +490,29 @@ class AlterCardinality(Change):
     # Answer, for a list that is now a single value: "fail", or "first" (the first of the
     # list) to keep one of several
     keep: str | None = None
+    # For a list that is now a single value that may not be absent (`list[Person]` -> `Person`): every node must
+    # already have one, which the migration checks before it changes anything (as `AlterNullability` does)
+    required: bool = False
 
     @property
     def safety(self) -> Safety:  # ty: ignore[invalid-property-type-override]
         return "safe" if self.many else "lossy"
 
+    def to_dict(self) -> dict[str, Any]:
+        data = super().to_dict()
+        if not data["required"]:
+            # (so that the checksum of a file written before it is the same)
+            del data["required"]
+        return data
+
     def describe(self) -> str:
         if self.many:
             return f"{self.model}.{self.name} is now a list"
+        if self.required:
+            return (
+                f"{self.model}.{self.name} is now a single value that each must have "
+                "(where there are several, one is kept)"
+            )
         return f"{self.model}.{self.name} is now a single value (where there are several, one is kept)"
 
 
@@ -759,10 +774,15 @@ class RemoveIndex(Change):
 
     @property
     def phase(self) -> int:  # ty: ignore[invalid-property-type-override]
-        """Last, as what is removed is; but a vector index is dropped before the indexes are made: it is known by its
-        name alone, so one with other settings (another dimension) under the same name is a remove and an add, and the
-        add can be made only when the old one is gone"""
-        return PHASE_CREATE if self.index.get("kind") == "vector" else PHASE_REMOVE
+        """Last, as what is removed is; but a vector or text index is dropped before the indexes are made: it has a
+        name, so one with other settings (another dimension, another property) under the same name is a remove and an
+        add, and the add can be made only when the old one is gone (Memgraph finds a text index by its name and makes
+        none while the name is there; Neo4j's `CREATE FULLTEXT INDEX ... IF NOT EXISTS` makes none either)"""
+        return (
+            PHASE_CREATE
+            if self.index.get("kind") in ("vector", "text")
+            else PHASE_REMOVE
+        )
 
     def describe(self) -> str:
         return f"Drop the {index_description(self.index)}"

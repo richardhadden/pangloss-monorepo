@@ -120,9 +120,12 @@ async def run_statements(tx: Transaction, statements: list[Statement]) -> None:
 
 @write_transaction
 async def soft_delete_node(
-    tx: Transaction, cls: type[Document | Entity], id: UUID | AnyHttpUrl
+    tx: Transaction,
+    cls: type[Document | Entity],
+    id: UUID | AnyHttpUrl,
+    expected_version: int | None = None,
 ) -> DeletionResult:
-    result = await soft_delete(tx, cls, id)
+    result = await soft_delete(tx, cls, id, expected_version)
     if result.deleted and result.id is not None:
         await pending.mark_written(tx, cls, result.id)
         if cls.__metatype__ == "Entity" and has_computed_relations():
@@ -175,23 +178,30 @@ def announce(
 
 
 async def delete_document(
-    cls: type[Document], id: UUID, acknowledge_citations: Acknowledgement | bool = None
+    cls: type[Document],
+    id: UUID,
+    acknowledge_citations: Acknowledgement | bool = None,
+    expected_version: int | None = None,
 ) -> None:
     """Delete a head document (it is flagged, not removed). A document that is nested
     in another cannot be deleted, nor one that a published document cites (`PanglossCitedError`), unless an admin
-    overrides that (`acknowledge_citations="removals"`)."""
+    overrides that (`acknowledge_citations="removals"`). With `expected_version`, only if that is its version now
+    (`PanglossVersionConflictError`), as an update."""
     with acknowledging(acknowledge_citations):
-        result = await soft_delete_node(cls, id)
+        result = await soft_delete_node(cls, id, expected_version)
     if result.id is not None:
         announce("delete", cls, result.id, result.version)
 
 
-async def delete_entity(cls: type[Entity], id: UUID | AnyHttpUrl) -> None:
+async def delete_entity(
+    cls: type[Entity], id: UUID | AnyHttpUrl, expected_version: int | None = None
+) -> None:
     """Delete an entity that nothing refers to (it is flagged, not removed).
 
     If something does, it is not deleted, but marked for deletion
-    (`meta.marked_for_deletion`), and a `PanglossEntityInUseError` is raised."""
-    result = await soft_delete_node(cls, id)
+    (`meta.marked_for_deletion`), and a `PanglossEntityInUseError` is raised. With `expected_version`, only if that
+    is its version now (`PanglossVersionConflictError`, and nothing marked)."""
+    result = await soft_delete_node(cls, id, expected_version)
     if result.deleted and result.id is not None:
         announce("delete", cls, result.id, result.version)
         for model in result.marked:
@@ -208,25 +218,32 @@ async def delete_entity(cls: type[Entity], id: UUID | AnyHttpUrl) -> None:
 
 @write_transaction
 async def undelete_node(
-    tx: Transaction, cls: type[Document | Entity], id: UUID | AnyHttpUrl
+    tx: Transaction,
+    cls: type[Document | Entity],
+    id: UUID | AnyHttpUrl,
+    expected_version: int | None = None,
 ) -> tuple[UUID, int]:
-    node_id, version = await undelete(tx, cls, id)
+    node_id, version = await undelete(tx, cls, id, expected_version)
     await pending.mark_written(tx, cls, node_id)
     await hooks.run_in_write(tx, "undelete", cls, node_id)
     return node_id, version
 
 
-async def undelete_document(cls: type[Document], id: UUID) -> None:
+async def undelete_document(
+    cls: type[Document], id: UUID, expected_version: int | None = None
+) -> None:
     """Restore a deleted head document. `PanglossNotDeletedError` is raised if it has
-    not been deleted."""
-    node_id, version = await undelete_node(cls, id)
+    not been deleted; `PanglossVersionConflictError` if `expected_version` is given and is not its version."""
+    node_id, version = await undelete_node(cls, id, expected_version)
     announce("undelete", cls, node_id, version)
 
 
-async def undelete_entity(cls: type[Entity], id: UUID | AnyHttpUrl) -> None:
+async def undelete_entity(
+    cls: type[Entity], id: UUID | AnyHttpUrl, expected_version: int | None = None
+) -> None:
     """Restore a deleted entity (by id or URL). `PanglossNotDeletedError` is raised if
-    it has not been deleted."""
-    node_id, version = await undelete_node(cls, id)
+    it has not been deleted; `PanglossVersionConflictError` if `expected_version` is given and is not its version."""
+    node_id, version = await undelete_node(cls, id, expected_version)
     announce("undelete", cls, node_id, version)
 
 

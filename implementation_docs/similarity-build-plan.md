@@ -318,7 +318,8 @@ The framework and the one part that needs no graph. Branch `vectors-2-package`. 
     models of its own, or `VECTORS_MIGRATIONS_APP`. **So a class added to or taken from a project is a migration
     of two indexes or more** once the class part exists (its dimension is in their names).
   - *`quantization`* is a new optional key of a vector index entry; Neo4j's index is made with it off.
-  - *Open*: Neo4j does not compare the quantization of an index that is already there; `combine` reads every id of
+  - *Open*: Neo4j does not compare the quantization of an index that is already there (closed 2026-12-09: read from
+    its options and compared, `schema.quantized_of`; not compared when they say neither way); `combine` reads every id of
     a generation into Python before paging, and its queries are not measured at size (2.5 measures a rebuild).
   - *Tests*: 68 in the package on each backend; the conformance file 11 on each.
 

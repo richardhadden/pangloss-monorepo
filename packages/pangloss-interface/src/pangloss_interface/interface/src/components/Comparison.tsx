@@ -5,6 +5,7 @@ import {
   getItem,
   getModel,
   inputClass,
+  itemHref,
   ItemValue,
   MenuSelect,
   Modal,
@@ -26,7 +27,6 @@ import { createMemo, createSignal, For, refresh, Show, untrack } from "solid-js"
 import {
   compareHref,
   getPermissions,
-  itemHref,
   mergeEntities,
   previewMerge,
   proposeMerge,
@@ -500,7 +500,7 @@ export function Comparison(props: ComparisonProps) {
               <a class={buttonClass("ordinary", "md")} href={compareHref(top, absorbed, survivor)} data-testid="merge-swap">
                 {t("merge_swap", "Swap the two")}
               </a>
-              <a class={buttonClass("ordinary", "md")} href={itemHref(a().type, a().id)}>
+              <a class={buttonClass("ordinary", "md")} href={itemHref(a())}>
                 {t("cancel", "Cancel")}
               </a>
             </Show>

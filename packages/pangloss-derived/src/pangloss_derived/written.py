@@ -39,7 +39,7 @@ from pangloss_core import Transaction, storage_of
 from pangloss_cypher import fragments, pending
 from pangloss_models import ModelRegistry
 from pangloss_models.citations import UNPROTECTED
-from pangloss_models.exceptions import PanglossWriteError
+from pangloss_models.exceptions import PanglossReferenceError, PanglossWriteError
 
 from pangloss_derived import documents
 from pangloss_derived.check import CheckedRule
@@ -599,6 +599,19 @@ def entity_variables(node: TNode) -> set[str]:
     return found
 
 
+def rests_on(state: dict[str, Any]) -> set[str]:
+    """The ids of what the document of a justification rests on and names: its sources, and the entities of its
+    rule's template (read before it is written, `NODES_QUERY`). Nothing for a document with no justification"""
+    if state["key"] is None:
+        return set()
+    found = {str(s) for s in state["sources"] or []}
+    rule = DerivedRegistry.documents.get(state["rule"])
+    if rule is not None:
+        values = json.loads(state["values"]) if state["values"] else {}
+        found.update(str(values[n]) for n in entity_variables(rule.template))
+    return found
+
+
 @dataclasses.dataclass
 class Wanted:
     """What the document of a justification is to be"""
@@ -698,16 +711,26 @@ async def reconcile(database: Any, ids: Sequence[str]) -> Counts:
     states = await read(STATE_QUERY, ids=list(ids))
     needed: set[str] = set()
     for state in states:
-        if state["key"] is None:
-            continue
-        needed.update(str(s) for s in state["sources"] or [])
-        rule = DerivedRegistry.documents.get(state["rule"])
-        if rule is not None:
-            values = json.loads(state["values"]) if state["values"] else {}
-            needed.update(str(values[n]) for n in entity_variables(rule.template))
+        needed.update(rests_on(state))
     nodes: dict[str, dict[str, Any]] = {}
     for part in chunks(sorted(needed), 5000):
         nodes.update({row["id"]: row for row in await read(NODES_QUERY, ids=part)})
+
+    async def gone_since(state: dict[str, Any]) -> str | None:
+        """Why the document would be left out if it were read now (something it rests on deleted since the read
+        above, which the write found): None if all is still there"""
+        rule = DerivedRegistry.documents.get(state["rule"])
+        if rule is None:
+            return None
+        now = {
+            row["id"]: row
+            for row in await read(NODES_QUERY, ids=sorted(rests_on(state)))
+        }
+        try:
+            wanted(rule, state, now)
+        except LeftOut as reason:
+            return str(reason)
+        return None
 
     username = await ensure_user()
     with acting_as(username):
@@ -717,6 +740,25 @@ async def reconcile(database: Any, ids: Sequence[str]) -> Counts:
             except LeftOut as reason:
                 counts.left_out += 1
                 logger.debug("Derived document %s left out: %s", state["id"], reason)
+            except PanglossReferenceError as error:
+                # (a source or an entity deleted between the read and the write: the write refuses to cite or name
+                # it. Harmless: the delete's mark takes the justification away. Anything else is a failure)
+                reason = await gone_since(state)
+                if reason is None:
+                    counts.failed += 1
+                    logger.error(
+                        "The derived document %s of the rule %s could not be written: %s",
+                        state["id"],
+                        state["rule"],
+                        error,
+                    )
+                else:
+                    counts.left_out += 1
+                    logger.debug(
+                        "Derived document %s left out: %s (since it was read)",
+                        state["id"],
+                        reason,
+                    )
             except PanglossWriteError as error:
                 counts.failed += 1
                 logger.error(

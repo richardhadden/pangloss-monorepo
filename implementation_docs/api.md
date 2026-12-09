@@ -118,9 +118,9 @@ For every Document and Entity of the project, `NAME` being the class name (so `P
 | `POST /api/NAME` | yes | Create, with the body of `NAME.Create`. Returns 201 and a summary (`ReferenceView`), or with `?detail=true` the whole `HeadView` |
 | `POST /api/NAME/with-companions` | yes | (an entity with `companions`) The entity and its companions in one transaction: `{"item": <NAME.Create>, "companions": [{"name": ..., "document": ...}]}`, each document without the entity, which the server puts in the field of each part that is for it. Answers 201, `{item, companions}` (summaries, or with `?detail=true` the `HeadView`s) and the entity's `ETag`. A 422 is at its place in the body (`companions[i].document...`). `created_by` and `toolchain` as for a create. See [companion documents](companion-documents.md) |
 | `GET /api/NAME/{id}/edit` | yes | What to edit: for an entity its `EditView` (no incoming relations), for a document its `HeadView`. For an item that is a subclass of `NAME`: **`308` to `/api/Sub/{id}/edit`**, as the edit view and the body of an update are the subclass's |
-| `PUT /api/NAME/{id}` | yes | Update, with the body of `NAME.Update`: a full replacement, which what `/edit` returns can be sent back as. The `id` in the body must be the one in the path (400); the item must be a `NAME` and not a subclass of it (409, naming the route to use); and the header `If-Match` says which version it is based on (see below). Returns a summary, or with `?detail=true` the `HeadView` |
-| `DELETE /api/NAME/{id}` | yes | Delete. 204. 409 for an entity that is referred to (it is marked for deletion), or for one whose package refuses (nothing is changed: see protection, below) |
-| `POST /api/NAME/{id}/undelete` | yes | Undelete. 204 |
+| `PUT /api/NAME/{id}` | yes | Update, with the body of `NAME.Update`: a full replacement, which what `/edit` returns can be sent back as. The `id` in the body must be the one in the path (400); the item must be a `NAME` and not a subclass of it, nor of a class that fulfils it (`Fulfils[NAME]`) (409, naming the route to use); and the header `If-Match` says which version it is based on (see below). Returns a summary, or with `?detail=true` the `HeadView` |
+| `DELETE /api/NAME/{id}` | yes | Delete. 204. 409 for an entity that is referred to (it is marked for deletion), or for one whose package refuses (nothing is changed: see protection, below). `If-Match` optional (below) |
+| `POST /api/NAME/{id}/undelete` | yes | Undelete. 204. `If-Match` optional (below) |
 | `GET /api/NAME/{id}/deletable` | yes | Whether a delete would go through, and if not why, without changing anything (a delete of an entity that is referred to marks it for deletion; this does not): `deletable`, `reason` (a sentence), and for an entity in use `referencedBy` (up to ten: `id`, `type`, `label`) and `referenceCount`. A document inside another, and a model whose `delete_only_if` field is not true, are not deletable. The interface asks this before its Delete |
 | `GET /api/NAME/{id}/version` | yes | Where the item stands, read from its head node alone (one statement, nothing below the head): `type`, `version`, `updatedBy`, `updatedWith` and `updatedWhen` (of the latest update; null, and an empty list, for one never updated), `deleted`, `mergedInto` (an entity merged into another: that one's id). The `ETag` is the version. Unlike every other read, one that is deleted or merged is found and said to be so, and one whose class an update changed in place is answered as the class it is now, at the route of the class it was. 404 only when no head node has the id (or it is unpublished and the reader may not see it). For an open form, which asks every few seconds whether something else has written to what it edits ([live-editing-plan.md](live-editing-plan.md), step 1.1) |
 | `POST /api/NAME/{id}/contribution` | yes | A note, signed by the API, that the user of the request has changed a draft of the item: `{note, version, expires}` (good for 24 hours, for this item). Nothing is written. For an update that writes the changes of several people (below) |
@@ -133,6 +133,7 @@ For every Document and Entity of the project, `NAME` being the class name (so `P
 2. `PUT /api/NAME/{id}` has to have the header `If-Match: "3"`. If that is still the latest version, the update is made, and the response has the new `ETag` (`"4"`; after `?detail=true`, from the `HeadView`).
 3. If someone has updated it since, nothing is written and the response is **412 Precondition Failed**, with `currentVersion` and the current `ETag`. The frontend loads the edit view again, to show what has changed, and the user saves from there. Nothing is merged for them.
 4. Without the header the response is **428 Precondition Required**: an update cannot be blind. `If-Match: *` updates whatever the version is (a deliberate overwrite; the response then has no `ETag`, so load it again to go on). A header that is not a version, or is a weak ETag (`W/"3"`), is 400.
+5. `DELETE /api/NAME/{id}` and `POST /api/NAME/{id}/undelete` ✅ take the same header, **optionally**: given, and not the latest version, the response is **412** as for an update (with `currentVersion` and the `ETag`) and nothing is changed (an entity that is referred to is not marked for deletion either); without it, or with `*`, they are made whatever the version is (no 428). The version is checked in the write's own transaction, as an update's is (`expected_version` of `Model.delete` and `Model.undelete`, which the SDK sends as `If-Match`).
 
 The version belongs to the thing itself: a change in what refers to an entity does not change the entity's version, and deleting or undeleting does not change it.
 
@@ -153,7 +154,7 @@ The JSON is `camelCase` throughout (`bornIn`, `meta.createdBy`, `aboutPersonReve
 
 | Status | When |
 |--------|------|
-| 412 | An update based on a version that is no longer the latest (see below) |
+| 412 | An update, or a delete or undelete that gave `If-Match`, based on a version that is no longer the latest (see below) |
 | 428 | An update without `If-Match` |
 | 400 | The `id` in an update body is not the one in the path; loading to edit, updating, deleting or undeleting an entity at a URL; deleting a document that is part of another (`PanglossNotDeletableError`); other rejected writes |
 | 401 | Not logged in |
@@ -232,7 +233,6 @@ same reason. A type of a typology has one: it is not deleted while it has subtyp
 
 - A route to list the types (the interface reads them from the exported models).
 - Per-type or per-object permissions.
-- Delete and undelete do not check the version (no `If-Match`).
 
 ## The calendar (`pangloss_calendar`)
 

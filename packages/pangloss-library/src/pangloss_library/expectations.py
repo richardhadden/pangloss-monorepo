@@ -28,11 +28,10 @@ The read and the write check run Cypher of their own (as `clusters.py` does), th
 
 import dataclasses
 import datetime
-import json
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
-from pangloss_models import DEGREE_STEPS
+from pangloss_models import DEGREE_STEPS, stored_path
 
 HOW_EXPECTED = DEGREE_STEPS
 """How live the positive was (of a prescription: how likely it was carried out), least first: the steps of a degree,
@@ -363,15 +362,6 @@ class Stored:
     path: list[Any]
     visible: bool = True
     deleted: bool = False
-
-
-def stored_path(value: Any) -> list[Any]:
-    """A node's path as a query returns it: a list, or (on a database that cannot hold one, Neo4j) its JSON text"""
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return json.loads(value)
-    return list(value)
 
 
 def nodes_query() -> str:

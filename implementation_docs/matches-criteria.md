@@ -1418,7 +1418,7 @@ all passing, 8 to 18 s each: 12 to 49 criteria batches, 59 to 193 descriptions c
 - **Derived logs an error for a race that is harmless.** A source deleted between the reconciler's read and its
   write gives "could not be written: A citation names what cannot be cited", counted as `failed` (0 to 2 a churn
   run). The delete's own mark removes the justification. It should be `LeftOut`
-  (`pangloss_derived.written.reconcile`). In `TODO.md`.
+  (`pangloss_derived.written.reconcile`). Done 2026-12-09: counted `left_out`, logged at debug.
 - **One run of the criteria live tests on Neo4j hung** (a client transaction left open, and the emptying of the
   database blocked by it). Three runs after it passed. Which test leaves it is not known.
 - **`MatchesCriteria` in a `Template`** was covered by step 4's two tests; nothing added.
@@ -1562,8 +1562,8 @@ that.
 - **On Neo4j a batch of the worker can fail on a deadlock** with the writers (seen once in the churn test, in the
   full run: `DeadlockDetected` after the driver's own retries). The batch is given back and done again, and nothing
   was stale; the churn tests now allow up to three such failures. How often it happens under load is not known.
-- `shape_of` leaves out the classes named in `through`, a list given as `field`, and whether `exists` is true or
-  false. Nothing is evaluated by it.
+- `shape_of` left out the classes named in `through` (and `$spaces`) and whether `exists` is true or false; it
+  keeps them since 2026-12-09. A description's stored `shape` is that of its last save. Nothing is evaluated by it.
 - `search_ids_among` runs every group of a call in one transaction under `SEARCH_TIMEOUT_SECONDS`.
 - An `is` on a `Cites` field that names the cited document finds nothing, root first or from an anchor: the search
   compares the citation node's own id. The analysis takes it as an anchor all the same.
@@ -1977,7 +1977,9 @@ the module's Vitest (100); `e2e/test_criteria.py` (+4) and the dev-mode test. Th
 
 - In an `Update`, a new citation sent as a reference `{type, id}` is taken for a citation node that exists and
   refused (any document, not only here): `share` and the dialog write it in full.
-- `GET /api/criteria/shared` filters by class in Python over every `Description`.
+- `GET /api/criteria/shared` filters by class and pages in its query since 2026-12-09 (it filtered in Python):
+  a class by how the stored criteria's text starts, `{"type":NAME,` for each class asked and each below it
+  (`reading._type_prefixes`). It still reads every `Description` the reader may see: no index helps the test.
 - A project class named `Description` would clash with the package's.
 - Not tested: "This is…" on a mention that cites; the blocking SDK for the new functions; shared descriptions in
   the churn test; a second `AddIndex` for `PGCitation` on Neo4j when two apps create it.

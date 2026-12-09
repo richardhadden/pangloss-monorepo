@@ -1063,3 +1063,58 @@ async def test_an_entity_is_read_with_some_of_what_refers_to_it_and_the_rest_in_
         ).status_code == 400
         # the entity itself is still read by a URL that ends in a word
         assert (await client.get(f"/api/Person/{person_url}")).json()["label"] == "J"
+
+
+@no_type_check
+async def test_a_delete_or_undelete_with_a_stale_if_match_is_refused(
+    db_driver, clear_database
+):
+    """`If-Match` is optional on a delete and an undelete: without it they are made (no 428); with the version that
+    is not the latest, 412 as an update's, and nothing is changed"""
+
+    class Statement(Document):
+        text: str
+
+    app = create_app()
+    async with client_for(app) as client:
+        headers = await logged_in(client)
+        created = await client.post(
+            "/api/Statement",
+            json={"type": "Statement", "label": "S", "text": "one"},
+            headers=headers,
+        )
+        url = f"/api/Statement/{created.json()['id']}"
+        edit = await client.get(f"{url}/edit", headers=headers)
+        updated = await client.put(
+            url,
+            json={**edit.json(), "text": "two"},
+            headers={**headers, "If-Match": edit.headers["etag"]},
+        )
+        assert updated.headers["etag"] == '"2"'
+
+        stale = await client.delete(url, headers={**headers, "If-Match": '"1"'})
+        assert stale.status_code == 412
+        assert stale.json()["currentVersion"] == 2
+        assert stale.headers["etag"] == '"2"'
+        assert (await client.get(url)).status_code == 200
+
+        deleted = await client.delete(url, headers={**headers, "If-Match": '"2"'})
+        assert deleted.status_code == 204
+        assert (await client.get(url)).status_code == 404
+
+        stale = await client.post(
+            f"{url}/undelete", headers={**headers, "If-Match": '"1"'}
+        )
+        assert stale.status_code == 412
+        assert (await client.get(url)).status_code == 404
+        undeleted = await client.post(
+            f"{url}/undelete", headers={**headers, "If-Match": '"2"'}
+        )
+        assert undeleted.status_code == 204
+        assert (await client.get(url)).status_code == 200
+
+        # (without it, as before)
+        assert (await client.delete(url, headers=headers)).status_code == 204
+        assert (
+            await client.post(f"{url}/undelete", headers=headers)
+        ).status_code == 204

@@ -169,10 +169,9 @@ class NamePart:
 
     def table(self) -> dict[str, str]:
         """The table of variants, folded (`maths.variants_table` of the forms and variants of `NAMES_VARIANTS`,
-        `settings.variants()`): each variant to its canonical form"""
-        from pangloss_names.maths import variants_table
-
-        return variants_table(settings.variants())
+        `settings.variants()`): each variant to its canonical form. Remembered with the file read
+        (`settings.folded_variants`)"""
+        return settings.folded_variants()
 
     def signature(self) -> str:
         """The classes with names and their fields, the dimension, and the table of variants (its content,

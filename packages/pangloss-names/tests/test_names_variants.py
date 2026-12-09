@@ -111,6 +111,37 @@ def test_the_table_is_read_once_for_the_settings_and_again_after_a_reset(
     assert settings.variants() == {"Johannes": ["Jan"]}
 
 
+def test_the_folded_table_and_its_hash_are_made_once_with_the_table_read_and_again_after_a_reset(
+    project_settings, tmp_path, monkeypatch
+):
+    from pangloss_names import maths
+
+    folded: list[object] = []
+    variants_table = maths.variants_table
+
+    def counting(variants):
+        folded.append(variants)
+        return variants_table(variants)
+
+    monkeypatch.setattr(maths, "variants_table", counting)
+    path = written(tmp_path, "Johannes,Hans\n")
+    configure(project_settings(NAMES_VARIANTS=str(path)))
+    hashed = settings.variants_hash()
+    assert PART.table() == {"hans": "johannes"}
+    assert PART.table() is PART.table()
+    assert settings.variants_hash() == hashed
+    assert len(folded) == 1
+    path.write_text("Johannes,Jan\n", encoding="utf-8")
+    ModelRegistry._reset()
+    assert PART.table() == {"jan": "johannes"}
+    assert settings.variants_hash() != hashed
+    assert len(folded) == 2
+    # (other settings: the table read again, and folded again)
+    configure(project_settings(NAMES_VARIANTS=None))
+    assert PART.table() == {}
+    assert len(folded) == 3
+
+
 # -- refused, by the file and the line -------------------------------------------------------------------------------
 
 

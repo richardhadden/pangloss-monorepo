@@ -85,13 +85,13 @@ def model_named(type_name: str) -> type | None:
     return ModelRegistry._model_dict.get(type_name)
 
 
-def _names_above(model: type) -> set[str]:
-    """The names of the class and of each registered class above it"""
-    return {
+def registered_above(model: type) -> list[str]:
+    """The names of the class and of each registered class above it, nearest first"""
+    return [
         cls.__name__
         for cls in model.__mro__
         if ModelRegistry._model_dict.get(cls.__name__) is cls
-    }
+    ]
 
 
 def stand_in_documents() -> list[type]:
@@ -121,7 +121,7 @@ def model_included(model: type, settings: Any = None) -> bool:
     3. the class is a stand-in's document (`hooks.stand_ins`), or below one: no, unless it or a class above it is
        named in `VECTORS_INCLUDE`;
     4. yes."""
-    above = _names_above(model)
+    above = set(registered_above(model))
     if above & set(vectors_exclude(settings)):
         return False
     own = getattr(model, SLOT, None)
@@ -154,16 +154,39 @@ def listed_from(type_name: str, settings: Any = None) -> float | None:
     return 0.0
 
 
+# (what `excluded` worked out, with what it was worked out from beside the models: the settings and the stand-ins)
+_EXCLUDED: tuple[tuple[Any, ...], list[str]] | None = None
+
+
+def forget() -> None:
+    """(`ModelRegistry.on_reset`, `after_finalise`) the classes without vectors are worked out again from the models
+    when next asked"""
+    global _EXCLUDED
+    _EXCLUDED = None
+
+
 def excluded() -> list[str]:
     """The registered classes of documents and entities whose items have no vectors, in the order of their names:
-    part of what a rebuild depends on (`store.part_signature`), and what a search leaves out"""
-    return sorted(
+    part of what a rebuild depends on (`store.part_signature`), and what a search leaves out. Worked out when first
+    asked after `initialise()`, and again when `VECTORS_EXCLUDE`, `VECTORS_INCLUDE` or the stand-ins have changed"""
+    global _EXCLUDED
+    # (the settings are read at each call: they are cheap to read, and can change without the models changing)
+    key = (
+        tuple(vectors_exclude()),
+        tuple(vectors_include()),
+        tuple(stand_in.document for stand_in in hooks.stand_ins),
+    )
+    if _EXCLUDED is not None and _EXCLUDED[0] == key:
+        return list(_EXCLUDED[1])
+    found = sorted(
         name
         for name, model in ModelRegistry._model_dict.items()
         if isinstance(model, type)
         and issubclass(model, (Document, Entity))
         and not model_included(model)
     )
+    _EXCLUDED = (key, found)
+    return list(found)
 
 
 def check_settings(settings: Any = None) -> None:
@@ -248,6 +271,11 @@ def install() -> None:
     for check in (check_searchable, check_listed_from):
         if check not in ModelRegistry.before_finalise:
             ModelRegistry.before_finalise.append(check)
+    if forget not in ModelRegistry.on_reset:
+        ModelRegistry.on_reset.append(forget)
+    if forget not in ModelRegistry.after_finalise:
+        # (first, so that no check after `initialise()` is given what the models before it left out)
+        ModelRegistry.after_finalise.insert(0, forget)
 
 
 # (done as soon as a model can say it, whether or not the app is installed)

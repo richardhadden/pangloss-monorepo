@@ -540,6 +540,65 @@ def test_update_needs_the_same_id_in_the_path_and_the_body(settings, monkeypatch
     assert len(saved) == 1
 
 
+def test_an_item_of_a_fulfilling_class_is_not_updated_at_the_fulfilled_class_route(
+    settings, monkeypatch
+):
+    """A `Coronation` that fulfils `PresenceAt` is found by a read of `PresenceAt`, as an item of a subclass is: an
+    update of it at `/api/PresenceAt/{id}` is a 409, as at a parent class's route; one of a `PresenceAt` is made"""
+    from types import SimpleNamespace
+
+    from fastapi.testclient import TestClient
+    from pangloss_models import Fulfils
+    from pangloss_models.model_bases.document import _DocumentUpdateBase
+
+    class Person(Entity):
+        pass
+
+    class PresenceAt(Document):
+        present: Person
+
+    class Coronation(Document, Fulfils[PresenceAt]):
+        present: Person
+        title: str
+
+    client = TestClient(create_app())
+    headers = {**login(client), "If-Match": '"1"'}
+    stored: dict = {}
+    saved = []
+
+    async def get(cls, id):
+        return SimpleNamespace(id=id, type=stored[id])
+
+    async def save(self, detail=False, expected_version=None, **kwargs):
+        saved.append(self.id)
+        return PresenceAt.ReferenceView(id=self.id, label=self.label)
+
+    stub(monkeypatch, PresenceAt, "get", get)
+    monkeypatch.setattr(_DocumentUpdateBase, "save", save)
+
+    def body(id):
+        return {
+            "type": "PresenceAt",
+            "id": str(id),
+            "label": "Louis at Reims",
+            "present": {"type": "Person", "id": str(uuid7())},
+        }
+
+    crowned, present = uuid7(), uuid7()
+    stored.update({crowned: "Coronation", present: "PresenceAt"})
+
+    refused = client.put(
+        f"/api/PresenceAt/{crowned}", json=body(crowned), headers=headers
+    )
+    assert refused.status_code == 409, refused.text
+    assert f"/api/Coronation/{crowned}" in refused.json()["detail"]
+    assert saved == []
+
+    made = client.put(f"/api/PresenceAt/{present}", json=body(present), headers=headers)
+    assert made.status_code == 200, made.text
+    assert saved == [present]
+
+
 # ---------------------------------------------------------------------------
 # Errors
 # ---------------------------------------------------------------------------
@@ -716,6 +775,58 @@ def test_delete_and_undelete_give_no_content(settings, monkeypatch):
     response = client.post(f"/api/Statement/{document_id}/undelete", headers=headers)
     assert response.status_code == 204
     assert calls == [("delete", document_id), ("undelete", document_id)]
+
+
+def test_delete_and_undelete_pass_down_a_version_only_when_given_one(
+    settings, monkeypatch
+):
+    """`If-Match` is optional on a delete and an undelete (no 428): given, the version is checked in the write's
+    transaction, and a stale one is a 412 as an update's is"""
+    from fastapi.testclient import TestClient
+    from pangloss_models import PanglossVersionConflictError
+
+    _, _, Statement = make_models()
+    client = TestClient(create_app())
+    headers = login(client)
+    calls = []
+
+    async def written(op, id, expected_version=None):
+        calls.append((op, expected_version))
+        if expected_version is not None and expected_version != 3:
+            raise PanglossVersionConflictError(
+                f"{id} is at version 3, not {expected_version}", current_version=3
+            )
+
+    async def delete(cls, id, **kwargs):
+        await written("delete", id, **kwargs)
+
+    async def undelete(cls, id, **kwargs):
+        await written("undelete", id, **kwargs)
+
+    stub(monkeypatch, Statement, "delete", delete)
+    stub(monkeypatch, Statement, "undelete", undelete)
+
+    document_id = uuid7()
+    for op, send in (
+        ("delete", lambda h: client.delete(f"/api/Statement/{document_id}", headers=h)),
+        (
+            "undelete",
+            lambda h: client.post(f"/api/Statement/{document_id}/undelete", headers=h),
+        ),
+    ):
+        calls.clear()
+        assert send(headers).status_code == 204
+        assert send({**headers, "If-Match": "*"}).status_code == 204
+        assert send({**headers, "If-Match": '"3"'}).status_code == 204
+        stale = send({**headers, "If-Match": '"2"'})
+        assert stale.status_code == 412
+        assert stale.json()["currentVersion"] == 3
+        assert stale.headers["ETag"] == '"3"'
+        assert calls == [(op, None), (op, None), (op, 3), (op, 2)]
+        # (one that is not a version is refused before anything is asked)
+        assert send({**headers, "If-Match": 'W/"3"'}).status_code == 400
+        assert send({**headers, "If-Match": "three"}).status_code == 400
+        assert len(calls) == 4
 
 
 def test_a_synchronous_backend_works_too(settings, monkeypatch):

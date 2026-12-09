@@ -5,7 +5,7 @@ the module it is kept in; the imports are lazy, so nothing is loaded until it is
 """
 
 lazy from pangloss_models.creators import Creator, ToolchainRun
-lazy from pangloss_models.context import PathEntry
+lazy from pangloss_models.context import PathEntry, stored_path
 lazy from pangloss_models.model_bases.annotated_value import AnnotatedValue
 lazy from pangloss_models.model_bases.configs import RelationConfig
 lazy from pangloss_models.model_bases.conjunction import Conjunction
@@ -179,6 +179,7 @@ __all__ = [
     "DegreeStep",
     "DEGREE_STEPS",
     "PathEntry",
+    "stored_path",
     "ToolchainRun",
     "AnnotatedValue",
     "AnyOf",

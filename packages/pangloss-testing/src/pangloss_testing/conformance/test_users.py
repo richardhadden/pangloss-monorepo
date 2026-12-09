@@ -4,6 +4,7 @@ import pytest
 from pangloss_models import Document, Entity, PanglossUserDisabledError, initialise
 from pangloss_users import (
     PanglossInvalidUserError,
+    PanglossLastAdminError,
     PanglossUserDoesNotExistError,
     PanglossUserExistsError,
     UserUpdate,
@@ -200,6 +201,8 @@ async def test_change_password(db_driver, clear_database):
 
 async def test_admin_and_disabled(db_driver, clear_database):
     await make_user()
+    # (another admin: the last one cannot be made an ordinary user, below)
+    await make_user("root", "root@example.com", admin=True)
 
     assert (await service.set_admin("john", True)).admin is True
     assert (await service.get_user("john")).admin is True
@@ -210,8 +213,39 @@ async def test_admin_and_disabled(db_driver, clear_database):
     assert (await service.set_disabled("john", False)).disabled is False
     assert await service.authenticate("john", "correct horse") is not None
 
-    admin = await make_user("root", "root@example.com", admin=True)
-    assert admin.admin is True
+    admin = await service.get_user("root")
+    assert admin is not None and admin.admin is True
+
+
+async def test_the_last_admin_who_is_not_disabled_is_kept(db_driver, clear_database):
+    await make_user("root", "root@example.com", admin=True)
+    await make_user("ann", "ann@example.com", admin=True)
+    await make_user("john")
+
+    # Two admins: either may go, but not both
+    await service.set_disabled("ann", True)
+    with pytest.raises(PanglossLastAdminError):
+        await service.set_admin("root", False)
+    with pytest.raises(PanglossLastAdminError):
+        await service.set_disabled("root", True)
+    root = await service.get_user("root")
+    assert root is not None and root.admin is True and root.disabled is False
+
+    # (a disabled admin does not count, and may be made an ordinary user)
+    assert (await service.set_admin("ann", False)).admin is False
+    # (a change that leaves an admin as one is not refused)
+    assert (await service.set_admin("root", True)).admin is True
+    assert (await service.set_disabled("root", False)).disabled is False
+    # (nor is one of any other user)
+    assert (await service.set_disabled("john", True)).disabled is True
+    assert (await service.set_admin("john", False)).admin is False
+
+    # With another admin, the first may go
+    await service.set_admin("john", True)
+    await service.set_disabled("john", False)
+    assert (await service.set_admin("root", False)).admin is False
+    with pytest.raises(PanglossLastAdminError):
+        await service.set_disabled("john", True)
 
 
 async def test_list_users(db_driver, clear_database):

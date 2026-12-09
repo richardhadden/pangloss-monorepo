@@ -1,7 +1,7 @@
-import { NewEntityDialog, PickOrCreate, ReferenceChip, smallButtonClass, useTranslations } from "@pangloss/interface-core";
+import { itemHref, NewEntityDialog, PickOrCreate, ReferenceChip, smallButtonClass, useTranslations } from "@pangloss/interface-core";
 import { createSignal, For, Show } from "solid-js";
 import type { CalendarName, Characterised, CharacterisationOut, DayReport, Hit } from "../api";
-import { dayHref, itemHref, nameOf, sayBetween, sayCalendar, sayDate, weekdayNames } from "../days";
+import { dayHref, nameOf, sayBetween, sayCalendar, sayDate, weekdayNames } from "../days";
 import type { Say } from "../days";
 import { Arrows, Breadcrumbs, useCharacterisationTypes, useDatedDocumentTypes, useOnTheDayFill } from "./Chrome";
 import { Covering } from "./Covering";
@@ -53,7 +53,7 @@ function HitRow(props: { hit: Hit; calendar: CalendarName }) {
     <li class="col-span-3 grid min-w-0 grid-cols-subgrid items-center" data-mark={props.hit.mark}>
       <span class="text-xs font-semibold text-slate-500 uppercase">{fieldName(props.hit.ref.type, props.hit.ref.field)}</span>
       <span class="flex min-w-0">
-        <ReferenceChip type={props.hit.ref.type} label={props.hit.ref.label} href={itemHref(props.hit.ref.type, props.hit.ref.id)} />
+        <ReferenceChip type={props.hit.ref.type} label={props.hit.ref.label} href={itemHref(props.hit.ref)} />
       </span>
       <span class="flex min-w-0 items-center gap-3">
         <Show when={props.hit.mark === "possible"}>
@@ -129,7 +129,7 @@ export function DayView(props: DayViewProps) {
                     <ReferenceChip
                       type={on.characterisation.type}
                       label={on.characterisation.label}
-                      href={itemHref(on.characterisation.type, on.characterisation.id)}
+                      href={itemHref(on.characterisation)}
                       // (one attached to the day by hand can be taken away, as a chip in a form is)
                       onRemove={
                         props.loggedIn && on.origin === "manual" && on.via === "day"

@@ -1,8 +1,8 @@
-import { buttonClass, ReferenceChip, useApi, useTranslations } from "@pangloss/interface-core";
+import { buttonClass, itemHref, ReferenceChip, useApi, useTranslations } from "@pangloss/interface-core";
 import { createSignal, For, Show } from "solid-js";
 import { getCovering } from "../api";
 import type { CalendarName, DayOut, Spanning } from "../api";
-import { itemHref, nameOf, sayDate } from "../days";
+import { nameOf, sayDate } from "../days";
 
 /**
  * The long periods that cover all of what the page shows (a residence from 1456 with no known end, on a day of 1500):
@@ -60,7 +60,7 @@ function CoveringList(props: CoveringProps) {
             <li class="col-span-3 grid min-w-0 grid-cols-subgrid items-center">
               <span class="text-xs font-semibold text-slate-500 uppercase">{fieldName(item.ref.type, item.ref.field)}</span>
               <span class="flex min-w-0">
-                <ReferenceChip type={item.ref.type} label={item.ref.label} href={itemHref(item.ref.type, item.ref.id)} />
+                <ReferenceChip type={item.ref.type} label={item.ref.label} href={itemHref(item.ref)} />
               </span>
               <span class="truncate text-xs text-slate-500 italic">{range(item)}</span>
             </li>

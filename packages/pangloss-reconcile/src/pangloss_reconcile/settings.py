@@ -18,7 +18,7 @@
   weight the profile gives it. `shared` may be named beside the parts (the entities of the document a candidate is
   named with elsewhere, `score.py`): 1.5 unless given, 0 for phase 10's score. Refused: a name that is no part and
   not `shared`, a weight that is not a number of 0 or more, and weights that leave no part the profile weighs above 0
-  (nothing would be found: `shared` alone is not enough).
+  (nothing would be found: `shared` alone is not enough). A part registered as `shared` is refused too.
 - `RECONCILE_LEAST_SCORE` (0.15): the least score of a candidate given by either route; those under it are left out
   (after ranking, before the cut to `limit`). A number from 0 to 1.
 - `RECONCILE_KEEP_DECISIONS` (True): whether the stored route keeps what it offered, and a reconciliation made of it
@@ -571,6 +571,12 @@ def weights(settings: Any = None) -> dict[str, float]:
             f"RECONCILE_WEIGHTS is a weight for each part ({{'name': 1, 'graph': 0.5}}), not {given!r}"
         )
     known = parts()
+    if SHARED in known:
+        # (the score's own term would take its weight and overwrite its cosine: `score.py`)
+        raise PanglossInitialisationError(
+            f"A part of similarity is named {SHARED!r} (registered by {type(known[SHARED]).__module__}), which "
+            "reconciliation keeps for the entities a candidate is named with: give the part another name"
+        )
     unknown = sorted(
         str(name) for name in given if name not in known and name != SHARED
     )

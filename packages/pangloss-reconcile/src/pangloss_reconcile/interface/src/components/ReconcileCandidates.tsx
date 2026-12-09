@@ -1,8 +1,8 @@
 import { createMemo, For, Show } from "solid-js";
-import { chipActionClass, numberBadgeClass, useApi, useComponent, useSessionKey, useTranslations } from "@pangloss/interface-core";
+import { chipActionClass, itemHref, numberBadgeClass, useApi, useComponent, useSessionKey, useTranslations } from "@pangloss/interface-core";
 import { getCandidates } from "../api";
 import type { Candidate, ReconcileCandidatesProps, SharedEntity } from "../api";
-import { barWidth, countShown, itemHref, partsText, probablyNewText, rowsOf, scoreText } from "../candidates";
+import { barWidth, countShown, partsText, probablyNewText, rowsOf, scoreText } from "../candidates";
 
 /** An entity the document names that the candidate is named with elsewhere: its chip, and in how many documents if more than one */
 function Shared(props: { entity: SharedEntity }) {

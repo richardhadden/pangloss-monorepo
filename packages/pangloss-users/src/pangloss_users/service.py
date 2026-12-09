@@ -28,6 +28,7 @@ from pydantic import ValidationError
 
 from pangloss_users.exceptions import (
     PanglossInvalidUserError,
+    PanglossLastAdminError,
     PanglossUserDoesNotExistError,
 )
 from pangloss_users.models import (
@@ -221,13 +222,33 @@ async def change_password(username: str, old_password: str, new_password: str) -
     return await set_password(username, new_password)
 
 
+async def _not_the_last_admin(username: str, change: str) -> None:
+    """Refuse to take admin from, or disable, the only admin who is not disabled (no one would be left to give it
+    back). For `set_admin` and `set_disabled`; a user who is not such an admin passes"""
+    admins = [
+        user.username
+        for user in await _backend().list_users_in_db()
+        if user.admin and not user.disabled and user.kind == "user"
+    ]
+    if admins == [username]:
+        raise PanglossLastAdminError(
+            f"'{username}' is the only admin who is not disabled, and cannot be {change}:"
+            " make another user an admin first"
+        )
+
+
 async def set_admin(username: str, admin: bool) -> User:
+    """Make a user an admin, or an ordinary user. Raises `PanglossLastAdminError` for the last admin"""
+    if not admin:
+        await _not_the_last_admin(username, "made an ordinary user")
     return await _update(username, {"admin": admin})
 
 
 async def set_disabled(username: str, disabled: bool) -> User:
     """Disable a user, who can then neither log in nor write; or enable them again.
-    Nothing they wrote is affected."""
+    Nothing they wrote is affected. Raises `PanglossLastAdminError` for the last admin."""
+    if disabled:
+        await _not_the_last_admin(username, "disabled")
     return await _update(username, {"disabled": disabled})
 
 

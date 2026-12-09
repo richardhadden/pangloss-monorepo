@@ -4,7 +4,7 @@ from conftest import PASSWORD
 from pangloss_api import CurrentUser
 from pangloss_api.dependencies import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
 from pangloss_api.tokens import create_token
-from pangloss_users import current_request_username, service
+from pangloss_users import PanglossLastAdminError, current_request_username, service
 
 
 def make_user(username="john", email=None, admin=False, **kwargs):
@@ -519,3 +519,21 @@ def test_the_token_endpoints_use_the_names_of_oauth2(client):
         "/api/users/token/refresh", json={"refresh_token": body["refresh_token"]}
     ).json()
     assert set(refreshed) == {"access_token", "token_type", "expires_in"}
+
+
+def test_the_last_admin_refused_is_a_409(app, client, monkeypatch):
+    """An admin cannot change their own status, so a route meets the last admin only in a race: what it answers
+    then is the service's refusal, as a conflict"""
+    make_user("john", admin=True)
+    make_user("root", admin=True)
+    admin = bearer(client, "root")
+
+    async def refused(username, value):
+        raise PanglossLastAdminError(f"'{username}' is the only admin")
+
+    monkeypatch.setattr(service, "set_admin", refused)
+    monkeypatch.setattr(service, "set_disabled", refused)
+    for path, body in (("admin", {"admin": False}), ("disabled", {"disabled": True})):
+        response = client.put(f"/api/users/john/{path}", json=body, headers=admin)
+        assert response.status_code == 409
+        assert response.json()["error"] == "PanglossLastAdminError"

@@ -112,12 +112,12 @@ See [users, logins and the API](accounts/README.md).
 
 | Command | What it does |
 |---|---|
-| `pangloss users create [NAME \| --username NAME] [--email E] [--password P] [--full-name F] [--admin \| --no-admin]` | Adds a user, asking for what is not given. In a script give `--admin` or `--no-admin`, or it asks |
+| `pangloss users create [NAME \| --username NAME] [--email E] [--password P] [--full-name F] [--admin \| --no-admin]` | Adds a user, asking for what is not given at a terminal. With no terminal (a script) nothing is asked: a missing username, email or password is an error naming the option, and without `--admin` the user is not an admin |
 | `pangloss users create-toolchain NAME [--full-name F]` | Adds a toolchain: a user that cannot log in, named as a maker of the data it made (`save(toolchain=...)`) |
 | `pangloss users list` | Lists the users |
-| `pangloss users set-password USERNAME [--password P]` | Sets a password (and ends the user's sessions) |
-| `pangloss users make-admin USERNAME`, `pangloss users remove-admin USERNAME` | Makes a user an admin, or an ordinary user again |
-| `pangloss users disable USERNAME`, `pangloss users enable USERNAME` | Stops a user logging in or writing (what they wrote stays), or lets them again |
+| `pangloss users set-password USERNAME [--password P]` | Sets a password (and ends the user's sessions); asked for at a terminal if not given, an error without one |
+| `pangloss users make-admin USERNAME`, `pangloss users remove-admin USERNAME` | Makes a user an admin, or an ordinary user again (not the only admin who is not disabled) |
+| `pangloss users disable USERNAME`, `pangloss users enable USERNAME` | Stops a user logging in or writing (what they wrote stays), or lets them again (the only admin who is not disabled cannot be disabled) |
 | `pangloss users tokens create USERNAME [--name N] [--scope read \| write] [--expires-days D]` | Makes a personal access token. It is shown once |
 | `pangloss users tokens list USERNAME` | A user's tokens (not the tokens themselves), with when each was last used |
 | `pangloss users tokens revoke USERNAME TOKEN_ID` | Deletes one |

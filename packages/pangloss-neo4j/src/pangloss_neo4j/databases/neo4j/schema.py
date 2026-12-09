@@ -180,23 +180,54 @@ class ExistingVectorIndex:
     dimension: int | None
     metric: str
     """As the snapshot calls it (`cos`), or Neo4j's name in lower case if it is not one of `VECTOR_SIMILARITY`"""
+    quantized: bool | None = None
+    """Whether Neo4j keeps its vectors quantized (`quantized_of`); None if its options say neither way"""
 
     def differs_from(self, entry: dict[str, Any]) -> str | None:
-        """How it is not the index of `entry` (which has its name), as a sentence; None if it is that index"""
-        there = (self.label, self.property, self.dimension, self.metric)
+        """How it is not the index of `entry` (which has its name), as a sentence; None if it is that index. Its
+        quantization is compared only when Neo4j says what it is: an entry without `"quantization"`, or with True,
+        asks for Neo4j's default, which is on"""
+        wanted_quantized = entry.get("quantization") is not False
+        there = (
+            self.label,
+            self.property,
+            self.dimension,
+            self.metric,
+            wanted_quantized if self.quantized is None else self.quantized,
+        )
         wanted = (
             entry["label"],
             entry["properties"][0],
             entry["dimension"],
             entry["metric"],
+            wanted_quantized,
         )
         if there == wanted:
             return None
         return (
             f"the database has a vector index {self.name} on :{self.label}({self.property}), dimension "
-            f"{self.dimension}, metric {self.metric}; the migration asks for one on :{wanted[0]}({wanted[1]}), "
-            f"dimension {wanted[2]}, metric {wanted[3]}"
+            f"{self.dimension}, metric {self.metric}{_quantized_text(there[4])}; the migration asks for one on "
+            f":{wanted[0]}({wanted[1]}), dimension {wanted[2]}, metric {wanted[3]}{_quantized_text(wanted[4])}"
         )
+
+
+def _quantized_text(quantized: bool) -> str:
+    return ", quantized" if quantized else ", not quantized"
+
+
+def quantized_of(config: dict[str, Any]) -> bool | None:
+    """Whether a vector index's `indexConfig` (of `SHOW INDEXES`) says its vectors are quantized: Neo4j 2026.10 lists
+    `vector.quantization.type`, `'NONE'` when off (`conformance/test_vector_index_live.py`), and the index is made
+    with `vector.quantization.enabled`, which an earlier version may list; None if it says neither (not compared)"""
+    kind = config.get("vector.quantization.type")
+    if kind is not None:
+        return str(kind).upper() != "NONE"
+    enabled = config.get("vector.quantization.enabled")
+    if isinstance(enabled, bool):
+        return enabled
+    if isinstance(enabled, str) and enabled.lower() in ("true", "false"):
+        return enabled.lower() == "true"
+    return None
 
 
 async def list_vector_indexes(
@@ -221,6 +252,7 @@ async def list_vector_indexes(
                 property=(row["properties"] or [""])[0],
                 dimension=config.get("vector.dimensions"),
                 metric=metrics.get(similarity, similarity),
+                quantized=quantized_of(config),
             )
         )
     return found

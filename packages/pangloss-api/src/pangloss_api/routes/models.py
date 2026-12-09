@@ -13,8 +13,8 @@ An entity class also has the routes of a merge (`pangloss_api.routes.merges`), a
 | `POST`   | `/api/NAME`              | create (`Create`); login required |
 | `GET`    | `/api/NAME/{id}/edit`    | to edit: an entity's `EditView`, a document's `HeadView`; login required |
 | `PUT`    | `/api/NAME/{id}`         | update (`Update`); login required, and `If-Match` |
-| `DELETE` | `/api/NAME/{id}`         | delete; login required |
-| `POST`   | `/api/NAME/{id}/undelete`| undelete; login required |
+| `DELETE` | `/api/NAME/{id}`         | delete; login required, `If-Match` optional |
+| `POST`   | `/api/NAME/{id}/undelete`| undelete; login required, `If-Match` optional |
 | `GET`    | `/api/NAME/{id}/deletable`| whether it can be deleted, and if not why; login required |
 | `GET`    | `/api/NAME/{id}/version` | where it stands: its version, who updated it last, whether it is deleted or merged; login required |
 
@@ -23,7 +23,8 @@ For an entity, `{id}` can also be one of its URLs, as it is, to get it:
 the changes: update, delete, undelete) is only ever at the id.
 
 An update says which version it is based on, with the header `If-Match` (the `ETag` of
-the edit view): if the object has been updated since, it is refused. Reading is open to
+the edit view): if the object has been updated since, it is refused. A delete or undelete may
+say so too, and is then refused in the same way. Reading is open to
 everyone. The functions they call are those bound to the models
 by the database backend (`Model.get`, `Model.list`, `Model.Create(...).save()` ...).
 """
@@ -369,12 +370,15 @@ def etag(version: int) -> str:
     return f'"{version}"'
 
 
-def expected_version(if_match: str | None) -> int | None:
+def expected_version(if_match: str | None, required: bool = True) -> int | None:
     """The version that an update is based on, from the header `If-Match`: the `ETag`
     that the edit view had (`"3"`); or `*`, to update whatever the version is (None).
 
-    The header is required: without it, whoever updates last would silently undo the
-    changes of whoever updated before."""
+    The header is required of an update: without it, whoever updates last would silently undo the
+    changes of whoever updated before. A delete or undelete changes no content, and may leave it out
+    (`required=False`: None)."""
+    if if_match is None and not required:
+        return None
     if if_match is None:
         raise HTTPException(
             status.HTTP_428_PRECONDITION_REQUIRED,
@@ -400,6 +404,23 @@ def expected_version(if_match: str | None) -> int | None:
             detail='If-Match must be the version in quotes ("3"), or *',
         )
     return version
+
+
+IfMatchOptional = Annotated[
+    str | None,
+    Header(
+        alias="If-Match",
+        description='The version this is based on: the ETag of a read ("3"). Optional: given, and not the latest, '
+        "412 and nothing is changed; left out, or `*`, whatever the version is.",
+    ),
+]
+
+
+def versioned(if_match: str | None) -> dict[str, int]:
+    """What a delete or undelete passes down of an optional `If-Match`: the version to check in its transaction, or
+    nothing (as without the header)"""
+    based_on = expected_version(if_match, required=False)
+    return {} if based_on is None else {"expected_version": based_on}
 
 
 def refuse_if_protected(fields: list[str]) -> None:
@@ -637,8 +658,12 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
         and hooks.written_by_people(model)
     )
     # A read by a class gives a node of a subclass as that subclass: its view is of the subclass
-    # (`type` says which), it is edited at the subclass's route, and it cannot be updated as this class
-    has_subclasses = bool(get_concrete_types(model, include_abstract=True) - {model})
+    # (`type` says which), it is edited at the subclass's route, and it cannot be updated as this class.
+    # The same of an item of a class that fulfils this one (`Fulfils`), which a read by this class finds too
+    has_subclasses = bool(
+        (get_concrete_types(model, include_abstract=True) | get_listed_types(model))
+        - {model}
+    )
     head_views = [t.HeadView for t in get_concrete_types(model)]  # type: ignore[attr-defined]
     get_response = Union[*head_views] if len(head_views) > 1 else head_view  # type: ignore[valid-type]
     own_types = {t.__name__ for t in get_concrete_types(model)}
@@ -810,8 +835,8 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
             dependencies=logged_in,
             operation_id=f"undelete_{name}",
         )
-        async def undelete_item(id: ChangeId):  # type: ignore[valid-type]
-            await called(model.undelete(id))  # type: ignore[attr-defined]
+        async def undelete_item(id: ChangeId, if_match: IfMatchOptional = None):  # type: ignore[valid-type]
+            await called(model.undelete(id, **versioned(if_match)))  # type: ignore[attr-defined]
             return Response(status_code=status.HTTP_204_NO_CONTENT)
 
         @router.get(
@@ -1161,8 +1186,11 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
         async def delete_item(
             id: ChangeId,  # type: ignore[valid-type]
             acknowledge_citations: AcknowledgeCitations = None,
+            if_match: IfMatchOptional = None,
         ):
             acknowledged = acknowledgement(acknowledge_citations)
+            # (checked in the delete's own transaction, as an update's is)
+            based_on = versioned(if_match)
             if protection.delete_only_if:
                 found = await called(model.get(id))  # type: ignore[arg-type]
                 if found is not None and not getattr(
@@ -1179,7 +1207,7 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
                 if reason:
                     raise HTTPException(status.HTTP_409_CONFLICT, detail=reason)
             with acknowledging(acknowledged):
-                await called(model.delete(id))  # type: ignore[arg-type]
+                await called(model.delete(id, **based_on))  # type: ignore[arg-type]
             return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     return router

@@ -1,5 +1,11 @@
 import { expect, test } from "vitest";
-import { firstParam, readableTime } from "./lookup";
+import { firstParam, itemHref, readableTime } from "./lookup";
+
+test("an item's page encodes both its type and its id", () => {
+  expect(itemHref({ type: "Person", id: "abc" })).toBe("/Person/abc");
+  expect(itemHref({ type: "Person", id: "a b/c?d#e" })).toBe("/Person/a%20b%2Fc%3Fd%23e");
+  expect(itemHref({ type: "A/B C", id: "x" })).toBe("/A%2FB%20C/x");
+});
 
 test("a parameter given more than once is the first", () => {
   expect(firstParam("a")).toBe("a");

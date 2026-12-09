@@ -1,3 +1,5 @@
+import pytest
+from pangloss_cli import users
 from pangloss_cli.main import build_app
 from typer.testing import CliRunner
 
@@ -41,7 +43,13 @@ def test_create_and_list(project):
     assert "john  john@example.com  John Smith  [admin]" in result.output
 
 
-def test_create_asks_for_what_is_missing(project):
+@pytest.fixture
+def terminal(monkeypatch):
+    """As if at a terminal: the runner's stdin is not one, and nothing is asked without one"""
+    monkeypatch.setattr(users, "at_a_terminal", lambda: True)
+
+
+def test_create_asks_for_what_is_missing(project, terminal):
     result = invoke(
         "users",
         "create",
@@ -52,7 +60,7 @@ def test_create_asks_for_what_is_missing(project):
     assert "[admin]" in invoke("users", "list").output
 
 
-def test_create_takes_the_username_as_the_other_commands_do(project):
+def test_create_takes_the_username_as_the_other_commands_do(project, terminal):
     """`pangloss users create admin` only said "Username: Aborted.": the name was not taken, and not refused either"""
     result = invoke(
         "users",
@@ -116,15 +124,71 @@ def test_set_password_and_flags(project):
     result = invoke("users", "set-password", "john", "--password", "a new password")
     assert result.exit_code == 0, result.output
 
+    # (another admin: the only one cannot be made an ordinary user)
+    assert create("root", "root@example.com", "--admin").exit_code == 0
+
+    def johns_line() -> str:
+        listed = invoke("users", "list").output.splitlines()
+        return next(line for line in listed if line.startswith("john "))
+
     assert invoke("users", "make-admin", "john").exit_code == 0
-    assert "[admin]" in invoke("users", "list").output
+    assert "[admin]" in johns_line()
     assert invoke("users", "remove-admin", "john").exit_code == 0
-    assert "[admin]" not in invoke("users", "list").output
+    assert "admin" not in johns_line()
 
     assert invoke("users", "disable", "john").exit_code == 0
-    assert "[disabled]" in invoke("users", "list").output
+    assert "[disabled]" in johns_line()
     assert invoke("users", "enable", "john").exit_code == 0
-    assert "[disabled]" not in invoke("users", "list").output
+    assert "disabled" not in johns_line()
+
+
+def test_the_last_admin_is_refused_in_one_line(project):
+    assert create("root", "root@example.com", "--admin").exit_code == 0
+    assert create().exit_code == 0
+
+    for command in ("remove-admin", "disable"):
+        refused = invoke("users", command, "root")
+        assert refused.exit_code == 1, refused.output
+        assert len(set(refused.output.strip().splitlines())) == 1, refused.output
+        assert "only admin who is not disabled" in refused.output
+        assert "Traceback" not in refused.output
+    assert "root  root@example.com  [admin]" in invoke("users", "list").output
+
+    # with another admin, it is not refused
+    assert invoke("users", "make-admin", "john").exit_code == 0
+    assert invoke("users", "disable", "root").exit_code == 0
+
+
+def test_without_a_terminal_nothing_is_asked(project):
+    """With no terminal (a script, an agent), a prompt would wait for ever: `Make admin?` takes its default, and
+    what has no default is refused in one line naming the option"""
+    # (the runner's stdin is not a terminal)
+    made = invoke(
+        "users",
+        "create",
+        "jane",
+        "--email",
+        "jane@example.com",
+        "--password",
+        "correct horse",
+        input="y\n",
+    )
+    assert made.exit_code == 0, made.output
+    assert "Make admin" not in made.output
+    assert "jane  jane@example.com" in invoke("users", "list").output
+    assert "[admin]" not in invoke("users", "list").output
+
+    for args, option in (
+        (["users", "create", "--email", "x@example.com"], "the username"),
+        (["users", "create", "ann", "--password", "correct horse"], "--email"),
+        (["users", "create", "ann", "--email", "ann@example.com"], "--password"),
+        (["users", "set-password", "jane"], "--password"),
+        (["users", "tokens", "create", "jane"], "--name"),
+    ):
+        refused = invoke(*args, input="anything\nanything\n")
+        assert refused.exit_code == 1, (args, refused.output)
+        assert len(set(refused.output.strip().splitlines())) == 1, refused.output
+        assert "no terminal" in refused.output and option in refused.output
 
 
 def test_unknown_user(project):

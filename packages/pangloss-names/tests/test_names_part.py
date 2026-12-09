@@ -105,12 +105,12 @@ def test_the_signature_changes_with_the_dimension(project_settings):
     assert PART.signature() != before
 
 
-def test_the_signature_changes_with_the_table_of_variants(monkeypatch):
+def test_the_signature_changes_with_the_table_of_variants(project_settings, tmp_path):
     people()
     before = PART.signature()
-    monkeypatch.setattr(
-        settings, "variants", lambda settings=None: {"Johannes": ["Hans"]}
-    )
+    path = tmp_path / "variants.csv"
+    path.write_text("Johannes,Hans\n", encoding="utf-8")
+    configure(project_settings(NAMES_VARIANTS=str(path)))
     assert PART.table() == {"hans": "johannes"}
     assert PART.signature() != before
 

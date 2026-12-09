@@ -12,3 +12,7 @@ class PanglossUserDoesNotExistError(PanglossUserError):
 
 class PanglossInvalidUserError(PanglossUserError):
     """The details given for a user are not acceptable (e.g. a short password)"""
+
+
+class PanglossLastAdminError(PanglossUserError):
+    """The change would leave no admin who is not disabled"""

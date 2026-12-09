@@ -52,6 +52,8 @@ import dataclasses
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+from pangloss_models import stored_path
+
 from pangloss_compare import maths, meta
 
 # (moved to `pangloss_cypher.named_entities`, which `pangloss-library`'s guard of feasibility reads with too; named
@@ -71,19 +73,6 @@ from pangloss_cypher.named_entities import (  # noqa: F401
 # (the label of every date of `pangloss_dates`, and the precision of one only unknown)
 DATE = "Date"
 UNKNOWN = "unknown"
-
-
-def stored_path(value: Any) -> list[Any]:
-    """A node's path as a query returns it: a list, or (on a database that cannot hold one, Neo4j) its JSON text; none
-    is empty. (The same as `pangloss_derived.status.stored_path` and three others: none of them can be imported
-    without an optional package)"""
-    import json
-
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return json.loads(value)
-    return list(value)
 
 
 # --- what the models say ----------------------------------------------------------------------------------

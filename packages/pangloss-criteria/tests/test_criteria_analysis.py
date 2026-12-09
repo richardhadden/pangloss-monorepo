@@ -383,3 +383,32 @@ def test_another_field_type_or_operator_is_another_shape():
     assert shape(
         {"born_in": {"type": "Place", "where": {"label": {"eq": "A"}}}}
     ) != shape({"born_in": {"type": "Person", "where": {"label": {"eq": "A"}}}})
+
+
+def test_the_classes_a_relation_passes_through_are_part_of_the_shape():
+    def through(*names):
+        return shape(incoming({"witness": {"is": X, "through": list(names)}}))
+
+    assert through("InRole") == shape(
+        incoming({"witness": {"is": Y, "through": ["InRole"]}})
+    )
+    assert through("InRole") != through("WeightedAlternative")
+    assert through("InRole") != through("InRole", "WeightedAlternative")
+    assert through("InRole") != shape(incoming({"witness": {"is": X}}))
+    # (a wrapper with something asked of it, beside one named alone)
+    asked = {"type": "InRole", "where": {"label": {"eq": "A"}}}
+    assert shape(
+        incoming({"witness": {"is": X, "through": [asked, "InRole"]}})
+    ) != shape(incoming({"witness": {"is": X, "through": [asked, "Other"]}}))
+
+
+def test_the_spaces_a_pattern_names_are_part_of_the_shape():
+    assert shape({"$spaces": ["Denial"]}) == shape({"$spaces": ["Denial"]})
+    assert shape({"$spaces": ["Denial"]}) != shape({"$spaces": ["Hypothesis"]})
+
+
+def test_whether_something_exists_or_not_is_part_of_the_shape():
+    assert shape({"born_in": {"exists": True}}) != shape({"born_in": {"exists": False}})
+    assert shape({"born_in": {"exists": True}}) == shape({"born_in": {"exists": True}})
+    # (a true or false that is a value asked for is taken out, as any value)
+    assert shape({"living": {"eq": True}}) == shape({"living": {"eq": False}})

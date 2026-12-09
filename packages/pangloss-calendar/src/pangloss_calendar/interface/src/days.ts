@@ -61,8 +61,6 @@ export const yearsHref = (calendar: CalendarName) => `/calendar?calendar=${calen
 export const yearHref = (calendar: CalendarName, year: number) => `/calendar?calendar=${calendar}#year-${year}`;
 export const monthHref = (calendar: CalendarName, year: number, month: number) => `/calendar/${calendar}/${year}/${month}`;
 export const dayHref = (name: DayName) => `/calendar/${name.calendar}/${name.year}/${name.month}/${name.day}`;
-/** The page of what a date is in */
-export const itemHref = (type: string, id: string) => `/${type}/${encodeURIComponent(id)}`;
 
 const MONTHS = [
   "January",

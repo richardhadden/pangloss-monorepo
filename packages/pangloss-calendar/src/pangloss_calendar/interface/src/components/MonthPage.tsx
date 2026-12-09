@@ -1,9 +1,8 @@
-import { NewEntityDialog, ReferenceChip, useApi, useComponent, userIsLoggedIn, useSessionKey, useTranslations } from "@pangloss/interface-core";
+import { itemHref, NewEntityDialog, ReferenceChip, useApi, useComponent, userIsLoggedIn, useSessionKey, useTranslations } from "@pangloss/interface-core";
 import { createMemo, createSignal, Errored, For, isPending, Loading, Show } from "solid-js";
 import { getMonth } from "../api";
 import type { CalendarName, Characterised, DayOut, MonthReport } from "../api";
 import {
-  itemHref,
   monthFromParams,
   monthHref,
   yearHref,
@@ -54,7 +53,7 @@ export function MonthFoot(props: { report: MonthReport }) {
                     {fieldName(item.ref.type, item.ref.field)}
                   </span>
                   <span class="flex min-w-0">
-                    <ReferenceChip type={item.ref.type} label={item.ref.label} href={itemHref(item.ref.type, item.ref.id)} />
+                    <ReferenceChip type={item.ref.type} label={item.ref.label} href={itemHref(item.ref)} />
                   </span>
                   <span class="truncate text-xs text-slate-500 italic">
                     {sayBetween(nameOf(item.first, props.report.calendar), nameOf(item.last, props.report.calendar), language(), t)}
@@ -78,7 +77,7 @@ export function MonthFoot(props: { report: MonthReport }) {
                     <ReferenceChip
                       type={on.characterisation.type}
                       label={on.characterisation.label}
-                      href={itemHref(on.characterisation.type, on.characterisation.id)}
+                      href={itemHref(on.characterisation)}
                     />
                   </span>
                   <span class="truncate text-xs text-slate-500">{range(on)}</span>

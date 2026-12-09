@@ -759,6 +759,61 @@ async def test_a_source_deleted_before_the_document_is_written_leaves_it_out(
 
 
 @no_type_check
+async def test_a_source_deleted_between_the_read_and_the_write_leaves_it_out(
+    clear_database, monkeypatch, caplog
+):
+    m = models(with_kinship=False)
+    n, f = await family(m)
+    await run_pending_derivations()
+    extra = await people(m, "C")
+    new = await m.Factoid.Create(
+        label="C of P", statements=[child_of(extra.C, n.P)]
+    ).save()
+    # (the source is deleted after the worker has read what the documents rest on, before it writes the first: the
+    # write refuses to cite it)
+    original = written.reconcile_one
+    deleted = []
+
+    async def deleting_first(state, nodes, counts):
+        if not deleted:
+            deleted.append(await m.Factoid.delete(new.id))
+        return await original(state, nodes, counts)
+
+    monkeypatch.setattr(written, "reconcile_one", deleting_first)
+    await worker.take_lease()
+    try:
+        await worker.process_batch()
+        assert len(await pending_of(written.DOCUMENTS)) == 2
+        before = counts()
+        await worker.write_documents(10)
+        assert deleted
+        assert since(before) == {"left_out": 2}
+        assert "could not be written" not in caplog.text
+        monkeypatch.setattr(written, "reconcile_one", original)
+        await worker.drain()
+    finally:
+        await worker.give_up_lease()
+    assert sorted(await derived(m)) == [("A", "B")]
+
+
+@no_type_check
+async def test_a_refused_reference_with_nothing_gone_is_still_a_failure(
+    clear_database, monkeypatch, caplog
+):
+    m = models(with_kinship=False)
+    await family(m)
+
+    async def refused(state, nodes, counts):
+        raise PanglossReferenceError("made up: nothing it rests on is gone")
+
+    monkeypatch.setattr(written, "reconcile_one", refused)
+    before = counts()
+    await run_pending_derivations()
+    assert since(before) == {"failed": 1}
+    assert "could not be written" in caplog.text
+
+
+@no_type_check
 async def test_a_written_document_that_would_give_too_many_gives_none(clear_database):
     m = models(max_per_seed=2, with_kinship=False)
     n = await people(m, "ABCDP")

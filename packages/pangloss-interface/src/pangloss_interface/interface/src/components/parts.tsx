@@ -2,6 +2,7 @@ import {
   ApiError,
   badgeClass,
   getModel,
+  itemHref,
   kindRule,
   kindTint,
   numberBadgeClass,
@@ -13,7 +14,6 @@ import {
 } from "@pangloss/interface-core";
 import { For, Show } from "solid-js";
 import type { ParentProps } from "solid-js";
-import { itemHref } from "../api";
 import type { HeadRef, MergeRecord, MergeState } from "../api";
 
 // The small parts the merge pages share: the icon, an entity as a chip, the two entities of a merge, a state
@@ -63,7 +63,7 @@ export function HeadChip(props: { head: HeadRef; plain?: boolean }) {
       type={props.head.type}
       label={props.head.label ?? props.head.id}
       // (`plain`: no link, for an entity whose address shows another, as one that was absorbed)
-      href={props.plain ? undefined : itemHref(props.head.type, props.head.id)}
+      href={props.plain ? undefined : itemHref(props.head)}
     />
   );
 }

@@ -188,10 +188,15 @@ def update_head_node(
 
 
 def delete_document(
-    cls: type[Document], id: UUID, acknowledge_citations: Any = None
+    cls: type[Document],
+    id: UUID,
+    acknowledge_citations: Any = None,
+    expected_version: int | None = None,
 ) -> None:
     protocol.done(
-        current_client().send(protocol.delete(cls, id, acknowledge_citations))
+        current_client().send(
+            protocol.delete(cls, id, acknowledge_citations, expected_version)
+        )
     )
 
 
@@ -200,16 +205,26 @@ def document_cited_by(cls: type[Document], id: UUID) -> list[dict[str, Any]]:
     return protocol.cited_by_rows(current_client().send(protocol.cited_by(cls, id)))
 
 
-def delete_entity(cls: type[Entity], id: UUID | AnyHttpUrl) -> None:
-    protocol.done(current_client().send(protocol.delete(cls, id)))
+def delete_entity(
+    cls: type[Entity], id: UUID | AnyHttpUrl, expected_version: int | None = None
+) -> None:
+    protocol.done(
+        current_client().send(
+            protocol.delete(cls, id, expected_version=expected_version)
+        )
+    )
 
 
-def undelete_document(cls: type[Document], id: UUID) -> None:
-    protocol.done(current_client().send(protocol.undelete(cls, id)))
+def undelete_document(
+    cls: type[Document], id: UUID, expected_version: int | None = None
+) -> None:
+    protocol.done(current_client().send(protocol.undelete(cls, id, expected_version)))
 
 
-def undelete_entity(cls: type[Entity], id: UUID | AnyHttpUrl) -> None:
-    protocol.done(current_client().send(protocol.undelete(cls, id)))
+def undelete_entity(
+    cls: type[Entity], id: UUID | AnyHttpUrl, expected_version: int | None = None
+) -> None:
+    protocol.done(current_client().send(protocol.undelete(cls, id, expected_version)))
 
 
 # --- merging entities (implementation_docs/entity-identity.md): what the server lets this user do -----------------------

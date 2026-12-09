@@ -122,8 +122,8 @@ uv run ty check
   `uv lock`.
 - Stop a server by the process on its port (`lsof -tiTCP:<port>`), never `pkill -f "pangloss run"` or the like.
   `uv run python e2e/cleanup.py` lists servers an interrupted e2e run left behind.
-- `pangloss users create` asks "Make admin?" unless given `--admin` or `--no-admin`; with no terminal, also give it
-  `< /dev/null`.
+- `pangloss users` commands ask only at a terminal: with none, `users create` makes no admin unless `--admin`, and
+  a value it would have asked for (username, email, password, a token's `--name`) is an error naming the option.
 - `packages/pydantic-meta-kit` is not the code in use. Change `pangloss_models.meta_kit`.
 - Restart `pangloss interface dev` after changing models; they are exported when it starts.
 - A package's model class (`MatchesCriteria`, `WeightedAlternative`) is declared when its module is first imported, and

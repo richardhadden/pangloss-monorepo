@@ -8,6 +8,7 @@ import {
   createInBrowser,
   firstParam,
   getModel,
+  itemHref,
   MenuSelect,
   NotFound,
   PageFrame,
@@ -39,7 +40,6 @@ import {
   drawn,
   edgesOf,
   isFaint,
-  itemHref,
   kindColours,
   kindWords,
   marksOf,
@@ -180,7 +180,7 @@ function Panel(props: {
   const kindOf = (name: string): NetworkKind =>
     props.network.available.find((kind) => kind.name === name) ?? { name, directed: true, source: "" };
   const chip = (shown: NetworkNode) => (
-    <ReferenceChip type={shown.type} label={shown.label ?? shown.id} href={itemHref(shown.type, shown.id)} />
+    <ReferenceChip type={shown.type} label={shown.label ?? shown.id} href={itemHref(shown)} />
   );
   const glyph = (line: NetworkEdge, from: string) => (line.directed ? (line.source === from ? "→" : "←") : "—");
   return (
@@ -330,7 +330,7 @@ function Hop(props: {
                 <ReferenceChip
                   type={row().node.type}
                   label={row().node.label ?? row().node.id}
-                  href={itemHref(row().node.type, row().node.id)}
+                  href={itemHref(row().node)}
                   actions={
                     <>
                       <button
@@ -527,7 +527,7 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
         <PageFrame>
           <PageTitle action={t("network_title", "Network")} type={item().type} label={item().label ?? undefined} />
           <Console type={item().type} label={item().label ?? undefined}>
-            <ConsoleButton label={t("network_back", "Back to the item")} href={itemHref(item().type, item().id)}>
+            <ConsoleButton label={t("network_back", "Back to the item")} href={itemHref(item())}>
               <svg viewBox="0 0 24 24" class="size-5 select-none fill-none stroke-current stroke-[1.5]" stroke-linecap="square" aria-hidden="true">
                 <path d="M15 6l-6 6 6 6" />
               </svg>
@@ -543,7 +543,7 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
                 <ReferenceChip
                   type={item().type}
                   label={item().label ?? item().id}
-                  href={itemHref(item().type, item().id)}
+                  href={itemHref(item())}
                 />
               </span>
             </h1>

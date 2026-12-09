@@ -1,38 +1,61 @@
 # Publishing the packages
 
-Not done yet: this is how, and what is checked. Nothing here uploads by itself.
+🚧 The release script is written and has not been used: nothing is on PyPI. This is how a release is made, what the
+script checks, and what is still to decide before the first one.
 
-## What a client needs
+## What is released
 
-A client of a project's API (the generated SDK, `pangloss-sdk`) needs three packages, and nothing else of Pangloss: **`pangloss-core`, `pangloss-models`, `pangloss-sdk`** (with `pydantic`, `frozendict`, `httpx2`, `pydantic-settings` and what they need; `pangloss-sdk[keyring]` adds `keyring`). They have to be on an index for `pip install <project>-sdk` to work, as the generated package depends on `pangloss-sdk==<the version the server has>`. The server side (`pangloss-api`, `-cli`, `-memgraph`, `-users`, `-history`, `-interface`, `-sdk-server`) is built the same way; the SDK does not need it.
+Every package under `packages/` is released by itself, all at one version (33 packages at 0.1.0 on 2026-12-09), and
+each requires the others at exactly that version. `pangloss-framework` has no code of its own: it depends on all the
+others, so `pip install pangloss-framework` is Pangloss in one install. `packages/pydantic-meta-kit` is a clone of
+another repository, outside the workspace, and is not released (the copy in use is `pangloss_models.meta_kit`).
 
-Until they are, install the three from this repository (a path or `git+https://github.com/richardhadden/pangloss-monorepo#subdirectory=packages/pangloss-sdk`, and the same for the other two), or set `SDK_REQUIREMENT` in the project's settings to the requirement the generated package should have.
+A client of a project's API (the generated SDK) needs three of them and nothing else of Pangloss: **`pangloss-core`,
+`pangloss-models`, `pangloss-sdk`** (with `pydantic`, `frozendict`, `httpx2`, `pydantic-settings` and what they need;
+`pangloss-sdk[keyring]` adds `keyring`). The generated package depends on `pangloss-sdk==<the version the server
+has>`, so a server and its clients must be on versions that exist on the index.
 
-## Build and check
+Until a release is made, install from this repository (a path, or
+`git+https://github.com/richardhadden/pangloss-monorepo#subdirectory=packages/pangloss-sdk`, and the same for the
+other two), or set `SDK_REQUIREMENT` in the project's settings to the requirement the generated package should have.
+
+## The script
+
+`scripts/release.py` (its docstring has the detail):
 
 ```bash
-uv build --all-packages --out-dir dist       # a wheel and an sdist for each (uv_build or hatchling)
-
-# the client in a new environment, from what was built (the dependencies come from the index)
-uv venv --python 3.15 /tmp/check && uv pip install --python /tmp/check/bin/python --find-links dist pangloss-sdk
+uv run scripts/release.py version            # the version of every package, and whether they agree
+uv run scripts/release.py bump 0.2.0         # set every package to 0.2.0 (then `uv lock`); commit it yourself
+uv run scripts/release.py build              # build HEAD into dist/release-<version>/ and check what was built
+uv run scripts/release.py publish            # a dry run of the upload of what `build` made
+uv run scripts/release.py publish --test     # upload to TestPyPI (UV_PUBLISH_TOKEN = a TestPyPI token)
+uv run scripts/release.py publish --pypi     # upload to PyPI (UV_PUBLISH_TOKEN = a PyPI token)
 ```
 
-Tried on 2026-10-23: `pangloss-sdk` installs from the built wheels with `pangloss-core` and `pangloss-models` (and no `neo4j`, no FastAPI), the demo's generated SDK installs on top of it, `connect_offline()` makes the models, and `pangloss-sdk sync-stubs` and `update` run.
+- **One version for all.** The workspace's `pyproject.toml` files name each other plainly (`"pangloss-core"`); the
+  exact pins (`pangloss-core==0.2.0`) are written only in the scratch copy that is built, so the repository is not
+  changed by a release.
+- **`build` works from the committed tree** (`git archive HEAD`), so what is untracked is never packed. It checks the
+  files of every wheel and sdist (nothing that should not be there, the pins in the metadata), installs every wheel
+  into a fresh environment, imports every package and runs `pangloss --help`.
+- **From `main` only.** `build` from HEAD and the uploads refuse on any other branch, and an upload refuses a build
+  that was not made from the current HEAD. `build --working-tree` and the dry run of `publish` work anywhere.
+- **`publish` uploads in the order of the dependencies** and asks the index first whether the version is there, so a
+  release that stopped half way can be run again. An upload cannot be replaced: a mistake is a new version.
 
-## Before an upload
+## Decided
 
-- **A licence.** There is no `LICENSE` file and no `license` in any `pyproject.toml`: that is yours to choose, and an index will show "no licence". Add the file and `license = "..."` (and `license-files`) to each package.
+- **The licence is MIT**: `LICENCE.txt` at the root and in every package, `license = "MIT"` and `license-files` in
+  every `pyproject.toml` (2026-12-01).
+- **Versions are in lockstep**, pinned to each other at a release (above).
+
+## Before the first upload
+
 - **Names.** `pangloss-*` on PyPI are permanent once taken: check they are free, or use a private index.
-- **Versions.** All are `0.1.0`. The generated SDK pins `pangloss-sdk==<version>`, so a server and its clients must be on versions that exist on the index; a change to the SDK client needs a new version of `pangloss-sdk` for the servers that use it.
-- **Dependencies between packages** are unversioned (`pangloss-core`, `pangloss-models`): once published, say `pangloss-models>=0.1` so that an old `pangloss-core` is not paired with a new one.
-- **READMEs** of `pangloss-core`, `-models`, `-memgraph`, `-users` and `-sdk` are one line: they are the page of the package on the index.
-- **`pydantic-meta-kit`** is vendored as `pangloss_models.meta_kit` (its own repository is excluded from the workspace); check its licence allows it (see [TODO](../TODO.md)).
-
-## Upload
-
-```bash
-uv publish --token <token> dist/pangloss_core-* dist/pangloss_models-* dist/pangloss_sdk-*   # then the rest
-# a private index: uv publish --publish-url https://... --token ...
-```
-
-Upload in dependency order (`pangloss-core`, `pangloss-models`, `pangloss-users`, `pangloss-memgraph`, `pangloss-sdk`, `pangloss-api`, then the others). An upload cannot be replaced: a mistake is a new version.
+- **A trial on TestPyPI** (`publish --test`), and an install from it in a new environment.
+- **READMEs** of `pangloss-core`, `-models`, `-memgraph`, `-users` and `-sdk` are a few lines: each is the page of
+  its package on the index.
+- **`pydantic-meta-kit`** is vendored as `pangloss_models.meta_kit`: its repository states no licence (none in its
+  `pyproject.toml`, no licence file), so say what the copy is under.
+- **`pangloss new-project`** writes `dependencies = []` and the getting-started guide says to use a checkout: both
+  change to `pangloss-framework` once it is on an index.

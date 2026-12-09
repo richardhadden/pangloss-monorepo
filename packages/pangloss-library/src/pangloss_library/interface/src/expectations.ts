@@ -123,10 +123,6 @@ export const getExpectations = (api: ApiClient, type: string, id: string): Promi
 /** The place of a step on the scale, 1 (impossible) to 5 (expected); 0 for what is no step */
 export const stepOf = (how: string): number => HOW_EXPECTED.indexOf(how as DegreeStep) + 1;
 
-/** The page of an item */
-export const itemHref = (item: { type: string; id: string }) =>
-  `/${encodeURIComponent(item.type)}/${encodeURIComponent(item.id)}`;
-
 /** A citation of a statement, as the form's own picker makes it, so that it is shown as a chip and sent as it is */
 export const citationOf = (statement: { id: string; type: string; label: string | null; path: WalkEntry[] }) => {
   // (the head it is in: the first entry of its path, or itself where it is a head)

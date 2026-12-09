@@ -35,11 +35,11 @@ only one a reader could be shown (its head there, not deleted, not merged into a
 Nothing is kept with a generation. numpy is imported only when one of these runs (`maths`), not with the package.
 """
 
-import json
 from array import array
 from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
+from pangloss_models import stored_path
 from pangloss_vectors.parts import (
     Changed,
     Refreshed,
@@ -123,15 +123,6 @@ MATCH (n:PGIndexableNode {head_node_id: id})
 WHERE any(kind IN labels(n) WHERE kind = 'Document') AND NOT n.type IN $left_out
 RETURN n.id AS id
 """
-
-
-def stored_path(value: Any) -> list[Any]:
-    """A date's path as a query returns it: a list, or (on a database that cannot hold one) its JSON text"""
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return json.loads(value)
-    return list(value)
 
 
 def denied(path: Sequence[Any], spaces: Mapping[str, SpaceFacts]) -> bool:

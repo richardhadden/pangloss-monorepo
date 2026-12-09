@@ -357,8 +357,10 @@ is in two parts:
   (`DerivedRegistry.readers`; otherwise nothing), and the reader is run in a later batch. Its sources are the
   derived documents it read. Retraction goes step by step.
 - **A document that cannot be written**: something it rests on or names is gone (`left_out`: the write that removed
-  it left the work that settles it); or its class refuses what the template gives (`failed`: logged, not tried
-  again until its sources are written or the rule is built).
+  it left the work that settles it), whether it was gone when the worker read it or went before the write (the
+  write's `PanglossReferenceError`, after which what it rests on is read again: logged at debug); or its class
+  refuses what the template gives, or the write is refused for anything else (`failed`: logged, not tried again
+  until its sources are written or the rule is built).
 - **Rules are built in order** (`Worker.sync_rules`, `derive rebuild`): `DerivedRegistry.order`, and the documents
   of a rule are written before the next rule is built. A rule whose hash changed keeps the keys it finds again, so
   its documents are updated in place; one that derives another class gets new documents. A removed rule's documents

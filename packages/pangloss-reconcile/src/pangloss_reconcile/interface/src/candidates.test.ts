@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Candidate, CandidatesAnswer } from "./api";
-import { barWidth, countShown, itemHref, partsText, probablyNewText, rowsOf, scoreText } from "./candidates";
+import { barWidth, countShown, partsText, probablyNewText, rowsOf, scoreText } from "./candidates";
 
 const candidate = (id: string, score: number, changes: Partial<Candidate> = {}): Candidate => ({
   id,
@@ -67,10 +67,6 @@ describe("the figures", () => {
       "name 0.95, named with 0.60, graph 0.41",
     );
     expect(partsText({ shared: 0.5 }, "de", () => "genannt mit")).toBe("genannt mit 0,50");
-  });
-
-  it("links an entity to its page", () => {
-    expect(itemHref({ type: "Witness", id: "a b" })).toBe("/Witness/a%20b");
   });
 
   it("says a shared entity's count only above one", () => {

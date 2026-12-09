@@ -220,6 +220,19 @@ def test_a_vector_index_with_another_dimension_is_a_remove_and_an_add_the_remove
     assert diff(old, snapshot(indexes=[VECTOR, NAME])).changes == []
 
 
+def test_a_text_index_whose_property_changes_under_the_same_name_is_dropped_before_it_is_made_again():
+    other = {**TEXT, "properties": ["label_folded"]}
+    old, new = snapshot(indexes=[NAME, TEXT]), snapshot(indexes=[NAME, other])
+    result = diff(old, new)
+    # (the same name: the old one has to be gone before the new is made, or the add finds the name there and makes
+    # nothing, and the remove then drops it)
+    assert result.changes == [c.RemoveIndex(index=TEXT), c.AddIndex(index=other)]
+    assert c.RemoveIndex(index=TEXT).phase == c.AddIndex(index=TEXT).phase
+    assert replay(old, result.changes) == data_view(new)
+    reversal = reverse_changes(result.changes, data_view(old))
+    assert reversal.changes == [c.RemoveIndex(index=other), c.AddIndex(index=TEXT)]
+
+
 def test_a_vector_index_removed_for_good_is_dropped_before_what_is_made():
     old, new = snapshot(indexes=[VECTOR]), snapshot(indexes=[NAME])
     assert diff(old, new).changes == [
