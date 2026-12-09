@@ -3,10 +3,12 @@ import { render } from "@solidjs/web";
 import { afterEach, expect, test } from "vitest";
 import {
   ConsoleMountProvider,
+  loadFormParts,
   ModelsProvider,
   ModulesProvider,
   NavExpandedProvider,
   SessionProvider,
+  useModules,
 } from "../context";
 import type {
   ConsoleActionProps,
@@ -159,4 +161,35 @@ test("someone not logged in is shown the views and none of the actions", async (
   await settle();
   expect(document.querySelector('[data-testid="network"]')).not.toBeNull();
   expect(document.querySelector('[data-testid="review"]')).toBeNull();
+});
+
+test("the code of the console's actions is loaded with the other parts of a form, before the form is drawn", async () => {
+  // (left to the console, each action's code was fetched only once the form was drawn, and its own read after that:
+  // `[ASYNC_WATERFALL]` on the development server)
+  const asked: string[] = [];
+  const loading = (name: string) => async () => {
+    asked.push(name);
+    return { default: Shows };
+  };
+  const loaded: ModuleManifest[] = [
+    { name: "zotero", components: {}, consoleActions: { Link: { loggedIn: true, load: loading("link") } } },
+    { name: "dates", components: {}, consoleActions: { Timeline: loading("timeline") } },
+  ];
+  let modules: ReturnType<typeof useModules> | undefined;
+  function Take() {
+    modules = useModules();
+    return null;
+  }
+  dispose = render(
+    () => (
+      <ModelsProvider definitions={definitions}>
+        <ModulesProvider modules={loaded}>
+          <Take />
+        </ModulesProvider>
+      </ModelsProvider>
+    ),
+    document.body,
+  );
+  await loadFormParts(modules!, definitions);
+  expect(asked.sort()).toEqual(["link", "timeline"]);
 });

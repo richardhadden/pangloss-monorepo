@@ -15,10 +15,8 @@ import asyncio
 import logging
 import time
 from types import ModuleType
-from typing import Any
-
 from fastapi.responses import JSONResponse
-from pangloss_models.migrations.files import discover
+from pangloss_models.migrations.startup import SameMigrations
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 logger = logging.getLogger("pangloss.api.migrations")
@@ -27,36 +25,20 @@ logger = logging.getLogger("pangloss.api.migrations")
 FRESH = 1.0
 READS = ("GET", "HEAD", "OPTIONS")
 
-type Key = tuple[str, str]
-
-
-def applied_of(records: dict[Key, dict[str, Any]]) -> frozenset[Key]:
-    return frozenset(
-        key for key, record in records.items() if record.get("status") == "applied"
-    )
-
-
-def names(keys: set[Key] | frozenset[Key]) -> str:
-    listed = sorted(f"{app}.{name}" for app, name in keys)
-    return ", ".join(listed[:5]) + (", ..." if len(listed) > 5 else "")
-
 
 class MigrationWatch:
     def __init__(self, backend: ModuleType, apps: list[str], interval: float) -> None:
-        self.backend = backend
-        self.interval = interval
         # (what the code had when the server started: a migration among these that is applied later, as when the
-        # server was started with some pending, is one its models already are)
-        self.known: frozenset[Key] = frozenset(
-            migration.key for app in apps for migration in discover(app)
-        )
-        self.at_start: frozenset[Key] = frozenset()
+        # server was started with some pending, is one its models already are; the same check as the background
+        # workers': `pangloss_models.migrations.startup.SameMigrations`)
+        self.same = SameMigrations(backend, apps)
+        self.interval = interval
         self.moved: str | None = None
         self.looked = 0.0
         self._task: asyncio.Task | None = None
 
     async def start(self) -> None:
-        self.at_start = applied_of(await self.backend.applied())
+        await self.same.start()
         self.looked = time.monotonic()
         if self.interval > 0:
             self._task = asyncio.create_task(
@@ -84,21 +66,11 @@ class MigrationWatch:
             return self.moved
         self.looked = time.monotonic()
         try:
-            now = applied_of(await self.backend.applied())
+            what = await self.same.changed()
         except Exception as error:  # noqa: BLE001 (a database that is away is not what this looks for)
             logger.warning("Could not read which migrations are applied: %s", error)
             return None
-        new = now - self.at_start - self.known
-        gone = self.at_start - now
-        if new or gone:
-            what = " and ".join(
-                part
-                for part in (
-                    f"{names(new)} applied" if new else "",
-                    f"{names(gone)} taken back" if gone else "",
-                )
-                if part
-            )
+        if what is not None:
             self.moved = (
                 f"The database has been migrated since this server started ({what}): the server's models are not "
                 "the database's any more. Restart the server"

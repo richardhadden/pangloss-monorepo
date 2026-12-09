@@ -133,6 +133,10 @@ class TypeRenderer:
         )
         if not importable(module_name, qualified_name, cls) and cls not in self.names:
             return None
+        # (a class made for a use of a generic, `ReifiedRelation[T].Template` of `pangloss-derived`: a type expression
+        # cannot go on after a subscript, so it cannot be named, and a base class is written as its own bases)
+        if "]." in qualified_name:
+            return None
         if module_name == self.module_name:
             return qualified_name
         self.imports.add(module_name)
@@ -309,6 +313,9 @@ def save_methods(
         )
         if is_document:
             more += ", review_assigned_to: str | None = None"
+    else:
+        # (an admin's: the toolchain the update is recorded as made by)
+        more += ", toolchain: _PgToolchainRun | str | None = None"
     # (what the write says about the work after it: `hooks.declare_write_instruction`)
     more += ", instructions: _pg_typing.Mapping[str, str | bool] | None = None"
     reference, head = f"{model_name}.ReferenceView", f"{model_name}.HeadView"
@@ -454,8 +461,13 @@ def stub_nested_class(
     if keyword_init(cls):
         lines.append(f"    {init_source(renderer, cls)}")
     # (the methods and properties of the declared class, which every model made from it has but a reference)
+    # (and not one made by another package that has none of them, `pangloss-derived`'s `Template`: only what the class
+    # has at run time)
     if name not in ("ReferenceSet", "ReferenceView"):
         for method in methods:
+            defined = re.search(r"def (\w+)", method)
+            if defined and not hasattr(cls, defined.group(1)):
+                continue
             lines += [f"    {line}" for line in method.split("\n")]
     if len(lines) == 1:
         lines.append("    ...")

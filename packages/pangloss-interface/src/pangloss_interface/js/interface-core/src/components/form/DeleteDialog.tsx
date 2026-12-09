@@ -1,6 +1,6 @@
 import { action, createMemo, createOptimistic, createSignal, Errored, For, Loading, Show } from "solid-js";
 import { ApiError, checkDeletable, deleteItem } from "../../api";
-import { useApi, useComponent, useToasts, useTranslations } from "../../context";
+import { useApi, useComponent, useItemName, useToasts, useTranslations } from "../../context";
 import { buttonClass } from "../../primitives";
 
 // (the footer of a dialog: buttons of the larger size)
@@ -32,7 +32,9 @@ export function DeleteDialog(props: {
   const check = createMemo(() => checkDeletable(api, props.type, props.id));
   const [deleting, setDeleting] = createOptimistic(false);
   const [refused, setRefused] = createSignal<string>();
-  const named = () => ({ type: modelName(props.type), label: props.label ?? props.id });
+  const nameOf = useItemName();
+  // (an item with no label and no text is called by its class, never by its id)
+  const named = () => ({ type: modelName(props.type), label: nameOf({ type: props.type, label: props.label }) });
 
   const send = action(function* () {
     setDeleting(true);

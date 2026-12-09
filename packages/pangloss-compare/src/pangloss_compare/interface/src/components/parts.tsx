@@ -6,6 +6,7 @@ import {
   useModules,
   userIsLoggedIn,
   useTranslations,
+  useItemName,
 } from "@pangloss/interface-core";
 import type { EntityChip, PairEntry, Relation, StatementChip } from "../api";
 import {
@@ -126,11 +127,12 @@ export function UserName(props: { username: string }) {
 
 /** An entity of an answer as a chip: a link to its page where its class was read, else the chip alone */
 export function EntityReference(props: { entity: EntityChip }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   return (
     <ReferenceChip
       type={props.entity.type ?? ""}
-      label={props.entity.label ?? props.entity.id}
+      label={nameOf({ ...props.entity, type: props.entity.type ?? "" })}
       href={entityHref(props.entity)}
     />
   );

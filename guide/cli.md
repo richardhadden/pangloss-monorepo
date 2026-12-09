@@ -34,7 +34,10 @@ the project. Without a project, only `--help`, `new-project` and the like work.
 While `pangloss migrate` runs, the database takes no writes: a command that writes then stops with one line,
 `Stopped: The database is being migrated: ...`, and exit code 1. Run it again when the migration is done. A worker
 run on its own (`pangloss reconcile worker`, `vectors worker`, `criteria worker`, `derive worker`, `search-text
-worker`, each without `--once`) waits instead, and says so once.
+worker`, each without `--once`) waits instead, and says so once. If the migration changed the models, a worker started
+before it stops when it is done, with `Stopped: ...: the database has been migrated since the worker started (...)`
+and exit code 1: start it again with the new code. (A server stops its own workers so, and answers 503 until it is
+restarted.)
 
 In the tables, `[x]` is optional and `A | B` is a choice.
 

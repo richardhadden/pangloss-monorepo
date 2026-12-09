@@ -56,6 +56,21 @@ export function itemTitle(
   return undefined;
 }
 
+/**
+ * What to call an item wherever it is shown to a person (a chip, a heading, a dialog's words): `itemTitle`, or, for
+ * one that has neither a label nor a text (or a reference, which has no fields to read: only `type`, `id` and
+ * `label`), the name of its class (`modelName` of `useTranslations`; `useItemName` has both). Never its id
+ */
+export function itemName<Item extends { type: string; label?: unknown }>(
+  definitions: ModelDefinitions,
+  modelName: (model: string) => string,
+  item: Item,
+  length?: number,
+): string {
+  // (a reference's interface has no index: its fields are read as the item's)
+  return itemTitle(definitions, item as { type: string; label?: unknown; [key: string]: unknown }, length) ?? modelName(item.type);
+}
+
 // (what the name of a model is when the translations have no plural for it: an English stand-in)
 function pluralOf(name: string): string {
   if (/(s|x|ch|sh)$/.test(name)) return `${name}es`;

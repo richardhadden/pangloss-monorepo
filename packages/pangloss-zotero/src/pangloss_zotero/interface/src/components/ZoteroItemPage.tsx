@@ -5,6 +5,7 @@ import {
   ItemSections,
   useComponent,
   ExternalLink,
+  useItemName,
 } from "@pangloss/interface-core";
 import type { ItemPageProps } from "@pangloss/interface-core";
 import { createMemo, For, Reveal, Show } from "solid-js";
@@ -31,6 +32,7 @@ function Row(props: ParentProps<{ name: string }>) {
  * the project's class adds (a Book's pages), what refers to it, and the modules' sections.
  */
 export default function ZoteroItemPage(props: ItemPageProps) {
+  const nameOf = useItemName();
   const ItemContents = useComponent("ItemContents");
   const rest = createMemo(() => withoutZoteroFields(props.item));
   const rows = useZoteroRows(
@@ -39,7 +41,7 @@ export default function ZoteroItemPage(props: ItemPageProps) {
   );
   return (
     <>
-      <ItemHeading text={String(props.item.label ?? props.item.id)} />
+      <ItemHeading text={nameOf({ ...props.item, type: props.type })} />
       {/* (what comes next is another list, whose first row has no rule: it is ruled off here as a row is, if it shows any) */}
       <div
         class="@container mb-5 w-full min-w-0 [&+*:has(dt)]:border-t [&+*:has(dt)]:border-slate-500/15 [&+*:has(dt)]:pt-5"

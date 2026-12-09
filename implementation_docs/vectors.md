@@ -651,12 +651,18 @@ one at a time on a database:
    before that no longer exists;
 5. completes the claims. On a failure they are given back and tried again, with half as many heads, after a delay
    that doubles up to a minute. While a migration runs (`PanglossReadOnlyError`) it waits instead: said once at
-   warning with no traceback, no failure counted, the batch's size kept (`pangloss_cypher.worker_loop`, 2026-12-09).
+   warning with no traceback, no failure counted, the batch's size kept (`pangloss_cypher.worker_loop`, 2026-12-09);
+   and if the migration changed the models it stops, to be started again (below, and
+   [migrations](migrations.md)).
 
 A part that has never been built is skipped: the first vectors come from a rebuild.
 
 **The worker and a rebuild never overlap.** A batch is claimed only if no rebuild holds its lease, and a rebuild
 waits for the batch in hand. Marks made while a rebuild runs wait, and are worked after it against the new vectors.
+A batch whose mark ran out (a worker stopped, or held up past its lease) is taken off by the rebuild, and the worker,
+at its next renewal, stops the batch (`BatchLost`, its claims given back) before it writes or removes another vector:
+the store asks it before each `set_vectors` and `remove_vectors` of a part's refresh (`store.checked_by`), so a part
+that removes vectors itself (the name and time parts, the graph part) is held as its writes are (2026-12-09).
 
 **Past the cap.** A change near a hub (a source cited by thousands of documents) would have the graph part read
 much of the database. A batch past `FASTRP_REFRESH_CAP` nodes (50,000) is refreshed in halves, down to one head,

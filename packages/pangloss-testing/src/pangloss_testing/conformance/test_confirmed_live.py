@@ -608,6 +608,31 @@ async def test_a_write_by_a_toolchain_is_told_nothing_and_gives_no_uris(
 
 
 @no_type_check
+async def test_an_update_made_as_a_toolchain_is_told_nothing_and_gives_no_uris(
+    clear_database, db_driver
+):
+    """An update that names its toolchain (an admin's, `save(toolchain=...)`, over the API `?toolchain=`) is the
+    toolchain's, as a write by the toolchain user is: what it writes again as an identification confirms nothing"""
+    m = models()
+    await toolchain(db_driver)
+    (john,) = await people(m, "John")
+    made = await factoid(m, "Uploaded", suggested((john, 100), uris=["http://x.org/u"]))
+    told, listen = heard()
+    with listening(listen), as_user("ann"):
+        edit = (await m.Factoid.get(made.id)).model_dump()
+        statement = edit["statements"][0]
+        statement["by"] = [as_identification(statement["by"][0])]
+        await m.Factoid.Update(
+            id=made.id, label=made.label, statements=[statement]
+        ).save(expected_version=1, toolchain=RUN)
+        await reconcile.background_done()
+    assert told == []
+    assert (await held(m, made)).type == "Identification"
+    assert (await m.Person.get(john)).urls == []
+    assert (await m.Factoid.get(made.id)).meta.updated_by == "extractor"
+
+
+@no_type_check
 async def test_a_listener_that_fails_does_not_fail_the_confirmation(
     clear_database, db_driver, caplog
 ):

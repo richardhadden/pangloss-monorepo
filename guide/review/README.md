@@ -124,6 +124,11 @@ await Factoid.Create(...).save(
 each upload, not to the toolchain. Over the API: `?created_by=ann&toolchain=extractor&toolchain_version=1.2&toolchain_date=2026-11-01`,
 for an admin only.
 
+A toolchain that changes a document already there (adding its suggestions, say) does it by an update in its name,
+again an admin's: `await edited.save(expected_version=3, toolchain=ToolchainRun("extractor", version="1.2"))`, over
+the API `PUT /api/Factoid/{id}?toolchain=extractor&toolchain_version=1.2`. The new version is then the toolchain's
+(`meta.updated_by`, the history), and its record keeps the admin as who uploaded it. An update names no people.
+
 ## Someone the source names who is not identified: `Unreconciled`
 
 A program that reads sources often cannot say which person a name is: there is no one like it yet, or too many. Say
@@ -267,8 +272,8 @@ others).
 **For a package that wants to know.** Each confirmation by a person (the button and the save, the route, the others
 given the same) is told to `pangloss_models.hooks.confirmed`, after the write: which suggestion, of what class, in
 which document, by whom, and the entities it is now of (`direct` only for the one asked about by the route `/confirm`;
-the button confirms in the form, and the save tells it). A write by a toolchain (a user of kind `toolchain`) confirms
-nothing and gives no URIs; a restore from history gives the URIs but tells nothing.
+the button confirms in the form, and the save tells it). A write by a toolchain (a user of kind `toolchain`, or an
+admin's update in a toolchain's name) confirms nothing and gives no URIs; a restore from history gives the URIs but tells nothing.
 
 ### Your own kind of suggestion
 

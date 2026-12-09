@@ -256,6 +256,52 @@ async def test_a_rebuild_takes_off_the_mark_of_a_batch_that_ran_out(telling, db_
     ) == [{"until": None}]
 
 
+class RemovingPart(TellingPart):
+    """A part whose refresh removes the vectors of what it was told was written, once `lost` is set"""
+
+    def __init__(self, name: str = "fake"):
+        super().__init__(name)
+        self.lost = asyncio.Event()
+
+    async def refresh(self, changed: Changed, write) -> Refreshed:
+        self.told.append(changed)
+        await asyncio.wait_for(self.lost.wait(), 10)
+        await store.remove_vectors(self.name, [item.id for item in changed.written])
+        return Refreshed(written=0, stale=0)
+
+
+@no_type_check
+async def test_a_part_removes_nothing_once_the_worker_has_lost_its_batch(
+    db_driver, clear_database, parts_of_the_test
+):
+    """(as it writes nothing: the store asks the worker before a removal too, `store.checked_by`; the claims are
+    given back)"""
+    from pangloss_vectors.worker import BatchLost
+
+    removing = RemovingPart()
+    parts_of_the_test(removing)
+    m, ids = await built_with_items(removing)
+    await store.set_vectors(
+        removing.name, [VectorRow(ids["Anna"], "Person", [1.0, 0.0, 0.0])]
+    )
+    assert vectors_of(db_driver, ids["Anna"]) == ["part fake", "profile default"]
+
+    worker = Worker(Settings(lease=0.4))
+
+    async def renewed() -> bool:
+        # (a rebuild took the mark off: the worker finds it at its next renewal)
+        removing.lost.set()
+        return False
+
+    worker.renew_batch = renewed
+    with pytest.raises(BatchLost):
+        await worker.drain()
+    assert vectors_of(db_driver, ids["Anna"]) == ["part fake", "profile default"]
+    left = marks(db_driver)
+    assert sorted(r["head"] for r in left) == sorted(ids.values())
+    assert all(r["claim"] is None for r in left)
+
+
 # ---------------------------------------------------------------------------
 # Stale vectors
 # ---------------------------------------------------------------------------

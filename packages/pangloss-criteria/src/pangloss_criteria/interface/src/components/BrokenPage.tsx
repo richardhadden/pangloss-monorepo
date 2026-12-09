@@ -15,6 +15,7 @@ import {
   useComponent,
   useModels,
   useTranslations,
+  useItemName,
 } from "@pangloss/interface-core";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
@@ -29,6 +30,7 @@ export const BROKEN_PAGE_SIZE = 25;
 
 /** The table of a page of them: the document each is in, the description, why it is out of date, and its form */
 function Table(props: { results: BrokenDescription[] }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   const definitions = useModels();
   const words = useTranslations();
@@ -52,7 +54,7 @@ function Table(props: { results: BrokenDescription[] }) {
           {(row, index) => (
             <tr class={tableRowClass} data-testid="criteria-broken-row">
               <td class={tableCellClass}>
-                <ReferenceChip type={row.head.type} label={row.head.label ?? row.head.id} href={hrefOf(row.head)} />
+                <ReferenceChip type={row.head.type} label={nameOf(row.head)} href={hrefOf(row.head)} />
               </td>
               <td class={tableCellClass}>
                 <div class="flex min-w-0 flex-col">

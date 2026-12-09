@@ -23,6 +23,7 @@ import {
   useModules,
   useSessionKey,
   useTranslations,
+  useItemName,
 } from "@pangloss/interface-core";
 import type { RouteProps } from "@solidjs/router";
 import { useSearchParams } from "@solidjs/router";
@@ -167,6 +168,7 @@ function Panel(props: {
   onSelect: (focus: Focus) => void;
   onToggle: (node: string) => void;
 }) {
+  const nameOf = useItemName();
   const { t, modelName } = useTranslations();
   const definitions = useModels();
   const ReferenceChip = useComponent("ReferenceChip");
@@ -180,7 +182,7 @@ function Panel(props: {
   const kindOf = (name: string): NetworkKind =>
     props.network.available.find((kind) => kind.name === name) ?? { name, directed: true, source: "" };
   const chip = (shown: NetworkNode) => (
-    <ReferenceChip type={shown.type} label={shown.label ?? shown.id} href={itemHref(shown)} />
+    <ReferenceChip type={shown.type} label={nameOf(shown)} href={itemHref(shown)} />
   );
   const glyph = (line: NetworkEdge, from: string) => (line.directed ? (line.source === from ? "→" : "←") : "—");
   return (
@@ -310,6 +312,7 @@ function Hop(props: {
   asked: { view?: string };
   onSelect: (focus: Focus) => void;
 }) {
+  const nameOf = useItemName();
   const { t, modelName } = useTranslations();
   const definitions = useModels();
   const ReferenceChip = useComponent("ReferenceChip");
@@ -329,7 +332,7 @@ function Hop(props: {
               <span class="flex max-w-full min-w-0">
                 <ReferenceChip
                   type={row().node.type}
-                  label={row().node.label ?? row().node.id}
+                  label={nameOf(row().node)}
                   href={itemHref(row().node)}
                   actions={
                     <>
@@ -379,6 +382,7 @@ function Hop(props: {
 
 /** The page of one item's network, once its class is known to have a view */
 export function Loaded(props: { type: string; id: string; loader?: Loader }) {
+  const nameOf = useItemName();
   const api = useApi();
   const session = useSessionKey();
   const inBrowser = createInBrowser();
@@ -492,6 +496,7 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
         kind: (name) => colours()[name] ?? OTHER,
       },
       marks(),
+      nameOf,
     ),
   );
   const ego = () => network().nodes.find((node) => node.hop === 0);
@@ -542,7 +547,7 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
               <span class="flex min-w-0 font-normal tracking-normal normal-case">
                 <ReferenceChip
                   type={item().type}
-                  label={item().label ?? item().id}
+                  label={nameOf(item())}
                   href={itemHref(item())}
                 />
               </span>

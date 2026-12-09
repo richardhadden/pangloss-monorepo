@@ -18,7 +18,12 @@ import uuid
 from collections.abc import Iterator, Mapping
 
 from pangloss_models import EdgeModel, FieldSubclassing, hooks
-from pangloss_models.creators import requested_creators, stored_creators
+from pangloss_models.creators import (
+    Creator,
+    requested_creators,
+    stored_creators,
+    update_made_by,
+)
 from pangloss_models.markers import is_computed, keeps_on_merge
 from pangloss_models.field_definitions import (
     RelationOption,
@@ -154,6 +159,8 @@ class WritePlan:
 
     head: PlannedNode
     is_update: bool = False
+    # (an update) who it is made by: the user of the write, or the toolchain it names (`creators.update_made_by`)
+    updated_by: Creator | None = None
 
     @property
     def head_id(self) -> uuid.UUID:
@@ -303,6 +310,7 @@ def get_node_fields_as_writable_dict(
     head_node_type: str | None = None,
     head_node_id: uuid.UUID | None = None,
     previous_meta: dict[str, typing.Any] | None = None,
+    updated_by: str | None = None,
 ) -> dict[str, typing.Any]:
 
     node_data: dict[str, typing.Any] = {
@@ -321,7 +329,7 @@ def get_node_fields_as_writable_dict(
             or stored_creators(requested_creators.get() or ())
             or current_request_username.get(),
             "created_when": native_datetime(previous_meta.get("created_when")) or now,
-            "updated_by": current_request_username.get(),
+            "updated_by": updated_by or current_request_username.get(),
             "updated_when": now,
             "semantic_spaces": instance.semantic_spaces,
             "path": instance.context_path,
@@ -439,9 +447,15 @@ def _edge_properties(item: typing.Any) -> dict[str, typing.Any] | None:
 
 
 class _Planner:
-    def __init__(self, previous_meta: dict[str, dict[str, typing.Any]] | None = None):
+    def __init__(
+        self,
+        previous_meta: dict[str, dict[str, typing.Any]] | None = None,
+        updated_by: str | None = None,
+    ):
         # `meta` of the nodes of a tree an update replaces, by id, so that they keep their creation
         self.previous_meta = previous_meta or {}
+        # (an update) who it is made by, which each node of the tree says it was last updated by
+        self.updated_by = updated_by
 
     def relations_of(
         self,
@@ -531,6 +545,7 @@ class _Planner:
                 head_node_id=head_node_id,
                 head_node_type=head_node_type,
                 previous_meta=self.previous_meta.get(str(instance.id)),
+                updated_by=self.updated_by,
             ),
         )
         # (if this is a generic wrapper, such as `Proxy[Person]`, its type variables are resolved from the field it was
@@ -601,14 +616,16 @@ def plan_update(
     previous_meta: dict[str, dict[str, typing.Any]] | None = None,
 ) -> WritePlan:
     """The tree below an existing head node, written anew (`build_replace_head_query` deletes the old one and gives the
-    head node its properties). `previous_meta`: the `meta` of the nodes of the old tree, by id, for their creation"""
+    head node its properties). `previous_meta`: the `meta` of the nodes of the old tree, by id, for their creation.
+    It is made by the user of the write, or by the toolchain the write names (`creators.update_made_by`)"""
+    made_by = update_made_by(current_request_username.get())
     head = PlannedNode(
         id=str(instance.id),
         type=instance.type,
         labels=tuple(instance._labels),
         properties={},
     )
-    head.relations = _Planner(previous_meta).relations_of(
+    head.relations = _Planner(previous_meta, made_by.username).relations_of(
         instance, instance.type, instance.id
     )
-    return WritePlan(head=head, is_update=True)
+    return WritePlan(head=head, is_update=True, updated_by=made_by)

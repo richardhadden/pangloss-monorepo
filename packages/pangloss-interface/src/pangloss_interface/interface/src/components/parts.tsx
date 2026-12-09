@@ -11,6 +11,7 @@ import {
   useComponent,
   useModels,
   useTranslations,
+  useItemName,
 } from "@pangloss/interface-core";
 import { For, Show } from "solid-js";
 import type { ParentProps } from "solid-js";
@@ -57,11 +58,12 @@ export function IntoIcon() {
 
 /** A document or entity named by a merge, as a chip that links to it */
 export function HeadChip(props: { head: HeadRef; plain?: boolean }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   return (
     <ReferenceChip
       type={props.head.type}
-      label={props.head.label ?? props.head.id}
+      label={nameOf(props.head)}
       // (`plain`: no link, for an entity whose address shows another, as one that was absorbed)
       href={props.plain ? undefined : itemHref(props.head)}
     />

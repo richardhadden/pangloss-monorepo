@@ -2,6 +2,7 @@
 # pyright: basic, reportIncompatibleVariableOverride=false, reportIncompatibleMethodOverride=false
 # mypy: ignore-errors
 import pangloss_compare.field_names
+import pangloss_derived.templates
 import pangloss_models.model_bases.base_models
 import pangloss_models.model_bases.document
 import pangloss_models.search
@@ -70,6 +71,13 @@ class EventJudgement(Document):
 
     class Order(pangloss_models.search.OrderBy):  # type: ignore
         field: typing.Literal['label', 'note']  # type: ignore
+
+    class Template(pangloss_derived.templates.TemplateBase):  # type: ignore
+        label: pangloss_models.search.Var[str] | str
+        verdict: pangloss_models.search.Var[typing.Literal['agree', 'disagree', 'two_events', 'carried_out', 'carried_out_otherwise', 'not_carried_out', 'breach', 'complied', 'permission_used', 'done_not_carried_out']] | typing.Literal['agree', 'disagree', 'two_events', 'carried_out', 'carried_out_otherwise', 'not_carried_out', 'breach', 'complied', 'permission_used', 'done_not_carried_out']
+        fields: list[pangloss_compare.field_names.FieldName | pangloss_models.search.Var[pangloss_compare.field_names.FieldName]] = ...
+        note: pangloss_models.search.Var[str] | str = ...
+        def __init__(self, *, label: pangloss_models.search.Var[str] | str, verdict: pangloss_models.search.Var[typing.Literal['agree', 'disagree', 'two_events', 'carried_out', 'carried_out_otherwise', 'not_carried_out', 'breach', 'complied', 'permission_used', 'done_not_carried_out']] | typing.Literal['agree', 'disagree', 'two_events', 'carried_out', 'carried_out_otherwise', 'not_carried_out', 'breach', 'complied', 'permission_used', 'done_not_carried_out'], fields: list[pangloss_compare.field_names.FieldName | pangloss_models.search.Var[pangloss_compare.field_names.FieldName]] = ..., note: pangloss_models.search.Var[str] | str = ...) -> None: ...  # type: ignore
 
 def python_name(name: str) -> str:
     ...

@@ -175,6 +175,7 @@ async def update_head_node(
     review_status: str | None = None,
     acknowledge_citations: Any = None,
     instructions: Mapping[str, Any] | None = None,
+    toolchain: ToolchainRun | str | None = None,
 ) -> Any:
     call = protocol.update(
         self,
@@ -184,6 +185,7 @@ async def update_head_node(
         review_status,
         acknowledge_citations,
         instructions,
+        toolchain,
     )
     response = await current_async_client().send(call)
     return protocol.updated(self, response, detail)

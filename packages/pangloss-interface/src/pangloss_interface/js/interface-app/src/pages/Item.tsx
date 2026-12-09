@@ -21,6 +21,7 @@ import {
   ContextFrames,
   Spinner,
   useComponent,
+  useItemName,
   useModels,
   useModules,
   headOf,
@@ -184,6 +185,7 @@ function HeadGround(props: { item: Record<string, unknown> }) {
   const definitions = useModels();
   const ReferenceChip = useComponent("ReferenceChip");
   const { t } = useTranslations();
+  const nameOf = useItemName();
   const type = () => String(props.item.type ?? "");
   // (only in place of the field's row: where that is drawn, because it says more, a page of the source, it says this too)
   const sources = () => (accordingToField(definitions, props.item) ? accordingTo(definitions, props.item) : []);
@@ -202,7 +204,7 @@ function HeadGround(props: { item: Record<string, unknown> }) {
             {(source) => (
               <ReferenceChip
                 type={source.type}
-                label={source.label ?? source.id}
+                label={nameOf(source)}
                 href={`/${source.type}/${encodeURIComponent(source.id)}`}
               />
             )}
@@ -218,7 +220,8 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
   const Console = useComponent("Console");
   const ItemContents = useComponent("ItemContents");
   const ErrorMessage = useComponent("ErrorMessage");
-  const { t, fieldName, modelName } = useTranslations();
+  const { t, fieldName } = useTranslations();
+  const nameOf = useItemName();
   const navigate = useNavigate();
   const [search] = useSearchParams();
   // (`?show=<id>`: a document inside this one, to scroll to)
@@ -332,7 +335,7 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
                   )}
                 </Show>
                 <ContextFrames path={path()}>
-                <ItemHeading text={itemTitle(definitions, item()) ?? modelName(item().type)} />
+                <ItemHeading text={nameOf(item())} />
                 {/* (a head's ground: the page of a nested item has its one mark in "Contained in" above) */}
                 <Show when={!head()}>
                   <HeadGround item={item()} />

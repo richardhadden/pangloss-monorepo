@@ -443,7 +443,7 @@ import sys
 import httpx
 
 SERVER = os.environ["PANGLOSS_URL"]      # https://pangloss.example.org
-TOKEN = os.environ["PANGLOSS_TOKEN"]     # a personal access token (pgl_…) of whoever runs it
+TOKEN = os.environ["PANGLOSS_TOKEN"]     # a personal access token (pgl_…) of an admin, who uploads it
 TOOLCHAIN = "my-identifier"              # made once: pangloss users create-toolchain my-identifier
 VERSION = "0.3"
 ABOVE, MOST, WITHIN = 0.6, 3, 0.7        # as RECONCILE_SUGGEST_ABOVE, _MOST, _WITHIN
@@ -506,8 +506,7 @@ def suggestion(mention, chosen):
         "type": "IdentificationByToolchainFromText",
         "text": mention["label"],                     # what the source wrote
         "uris": mention.get("uris") or [],
-        "identifiedBy": TOOLCHAIN,
-        "toolchainVersion": VERSION,
+        # (`identifiedBy` and `toolchainVersion` are filled in by the server from `?toolchain=` below)
         "target": [{
             "type": "WeightedAlternative",
             "alternatives": [
@@ -544,7 +543,11 @@ def identify(client, type_name, id):
         return 0
     written = client.put(
         f"/api/{type_name}/{id}",
-        params={"suggest": "false"},                  # not left for Pangloss's own toolchain as well
+        params={
+            "toolchain": TOOLCHAIN,                   # the update is the toolchain's, the admin its uploader
+            "toolchain_version": VERSION,
+            "suggest": "false",                       # not left for Pangloss's own toolchain as well
+        },
         headers={"If-Match": version},
         json=replaced(document, by_id),               # what was read, sent back with the mentions replaced
     )
@@ -568,13 +571,15 @@ if __name__ == "__main__":
 
 Things to know:
 
-- **Who writes it.** A toolchain cannot log in, and the update route takes no `?toolchain=` (that is a create's, for
-  an admin: [review](../review/README.md), "Uploading for others, and with a toolchain"). So the update is written by whoever the
-  token belongs to (the document's history says so), and the suggestion says which toolchain made it in
-  `identifiedBy` and `toolchainVersion`, which is what review lists and what makes it a toolchain's suggestion for a
-  person to confirm. A new document can carry its suggestions from the start: an admin's
-  `POST /api/Factoid?toolchain=my-identifier&toolchain_version=0.3` fills both in each suggestion that does not give
-  them.
+- **Who writes it.** A toolchain cannot log in, so an admin's token sends the update, naming the toolchain:
+  `?toolchain=my-identifier&toolchain_version=0.3` (as a create takes it: [review](../review/README.md), "Uploading
+  for others, and with a toolchain"). The update is then the toolchain's: `meta.updatedBy` and the document's history
+  name it, and the record of the update keeps the admin as who uploaded it. Each suggestion that does not say so
+  itself gets `identifiedBy` and `toolchainVersion` from it, which is what review lists and what makes it a toolchain's
+  suggestion for a person to confirm; and, as for any write by a toolchain, review takes nothing in it as a person's
+  confirmation. Only an admin may name a toolchain (403 otherwise), and the name must be of a toolchain that is not
+  disabled (422). A new document can carry its suggestions from the start in the same way:
+  `POST /api/Factoid?toolchain=my-identifier&toolchain_version=0.3`.
 - **The one update.** The edit view (`GET /api/NAME/{id}/edit`) can be sent back as it was read: what only the
   server sets (`meta` and the like) is left out by the server. Its `ETag` is the version, sent back as `If-Match`; a
   `412` means someone saved meanwhile and nothing was written. A `422` means the whole update was refused and nothing

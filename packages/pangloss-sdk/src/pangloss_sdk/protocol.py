@@ -377,7 +377,8 @@ def write_params(
 def creator_params(
     created_by: Iterable[str] | str | None, toolchain: ToolchainRun | str | None
 ) -> dict[str, Any]:
-    """The query of a create that names who made the item (an admin's: `pangloss_models.creators`)"""
+    """The query of a create that names who made the item, or of an update that names the toolchain that made it (an
+    admin's: `pangloss_models.creators`)"""
     creators = creators_asked(created_by, toolchain)
     if creators is None:
         return {}
@@ -503,7 +504,10 @@ def update(
     review_status: str | None = None,
     acknowledge_citations: Any = None,
     instructions: Mapping[str, Any] | None = None,
+    toolchain: ToolchainRun | str | None = None,
 ) -> Call:
+    """`PUT /api/NAME/{id}`. `toolchain`: the toolchain the update is recorded as made by (an admin's: `?toolchain=`
+    and its version and date, as a create sends it)"""
     owner = instance._owner
     # (without a version, whatever the version is: as the database module does)
     if_match = "*" if expected_version is None else f'"{expected_version}"'
@@ -514,6 +518,7 @@ def update(
             **(write_params(detail, published, review_status) or {}),
             **acknowledge_params(acknowledge_citations),
             **instruction_params(instructions),
+            **creator_params(None, toolchain),
         }
         or None,
         json=instance.model_dump(mode="json", by_alias=True),

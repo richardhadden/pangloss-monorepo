@@ -11,7 +11,10 @@ The server starts them (as `asyncio` tasks on its own event loop, after the migr
 hooks) and stops them, before the database disconnects. A task that raises is logged and started again after a
 delay that doubles up to a limit, and goes back to the start after a run that lasted; one that returns, or is
 cancelled, is not started again. A task is not told about migrations: a write refused during one is an error
-like any other, and it is tried again after the delay.
+like any other, and it is tried again after the delay. But a task that finds the database migrated since it started
+(`PanglossModelsChanged`: the background workers of marks, `pangloss_cypher.worker_loop`) is `stopped`, said once at
+error, and not started again: its models are not the database's any more, as the server's are not (it answers 503,
+`migration_watch`), until the server is restarted.
 """
 
 import asyncio
@@ -20,6 +23,8 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
+
+from pangloss_models import PanglossModelsChanged
 
 logger = logging.getLogger("pangloss.api.background")
 
@@ -39,7 +44,7 @@ class BackgroundTask:
 
 TaskState = Literal["starting", "running", "waiting", "finished", "stopped"]
 """`starting` until its first run begins; `running`; `waiting` to start again after a failure; `finished` (it
-returned: not started again); `stopped` (cancelled, as when the server stops)"""
+returned: not started again); `stopped` (cancelled, as when the server stops, or the database was migrated under it)"""
 
 
 @dataclass
@@ -79,6 +84,16 @@ class Supervisor:
             except asyncio.CancelledError:
                 status.state = "stopped"
                 raise
+            except PanglossModelsChanged as error:
+                status.state = "stopped"
+                status.last_error = f"{type(error).__name__}: {error}"
+                status.last_error_when = time.time()
+                logger.error(
+                    "Background task %s stopped, and is not started again: %s",
+                    task.name,
+                    error,
+                )
+                return
             except Exception as error:
                 status.last_error = f"{type(error).__name__}: {error}"
                 status.last_error_when = time.time()

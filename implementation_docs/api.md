@@ -274,3 +274,9 @@ An installed `pangloss_compare` adds one route ([comparison](compare.md#the-comp
 `created_by` (repeated: the people who made it, in order), `toolchain` with `toolchain_version` and `toolchain_date`
 (the program that made it, and which run), and with `pangloss-review` `review_assigned_to`. `meta.createdBy` is then
 the list of those makers and `meta.uploadedBy` the admin. See [users.md](users.md#toolchains-and-who-made-an-item-).
+
+`PUT /api/NAME/{id}` takes, from an admin only (403 otherwise), `toolchain` with `toolchain_version` and
+`toolchain_date` (not `created_by`: an update has one maker): the update is recorded as made by that toolchain
+(`meta.updatedBy`, the version in history, what review is told of a write by a toolchain) and its record keeps the
+admin as `uploaded_by`. A name that is not a user, is a person, or is a disabled toolchain is a 422
+(`PanglossWriteRefused`), before anything is read ✅ (2026-12-09).

@@ -1,18 +1,46 @@
 """The loop of the workers of marks (`pangloss_cypher.worker_loop`) and the search text's worker on it: while a
 migration runs (`PanglossReadOnlyError`) a worker waits and says so once, without a traceback, counts no failure and
-keeps its batch's size; another failure is counted and halves the batch. No database: the lease and the drain are
-stood in for by what they would give or raise"""
+keeps its batch's size; another failure is counted and halves the batch; after a migration, a worker whose models are
+not the database's any more stops (`PanglossModelsChanged`); `stops_on` stops it too. No database: the lease, the
+drain and the record of migrations are stood in for by what they would give or raise"""
 
 import asyncio
 import dataclasses
 import logging
 
 import pytest
-from pangloss_cypher import search_text_worker
+from pangloss_cypher import search_text_worker, worker_loop
 from pangloss_cypher.worker_loop import keep_working
-from pangloss_models import PanglossReadOnlyError
+from pangloss_models import PanglossModelsChanged, PanglossReadOnlyError
 
 MIGRATING = "The database is being migrated: it can be read, and not written to, until that is done"
+
+
+# (the function itself, before the fixture below stands in for it)
+PROJECT_MIGRATIONS = worker_loop.project_migrations
+
+
+@pytest.fixture(autouse=True)
+def no_project_migrations(monkeypatch):
+    """(no project here: a loop given no `migrations` looks at none, unless a test gives it its own)"""
+    monkeypatch.setattr(worker_loop, "project_migrations", lambda: None)
+
+
+class Migrations:
+    """The record of migrations, stood in for: `changed` gives each of `answers` in turn (None after the last); each
+    look is noted in `log`"""
+
+    def __init__(self, answers, log: list[str]):
+        self.answers = iter(answers)
+        self.log = log
+
+    async def start(self) -> None:
+        self.log.append("migrations noted")
+
+    async def changed(self) -> str | None:
+        answer = next(self.answers, None)
+        self.log.append(f"migrations {'changed' if answer else 'same'}")
+        return answer
 
 
 def scripted(outcomes, log: list[str], name: str, value=None):
@@ -225,3 +253,169 @@ def test_the_search_text_worker_waits_while_a_migration_runs_and_says_so_once(
     assert worker.stats.failures == 0
     assert worker.settings.batch == 50
     assert log[-1] == "give up done"
+
+
+def test_after_waiting_through_a_migration_that_changed_the_models_the_loop_stops():
+    log: list[str] = []
+    worker = Worker([], [migrating(), None], log)
+    migrations = Migrations(["app.0002_more applied"], log)
+    with pytest.raises(PanglossModelsChanged) as stopped:
+        asyncio.run(
+            keep_working(
+                worker,
+                asyncio.Event(),
+                name="Test",
+                logger=logging.getLogger("pangloss.test.loop"),
+                migrations=lambda: migrations,
+            )
+        )
+    # (the first drain: looked at less than a second after the start, so not looked at; after the wait, at once)
+    assert log == [
+        "migrations noted",
+        "lease done",
+        "drain refused",
+        "lease done",
+        "migrations changed",
+    ]
+    assert str(stopped.value) == (
+        "Test: the database has been migrated since the worker started (app.0002_more applied), so its models are "
+        "not the database's any more: start it again (in a server, restart the server)"
+    )
+    assert worker.stats.failures == 0
+
+
+def test_after_waiting_through_a_migration_the_models_still_fit_and_the_loop_goes_on():
+    log: list[str] = []
+    worker = Worker([], [migrating(), None, asyncio.CancelledError()], log)
+    migrations = Migrations([], log)
+    run(
+        keep_working(
+            worker,
+            asyncio.Event(),
+            name="Test",
+            logger=logging.getLogger("pangloss.test.loop"),
+            migrations=lambda: migrations,
+        )
+    )
+    assert log == [
+        "migrations noted",
+        "lease done",
+        "drain refused",
+        "lease done",
+        "migrations same",
+        "drain done",
+        "lease done",
+        "drain refused",
+    ]
+
+
+def test_a_migration_begun_and_ended_between_two_looks_is_found_before_the_next_drain(
+    monkeypatch,
+):
+    """(no `PanglossReadOnlyError` was seen: the loop looks before each drain, if its last look is older than
+    `FRESH`)"""
+    monkeypatch.setattr(worker_loop, "FRESH", 0.0)
+    log: list[str] = []
+    worker = Worker([], [None, None], log)
+    migrations = Migrations([None, "app.0002_more applied"], log)
+    with pytest.raises(PanglossModelsChanged, match="app.0002_more applied"):
+        asyncio.run(
+            keep_working(
+                worker,
+                asyncio.Event(),
+                name="Test",
+                logger=logging.getLogger("pangloss.test.loop"),
+                migrations=lambda: migrations,
+            )
+        )
+    assert log == [
+        "migrations noted",
+        "lease done",
+        "migrations same",
+        "drain done",
+        "lease done",
+        "migrations changed",
+    ]
+
+
+def test_drains_less_than_a_second_apart_do_not_look_at_the_migrations_each_time():
+    log: list[str] = []
+    worker = Worker([], [None, None, None, asyncio.CancelledError()], log)
+    migrations = Migrations([], log)
+    run(
+        keep_working(
+            worker,
+            asyncio.Event(),
+            name="Test",
+            logger=logging.getLogger("pangloss.test.loop"),
+            migrations=lambda: migrations,
+        )
+    )
+    assert log.count("migrations same") == 0
+    assert log.count("drain done") == 3
+
+
+def test_start_after_a_migration_is_not_done_with_models_that_no_longer_fit():
+    log: list[str] = []
+    worker = Worker([], [None], log)
+    start = scripted([migrating()], log, "start")
+    migrations = Migrations(["app.0002_more applied"], log)
+    with pytest.raises(PanglossModelsChanged):
+        asyncio.run(
+            keep_working(
+                worker,
+                asyncio.Event(),
+                name="Test",
+                logger=logging.getLogger("pangloss.test.loop"),
+                start=start,
+                migrations=lambda: migrations,
+            )
+        )
+    assert log == [
+        "migrations noted",
+        "lease done",
+        "start refused",
+        "lease done",
+        "migrations changed",
+    ]
+
+
+def test_an_exception_of_stops_on_stops_the_loop_said_at_error(caplog):
+    class Refused(Exception):
+        pass
+
+    log: list[str] = []
+    worker = Worker([], [None, Refused("no toolchain")], log)
+    logger = logging.getLogger("pangloss.test.loop")
+    with caplog.at_level(logging.WARNING, logger="pangloss.test.loop"):
+        asyncio.run(
+            keep_working(
+                worker, asyncio.Event(), name="Test", logger=logger, stops_on=(Refused,)
+            )
+        )
+    [said] = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert said.getMessage() == "Test: the worker stops: no toolchain"
+    assert said.exc_info is None
+    assert worker.stats.failures == 0
+
+
+def test_the_project_check_follows_the_settings(monkeypatch):
+    import types
+
+    import pangloss_core
+    from pangloss_models.migrations.startup import SameMigrations
+
+    settings = types.SimpleNamespace(MIGRATION_CHECK="error", INSTALLED_APPS=[])
+    backend = types.ModuleType("migration_backend")
+    storage = types.SimpleNamespace(migration_backend=backend)
+    monkeypatch.setattr(pangloss_core, "get_settings", lambda: settings)
+    monkeypatch.setattr(pangloss_core, "storage_of", lambda given: storage)
+
+    made = PROJECT_MIGRATIONS()
+    assert isinstance(made, SameMigrations) and made.backend is backend
+    # (a storage with no migrations, or the check turned off, as the server's: none)
+    storage.migration_backend = None
+    assert PROJECT_MIGRATIONS() is None
+    storage.migration_backend = backend
+    settings.MIGRATION_CHECK = "off"
+    assert PROJECT_MIGRATIONS() is None

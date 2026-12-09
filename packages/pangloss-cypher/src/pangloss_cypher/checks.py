@@ -5,7 +5,11 @@ from pangloss_models import (
     PanglossUserNotFoundError,
     PanglossWriteRefused,
 )
-from pangloss_models.creators import contributors_beside, requested_creators
+from pangloss_models.creators import (
+    contributors_beside,
+    creator_refused,
+    requested_creators,
+)
 from pangloss_users import current_request_username
 
 from pangloss_cypher.transaction import Transaction
@@ -27,9 +31,12 @@ async def check_user_exists(tx: Transaction) -> None:
         raise PanglossUserDisabledError(f"The user '{username}' is disabled")
 
 
-async def check_creators_exist(tx: Transaction) -> None:
+async def check_creators_exist(
+    tx: Transaction, *, refuse_disabled: bool = False, field: str = "created_by"
+) -> None:
     """Those a write names as the creators (`pangloss_models.creators`) are users, and each is of the kind it is named
-    as: a toolchain is not named as a person, nor a person as a toolchain"""
+    as: a toolchain is not named as a person, nor a person as a toolchain. With `refuse_disabled` (an update, which
+    the toolchain it names makes: `creators.update_made_by`), none is disabled. `field`: what a refusal is about"""
     asked = requested_creators.get()
     if asked is None:
         return
@@ -37,22 +44,19 @@ async def check_creators_exist(tx: Transaction) -> None:
         """
         UNWIND $usernames AS username
         MATCH (user:PGUser {username: username})
-        RETURN user.username AS username, coalesce(user.kind, 'user') AS kind
+        RETURN user.username AS username, coalesce(user.kind, 'user') AS kind,
+            coalesce(user.disabled, false) AS disabled
         """,
         usernames=[creator.username for creator in asked],
     )
-    kinds = {username: kind for username, kind in await result.values()}
+    found = {
+        username: (kind, disabled) for username, kind, disabled in await result.values()
+    }
     for creator in asked:
-        if creator.username not in kinds:
-            raise PanglossWriteRefused(
-                f"There is no user '{creator.username}' to name as a creator",
-                field="created_by",
-            )
-        if kinds[creator.username] != creator.kind:
-            raise PanglossWriteRefused(
-                f"'{creator.username}' is a {kinds[creator.username]}, and cannot be named as a {creator.kind}",
-                field="created_by",
-            )
+        kind, disabled = found.get(creator.username, (None, False))
+        refused = creator_refused(creator, kind, refuse_disabled and disabled)
+        if refused is not None:
+            raise PanglossWriteRefused(refused, field=field)
 
 
 async def check_contributors_exist(tx: Transaction) -> None:

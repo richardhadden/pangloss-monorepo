@@ -21,6 +21,7 @@ import {
   useModels,
   useToasts,
   useTranslations,
+  useItemName,
 } from "@pangloss/interface-core";
 import type { ApiClient, HeadView, ModelDefinitions } from "@pangloss/interface-core";
 import { createMemo, createSignal, For, refresh, Show, untrack } from "solid-js";
@@ -84,6 +85,7 @@ export interface ComparisonProps {
  * It reads the two entities, what the user may do and the preview: draw it in a `Loading`.
  */
 export function Comparison(props: ComparisonProps) {
+  const nameOf = useItemName();
   const api = useApi();
   const definitions = useModels();
   const toasts = useToasts();
@@ -402,7 +404,7 @@ export function Comparison(props: ComparisonProps) {
         <Heading>{t("merge_what_refers", "What refers to each")}</Heading>
         <dl class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
           <dt>
-            <ReferenceChip type={a().type} label={String(a().label ?? a().id)} />
+            <ReferenceChip type={a().type} label={nameOf(a())} />
           </dt>
           <dd data-testid="merge-refer-survivor">
             <Show
@@ -413,7 +415,7 @@ export function Comparison(props: ComparisonProps) {
             </Show>
           </dd>
           <dt>
-            <ReferenceChip type={b().type} label={String(b().label ?? b().id)} />
+            <ReferenceChip type={b().type} label={nameOf(b())} />
           </dt>
           <dd data-testid="merge-refer-absorbed">
             <Show
@@ -546,7 +548,7 @@ export function Comparison(props: ComparisonProps) {
           <Modal title={t("merge_confirm_title", "Merge these two?")} onClose={() => setConfirming(false)} size="lg">
             <div class="flex flex-col gap-4 p-4 text-sm" data-testid="merge-confirm-dialog">
               <div class="flex flex-wrap items-center gap-2">
-                <ReferenceChip type={b().type} label={String(b().label ?? b().id)} />
+                <ReferenceChip type={b().type} label={nameOf(b())} />
                 <span>{t("merge_confirm_into", "will be merged into")}</span>
                 <ReferenceChip type={type()} label={label()} />
               </div>

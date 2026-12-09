@@ -12,7 +12,7 @@ import {
 } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { searchEverything } from "../api";
-import { useApi, useComponent, useModels, useSearchAddress, useTranslations } from "../context";
+import { useApi, useComponent, useItemName, useModels, useSearchAddress, useTranslations } from "../context";
 import type { EverythingSearch } from "../context";
 import { kindRule, kindTint, Spinner } from "../primitives";
 import { beginsLongerName, foldWord, foundByWords, getModel, offerTypes, pluralNameOf, takeTypeWord, typeCandidates, typeCompletion, typeFinder } from "../schema";
@@ -62,6 +62,7 @@ export function GlobalSearch(props: {
   const api = useApi();
   const definitions = useModels();
   const { t, modelName, modelNames } = useTranslations();
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   const address = useSearchAddress();
   const onPick = untrack(() => props.onPick);
@@ -188,7 +189,7 @@ export function GlobalSearch(props: {
   };
   const pick = (row: HTMLElement, command: boolean) => {
     const { itemType: type, itemId: id, itemLabel: label } = row.dataset;
-    if (type && id) onPick?.({ type, id, label: label ?? id }, command);
+    if (type && id) onPick?.({ type, id, label: label || nameOf({ type }) }, command);
   };
   // (before the router, which is told of a click at the document: only a click on the link itself, not on a chip's buttons)
   const clickRow = (event: MouseEvent) => {

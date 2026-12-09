@@ -1,4 +1,4 @@
-import { ApiError, useApi, useComponent, useTranslations } from "@pangloss/interface-core";
+import { ApiError, useApi, useComponent, useTranslations, useItemName } from "@pangloss/interface-core";
 import { createMemo, For, Show } from "solid-js";
 import { isRef, Justifications, StatusMark } from "./DerivedSection";
 import type { DerivedRef, FactStatus, Justification } from "./DerivedSection";
@@ -24,6 +24,7 @@ const href = (ref: DerivedRef) => `/${ref.type}/${encodeURIComponent(ref.id)}`;
 
 /** One stored edge of the line: what else it names (the group of two members), and the rules and documents it rests on */
 function StoredEdge(props: { type: string; id: string }) {
+  const nameOf = useItemName();
   const api = useApi();
   const ReferenceChip = useComponent("ReferenceChip");
   const { fieldName } = useTranslations();
@@ -52,7 +53,7 @@ function StoredEdge(props: { type: string; id: string }) {
                   <Show when={isRef(value) && value} fallback={<span class="text-sm">{String(value)}</span>}>
                     {(ref) => (
                       <span class="flex min-w-0">
-                        <ReferenceChip type={ref().type} label={ref().label ?? ref().id} href={href(ref())} />
+                        <ReferenceChip type={ref().type} label={nameOf(ref())} href={href(ref())} />
                       </span>
                     )}
                   </Show>

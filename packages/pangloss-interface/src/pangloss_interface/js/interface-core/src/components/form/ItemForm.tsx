@@ -9,6 +9,7 @@ import {
   useApi,
   useClipboard,
   useComponent,
+  useItemName,
   useModels,
   useModules,
   useRoomForm,
@@ -64,6 +65,7 @@ export function ItemForm(props: ItemFormProps) {
   const definitions = useModels();
   const modules = useModules();
   const { t, modelName, fieldName, language } = useTranslations();
+  const nameOf = useItemName();
   // (the draft of a room that several people edit, if the page gave one for this item (`RoomFormProvider`): the room
   // then keeps the versions, and the form makes no state of its own)
   const room = useRoomForm(untrack(() => (props.version === undefined ? undefined : String(props.initial.id))));
@@ -511,7 +513,7 @@ export function ItemForm(props: ItemFormProps) {
                 {t("stash_gone", "These were referred to when this was stashed, and are no longer there: they have been taken out.")}
               </span>
               <For each={props.stashed!.gone}>
-                {(reference) => <ReferenceChip type={reference.type} label={reference.label ?? reference.id} />}
+                {(reference) => <ReferenceChip type={reference.type} label={nameOf(reference)} />}
               </For>
             </div>
           </Show>

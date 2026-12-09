@@ -206,7 +206,7 @@ class InRole[T](ReifiedRelation[T]):
         role: pangloss_models.search.Var[Role] | pangloss_models.search_where.Choice[Role] | None = ...
         def __init__(self, *, is_: pangloss_models.search.Var[InRole] | None = ..., all_: list[InRole.Where] | None = ..., any_of_: list[InRole.Where] | None = ..., not_: InRole.Where | None = ..., any_: pangloss_models.search_where.AnyRel | None = ..., role: pangloss_models.search.Var[Role] | pangloss_models.search_where.Choice[Role] | None = ...) -> None: ...  # type: ignore
 
-    class Template(pangloss_models.model_bases.reified_relation.ReifiedRelation[TypeVar].Template):  # type: ignore
+    class Template(pangloss_derived.templates.TemplateBase):  # type: ignore
         role: Role | pangloss_models.search.Var[Role]
         def __init__(self, *, target: list[typing.Any], role: Role | pangloss_models.search.Var[Role]) -> None: ...  # type: ignore
 
@@ -241,7 +241,7 @@ class Witness[T](ReifiedRelation[T]):
         witnessed_at: pangloss_models.search_where.Rel | pydantic.main.BaseModel | uuid.UUID | None = ...
         def __init__(self, *, is_: pangloss_models.search.Var[Witness] | None = ..., all_: list[Witness.Where] | None = ..., any_of_: list[Witness.Where] | None = ..., not_: Witness.Where | None = ..., any_: pangloss_models.search_where.AnyRel | None = ..., signum: pangloss_models.search.Var[bool] | pangloss_models.search_where.Choice[bool] | None = ..., witnessed_at: pangloss_models.search_where.Rel | pydantic.main.BaseModel | uuid.UUID | None = ...) -> None: ...  # type: ignore
 
-    class Template(pangloss_models.model_bases.reified_relation.ReifiedRelation[TypeVar].Template):  # type: ignore
+    class Template(pangloss_derived.templates.TemplateBase):  # type: ignore
         signum: bool | pangloss_models.search.Var[bool] = ...
         witnessed_at: Monastery.ReferenceSet | Place.ReferenceSet | pangloss_models.search.Var[Monastery] | pangloss_models.search.Var[Place] | None = ...
         def __init__(self, *, target: list[typing.Any], signum: bool | pangloss_models.search.Var[bool] = ..., witnessed_at: Monastery.ReferenceSet | Place.ReferenceSet | pangloss_models.search.Var[Monastery] | pangloss_models.search.Var[Place] | None = ...) -> None: ...  # type: ignore
@@ -330,7 +330,7 @@ class Person(Entity, Agent, E21_Person):
         received_order: list[Order.ReferenceView | Person._Order_received_order_incoming | Person._Order_received_order_incoming_ | Person._Order_received_order_incoming__ | Person._Order_received_order_incoming___ | Person._Order_received_order_incoming____ | Person._Order_received_order_incoming_____ | Person._Order_received_order_incoming______ | Person._Order_received_order_incoming_______ | Person._Order_received_order_incoming________] = ...
         confirmed: list[Confirmation.ReferenceView | Person._Confirmation_confirmed_incoming] = ...
         created_by_reverse: list[CreationOfArtwork.ReferenceView | CreationOfPainting.ReferenceView | CreationOfPhysicalObject.ReferenceView | Person._CreationOfArtwork_created_by_reverse_incoming | Person._CreationOfPainting_created_by_reverse_incoming | Person._CreationOfPhysicalObject_created_by_reverse_incoming] = ...
-        target_reverse: list[Person._SameEntity_Person__target_reverse_incoming | pangloss_library.models.SameEntity[Person].ReferenceView] = ...
+        target_reverse: typing.Any = ...
         statements_reverse: list[Person._Factoid_statements_reverse_incoming | Person._Factoid_statements_reverse_incoming_ | Person._Factoid_statements_reverse_incoming__ | Person._Factoid_statements_reverse_incoming___ | Person._Factoid_statements_reverse_incoming____ | Person._Factoid_statements_reverse_incoming_____ | Person._Factoid_statements_reverse_incoming______ | Person._Factoid_statements_reverse_incoming_______] = ...
         about_reverse: list[Person._ResearchNote_about_reverse_incoming | ResearchNote.ReferenceView] = ...
 
@@ -930,7 +930,7 @@ class Person(Entity, Agent, E21_Person):
         date_end_sort_day: int | None = ...
         date_text: str | None = ...
 
-    class _SameEntity_Person__target_reverse_incoming(pangloss_library.models.SameEntity[Person].View):  # type: ignore
+    class _SameEntity_Person__target_reverse_incoming(pangloss_models.model_bases.reified_relation._ReifiedRelationDocumentViewBase):  # type: ignore
         label: str | None = ...  # type: ignore
         target: typing.Any  # type: ignore
 
@@ -1034,7 +1034,7 @@ class LegendaryFigure(Person):
         received_order: list[LegendaryFigure._Order_received_order_incoming | LegendaryFigure._Order_received_order_incoming_ | LegendaryFigure._Order_received_order_incoming__ | LegendaryFigure._Order_received_order_incoming___ | LegendaryFigure._Order_received_order_incoming____ | LegendaryFigure._Order_received_order_incoming_____ | LegendaryFigure._Order_received_order_incoming______ | LegendaryFigure._Order_received_order_incoming_______ | LegendaryFigure._Order_received_order_incoming________ | Order.ReferenceView] = ...
         confirmed: list[Confirmation.ReferenceView | LegendaryFigure._Confirmation_confirmed_incoming] = ...
         created_by_reverse: list[CreationOfArtwork.ReferenceView | CreationOfPainting.ReferenceView | CreationOfPhysicalObject.ReferenceView | LegendaryFigure._CreationOfArtwork_created_by_reverse_incoming | LegendaryFigure._CreationOfPainting_created_by_reverse_incoming | LegendaryFigure._CreationOfPhysicalObject_created_by_reverse_incoming] = ...
-        target_reverse: list[LegendaryFigure._SameEntity_Person__target_reverse_incoming | pangloss_library.models.SameEntity[Person].ReferenceView] = ...
+        target_reverse: typing.Any = ...
         statements_reverse: list[LegendaryFigure._Factoid_statements_reverse_incoming | LegendaryFigure._Factoid_statements_reverse_incoming_ | LegendaryFigure._Factoid_statements_reverse_incoming__ | LegendaryFigure._Factoid_statements_reverse_incoming___ | LegendaryFigure._Factoid_statements_reverse_incoming____ | LegendaryFigure._Factoid_statements_reverse_incoming_____ | LegendaryFigure._Factoid_statements_reverse_incoming______ | LegendaryFigure._Factoid_statements_reverse_incoming_______] = ...
         about_reverse: list[LegendaryFigure._ResearchNote_about_reverse_incoming | ResearchNote.ReferenceView] = ...
 
@@ -1634,7 +1634,7 @@ class LegendaryFigure(Person):
         date_end_sort_day: int | None = ...
         date_text: str | None = ...
 
-    class _SameEntity_Person__target_reverse_incoming(pangloss_library.models.SameEntity[Person].View):  # type: ignore
+    class _SameEntity_Person__target_reverse_incoming(pangloss_models.model_bases.reified_relation._ReifiedRelationDocumentViewBase):  # type: ignore
         label: str | None = ...  # type: ignore
         target: typing.Any  # type: ignore
 
@@ -2153,25 +2153,9 @@ class Source(Entity, HasNote):
         derived_: dict | pangloss_derived.views.DerivedWhere | None = ...
         same_as_: dict | str | uuid.UUID | None = ...
         def __init__(self, *, is_: pangloss_models.search.Var[Source] | None = ..., all_: list[Source.Where] | None = ..., any_of_: list[Source.Where] | None = ..., not_: Source.Where | None = ..., any_: pangloss_models.search_where.AnyRel | None = ..., label: pangloss_models.search_where.Text | None = ..., incoming_: list[pangloss_models.search_where.IncomingFrom | pangloss_models.search_where.Where] | None = ..., editorial_note: pangloss_models.search.Var[str] | pangloss_models.search_where.Text | None = ..., kind: pangloss_models.search.Var[typing.Literal['annals', 'chronicle', 'charter', 'letter', 'capitulary', 'life']] | pangloss_models.search_where.Choice[typing.Literal['annals', 'chronicle', 'charter', 'letter', 'capitulary', 'life']] | None = ..., siglum: pangloss_models.search.Var[str] | pangloss_models.search_where.Text | None = ..., author: pangloss_models.search.Var[str] | pangloss_models.search_where.Text | None = ..., written: pangloss_dates.models.Date.Where | pangloss_dates.models.DateRange.Where | pangloss_dates.models.EDTFDate.Where | pangloss_dates.models.ExactDate.Where | pangloss_dates.models.OngoingDate.Where | pangloss_dates.models.Period.Where | pangloss_dates.models.Recurrence.Where | pangloss_dates.models.UnknownDate.Where | pangloss_models.search.Var[pangloss_dates.models.Date] | pangloss_models.search_where.Rel | None = ..., catalogued: pangloss_models.search.Var[datetime.date] | pangloss_models.search_where.Compare[datetime.date] | None = ..., edition_price: pangloss_models.search.Var[decimal.Decimal] | pangloss_models.search_where.Compare[decimal.Decimal] | None = ..., folios: pangloss_models.search.Var[int] | pangloss_models.search_where.Compare[int] | None = ..., digitised: pangloss_models.search.Var[bool] | pangloss_models.search_where.Choice[bool] | None = ..., edition_url: pangloss_models.search.Var[pydantic.networks.AnyHttpUrl] | pangloss_models.search_where.Text | None = ..., editor_email: pangloss_models.search.Var[pydantic.networks.EmailStr] | pangloss_models.search_where.Text | None = ..., shelfmarks: pangloss_models.search.Var[str] | pangloss_models.search_where.Items[str] | None = ..., incipit: pangloss_models.search.Var[str] | pangloss_models.search_where.Text | None = ..., held_at: Monastery.Where | Place.Where | pangloss_models.search.Var[Place] | pangloss_models.search_where.Rel | None = ..., seal: Seal.Where | pangloss_models.search.Var[Seal] | pangloss_models.search_where.Rel | None = ..., withdrawn: pangloss_models.search.Var[bool] | pangloss_models.search_where.Choice[bool] | None = ..., title_key: pangloss_models.search.Var[str] | pangloss_models.search_where.Text | None = ..., factoid_count: pangloss_models.search.Var[int] | pangloss_models.search_where.Compare[int] | None = ..., derived_: dict | pangloss_derived.views.DerivedWhere | None = ..., same_as_: dict | str | uuid.UUID | None = ...) -> None: ...  # type: ignore
-        @property
-        def is_charter(self) -> bool:
-            ...
-        def folded_label(self) -> str:
-            ...
-        @server_only
-        async def count_factoids(self) -> int:
-            ...
 
     class Order(pangloss_models.search.OrderBy):  # type: ignore
         field: typing.Literal['label', 'editorial_note', 'siglum', 'author', 'written.source_text', 'written.earliest_fuzzy', 'written.earliest_strict', 'written.latest_strict', 'written.latest_fuzzy', 'written.sort_day', 'written.end_sort_day', 'catalogued', 'edition_price', 'folios', 'edition_url', 'editor_email', 'incipit', 'seal.diameter_mm', 'seal.legend', 'title_key', 'factoid_count']  # type: ignore
-        @property
-        def is_charter(self) -> bool:
-            ...
-        def folded_label(self) -> str:
-            ...
-        @server_only
-        async def count_factoids(self) -> int:
-            ...
 
     class _Factoid_source_reverse_incoming(Factoid.View):  # type: ignore
         label: str | None = ...  # type: ignore
@@ -3988,7 +3972,7 @@ class PositiveSubjunctive[T](SemanticSpace[T]):
         not_: PositiveSubjunctive.Where | None = ...  # type: ignore
         def __init__(self, *, is_: pangloss_models.search.Var[PositiveSubjunctive] | None = ..., all_: list[PositiveSubjunctive.Where] | None = ..., any_of_: list[PositiveSubjunctive.Where] | None = ..., not_: PositiveSubjunctive.Where | None = ..., any_: pangloss_models.search_where.AnyRel | None = ...) -> None: ...  # type: ignore
 
-    class Template(pangloss_models.model_bases.semantic_space.SemanticSpace[TypeVar].Template):  # type: ignore
+    class Template(pangloss_derived.templates.TemplateBase):  # type: ignore
         contents: list[typing.Any]
         def __init__(self, *, contents: list[typing.Any]) -> None: ...  # type: ignore
 
@@ -4011,7 +3995,7 @@ class NegativeSubjunctive[T](SemanticSpace[T]):
         not_: NegativeSubjunctive.Where | None = ...  # type: ignore
         def __init__(self, *, is_: pangloss_models.search.Var[NegativeSubjunctive] | None = ..., all_: list[NegativeSubjunctive.Where] | None = ..., any_of_: list[NegativeSubjunctive.Where] | None = ..., not_: NegativeSubjunctive.Where | None = ..., any_: pangloss_models.search_where.AnyRel | None = ...) -> None: ...  # type: ignore
 
-    class Template(pangloss_models.model_bases.semantic_space.SemanticSpace[TypeVar].Template):  # type: ignore
+    class Template(pangloss_derived.templates.TemplateBase):  # type: ignore
         contents: list[typing.Any]
         def __init__(self, *, contents: list[typing.Any]) -> None: ...  # type: ignore
 
@@ -4034,7 +4018,7 @@ class Permitted[T](SemanticSpace[T]):
         not_: Permitted.Where | None = ...  # type: ignore
         def __init__(self, *, is_: pangloss_models.search.Var[Permitted] | None = ..., all_: list[Permitted.Where] | None = ..., any_of_: list[Permitted.Where] | None = ..., not_: Permitted.Where | None = ..., any_: pangloss_models.search_where.AnyRel | None = ...) -> None: ...  # type: ignore
 
-    class Template(pangloss_models.model_bases.semantic_space.SemanticSpace[TypeVar].Template):  # type: ignore
+    class Template(pangloss_derived.templates.TemplateBase):  # type: ignore
         contents: list[typing.Any]
         def __init__(self, *, contents: list[typing.Any]) -> None: ...  # type: ignore
 
@@ -4058,7 +4042,7 @@ class Confirmed[T](SemanticSpace[T]):
         not_: Confirmed.Where | None = ...  # type: ignore
         def __init__(self, *, is_: pangloss_models.search.Var[Confirmed] | None = ..., all_: list[Confirmed.Where] | None = ..., any_of_: list[Confirmed.Where] | None = ..., not_: Confirmed.Where | None = ..., any_: pangloss_models.search_where.AnyRel | None = ...) -> None: ...  # type: ignore
 
-    class Template(pangloss_models.model_bases.semantic_space.SemanticSpace[TypeVar].Template):  # type: ignore
+    class Template(pangloss_derived.templates.TemplateBase):  # type: ignore
         contents: list[typing.Any]
         def __init__(self, *, contents: list[typing.Any]) -> None: ...  # type: ignore
 

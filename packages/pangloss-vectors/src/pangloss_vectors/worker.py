@@ -10,8 +10,10 @@ and the documents nested in it, which the update replaced by new ones with new i
    marks keep of before;
 3. tells each registered part that is `local` and has been built what changed (`Changed`: the heads that are there,
    as written; the rest as removed; what they named before), and the part writes what it changes through `write`
-   (`store.set_vectors`, in the generation in use, with the profiles that weigh it). A part never built is skipped,
-   and so is one whose profiles' vectors in use are of another dimension than today's (a rebuild is due);
+   (`store.set_vectors`, in the generation in use, with the profiles that weigh it) and removes what has no vector
+   now (`store.remove_vectors`); each of them stops the batch (`BatchLost`) once the worker has lost it
+   (`store.checked_by`). A part never built is skipped, and so is one whose profiles' vectors in use are of another
+   dimension than today's (a rebuild is due);
 4. deletes every vector, of every part, of what is gone: the heads removed, the documents nested in them, and the ids
    the marks kept of before that are no longer nodes (`store.delete_for`);
 5. completes the claims, and adds what the parts left stale to their state's `stale`, in one transaction. On any
@@ -388,29 +390,34 @@ class Worker:
                 written = 0
                 stale: dict[str, int] = {}
                 skipped: dict[str, str] = {}
-                for name, made in parts().items():
-                    why = skipped_because(made, found)
-                    if why is not None:
-                        skipped[name] = why
-                        continue
 
-                    async def write(
-                        rows: Iterable[VectorRow], name: str = name
-                    ) -> None:
-                        nonlocal written
-                        if held["lost"]:
-                            raise BatchLost(
-                                "The worker's batch ran out while it worked, and a rebuild went ahead"
-                            )
-                        written += await store.set_vectors(name, rows)
+                def still_held() -> None:
+                    if held["lost"]:
+                        raise BatchLost(
+                            "The worker's batch ran out while it worked, and a rebuild went ahead"
+                        )
 
-                    try:
-                        refreshed = await made.refresh(changed, write)
-                    except store.RebuildDue as error:
-                        skipped[name] = str(error)
-                        continue
-                    if refreshed.stale:
-                        stale[name] = refreshed.stale
+                # (asked by the store before each vector a part writes or removes: `store.checked_by`)
+                with store.checked_by(still_held):
+                    for name, made in parts().items():
+                        why = skipped_because(made, found)
+                        if why is not None:
+                            skipped[name] = why
+                            continue
+
+                        async def write(
+                            rows: Iterable[VectorRow], name: str = name
+                        ) -> None:
+                            nonlocal written
+                            written += await store.set_vectors(name, rows)
+
+                        try:
+                            refreshed = await made.refresh(changed, write)
+                        except store.RebuildDue as error:
+                            skipped[name] = str(error)
+                            continue
+                        if refreshed.stale:
+                            stale[name] = refreshed.stale
 
                 @db.read_transaction
                 async def gone(tx: Transaction) -> list[str]:

@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
-import { buttonClass, fieldGridClass, fieldRowClass, SectionBar, useApi, useComponent, useTranslations } from "@pangloss/interface-core";
+import { buttonClass, fieldGridClass, fieldRowClass, SectionBar, useApi, useComponent, useTranslations, useItemName } from "@pangloss/interface-core";
 import type { ItemSectionProps } from "@pangloss/interface-core";
 
 /** A thing a derived edge names: an entity */
@@ -249,6 +249,7 @@ function StandingMark(props: { standing: Standing }) {
  * `NetworkEdgeWhy`, for a line of a network graph)
  */
 export function Justifications(props: { type: string; justifications: Justification[] }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   const { fieldName } = useTranslations();
   return (
@@ -264,7 +265,7 @@ export function Justifications(props: { type: string; justifications: Justificat
                   {(evidence) => (
                     <ReferenceChip
                       type={evidence.type}
-                      label={evidence.label ?? evidence.id}
+                      label={nameOf(evidence)}
                       href={href(evidence)}
                     />
                   )}
@@ -310,6 +311,7 @@ function Why(props: { type: string; id: string }) {
 }
 
 function Fact(props: { item: DerivedItem; itemId: string; own: string[]; symmetricLabel?: SymmetricLabel | null }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   const { t, fieldName } = useTranslations();
   const [why, setWhy] = createSignal(false);
@@ -330,7 +332,7 @@ function Fact(props: { item: DerivedItem; itemId: string; own: string[]; symmetr
                 )}
               </span>
               <Show when={isRef(value) && value} fallback={<span class="text-sm">{String(value)}</span>}>
-                {(ref) => <ReferenceChip type={ref().type} label={ref().label ?? ref().id} href={href(ref())} />}
+                {(ref) => <ReferenceChip type={ref().type} label={nameOf(ref())} href={href(ref())} />}
               </Show>
             </span>
           )}

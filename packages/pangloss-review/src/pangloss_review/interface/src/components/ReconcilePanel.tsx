@@ -14,6 +14,7 @@ import {
   useToasts,
   useModules,
   useTranslations,
+  useItemName,
 } from "@pangloss/interface-core";
 import { createEffect, createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 import type { Component } from "solid-js";
@@ -201,6 +202,7 @@ export function ReconcilePanel(props: {
   inForm?: boolean;
   stillThere?: StillThere;
 }) {
+  const nameOf = useItemName();
   const api = useApi();
   const definitions = useModels();
   const toasts = useToasts();
@@ -309,7 +311,7 @@ export function ReconcilePanel(props: {
         >
           {(found) => (
             <span class="flex flex-wrap items-center gap-2" data-testid="reconcile-chosen">
-              <DefaultReferenceChip type={found().type} label={found().label ?? found().id} href={hrefOf(found())} />
+              <DefaultReferenceChip type={found().type} label={nameOf(found())} href={hrefOf(found())} />
               <Show when={known()?.id === found().id}>
                 <span class="text-xs font-semibold text-slate-500 uppercase" data-testid="reconcile-known">
                   {t("review_has_uri", "has this URI already")}

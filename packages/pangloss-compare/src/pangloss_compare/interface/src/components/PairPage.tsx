@@ -12,6 +12,7 @@ import {
   getModel,
   inputClass,
   itemHref,
+  itemName,
   NotFound,
   PageFrame,
   PageTitle,
@@ -31,6 +32,7 @@ import {
   useSessionKey,
   useToasts,
   useTranslations,
+  useItemName,
 } from "@pangloss/interface-core";
 import type { AlignedRow, ModelDefinitions } from "@pangloss/interface-core";
 import type { RouteProps } from "@solidjs/router";
@@ -148,6 +150,7 @@ function Cells(props: { row: AlignedRow; last: boolean }) {
 
 /** The head of a column: the statement as a chip, and whose claim it is */
 function ColumnHead(props: { statement: StatementChip }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   return (
     <div
@@ -157,7 +160,7 @@ function ColumnHead(props: { statement: StatementChip }) {
     >
       <ReferenceChip
         type={props.statement.type}
-        label={props.statement.label ?? props.statement.id}
+        label={nameOf(props.statement)}
         href={itemHref(props.statement)}
       />
       <Sources sources={props.statement.sources} />
@@ -390,8 +393,9 @@ function JudgementForm(props: {
     const stored = tDefault ?? t;
     const label = stored("compare_judgement_label", "{verdict}: {first} and {second}", {
       verdict: stored(...RELATION_WORDS[verdictRelation(chosen)]),
-      first: props.pair.first.label ?? props.pair.first.id,
-      second: props.pair.second.label ?? props.pair.second.id,
+      // (an item with no label by its class's own name, as the class is called in the models: not the reader's words)
+      first: itemName(definitions, (model) => model, props.pair.first),
+      second: itemName(definitions, (model) => model, props.pair.second),
     });
     // (the prescription in `statement`; two reports as the class cites them)
     const [cited, citing] = props.judgementClass.swapped

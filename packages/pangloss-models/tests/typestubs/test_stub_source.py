@@ -96,6 +96,29 @@ def test_the_bases_of_a_class_that_cannot_be_named_are_replaced_by_its_ancestors
     assert rendered.base_names(Made) == ["Parent"]
 
 
+def test_a_class_made_for_a_use_of_a_generic_is_not_named_and_its_bases_are_written_instead():
+    # (`pangloss-derived` makes `ReifiedRelation[T].Template`: `A[B].C` is no type expression)
+    class Parent:
+        pass
+
+    class Made(Parent):
+        pass
+
+    class Child(Made):
+        pass
+
+    rendered = TypeRenderer(
+        "here",
+        {
+            Parent: ("here", "Parent"),
+            Made: ("here", "ReifiedRelation[TypeVar].Template"),
+        },
+    )
+    assert rendered.class_name(Made) is None
+    assert rendered.render(Made) == "typing.Any"
+    assert rendered.base_names(Child) == ["Parent"]
+
+
 def test_a_class_with_no_nameable_base_is_a_base_model():
     class Made:
         pass

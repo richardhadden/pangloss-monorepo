@@ -167,7 +167,9 @@ leaves its note in the context, and the next write must not take it), and in the
 no longer a suggestion. `confirm`'s own writes are not told twice (`_confirming_here`). **A write by a toolchain** (its
 user of kind `toolchain`, read with `pangloss_users.service.get_user`, only when something was noted): review gives
 no URIs and tells nothing (a worker that rewrites whole documents would otherwise give the URIs of an identification
-it keeps "as" the toolchain). `pangloss-reconcile`'s worker writes as such a user (`RECONCILE_TOOLCHAIN`), so its
+it keeps "as" the toolchain). An update an admin makes in a toolchain's name (`?toolchain=` on the `PUT`,
+`Update.save(toolchain=...)`: [users.md](users.md#toolchains-and-who-made-an-item-)) is such a write too: its write
+event's user is the toolchain. `pangloss-reconcile`'s worker writes as such a user (`RECONCILE_TOOLCHAIN`), so its
 update, which writes the whole document again with suggestions in the place of mentions, gives no entity URIs and
 confirms nothing ([reconcile.md](reconcile.md)). Not told: a suggestion deleted, or its document, or edited away to something that is not
 the same node as an identification (an entity, an `Unreconciled`), or a confirmation that fails. **A restore is no

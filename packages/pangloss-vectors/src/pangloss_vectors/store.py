@@ -30,11 +30,13 @@ Through `pangloss_core.backend.current()`, in Cypher both databases run. impleme
 step 2.2.
 """
 
+import contextlib
+import contextvars
 import dataclasses
 import datetime
 import json
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from typing import Any
 
 from pangloss_core import backend
@@ -70,6 +72,30 @@ class VectorLengthError(ValueError):
 
 class RebuildDue(PanglossRuntimeError):
     """What was asked for needs a built generation that is not there, or that is not of today's dimension"""
+
+
+# (while the worker's batch is refreshed by the parts: its check that it still holds the batch, which raises if not)
+_batch_check: contextvars.ContextVar[Callable[[], None] | None] = (
+    contextvars.ContextVar("pangloss_vectors_batch_check", default=None)
+)
+
+
+@contextlib.contextmanager
+def checked_by(check: Callable[[], None]) -> Generator[None]:
+    """(The worker, round the parts' refresh of a batch) `check` is asked before each write of the refresh, whichever
+    part makes it (`set_vectors`, `remove_vectors`): it raises when the worker has lost its batch to a rebuild
+    (`worker.BatchLost`), so that nothing more is written or removed"""
+    token = _batch_check.set(check)
+    try:
+        yield
+    finally:
+        _batch_check.reset(token)
+
+
+def _check_batch() -> None:
+    check = _batch_check.get()
+    if check is not None:
+        check()
 
 
 # ---------------------------------------------------------------------------
@@ -907,7 +933,9 @@ async def _adjust_counts(
 async def set_vectors(part_name: str, rows: Iterable[VectorRow]) -> int:
     """Replace the part's vectors of these items in the generation in use, and make their vectors of each profile that
     weighs the part again, in place, in the same transaction (a refresh after a write). `RebuildDue` if the part has
-    no generation in use, or a profile's in use is of another dimension than today's. Gives how many were written"""
+    no generation in use, or a profile's in use is of another dimension than today's. Gives how many were written.
+    Within the worker's batch, nothing if it has lost the batch (`checked_by`)"""
+    _check_batch()
     given = list(rows)
     checked = _rows(part_name, given)
     # (the items of classes that have no vectors, `meta.included`: whatever vectors they have go)
@@ -971,7 +999,8 @@ async def remove_vectors(part_name: str, ids: Iterable[str]) -> int:
     weighs the part again from the other parts, in place, in the same transaction (a refresh after which an item that
     is still there has no vector of this part: a graph part's item now joined to nothing). An item left with no
     vector of any part a profile weighs has none of the profile. Nothing if the part has no generation in use. Gives
-    how many went"""
+    how many went. Within the worker's batch, nothing if it has lost the batch (`checked_by`)"""
+    _check_batch()
     ofs = sorted({str(i) for i in ids})
     if not ofs:
         return 0

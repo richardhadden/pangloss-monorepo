@@ -1,4 +1,4 @@
-import { buttonClass, chipActionClass, useApi, useComponent, useToasts, useTranslations } from "@pangloss/interface-core";
+import { buttonClass, chipActionClass, useApi, useComponent, useToasts, useTranslations, useItemName } from "@pangloss/interface-core";
 import { revalidate } from "@solidjs/router";
 import { createSignal, Show, untrack } from "solid-js";
 import { hrefOf, reasonOf, resolveDescription } from "../api";
@@ -24,6 +24,7 @@ export interface ResolveDialogProps {
  * button)
  */
 export default function ResolveDialog(props: ResolveDialogProps) {
+  const nameOf = useItemName();
   const Modal = useComponent("Modal");
   const ReferenceChip = useComponent("ReferenceChip");
   const api = useApi();
@@ -51,7 +52,7 @@ export default function ResolveDialog(props: ResolveDialogProps) {
       toasts?.show(t("criteria_resolve_refused", "Not resolved: {reason}", { reason: reasonOf(error) }), "error");
       return;
     }
-    const label = candidate.label ?? candidate.id;
+    const label = nameOf(candidate);
     toasts?.show(
       (props.places ?? 0) > 1
         ? t("criteria_resolved_places", "{label} is now in the {count} places of the description", { label, count: String(props.places) })
@@ -110,7 +111,7 @@ export default function ResolveDialog(props: ResolveDialogProps) {
               <span>
                 <ReferenceChip
                   type={candidate().type}
-                  label={candidate().label ?? candidate().id}
+                  label={nameOf(candidate())}
                   href={hrefOf(candidate())}
                 />
               </span>

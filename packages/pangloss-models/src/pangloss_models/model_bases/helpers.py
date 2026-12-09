@@ -17,12 +17,16 @@ class Fulfils(Generic[*Ts]):
 
     _fulfilling_types: tuple = ()
 
-    @classmethod
-    def __class_getitem__(cls, typs):
-        if not isinstance(typs, tuple):
-            typs = (typs,)
-        names = ", ".join(getattr(t, "__name__", str(t)) for t in typs)
-        return type(f"Fulfils[{names}]", (cls,), {"_fulfilling_types": typs})
+    # (hidden from a type checker, which sees `Generic`'s: beside a pydantic model's own, `class Coronation(Statement,
+    # Fulfils[PresenceAt])`, this one is "incompatible" (ty), and the stubs of a project's SDK are refused)
+    if not TYPE_CHECKING:
+
+        @classmethod
+        def __class_getitem__(cls, typs):
+            if not isinstance(typs, tuple):
+                typs = (typs,)
+            names = ", ".join(getattr(t, "__name__", str(t)) for t in typs)
+            return type(f"Fulfils[{names}]", (cls,), {"_fulfilling_types": typs})
 
 
 class ViaEdge[Target, Model: EdgeModel](BaseModel):

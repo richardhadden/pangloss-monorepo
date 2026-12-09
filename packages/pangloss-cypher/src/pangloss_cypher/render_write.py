@@ -30,7 +30,11 @@ import typing
 import uuid
 from collections.abc import Mapping
 
-from pangloss_models.creators import contributors_beside, requested_creators
+from pangloss_models.creators import (
+    Creator,
+    contributors_beside,
+    requested_creators,
+)
 from pangloss_users import current_request_username
 
 from pangloss_cypher.build_tree import POSITION
@@ -119,6 +123,25 @@ def creation_creators(username: str) -> list[dict[str, typing.Any]]:
     return rows
 
 
+def update_record(username: str, made_by: Creator) -> dict[str, typing.Any]:
+    """The properties of the record of an update: when, and, if it is made by a toolchain the write names
+    (`creators.update_made_by`), which user wrote it (`uploaded_by`, as a creation's)"""
+    record = new_record("updated_when")
+    if made_by.username != username:
+        record["uploaded_by"] = username
+    return record
+
+
+def update_maker_properties(made_by: Creator) -> dict[str, typing.Any]:
+    """The properties of the `updated_by` edge: a toolchain's version and date, as on a `created_by` edge"""
+    properties: dict[str, typing.Any] = {}
+    if made_by.version is not None:
+        properties["version"] = made_by.version
+    if made_by.date is not None:
+        properties["date"] = made_by.date.isoformat()
+    return properties
+
+
 def creation_record(username: str) -> dict[str, typing.Any]:
     """The properties of the record of a creation: when, and, if it is made in the name of others, who wrote it"""
     record = new_record("created_when")
@@ -161,13 +184,16 @@ def head_create_statement(head: PlannedNode, username: str) -> Statement:
     )
 
 
+# ($username: who the update is made by, the user of the write or a toolchain it names; $made_by: the properties of
+# that edge, a toolchain's version and date)
 HEAD_UPDATE = f"""
     MATCH (user:PGUser {{username: $username}})
     MATCH (head:HeadNode {{id: $id}})
     CREATE (update:PGUpdate)
     SET update = $update
     CREATE (update)-[:is_update_of]->(head)
-    CREATE (update)-[:updated_by]->(user)
+    CREATE (update)-[made_by:updated_by]->(user)
+    SET made_by = $made_by
     {WRITTEN}
 """
 
@@ -178,7 +204,8 @@ HEAD_UPDATE_WITH = f"""
     CREATE (update:PGUpdate)
     SET update = $update
     CREATE (update)-[:is_update_of]->(head)
-    CREATE (update)-[:updated_by]->(user)
+    CREATE (update)-[made_by:updated_by]->(user)
+    SET made_by = $made_by
     WITH update
     UNWIND $contributors AS contributor
     MATCH (other:PGUser {{username: contributor.username}})
@@ -420,6 +447,7 @@ def render(
     renderer = _Renderer(existing)
 
     if plan.is_update:
+        made_by = plan.updated_by or Creator(username=username)
         contributors = [
             {"username": name, "position": position}
             for position, name in enumerate(contributors_beside(username))
@@ -430,9 +458,10 @@ def render(
                 HEAD_UPDATE_WITH if contributors else HEAD_UPDATE,
             ),
             {
-                "username": username,
+                "username": made_by.username,
                 "id": head.id,
-                "update": new_record("updated_when"),
+                "update": update_record(username, made_by),
+                "made_by": update_maker_properties(made_by),
                 **({"contributors": contributors} if contributors else {}),
             },
             len(contributors) or 1,

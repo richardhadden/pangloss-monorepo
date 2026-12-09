@@ -1,6 +1,7 @@
 import { createContext, useContext } from "solid-js";
 import type { ParentProps } from "solid-js";
-import { getModel } from "../schema";
+import { getModel, itemName } from "../schema";
+import { useTranslations } from "./translations";
 import type { ModelDefinition, ModelDefinitions } from "../types";
 
 const ModelsContext = createContext<ModelDefinitions>();
@@ -21,4 +22,14 @@ export function useModels(): ModelDefinitions {
 /** The definition of a model, or undefined if there is no such model */
 export function useModel(name: string): ModelDefinition | undefined {
   return getModel(useModels(), name);
+}
+
+/**
+ * What to call an item wherever it is shown to a person: `itemName` with the page's models and words (its label, the
+ * start of its first text, or its class's name; never its id). `const name = useItemName()`, then `name(item)`
+ */
+export function useItemName(): <Item extends { type: string; label?: unknown }>(item: Item, length?: number) => string {
+  const definitions = useModels();
+  const { modelName } = useTranslations();
+  return (item, length) => itemName(definitions, (model) => modelName(model), item, length);
 }

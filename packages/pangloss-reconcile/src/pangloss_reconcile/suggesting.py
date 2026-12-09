@@ -92,6 +92,7 @@ from uuid import UUID
 
 from pangloss_core import Transaction, backend
 from pangloss_cypher import fragments, pending
+from pangloss_cypher.worker_loop import keep_working
 from pangloss_models import (
     PanglossInitialisationError,
     PanglossReadOnlyError,
@@ -1331,68 +1332,22 @@ class Worker:
                 return done
 
     async def run(self, settings: Any = None) -> None:
-        """Runs until cancelled (a `BackgroundTask`), or until the toolchain is refused (said, at error). While the
-        database is being migrated it waits, and says so once (a warning, no traceback), as the other workers go on
-        after a failed batch"""
+        """Runs until cancelled (a `BackgroundTask`), or until the toolchain is refused (said, at error), or the
+        database is migrated under it (`PanglossModelsChanged`). While the database is being migrated it waits, and
+        says so once (a warning, no traceback): the loop of the other workers (`pangloss_cypher.worker_loop`), with
+        batches that may halve down to one head"""
         self._loop = asyncio.get_running_loop()
         self._wake = asyncio.Event()
-        migrating = False
-
-        def while_migrating(error: PanglossReadOnlyError) -> None:
-            nonlocal migrating
-            if not migrating:
-                logger.warning("Reconcile: the worker waits: %s", error)
-            migrating = True
-
-        async def lease() -> None:
-            while True:
-                try:
-                    if await self.take_lease():
-                        return
-                except PanglossReadOnlyError as error:
-                    while_migrating(error)
-                await asyncio.sleep(self.settings.idle)
-
         try:
-            await lease()
-            batch, delay = self.settings.batch, 1.0
-            while True:
-                self._wake.clear()
-                waiting = self.stats.waiting
-                try:
-                    await self.drain()
-                except (ToolchainRefused, PanglossInitialisationError) as error:
-                    logger.error("Reconcile: the worker stops: %s", error)
-                    return
-                except PanglossReadOnlyError as error:
-                    # (no fault of the batch: not counted as a failure, its size kept; a claim that could not be
-                    # given back while the database took no writes runs out)
-                    while_migrating(error)
-                    await asyncio.sleep(self.settings.idle)
-                    await lease()
-                    continue
-                except Exception:
-                    self.stats.failures += 1
-                    self.settings.batch = max(1, self.settings.batch // 2)
-                    logger.warning(
-                        "Reconcile: a batch failed; trying again in %.0f s, %s heads at a time",
-                        delay,
-                        self.settings.batch,
-                        exc_info=True,
-                    )
-                    await asyncio.sleep(delay)
-                    delay = min(delay * 2, 60.0)
-                    continue
-                delay, migrating = 1.0, False
-                self.settings.batch = batch
-                wait = (
-                    self.settings.paused
-                    if self.stats.waiting > waiting
-                    else self.settings.idle
-                )
-                with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(self._wake.wait(), wait)
-                await lease()
+            await keep_working(
+                self,
+                self._wake,
+                name="Reconcile",
+                logger=logger,
+                least_batch=1,
+                held_back=lambda: self.stats.waiting,
+                stops_on=(ToolchainRefused, PanglossInitialisationError),
+            )
         finally:
             self._wake = None
             self._loop = None

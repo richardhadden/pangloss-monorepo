@@ -11,7 +11,7 @@ from pangloss_core import Storage
 from types import ModuleType
 from typing import Any
 
-from pangloss_models.migrations.files import graph_of
+from pangloss_models.migrations.files import discover, graph_of
 from pangloss_models.migrations.history import pending, problems
 from pangloss_models.migrations.snapshot import build_snapshot, data_view
 
@@ -53,3 +53,63 @@ async def migration_problems(
             "The models are not what the migrations come to: run `pangloss makemigrations`"
         )
     return found
+
+
+# --- migrated since a process started ---------------------------------------------------------------------------
+
+type Key = tuple[str, str]
+
+
+def applied_of(records: dict[Key, dict[str, Any]]) -> frozenset[Key]:
+    """The migrations the record (`backend.applied()`) says are applied"""
+    return frozenset(
+        key for key, record in records.items() if record.get("status") == "applied"
+    )
+
+
+def listed(keys: set[Key] | frozenset[Key]) -> str:
+    names = sorted(f"{app}.{name}" for app, name in keys)
+    return ", ".join(names[:5]) + (", ..." if len(names) > 5 else "")
+
+
+def changed_since(
+    at_start: frozenset[Key], known: frozenset[Key], now: frozenset[Key]
+) -> str | None:
+    """What has been migrated since a process started (`"app.0003_x applied"`, `"... taken back"`), or None: a
+    migration applied that the code did not have (one among `known`, as one pending when it started, its models
+    already are), or one applied when it started that no longer is"""
+    new = now - at_start - known
+    gone = at_start - now
+    if not (new or gone):
+        return None
+    return " and ".join(
+        part
+        for part in (
+            f"{listed(new)} applied" if new else "",
+            f"{listed(gone)} taken back" if gone else "",
+        )
+        if part
+    )
+
+
+class SameMigrations:
+    """Whether the database is still the one a process loaded its models for: the migrations applied when it
+    started (`start`), and those its code has, against those applied now (`changed`: one read of the record of
+    migrations). The API server's watch (`pangloss_api.migration_watch`) and the background workers
+    (`pangloss_cypher.worker_loop`) both ask this"""
+
+    def __init__(self, backend: ModuleType, apps: list[str]) -> None:
+        self.backend = backend
+        self.known: frozenset[Key] = frozenset(
+            migration.key for app in apps for migration in discover(app)
+        )
+        self.at_start: frozenset[Key] = frozenset()
+
+    async def start(self) -> None:
+        self.at_start = applied_of(await self.backend.applied())
+
+    async def changed(self) -> str | None:
+        """What has been migrated since `start` (see `changed_since`), or None"""
+        return changed_since(
+            self.at_start, self.known, applied_of(await self.backend.applied())
+        )

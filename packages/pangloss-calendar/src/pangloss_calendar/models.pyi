@@ -4,6 +4,7 @@
 import pangloss_dates.gregorian
 import pangloss_dates.julian
 import pangloss_dates.models
+import pangloss_derived.templates
 import pangloss_derived.views
 import pangloss_models.model_bases.base_models
 import pangloss_models.model_bases.embedded
@@ -33,6 +34,9 @@ class NoRule(Embedded):
         any_of_: list[NoRule.Where] | None = ...  # type: ignore
         not_: NoRule.Where | None = ...  # type: ignore
         def __init__(self, *, is_: pangloss_models.search.Var[NoRule] | None = ..., all_: list[NoRule.Where] | None = ..., any_of_: list[NoRule.Where] | None = ..., not_: NoRule.Where | None = ..., any_: pangloss_models.search_where.AnyRel | None = ...) -> None: ...  # type: ignore
+
+    class Template(pangloss_derived.templates.TemplateBase):  # type: ignore
+        def __init__(self) -> None: ...  # type: ignore
 
 class DateCharacterisation(Entity):
     _meta = ...

@@ -251,6 +251,8 @@ export function drawn(
   network: Network,
   colours: { node: (type: string) => string; kind: (name: string) => string },
   marks: ReadonlyMap<string, Mark> = new Map(),
+  // (what a node is called on the canvas: its label, or the name of its class, never its id: core's `useItemName`)
+  name: (node: { type: string; label?: string | null }) => string = (node) => node.label || node.type,
 ): Drawn {
   const places = startingPlaces(network);
   const degrees = shownDegrees(network);
@@ -262,7 +264,7 @@ export function drawn(
       const size = Math.min(4 + 2 * Math.sqrt(degrees.get(node.id) ?? 0), 18) * many;
       return {
         id: node.id,
-        label: node.label ?? node.id,
+        label: name(node),
         ...places.get(node.id)!,
         size: node.hop === 0 ? Math.max(size, 12 * many) : size,
         // (the item the graph is of is the one dark node)

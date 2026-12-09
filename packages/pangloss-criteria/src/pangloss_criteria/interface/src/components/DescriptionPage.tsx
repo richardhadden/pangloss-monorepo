@@ -12,6 +12,7 @@ import {
   useModels,
   userIsLoggedIn,
   useTranslations,
+  useItemName,
 } from "@pangloss/interface-core";
 import type { ItemPageProps } from "@pangloss/interface-core";
 import { createMemo, createSignal, For, Loading, Reveal, Show } from "solid-js";
@@ -84,6 +85,7 @@ function Candidates(props: { criteria: Criteria }) {
 
 /** Its mentions, a page at a time: the document each is in, as a chip, its wording, and the conditions of its own */
 function Mentions(props: { id: string; first: MentionsPage }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   const api = useApi();
   const definitions = useModels();
@@ -118,7 +120,7 @@ function Mentions(props: { id: string; first: MentionsPage }) {
                 <td class={tableCellClass}>
                   <ReferenceChip
                     type={row.head.type}
-                    label={row.head.label ?? row.head.id}
+                    label={nameOf(row.head)}
                     href={`${hrefOf(row.head)}?show=${encodeURIComponent(row.id)}`}
                   />
                 </td>
@@ -154,6 +156,7 @@ function Mentions(props: { id: string; first: MentionsPage }) {
  * page order. (implementation_docs/matches-criteria.md, "Shared descriptions")
  */
 export default function DescriptionPage(props: ItemPageProps) {
+  const nameOf = useItemName();
   const ItemContents = useComponent("ItemContents");
   const api = useApi();
   const { t } = useTranslations();
@@ -168,7 +171,7 @@ export default function DescriptionPage(props: ItemPageProps) {
   const loggedIn = createMemo(() => userIsLoggedIn());
   return (
     <>
-      <ItemHeading text={String(props.item.label ?? props.item.id)} />
+      <ItemHeading text={nameOf({ ...props.item, type: props.type })} />
       <Reveal>
         <Loading fallback={null}>
           <Intro first={first()} criteria={criteria()} />

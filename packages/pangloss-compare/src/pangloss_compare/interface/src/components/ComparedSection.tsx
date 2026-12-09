@@ -13,6 +13,7 @@ import {
   useSessionKey,
   userIsLoggedIn,
   useTranslations,
+  useItemName,
 } from "@pangloss/interface-core";
 import type { ItemSectionProps } from "@pangloss/interface-core";
 import { getComparison } from "../api";
@@ -39,6 +40,7 @@ const quiet = "text-sm text-slate-500";
  * the newest judgement of it, by whom. The likelihood is the row's title only
  */
 function Row(props: { pair: PairEntry; statement: StatementChip }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   const { t, language } = useTranslations();
   const words = useRelationWords();
@@ -73,7 +75,7 @@ function Row(props: { pair: PairEntry; statement: StatementChip }) {
         </Show>
       </span>
       <span class="min-w-0">
-        <ReferenceChip type={other().type} label={other().label ?? other().id} href={itemHref(other())} />
+        <ReferenceChip type={other().type} label={nameOf(other())} href={itemHref(other())} />
       </span>
       {/* (the rest, in a column of its own that wraps) */}
       <span class="flex flex-wrap items-center gap-x-3 gap-y-1">

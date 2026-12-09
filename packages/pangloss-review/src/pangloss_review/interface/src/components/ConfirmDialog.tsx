@@ -1,4 +1,4 @@
-import { buttonClass, chipActionClass, Modal, useComponent, useTranslations } from "@pangloss/interface-core";
+import { buttonClass, chipActionClass, Modal, useComponent, useTranslations, useItemName } from "@pangloss/interface-core";
 import { createSignal, For, Show } from "solid-js";
 import { strangers } from "./confirming";
 import type { Asked } from "./confirming";
@@ -16,6 +16,7 @@ interface DialogProps {
 const WARNING = "flex flex-col gap-2 rounded-xs border-[0.5px] border-yellow-500 bg-yellow-100 p-3 text-sm text-yellow-950";
 
 function Contents(props: DialogProps) {
+  const nameOf = useItemName();
   const { t } = useTranslations();
   const ReferenceChip = useComponent("ReferenceChip");
   const suggestion = () => props.asked.suggestion;
@@ -65,7 +66,7 @@ function Contents(props: DialogProps) {
           </p>
           <span class="flex flex-wrap gap-2">
             <For each={strangers(suggestion())}>
-              {(known) => <ReferenceChip type={known.type} label={known.label ?? known.id} href={hrefOf(known)} />}
+              {(known) => <ReferenceChip type={known.type} label={nameOf(known)} href={hrefOf(known)} />}
             </For>
           </span>
         </div>
@@ -81,7 +82,7 @@ function Contents(props: DialogProps) {
               )}
             </p>
             <span>
-              <ReferenceChip type={candidate().type} label={candidate().label ?? candidate().id} href={hrefOf(candidate())} />
+              <ReferenceChip type={candidate().type} label={nameOf(candidate())} href={hrefOf(candidate())} />
             </span>
             <ul class="flex flex-col gap-0.5 text-xs break-all" data-testid="confirm-uris">
               <For each={suggestion().uris}>{(uri) => <li>{uri}</li>}</For>
@@ -124,13 +125,13 @@ function Contents(props: DialogProps) {
                   <span class="min-w-0">
                     <ReferenceChip
                       type={candidate.type}
-                      label={candidate.label ?? candidate.id}
+                      label={nameOf(candidate)}
                       actions={
                         <button
                           type="button"
                           class={chipActionClass}
                           aria-label={t("review_confirm_as_named", "Confirm as {label}", {
-                            label: candidate.label ?? candidate.id,
+                            label: nameOf(candidate),
                           })}
                           data-testid="confirm-as-one"
                           onClick={() => confirm(candidate)}
@@ -186,7 +187,7 @@ function Contents(props: DialogProps) {
               {t(
                 "review_same_uri_mentions_help",
                 "These unreconciled mentions name the same URI. Those ticked are reconciled with {label}.",
-                { label: one().label ?? one().id },
+                { label: nameOf(one()) },
               )}
             </p>
             <Offered

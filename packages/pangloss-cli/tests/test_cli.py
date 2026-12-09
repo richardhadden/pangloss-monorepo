@@ -194,20 +194,25 @@ def test_a_write_while_a_migration_runs_is_said_in_one_line_by_any_command(
     project: Path,
 ):
     """(an app's command, as the core's: the `pangloss` group says it once, `CommandGroup`, with the error's own
-    words, and fails with 1; what is not that error is left as it was)"""
+    words, and fails with 1, as it does a worker's `PanglossModelsChanged`; what is not that error is left as it
+    was)"""
     write(project, "pangloss_writer/__init__.py", "")
     write(
         project,
         "pangloss_writer/cli.py",
         """
         import typer
-        from pangloss_models import PanglossReadOnlyError, PanglossWriteError
+        from pangloss_models import PanglossModelsChanged, PanglossReadOnlyError, PanglossWriteError
         cli = typer.Typer()
 
         @cli.command()
         def write():
             typer.echo("writing")
             raise PanglossReadOnlyError("The database is being migrated")
+
+        @cli.command()
+        def work():
+            raise PanglossModelsChanged("Test: the database has been migrated since the worker started")
 
         @cli.command()
         def refused():
@@ -226,6 +231,13 @@ def test_a_write_while_a_migration_runs_is_said_in_one_line_by_any_command(
     assert said.stdout.splitlines() == ["writing"]
     assert said.stderr.splitlines() == ["Stopped: The database is being migrated"]
     assert type(said.exception).__name__ != "PanglossReadOnlyError"
+
+    # (a worker that finds the database migrated since it started: `pangloss_cypher.worker_loop`)
+    stopped = runner.invoke(app, ["writer", "work"])
+    assert stopped.exit_code == 1
+    assert stopped.stderr.splitlines() == [
+        "Stopped: Test: the database has been migrated since the worker started"
+    ]
 
     other = runner.invoke(app, ["writer", "refused"])
     assert other.exit_code == 1

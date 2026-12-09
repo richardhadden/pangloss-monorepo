@@ -228,7 +228,11 @@ Points that need deciding or care:
   (`hooks.write_instructions` is filled only by the apps importable there), so the server refuses what it does not
   know (a name: the 422 of an unknown parameter, `PanglossRequestError`; a value: `PanglossInstructionError`, raised
   again by name).
-- **Users acting for others.** The server records the logged-in user. The SDK has no way to say "as another user".
+- **Users acting for others.** The server records the logged-in user. An admin's create may name its makers
+  (`save(created_by=[...], toolchain=ToolchainRun(...))`, sent as `?created_by=&toolchain=&toolchain_version=&toolchain_date=`
+  by `protocol.creator_params`), and an admin's update the toolchain that made it (`Update.save(toolchain=...)`, the
+  same `?toolchain=` parameters on the `PUT`, ✅ 2026-12-09; [users.md](users.md#toolchains-and-who-made-an-item-)).
+  There is no way to log in as another user.
 - **One client per process**, with a connection pool, closed at exit (and by `await demo_sdk.disconnect()`).
 - **Iterating.** `Person.list` returns a page. A helper, `pangloss_sdk.iterate(Person.list, ...)` (an async
   generator, or a generator in sync mode), follows `next_page`. Small, but every data script wants it.
@@ -656,7 +660,8 @@ A model with a method called `list` would make a checker read `list[str]` in its
 
 **`@server_only`** (`from pangloss_models import server_only`). A function marked with it is the function on the server; in the SDK its **body is replaced** (text, so the file keeps its comments and layout; a docstring is kept) by an import and `raise PanglossServerOnly("name is only available on the server")`, and the imports inside it are not followed by the closure, so `import neo4j` in the body is not an error. A body on the line of its `def` is refused. Not needed by the demo; built because a project with a method that reads the database otherwise has no way to ship its models.
 
-**The order of unions at its source.** The members of a relation's union were taken from a set of options, so their order depended on the process. The options are now taken in a fixed order (`option_order`). I could not reproduce the variation in the demo before or after (four hash seeds each, the same schemas), so the canonical order in the schemas and stubs (phase 2) stays as it was: this removes a cause, not the need for it. (A union has to keep the order of the members that one option gives, which the tests depend on: a first attempt to sort all the members broke 17 tests.)
+**The order of unions at its source.** The members of a relation's union were taken from a set of options, so their order depended on the process. The options are now taken in a fixed order (`option_order`). I could not reproduce the variation in the demo before or after (four hash seeds each, the same schemas), so the canonical order in the schemas and stubs (phase 2) stays as it was: this removes a cause, not the need for it. (The fields of a generic wrapper's model were still built from the set:
+found and mended 2026-12-10, phase 8 below.) (A union has to keep the order of the members that one option gives, which the tests depend on: a first attempt to sort all the members broke 17 tests.)
 
 **Also:** a test installs the built wheel with `uv pip install --no-deps --target`, which reads `METADATA`, `WHEEL` and `RECORD`, and checks that the installed package imports on a clean client and makes the server's models. Still **not built:** `status()` on the generated module (`check()` is the same), and a test that installs from the network (the dependencies are not on an index).
 
@@ -691,8 +696,33 @@ imported `can_hold` from `pangloss_derived.read`, which reaches `neo4j` through 
 `tests/test_client_without_driver.py` keeps it so: in a process where `neo4j` and the backends cannot be imported,
 every app a client may have is imported (its root, each public name but the workers', its `models`), a model with
 such a view declared, and `initialise()` run; every package of the workspace is listed there as a client's or not.
-The demo's models, imported in the same way from outside its directory, initialise too. The rest of the demo's
-build (the order of `$defs`, the stubs' `Template`s, `TODO.md`) was not tried.
+The demo's models, imported in the same way from outside its directory, initialise too.
+
+**The demo's build passes** (2026-12-10, on a copy of the demo with no database; six builds in a row, the same
+fingerprint). Three faults were left after the driver:
+
+- *"Factoid.Update: the client's model is not the server's"*, about one build in three. The fields of a generic
+  wrapper's model (`InRole[Person | Group]Update.target`) were built by going through its options, a set, without
+  sorting them (`builder._build_generic_model`), so the order of the union's members depended on the hash seed. The
+  canonical schema sorts `oneOf`, but pydantic numbers two classes of the same name (`InRole[...]Update__1`, `__2`:
+  the wrapper's model made for a document with bindings and without) in the order it meets them, and that order
+  came from the union. The options are now taken in `option_order`, as `relation_annotation` already did: the demo's
+  schemas were three different ones under six hash seeds before, one under 21 seeds (0 to 20) after, and the built
+  files the same. The order picked is fixed, not the order any process had before: a tagged union's last resort,
+  the first member, is now the same in every process. The comparison was left as it is.
+  `pangloss-models/tests/generated_models/test_schema_hash_seeds.py` makes the same models' schemas in subprocesses
+  under five seeds and compares them exactly (it fails without the change).
+- *`DateRange.Template`, `Identification.Template` and the like, unknown to `ty`*: `pangloss-derived` makes a
+  `Template` for each class a project's derived documents can hold, the packages' classes too, and the project's stub
+  names them; the packages' stubs, made with no project, had none. `framework_stubs` now gives every class of its
+  modules that a derived document could hold (a document, an embedded object, a wrapper, an edge model; not an entity,
+  a stand-in or a use of a generic) its `Template` (`pangloss_derived.templates.make_templates_of`) before writing.
+  Also in the stub writer: a class made for a use of a generic (`ReifiedRelation[T].Template`, the parent of a
+  wrapper's `Template`) cannot be named (`A[B].C` is no type expression) and a class based on it is written with its
+  own bases; and the methods a class declares are written only in the generated classes that have them at run time
+  (they had been in `Where`, `Order` and `Template` too).
+- *`Coronation(Statement, Fulfils[PresenceAt])`*: `ty` found `Fulfils.__class_getitem__` incompatible with
+  pydantic's. It is now hidden from a type checker (`if not TYPE_CHECKING`), which sees `Generic`'s.
 
 **Model settings travel with the SDK.** A model can depend on a setting (a typology has a label for each of
 `INTERFACE_LANGUAGES`), and a client has no project settings, so its models differed from the server's. A package

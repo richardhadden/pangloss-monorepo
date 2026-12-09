@@ -3,6 +3,7 @@
 # mypy: ignore-errors
 import datetime
 import pangloss_criteria.pattern
+import pangloss_derived.templates
 import pangloss_models.model_bases.base_models
 import pangloss_models.model_bases.document
 import pangloss_models.model_bases.reified_relation
@@ -82,6 +83,11 @@ class Description(Document):
 
     class Order(pangloss_models.search.OrderBy):  # type: ignore
         field: typing.Literal['label']  # type: ignore
+
+    class Template(pangloss_derived.templates.TemplateBase):  # type: ignore
+        label: pangloss_models.search.Var[str] | str
+        criteria: pangloss_criteria.pattern.SearchPattern | pangloss_models.search.Var[pangloss_criteria.pattern.SearchPattern]
+        def __init__(self, *, label: pangloss_models.search.Var[str] | str, criteria: pangloss_criteria.pattern.SearchPattern | pangloss_models.search.Var[pangloss_criteria.pattern.SearchPattern]) -> None: ...  # type: ignore
 
 class CitesShared[Target](Cites[Target]):
     bases = False

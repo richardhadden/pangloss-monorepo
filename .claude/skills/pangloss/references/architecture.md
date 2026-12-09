@@ -156,7 +156,8 @@ tested there. A backend's own `tests/` are for what only it has.
   the union member it was read as is in `model`, and a long `input` is left out. Do not rely on Pydantic's own `loc`.
 - The server will not start with migrations pending, or with an app whose `requires` the backend does not meet. A
   server that is running when `pangloss migrate` is applied notices (`pangloss_api/migration_watch.py`,
-  `MIGRATION_WATCH_SECONDS`) and answers 503 to everything until it is restarted.
+  `MIGRATION_WATCH_SECONDS`) and answers 503 to everything until it is restarted; its background workers of marks
+  look with the same check (`migrations.startup.SameMigrations`) and stop.
 
 Full table and status codes: `implementation_docs/api.md`.
 
@@ -216,7 +217,10 @@ The general hooks in the core that packages use, instead of the core knowing abo
   `shared` does not count it; nothing else). `edges_of_no_field` (an app says there are edges between entities that are of no field: the shortcut edges of `pangloss-derived`; see `fragments.model_edge` below). `notices` / `give_notice(tx, Notice)` (something an app says of a document that a person should look at, given in the write's transaction: the core says it of a citation through a lost derivation, `pangloss-derived` of a converted document; review makes it an open comment with a `kind`). `resolved` / `tell_resolved(Resolution)` (a stand-in was resolved through a package's own route: review's `reconcile`, not `in_form`; criteria's `resolve`, once for each place; awaited after the write, outside any transaction, so a listener may write; one that raises is logged; not raised by a form's edit, a restore, the SDK or a toolchain). `confirmed` / `tell_confirmed(Confirmation)` (a toolchain's suggestion confirmed by a person, raised by review for every way of confirming: its route `direct`, the others given the same, those a mention names, and a save of the document that writes it again as an identification, not `direct`; `entities`, the id and class of each entity of the confirmed target, several while alternatives are open; as `resolved`, after the write and outside any transaction; nothing for a suggestion deleted or edited away, a save by a toolchain, or a restore; reconcile's `decisions.confirmed` listens to it and learns from a person's confirmations). `kept_head_properties` (names an update keeps on the head unless it writes them); `class_changed_from()` (read in `in_write`: the class a head was, in an update that changes it).
 - **Who made it**: `meta.created_by` is a list of `Creator` (people, then a toolchain with its version and date);
   an admin writes in others' names with `save(created_by=, toolchain=)` (`pangloss_models.creators`,
-  `implementation_docs/users.md`).
+  `implementation_docs/users.md`). An admin's update may name its toolchain (`Update.save(toolchain=)`, `?toolchain=`
+  on the `PUT`, or `writing_as` around it): the update is then the toolchain's wherever an update's maker is read
+  (`meta.updated_by`, the write event's `user`, so history and review), the admin `uploaded_by` on its `PGUpdate`
+  (`creators.update_made_by`).
 - **What the server computes** (`Computed()` on a field, `pangloss_models.computed`): an app writes it with
   `operations.set_computed(node_id, values, based_on_version, less=[its own kind of pending work])`, or
   `set_computed_batch` (several in one transaction, and `then(tx)` to complete a worker's claims), never with Cypher
@@ -348,6 +352,10 @@ the package out. In a script, `sdk.connect(url)` sets `STORAGE` to a backend who
   server package at module level, and nothing its `initialise()` checks may reach the driver (`neo4j`, through
   `pangloss_cypher.transactions`); `pangloss-sdk-server`'s `test_client_without_driver.py` tries every app so.
 - The packages ship stubs of their own model modules. After changing a model of a package:
-  `uv run python -m pangloss_testing.framework_stubs` (`run_tests.sh` runs its `--check`).
+  `uv run python -m pangloss_testing.framework_stubs` (`run_tests.sh` runs its `--check`). They give every class a
+  derived document could hold its `Template` (a project's stub names `pangloss_dates.models.DateRange.Template`).
+- The build compares a client's schemas, made in another process, with the server's: a union built by going through a
+  set must sort it first (`builder.option_order`), or the schemas differ with the hash seed (pydantic numbers two
+  classes of one name in the order it meets them). `test_schema_hash_seeds.py` holds it.
 
 Design and phases: `implementation_docs/sdk.md`. Using it: `guide/sdk/README.md`.

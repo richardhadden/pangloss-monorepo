@@ -528,13 +528,17 @@ def _build_generic_model(
             # (what the server computes is not written: `Computed()`)
             continue
         types: list[type] = []
-        for generic_option in definition.type_options:
+        # (in a fixed order, as in `relation_annotation`: both are sets. The order of a union decides which of
+        # two members with the same name a schema numbers first, and so whether a client's schema is the server's)
+        for generic_option in sorted(definition.type_options, key=option_order):
             if isinstance(generic_option, RelationToTypeVar):
                 # what the type variable stands for in this use
                 stands_for = type_option.parameter_type_options[
                     generic_option.type_var_name
                 ]
-                for option in generic_option.stand_in(stands_for.type_options):
+                for option in generic_option.stand_in(
+                    sorted(stands_for.type_options, key=option_order)
+                ):
                     if isinstance(option, RelationToEntity):
                         types.extend(entity_types(kind, option, "typevar"))
                     elif isinstance(option, RelationToDocument):

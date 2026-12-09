@@ -68,6 +68,7 @@ from pangloss_models.merging import noting_resolved
 from pangloss_models.creators import (
     Creator,
     ToolchainRun,
+    creator_refused,
     creators_asked,
     writing_as,
     writing_with,
@@ -77,7 +78,7 @@ from pangloss_models.protection import changed_fields
 from pangloss_models.search import ListOrder
 from pangloss_models.utils import get_concrete_types, get_listed_types
 from pangloss_core import storage_of
-from pangloss_users import User, current_request_is_admin
+from pangloss_users import User, current_request_is_admin, service
 from pydantic import (
     AnyHttpUrl,
     BaseModel,
@@ -439,7 +440,8 @@ def named_creators(
     version: str | None,
     date: datetime.date | None,
 ) -> tuple[Creator, ...] | None:
-    """Those a create names as the makers of the item (`?created_by=`, `?toolchain=`), which only an admin may"""
+    """Those a create names as the makers of the item (`?created_by=`, `?toolchain=`), or the toolchain an update names
+    as its maker (`?toolchain=`), which only an admin may"""
     if toolchain is None and (version is not None or date is not None):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -460,6 +462,20 @@ def named_creators(
             detail="Only an admin can say that an item was made by someone else",
         )
     return creators
+
+
+async def refuse_unless_toolchain(toolchain: Creator) -> None:
+    """(an update over the API that names its toolchain, `?toolchain=`) The name is of a user of kind `toolchain`
+    that is not disabled: refused before anything is read, as the write refuses it in its transaction, by the same
+    words (`creators.creator_refused`)"""
+    found = await service.get_user(toolchain.username)
+    refused = creator_refused(
+        toolchain,
+        None if found is None else found.kind,
+        found is not None and found.disabled,
+    )
+    if refused is not None:
+        raise PanglossWriteRefused(refused, field="toolchain")
 
 
 def list_response_model(model: type[Document | Entity]) -> Any:
@@ -1110,8 +1126,27 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
                 bool, Query(description="Return the whole HeadView, not a summary")
             ] = False,
             acknowledge_citations: AcknowledgeCitations = None,
+            toolchain: Annotated[
+                str | None,
+                Query(
+                    description="For an admin: the toolchain this update is recorded as made by (a user of kind "
+                    "`toolchain`, not disabled), instead of the admin, who is recorded as having uploaded it"
+                ),
+            ] = None,
+            toolchain_version: Annotated[
+                str | None, Query(description="The version of the toolchain")
+            ] = None,
+            toolchain_date: Annotated[
+                datetime.date | None, Query(description="The date of the toolchain")
+            ] = None,
         ):
             instructions = instructions_of(request)
+            # (as a create names its creators: only an admin, and the toolchain alone, an update having one maker)
+            made_by = named_creators(
+                user, None, toolchain, toolchain_version, toolchain_date
+            )
+            if made_by is not None:
+                await refuse_unless_toolchain(made_by[0])
             acknowledged = acknowledgement(acknowledge_citations)
             if body.id != id:  # type: ignore[attr-defined]
                 raise HTTPException(
@@ -1137,6 +1172,7 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
                 noting_resolved() as resolved,
                 acknowledging(acknowledged),
                 writing_with(with_others),
+                writing_as(made_by),
             ):
                 updated = await called(
                     body.save(  # type: ignore[attr-defined]

@@ -48,7 +48,15 @@ await Factoid.Create(...).save(created_by=["ann", "bob"], toolchain=ToolchainRun
 Over the API, `?created_by=ann&created_by=bob&toolchain=extractor&toolchain_version=1.2&toolchain_date=2026-11-01` on
 a `POST`, for an admin (403 otherwise); a name that is not a user, or of the wrong kind, is a 422. In a script,
 `with pangloss_models.creators.writing_as(creators_asked([...])):` does it for what is created inside. `updated_by`
-is one name, whoever made the update; `updated_with` lists the others whose changes it wrote, if it was made of the
+is one name, whoever made the update: the user of the write, or a toolchain the update names
+(`Update.save(toolchain=ToolchainRun(...) | "name")`, or `writing_as` around it; over the API an admin's
+`?toolchain=&toolchain_version=&toolchain_date=` on the `PUT`, 403 for anyone else). Such an update is the
+toolchain's everywhere an update's maker is said (`meta.updated_by` of the head and of each part it writes, the
+`updated_by` edge of its `PGUpdate`, with the run's `version` and `date` on the edge, the user of its write event and so
+the version history keeps, and what review takes as a write by a toolchain); the record keeps the user who sent it
+as `uploaded_by` (stored, not read into `meta`). The name must be of a user of kind `toolchain` that is not disabled
+(422 otherwise, checked by the route before anything is read and again in the write's transaction:
+`creators.creator_refused`); an update names no people as its makers ✅ (2026-12-09); `updated_with` lists the others whose changes it wrote, if it was made of the
 work of several (`with pangloss_models.creators.writing_with([...]):` around the save; each must be a user and a
 person, and the saver is left out). Over the API no one is named on the saver's word: each contributor asks for a
 signed note, and the update is sent with them ([api.md](api.md), `Pangloss-Contributors`). An update made with

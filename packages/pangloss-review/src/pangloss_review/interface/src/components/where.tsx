@@ -6,6 +6,7 @@ import {
   tableRowClass,
   useComponent,
   useTranslations,
+  useItemName,
 } from "@pangloss/interface-core";
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
@@ -15,6 +16,7 @@ import { hrefOf } from "./taskIcons";
 
 /** A mention where it is: its chip, then the document it is in */
 export function MentionWhere(props: { mention: Mention }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   const { t } = useTranslations();
   return (
@@ -23,7 +25,7 @@ export function MentionWhere(props: { mention: Mention }) {
       <span class="text-xs font-semibold text-slate-500 uppercase">{t("review_in", "in")}</span>
       <ReferenceChip
         type={props.mention.holder.type}
-        label={props.mention.holder.label ?? props.mention.holder.id}
+        label={nameOf(props.mention.holder)}
         href={hrefOf(props.mention.holder)}
       />
     </span>
@@ -32,13 +34,14 @@ export function MentionWhere(props: { mention: Mention }) {
 
 /** Who a suggestion could be: a chip each, with how likely at its end */
 export function Candidates(props: { suggestion: Suggestion }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   return (
     <span class="inline-flex min-w-0 flex-wrap items-center gap-2" data-testid="suggestion-candidates">
       <For each={props.suggestion.candidates}>
         {(candidate) => (
           <span class="inline-flex min-w-0 items-center gap-1">
-            <ReferenceChip type={candidate.type} label={candidate.label ?? candidate.id} href={hrefOf(candidate)} />
+            <ReferenceChip type={candidate.type} label={nameOf(candidate)} href={hrefOf(candidate)} />
             <Show when={candidate.percent !== null && candidate.percent !== undefined}>
               <span class="text-xs text-slate-600 tabular-nums">{candidate.percent}%</span>
             </Show>
@@ -65,6 +68,7 @@ export function SourceText(props: { text?: string | null }) {
 
 /** A suggestion where it is: what the source wrote (if it keeps it) and its candidates, then the document it is in */
 export function SuggestionWhere(props: { suggestion: Suggestion }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   const { t } = useTranslations();
   return (
@@ -74,7 +78,7 @@ export function SuggestionWhere(props: { suggestion: Suggestion }) {
       <span class="text-xs font-semibold text-slate-500 uppercase">{t("review_in", "in")}</span>
       <ReferenceChip
         type={props.suggestion.holder.type}
-        label={props.suggestion.holder.label ?? props.suggestion.holder.id}
+        label={nameOf(props.suggestion.holder)}
         href={hrefOf(props.suggestion.holder)}
       />
     </span>

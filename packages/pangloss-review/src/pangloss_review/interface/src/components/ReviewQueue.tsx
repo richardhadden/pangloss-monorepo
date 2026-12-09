@@ -1,4 +1,4 @@
-import { buttonClass, PageTitle, RequireLogin, tableCellClass, tableClass, tableHeadCellClass, tableHeadRowClass, tableRowClass, useApi, useComponent, useCurrentUser, useToasts, useTranslations, firstParam, PageFrame, Pager, readableTime } from "@pangloss/interface-core";
+import { buttonClass, PageTitle, RequireLogin, tableCellClass, tableClass, tableHeadCellClass, tableHeadRowClass, tableRowClass, useApi, useComponent, useCurrentUser, useToasts, useTranslations, firstParam, PageFrame, Pager, readableTime, useItemName } from "@pangloss/interface-core";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createMemo, createSignal, Errored, For, Loading, Show, untrack } from "solid-js";
 import { assignReview, getQueue, getReviewableTypes, STATUSES } from "../api";
@@ -33,6 +33,7 @@ function QueueTable(props: {
   onChanged: () => void;
   version: number;
 }) {
+  const nameOf = useItemName();
   const api = useApi();
   const toasts = useToasts();
   const { t, language } = useTranslations();
@@ -89,7 +90,7 @@ function QueueTable(props: {
                       <StatusFlag status={item.status} />
                       <ReferenceChip
                         type={item.type}
-                        label={item.label ?? item.id}
+                        label={nameOf(item)}
                         // (to its form: a document to review is read to be corrected, and the review panel is there too)
                         href={`/${item.type}/${encodeURIComponent(item.id)}/edit`}
                       />

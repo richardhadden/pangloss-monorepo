@@ -336,13 +336,21 @@ def make_templates() -> None:
     heads = [m for m in every if not m._meta.abstract]
     if not heads:
         return
+    make_templates_of(heads, derive=heads)
+
+
+def make_templates_of(models: Sequence[type], derive: Sequence[type] = ()) -> None:
+    """Give `Template` to each of `models` and to every class each can hold, and `Derive` to each of `derive`. (The
+    stubs of the packages' own models, `pangloss_testing.framework_stubs`, give `Template` this way to every class of
+    theirs that a project's derived document could hold: no project, no derived document, and a project's stub names
+    `pangloss_dates.models.ExactDate.Template`)"""
     reach = Reach()
-    for head in heads:
-        reach.model(head)
+    for model in models:
+        reach.model(model)
     made: dict[type, type[TemplateBase]] = {}
     for model in [*reach.templated, *reach.edge_models]:
         make_class(model, made)
-    derives = [make_class(head, made, "Derive") for head in heads]
+    derives = [make_class(head, made, "Derive") for head in derive]
     for template in [*made.values(), *derives]:
         for name, field in template.model_fields.items():
             try:

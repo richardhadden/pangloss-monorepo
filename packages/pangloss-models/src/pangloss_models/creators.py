@@ -5,8 +5,11 @@ person prepared), at a version and on a date.
 that it is made by others (`save(created_by=[...], toolchain=ToolchainRun(...))`), and the write then records them
 as the creators and the admin as who uploaded it (`meta.uploaded_by`).
 
-An update is made by the user of the request too (`meta.updated_by`). One made of the work of several people (a
-draft that several edited together, saved by one of them) names the others (`writing_with`): `meta.updated_with`.
+An update is made by the user of the request too (`meta.updated_by`), unless the write names a toolchain
+(`Update.save(toolchain=...)`, or `writing_as` around it; over the API an admin's `?toolchain=`): the update is then
+the toolchain's (`update_made_by`), and its record says that the user of the request uploaded it. One made of the
+work of several people (a draft that several edited together, saved by one of them) names the others
+(`writing_with`): `meta.updated_with`.
 """
 
 import contextlib
@@ -128,7 +131,8 @@ def creators_asked(
 
 @contextlib.contextmanager
 def writing_as(creators: Sequence[Creator] | None) -> Generator[None]:
-    """What is created inside the block is recorded as made by these (None leaves what is asked outside it)"""
+    """What is created inside the block is recorded as made by these (None leaves what is asked outside it). An
+    update inside it that names a toolchain among them is that toolchain's (`update_made_by`)"""
     if creators is None:
         yield
         return
@@ -137,6 +141,32 @@ def writing_as(creators: Sequence[Creator] | None) -> Generator[None]:
         yield
     finally:
         requested_creators.reset(token)
+
+
+def update_made_by(username: str) -> Creator:
+    """Who an update is recorded as made by (`meta.updated_by`, the version in history, the user of its write event):
+    the toolchain the write names (`save(toolchain=...)`, `writing_as`), or else the user who makes it, `username`.
+    People the write names are not the makers of an update: an update has one maker"""
+    for creator in requested_creators.get() or ():
+        if creator.kind == "toolchain":
+            return creator
+    return Creator(username=username)
+
+
+def creator_refused(
+    creator: Creator, kind: str | None, disabled: bool = False
+) -> str | None:
+    """Why a write cannot name this creator, given the kind of the user of its name (`None`: there is no such user)
+    and, where that is asked (the toolchain an update is made by), whether that user is disabled. `None` if it can"""
+    if kind is None:
+        return f"There is no user '{creator.username}' to name as a creator"
+    if kind != creator.kind:
+        return (
+            f"'{creator.username}' is a {kind}, and cannot be named as a {creator.kind}"
+        )
+    if disabled:
+        return f"The {creator.kind} '{creator.username}' is disabled, and cannot be named as one"
+    return None
 
 
 # Those an update names as having changed what it writes, beside the user who makes it (`writing_with`). Read where

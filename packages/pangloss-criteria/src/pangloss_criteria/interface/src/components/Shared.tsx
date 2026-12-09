@@ -13,6 +13,7 @@ import {
   useComponent,
   useModels,
   useTranslations,
+  useItemName,
 } from "@pangloss/interface-core";
 import { createMemo, createSignal, For, Loading, onCleanup, Show, untrack } from "solid-js";
 import { hrefOf, shareCriteria, sharedDescriptions } from "../api";
@@ -223,6 +224,7 @@ export function SharedHead(props: { shared: Shared; made?: ShareResult | null })
 
 /** What making a shared description of criteria did to the documents that had them */
 function ShareOutcome(props: { made: ShareResult }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   const { t } = useTranslations();
   return (
@@ -241,7 +243,7 @@ function ShareOutcome(props: { made: ShareResult }) {
           <For each={props.made.failed}>
             {(failed) => (
               <li class="flex flex-wrap items-center gap-2">
-                <ReferenceChip type={failed.head.type} label={failed.head.label ?? failed.head.id} href={hrefOf(failed.head)} />
+                <ReferenceChip type={failed.head.type} label={nameOf(failed.head)} href={hrefOf(failed.head)} />
                 <span class="text-xs text-red-800">{failed.detail}</span>
               </li>
             )}
@@ -254,13 +256,14 @@ function ShareOutcome(props: { made: ShareResult }) {
 
 /** The documents as chips, the first `shown` of them, and how many more */
 function Documents(props: { documents: DocumentRef[]; count: number; shown: number }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   const { t } = useTranslations();
   const more = () => props.count - Math.min(props.shown, props.documents.length);
   return (
     <span class="flex flex-wrap items-center gap-2" data-testid="criteria-similar-documents">
       <For each={props.documents.slice(0, props.shown)}>
-        {(document) => <ReferenceChip type={document.type} label={document.label ?? document.id} href={hrefOf(document)} />}
+        {(document) => <ReferenceChip type={document.type} label={nameOf(document)} href={hrefOf(document)} />}
       </For>
       <Show when={more() > 0}>
         <span class="text-xs text-slate-500">{t("criteria_and_more_documents", "and {count} more", { count: String(more()) })}</span>

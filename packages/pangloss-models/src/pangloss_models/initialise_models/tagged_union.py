@@ -9,7 +9,8 @@ union looks at the input once, and goes straight to the member that it is for.
 an update of a `Person` are all `Person`. So the tag is worked out from what is given: the members with the `type`
 that was given, and of them the one that has the most of the fields it requires, then the fewest keys given that
 it would refuse (a reference as a read gives it, `merged_into` and all, is a reference, and not a new entity
-written with its document, which has no such field), then the most of the fields given that it knows or takes out
+written with its document, which has no such field; a document of a class made with its id, given its id without
+`create_new` as a read gives it, is an update and not a new one, whichever comes first in the union), then the most of the fields given that it knows or takes out
 before it checks (the fields a reference's view shows), then the first in the union. Only the names of the keys are
 looked at, never what is below them, so the choice costs nothing however deep the input is. If what is given is
 wrong, the errors are those of the member that it was closest to."""
@@ -66,6 +67,11 @@ class MemberShape:
             else None
         )
         makes_id = issubclass(member, _CreateDBBase)
+        # (a `Create` of a class made with its id refuses an id without `create_new`: `check_create_and_id_present`)
+        self.id_needs_create_new = (
+            "check_create_and_id_present"
+            in member.__pydantic_decorators__.model_validators
+        )
         for name, field in member.model_fields.items():
             keys = keys_of(name, field)
             self.known |= keys
@@ -83,10 +89,16 @@ class MemberShape:
         )
 
     def refused(self, given: Mapping[str, Any]) -> int:
-        """How many of the keys given it would refuse: those it has no field for and does not take out"""
+        """How many of the keys given it would refuse: those it has no field for and does not take out, and an id
+        without `create_new` given to a `Create` that wants both"""
+        without_create_new = (
+            self.id_needs_create_new
+            and given.get("id") is not None
+            and not (given.get("create_new") or given.get("createNew"))
+        )
         if self.dropped is None:
-            return 0
-        return sum(
+            return int(without_create_new)
+        return int(without_create_new) + sum(
             1 for key in given if key not in self.known and key not in self.dropped
         )
 

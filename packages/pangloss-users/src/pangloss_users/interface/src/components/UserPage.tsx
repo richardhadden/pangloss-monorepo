@@ -1,4 +1,4 @@
-import { PageTitle, RequireLogin, useApi, useComponent, useTranslations, PageFrame, firstParam, Pager, readableTime } from "@pangloss/interface-core";
+import { PageTitle, RequireLogin, useApi, useComponent, useTranslations, PageFrame, firstParam, Pager, readableTime, useItemName } from "@pangloss/interface-core";
 import { useNavigate, useParams, useSearchParams } from "@solidjs/router";
 import { createMemo, Errored, For, Loading, Show } from "solid-js";
 import { getUserItems } from "../api";
@@ -8,6 +8,7 @@ export const ITEMS_PAGE_SIZE = 25;
 
 /** What one user has made or changed, a page of it */
 function UserItemList(props: { username: string; page: number; onPage: (page: number) => void }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   const api = useApi();
   const { t, language } = useTranslations();
@@ -36,7 +37,7 @@ function UserItemList(props: { username: string; page: number; onPage: (page: nu
                 <div class="min-w-0">
                   <ReferenceChip
                     type={item.type}
-                    label={item.label ?? item.id}
+                    label={nameOf(item)}
                     href={`/${item.type}/${encodeURIComponent(item.id)}`}
                   />
                 </div>

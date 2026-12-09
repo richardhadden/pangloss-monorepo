@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import typer
-from pangloss_models import PanglossReadOnlyError
+from pangloss_models import PanglossModelsChanged, PanglossReadOnlyError
 from typer.core import TyperGroup
 
 from pangloss_cli.migrations import (
@@ -333,12 +333,13 @@ class CommandGroup(TyperGroup):
     """The `pangloss` command's group. What any command may meet that is no fault of its own, of the core or of an
     app, is said here once, in one line with the error's own words, and the command fails (1), in place of a
     traceback: a write while `pangloss migrate` holds its lock (`PanglossReadOnlyError`, which names the
-    migration's way out). A command that says it otherwise catches it first (`pangloss history restore`)"""
+    migration's way out), and a background worker that finds the database migrated since it started
+    (`PanglossModelsChanged`: it must be started again). A command that says it otherwise catches it first (`pangloss history restore`)"""
 
     def invoke(self, ctx: Any) -> Any:
         try:
             return super().invoke(ctx)
-        except PanglossReadOnlyError as error:
+        except (PanglossReadOnlyError, PanglossModelsChanged) as error:
             typer.secho(f"Stopped: {error}", fg="red", err=True)
             raise typer.Exit(1) from error
 

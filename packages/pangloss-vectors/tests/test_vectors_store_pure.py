@@ -272,3 +272,33 @@ def test_a_profile_s_vector_indexes_follow_a_change_of_a_part_s_dimension(
     after = {e["name"] for e in structure.indexes()}
     assert before == {"pgv_default_8", "pgv_default_8_person", "pgv_default_8_place"}
     assert after == {"pgv_default_9", "pgv_default_9_person", "pgv_default_9_place"}
+
+
+# --- the worker's batch -------------------------------------------------------------------------------------------
+
+
+def test_within_a_batch_the_worker_has_lost_nothing_is_written_or_removed_whichever_part_asks():
+    """(`store.checked_by`, round the parts' refresh in the worker: the check is asked before the database is, so that
+    a part's own `remove_vectors`, as the name and time parts make, stops as its writes do: `worker.BatchLost`)"""
+    import asyncio
+
+    from pangloss_vectors import store
+    from pangloss_vectors.parts import VectorRow
+    from pangloss_vectors.worker import BatchLost
+
+    def lost() -> None:
+        raise BatchLost("The worker's batch ran out while it worked")
+
+    with store.checked_by(lost):
+        with pytest.raises(BatchLost):
+            asyncio.run(store.remove_vectors("name", ["a"]))
+        with pytest.raises(BatchLost):
+            asyncio.run(store.set_vectors("name", [VectorRow("a", "Person", [1.0])]))
+
+    # (outside a batch nothing is asked: an empty removal is nothing, as before)
+    asked: list[str] = []
+    with store.checked_by(lambda: asked.append("asked")):
+        assert asyncio.run(store.remove_vectors("name", [])) == 0
+    assert asked == ["asked"]
+    assert asyncio.run(store.remove_vectors("name", [])) == 0
+    assert asked == ["asked"]

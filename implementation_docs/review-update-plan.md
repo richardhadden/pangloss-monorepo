@@ -59,6 +59,8 @@ Every query that matched one `created_by` edge collects them (`fragments.creator
 
 - `Create.save(created_by=["ann", "bob"], toolchain=ToolchainRun("MyFancyToolchain", version="1.2", date=...))`, the
   same on the SDK; over HTTP `?created_by=ann&created_by=bob&toolchain=...&toolchain_version=...&toolchain_date=...`
+  (as built later, 2026-12-09: an admin's update takes `toolchain` too, `Update.save(toolchain=...)` and `?toolchain=`
+  on the `PUT`, and is then recorded as made by it; [users.md](users.md#toolchains-and-who-made-an-item-))
   on `POST /api/<Model>`. Admin only (403); unknown names 422. In core: a ContextVar in `pangloss_users`
   (`acting_creators`), read where the creation record is written, entities made with the document included.
 - Toolchains: `service.create_toolchain(name, full_name=None)`, `pangloss users create-toolchain NAME`,

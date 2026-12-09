@@ -1,4 +1,4 @@
-import { Pager, useApi, useComponent, useTranslations } from "@pangloss/interface-core";
+import { Pager, useApi, useComponent, useTranslations, useItemName } from "@pangloss/interface-core";
 import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { candidatesPage, hrefOf, SHOWN } from "../api";
@@ -13,13 +13,14 @@ export const PAGE_SIZE = 25;
  * one" of resolving, a button of `chipActionClass`). `empty` is said when there are none
  */
 export function CandidatePages(props: { id: string; action?: (candidate: Candidate) => JSX.Element; empty?: string }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   const api = useApi();
   const { t } = useTranslations();
   const [page, setPage] = createSignal(1);
   const read = createMemo(() => candidatesPage(api, props.id, page(), PAGE_SIZE));
   const chip = (candidate: Candidate) => (
-    <ReferenceChip type={candidate.type} label={candidate.label ?? candidate.id} href={hrefOf(candidate)} />
+    <ReferenceChip type={candidate.type} label={nameOf(candidate)} href={hrefOf(candidate)} />
   );
   return (
     <div class="flex flex-col gap-3" data-testid="criteria-all-candidates">
@@ -47,7 +48,7 @@ export function CandidatePages(props: { id: string; action?: (candidate: Candida
                     <li class="flex min-w-0" data-testid="criteria-candidate-row">
                       <ReferenceChip
                         type={candidate.type}
-                        label={candidate.label ?? candidate.id}
+                        label={nameOf(candidate)}
                         actions={action()(candidate)}
                       />
                     </li>
@@ -68,6 +69,7 @@ export function CandidatePages(props: { id: string; action?: (candidate: Candida
  * of a description that is no longer evaluated
  */
 export function CandidateChips(props: { candidates: Candidate[]; after?: JSX.Element; faded?: boolean }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   return (
     <Show when={props.candidates.length > 0}>
@@ -77,7 +79,7 @@ export function CandidateChips(props: { candidates: Candidate[]; after?: JSX.Ele
         data-testid="criteria-candidates"
       >
         <For each={props.candidates.slice(0, SHOWN)}>
-          {(candidate) => <ReferenceChip type={candidate.type} label={candidate.label ?? candidate.id} href={hrefOf(candidate)} />}
+          {(candidate) => <ReferenceChip type={candidate.type} label={nameOf(candidate)} href={hrefOf(candidate)} />}
         </For>
         {props.after}
       </div>

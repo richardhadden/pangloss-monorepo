@@ -28,6 +28,7 @@ from pangloss_models.creators import (
     contributors_beside,
     creators_asked,
     requested_creators,
+    update_made_by,
     writing_as,
 )
 from pangloss_models.hooks import emit_write_event
@@ -154,8 +155,10 @@ def announce(
     restored_from: int | None = None,
     changed_class_from: type | None = None,
     merge: hooks.MergeNote | None = None,
+    user: str | None = None,
 ) -> None:
-    """Tell the listeners (`pangloss_models.hooks`) of a write that has committed"""
+    """Tell the listeners (`pangloss_models.hooks`) of a write that has committed. `user`: who made it, if not the
+    user of the write (an update a toolchain made, `creators.update_made_by`)"""
     citations.flush_marks()
     emit_write_event(
         WriteEvent(
@@ -163,7 +166,7 @@ def announce(
             model=model,
             id=id,
             version=version,
-            user=current_request_username.get(),
+            user=user or current_request_username.get(),
             at=datetime.datetime.now(datetime.UTC),
             payload=payload,
             created_entities=created_entities,
@@ -761,7 +764,8 @@ async def replace_head_in(
     among its other writes."""
 
     await check_user_exists(tx)
-    await check_creators_exist(tx)
+    # (a toolchain the update names makes it, as a user would: it may not be disabled)
+    await check_creators_exist(tx, refuse_disabled=True, field="toolchain")
     await check_contributors_exist(tx)
     if before_write is not None:
         await before_write(tx)
@@ -891,9 +895,16 @@ async def update_head_node(
     changing_class_from: type | None = None,
     acknowledge_citations: Acknowledgement | bool = None,
     instructions: Mapping[str, Any] | None = None,
+    toolchain: ToolchainRun | str | None = None,
 ):
     """Replace a Document or Entity (and, for a Document, everything nested in it)
     with the given version.
+
+    `toolchain` (a `ToolchainRun`, or the name of one; or a toolchain named by `creators.writing_as` around the
+    call): the update is recorded as made by it (`meta.updated_by`, the version history keeps, the user of the write
+    event), and the user of the write as having uploaded it (`uploaded_by` on the record of the update). It must be
+    a user of kind `toolchain` that is not disabled, or the update is refused (`PanglossWriteRefused`). What the update
+    makes is made by it, as in a create that names it. (Over the API only an admin may.)
 
     `acknowledge_citations`: a change to a part that other documents cite (`Cites[...]`) is refused
     (`PanglossCitedError`) unless this is given; with it the write goes ahead and each citation is marked
@@ -923,33 +934,38 @@ async def update_head_node(
     is cited, as any other (`acknowledge_citations`), and it is refused if a citation of the document is in a field
     that cannot hold this class."""
     said = hooks.checked_instructions(instructions)
-    await citations.resolve(instance)
-    db_instance = cast(
-        _DocumentUpdateDBBase | _EntityUpdateDBBase, to_db_model(instance)
-    )
-    await fill_labels(db_instance, read_labels)
-    # (as it is now: read before the write's transaction; one made meanwhile is refused by `expected_version`)
-    await check_before_update(
-        db_instance,
-        lambda: _get_head_view(
-            changing_class_from or cast(type[Document | Entity], instance._owner),
-            db_instance.id,
-        ),
-    )
-    with (
-        hooks.requesting_review_status(
-            hooks.review_status_asked(published, review_status)
-        ),
-        acknowledging(acknowledge_citations),
-    ):
-        existing_head, created_entities = await write_with_retries(
-            replace_head_node,
-            db_instance,
-            expected_version,
-            before_write,
-            changing_class_from,
-            said,
+    # (as a create takes its creators: what the call names, or what is asked around it. Known while the model for the
+    # database is made: the library's suggestion says which toolchain made it)
+    creators = creators_asked(None, toolchain) or requested_creators.get()
+    with writing_as(creators):
+        await citations.resolve(instance)
+        db_instance = cast(
+            _DocumentUpdateDBBase | _EntityUpdateDBBase, to_db_model(instance)
         )
+        await fill_labels(db_instance, read_labels)
+        # (as it is now: read before the write's transaction; one made meanwhile is refused by `expected_version`)
+        await check_before_update(
+            db_instance,
+            lambda: _get_head_view(
+                changing_class_from or cast(type[Document | Entity], instance._owner),
+                db_instance.id,
+            ),
+        )
+        with (
+            hooks.requesting_review_status(
+                hooks.review_status_asked(published, review_status)
+            ),
+            acknowledging(acknowledge_citations),
+        ):
+            existing_head, created_entities = await write_with_retries(
+                replace_head_node,
+                db_instance,
+                expected_version,
+                before_write,
+                changing_class_from,
+                said,
+            )
+        made_by = update_made_by(current_request_username.get()).username
 
     owner = cast(type[Document | Entity], instance._owner)
     announce(
@@ -961,6 +977,7 @@ async def update_head_node(
         created_entities,
         restored_from,
         changing_class_from,
+        user=made_by,
     )
     if detail:
         return await _get_head_view(owner, db_instance.id)
@@ -969,7 +986,7 @@ async def update_head_node(
         meta=_DocumentReferenceViewAPIMeta(
             created_by=existing_head.created_by,
             created_when=existing_head.created_when,
-            updated_by=current_request_username.get(),
+            updated_by=made_by,
             updated_with=list(contributors_beside(current_request_username.get())),
             updated_when=datetime.datetime.now(datetime.UTC),
         ),

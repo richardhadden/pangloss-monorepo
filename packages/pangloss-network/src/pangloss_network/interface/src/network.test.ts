@@ -261,12 +261,20 @@ describe("what the canvas is given", () => {
     expect(most).toBeCloseTo(few * 0.45);
   });
 
-  it("has a node with no label by its id, and never a width past the widest", () => {
+  it("has a node with no label by its class, never its id, and never a width past the widest", () => {
     const data = drawn(
       network([node("ego", 0, { label: null }), node("a", 1)], [edge("ego", "a", { weight: 100000 })]),
       colours,
     );
-    expect(data.nodes[0]!.label).toBe("ego");
+    expect(data.nodes[0]!.label).toBe("Person");
+    // (the page gives the reader's words for it: core's `useItemName`)
+    const named = drawn(
+      network([node("ego", 0, { label: null }), node("a", 1)], []),
+      colours,
+      new Map(),
+      (shown) => shown.label || `the ${shown.type}`,
+    );
+    expect(named.nodes.map((each) => each.label)).toEqual(["the Person", data.nodes[1]!.label]);
     expect(data.edges[0]!.size).toBe(6);
   });
 

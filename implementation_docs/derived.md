@@ -262,7 +262,9 @@ citations; one of a subclass is a subclass of its parent's.
 
 When validated a field takes anything; the check is `TemplateCheck`, at `initialise()`, which names the rule and the
 place (`Rule made: DerivedFactoid.statements[0].people[1]: takes Either, InRole, Person: the variable 'where' can be
-a Place`). The stubs have the real types. What is refused: a variable of a class the relation does not take (every
+a Place`). The stubs have the real types (the packages' own stubs have a `Template` for each class of theirs that a
+derived document could hold, `ExactDate.Template`: `make_templates_of`, called by `pangloss_testing.framework_stubs`).
+What is refused: a variable of a class the relation does not take (every
 concrete class the variable can be must be taken: declare `Var[Person]`, not `Var[Agent]`, for a field of `Person`,
 or give the variable a pattern of its own), a value where an entity goes and the reverse, a value that does not
 validate (as the `Create` field validates it), a class the field does not take, an abstract class, a relation whose

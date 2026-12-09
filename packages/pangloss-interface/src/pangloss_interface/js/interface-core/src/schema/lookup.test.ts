@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { ModelDefinitions } from "../types";
-import { firstParam, itemHref, itemTitle, readableTime } from "./lookup";
+import { firstParam, itemHref, itemName, itemTitle, readableTime } from "./lookup";
 
 test("an item's page encodes both its type and its id", () => {
   expect(itemHref({ type: "Person", id: "abc" })).toBe("/Person/abc");
@@ -60,4 +60,24 @@ test("an item is called by its label; one with none by the start of its first te
   expect(itemTitle(definitions, { type: "Note", label: "", text: `${"word ".repeat(30)}end` })).toBe(`${"word ".repeat(12).trim()}…`);
   expect(itemTitle(definitions, { type: "Note", count: 3 })).toBeUndefined();
   expect(itemTitle(definitions, { type: "Unknown", text: "x" })).toBeUndefined();
+});
+
+test("what an item is called where it is shown is its title, or else its class's name in the reader's words, never its id", () => {
+  const definitions = {
+    models: {
+      Note: {
+        name: "Note",
+        kind: "Document",
+        requireLabel: false,
+        fields: [{ name: "text", key: "text", kind: "literal", type: { type: "str" }, validators: [] }],
+      },
+    },
+  } as unknown as ModelDefinitions;
+  const modelName = (model: string) => ({ Note: "Notiz", Person: "Person" })[model] ?? model;
+  expect(itemName(definitions, modelName, { type: "Note", label: "Kept", text: "The text" })).toBe("Kept");
+  expect(itemName(definitions, modelName, { type: "Note", label: null, text: "The text" })).toBe("The text");
+  // (an item with neither, and a reference, which has only a type, an id and a label that may be missing)
+  expect(itemName(definitions, modelName, { type: "Note", id: "4a1c", label: null })).toBe("Notiz");
+  expect(itemName(definitions, modelName, { type: "Person", id: "4a1c" })).toBe("Person");
+  expect(itemName(definitions, modelName, { type: "Person", id: "4a1c", label: "" })).toBe("Person");
 });

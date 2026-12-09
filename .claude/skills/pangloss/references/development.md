@@ -195,7 +195,9 @@ checks that every feature shows.
   the user can fix. A write during a migration (`PanglossReadOnlyError`) is said once for every command by the
   `pangloss` group (`pangloss_cli.main.CommandGroup`): a command need not catch it; nor need an admin job
   (`pangloss_admin.runner.run_job` ends it as `failed` in the error's words). A background worker of marks waits
-  through it, said once (`pangloss_cypher.worker_loop.keep_working`: a new worker's loop is that one).
+  through it, said once (`pangloss_cypher.worker_loop.keep_working`: a new worker's loop is that one), and stops
+  after it if the migration changed the models (`PanglossModelsChanged`: a command's `Stopped:` line; in the server
+  the task is stopped and not started again).
 - No new dependency, setting, shared component or public name without a reason the user would recognise; ask when in
   doubt.
 - When a design choice is the user's (a name in the public API, what a page should show, a permission rule), give a

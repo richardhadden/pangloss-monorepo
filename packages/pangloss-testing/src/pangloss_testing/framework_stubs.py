@@ -6,7 +6,9 @@
 A project's stubs (`pangloss make-stubs`, and those of its SDK) name the classes made for these models
 (`pangloss_dates.models.ExactDate.Create`), which a type checker cannot see without a stub of the package's module:
 it then refuses every field that holds a date. So the packages ship stubs of their model modules, made here as a
-project's are, from the models of the packages alone (no project: a class has no more than the package gives it).
+project's are, from the models of the packages alone (no project: a class has no more than the package gives it, but
+for the `Template` of `pangloss-derived`, which a project makes for the classes its derived documents reach: here,
+for each class one could, `give_templates`).
 `run_tests.sh` runs the check; write them again after changing a model of a package.
 """
 
@@ -46,6 +48,7 @@ def stubs() -> dict[Path, str]:
     ClientSettings(INSTALLED_APPS=[], STORAGE="pangloss_sdk.storage:api")
     modules = [importlib.import_module(name) for name in (*MODULES, *ALSO)]
     initialise()
+    give_templates()
 
     names = registered_class_names()
     found: dict[Path, str] = {}
@@ -58,6 +61,45 @@ def stubs() -> dict[Path, str]:
             )
         found[stub_path(module)] = stub_for_module(module, models, names)
     return found
+
+
+# The kinds of class a derived document can hold, and so that `pangloss-derived` gives a `Template` in a project
+TEMPLATED_KINDS = {
+    "Document",
+    "Embedded",
+    "ReifiedRelation",
+    "ReifiedRelationDocument",
+    "Conjunction",
+    "SemanticSpace",
+    "EdgeModel",
+}
+
+
+def templated_classes() -> list[type]:
+    """The classes of `MODULES` that a project's derived document could hold: not an entity, nor what a template
+    never writes (a stand-in, `hooks.stand_ins`: an `Unreconciled`, a `MatchesCriteria`), nor a use of a generic
+    (`Identification[T]`: its class is the generic)"""
+    from pangloss_models import hooks
+    from pangloss_models.model_registry import ModelRegistry
+
+    stand_ins = {stand_in.document for stand_in in hooks.stand_ins}
+    return [
+        model
+        for model in ModelRegistry._models
+        if model.__module__ in MODULES
+        and getattr(model, "__metatype__", None) in TEMPLATED_KINDS
+        and "[" not in model.__qualname__
+        and model.__name__ not in stand_ins
+    ]
+
+
+def give_templates() -> None:
+    """`Template` (`pangloss-derived`) for each class a project's derived document could hold. In a project it is made
+    for the classes its derived documents reach (`DateRange.Template`, which its stub names), and a stub of a package
+    cannot know which: so the package's stub has it for each that one could"""
+    from pangloss_derived.templates import make_templates_of
+
+    make_templates_of(templated_classes())
 
 
 def main(arguments: list[str]) -> int:

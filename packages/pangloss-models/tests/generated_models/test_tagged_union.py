@@ -368,3 +368,60 @@ def test_a_reference_as_a_read_gives_it_is_a_reference_and_not_a_new_entity():
     assert type(made.one) is Source.ReferenceSet
     made = Statement.Create(label="S", one={**plain, "create_new": True}, many=[])
     assert type(made.one) is Source.Create
+
+
+@no_type_check
+def test_an_update_made_from_a_read_with_create_with_id_nested_documents_is_an_update():
+    """(TODO.md: `Model.Update(**editable(view.model_dump()))` read each nested document of a class that may be made
+    with its id as its `Create`, which refused it without `create_new`: review's `rewrite_part` and
+    `pangloss_reconcile.stored` would fail so. Through a relation it was mended by the order of the union, `Update`
+    first; through a wrapper's type variable, where `Create` comes first, by the choice: `MemberShape.refused`)"""
+    from pangloss_models import ReifiedRelation
+    from pangloss_models.utils import editable
+
+    class Note(Document):
+        _meta = Document.Meta(create_with_id=True)
+        text: str
+
+    class About[T](ReifiedRelation[T]):
+        pass
+
+    class Statement(Document):
+        notes: list[Note]
+        one: Note
+        # (through a wrapper's type variable the union offers `Create` first: the choice must not rest on the order)
+        about: About[Note]
+
+    initialise()
+
+    now = datetime.datetime.now(datetime.UTC)
+    note = {"type": "Note", "id": uuid7(), "label": "N", "text": "t"}
+    read = Statement.HeadView(
+        id=uuid7(),
+        label="S",
+        notes=[note, {**note, "id": uuid7()}],
+        one=note,
+        about={"type": "About", "id": uuid7(), "target": [note]},
+        meta={
+            "version": 1,
+            "created_by": "someone",
+            "created_when": now,
+            "updated_by": "someone",
+            "updated_when": now,
+        },
+    )
+    for dumped in (read.model_dump(), read.model_dump(by_alias=True, mode="json")):
+        update = Statement.Update(**editable(dumped))
+        assert [type(n) for n in update.notes] == [Note.Update, Note.Update]
+        assert type(update.one) is Note.Update
+        assert type(update.about.target[0]) is Note.Update
+        db = update._to_db_model()
+        assert type(db.one) is Note.UpdateDB
+    # (a new note given its id says `create_new`, and is still a new one)
+    new = {**note, "id": uuid7(), "create_new": True}
+    about = {"type": "About", "id": uuid7(), "target": [new]}
+    made = Statement.Update(
+        **{**editable(read.model_dump()), "one": new, "about": about}
+    )
+    assert type(made.one) is Note.Create
+    assert type(made.about.target[0]) is Note.Create

@@ -252,6 +252,12 @@ class PanglossMigrationError(Exception):
     """A migration cannot be applied"""
 
 
+class PanglossModelsChanged(Exception):
+    """The database has been migrated since this process loaded its models: what it would write is in the old
+    shape, so it stops, and works again only when started again (a background worker:
+    `pangloss_cypher.worker_loop`)"""
+
+
 class PanglossMigrationAnswerNeeded(PanglossMigrationError):
     """A change needs something that only a person can say (a value for existing nodes, what
     to do with what does not convert): it is `None` in the change as `diff` found it"""

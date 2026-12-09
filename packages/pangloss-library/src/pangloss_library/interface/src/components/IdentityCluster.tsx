@@ -1,4 +1,4 @@
-import { segmentClass, segmentedClass, useComponent, useIncomingView, useTranslations } from "@pangloss/interface-core";
+import { segmentClass, segmentedClass, useComponent, useIncomingView, useTranslations, useItemName } from "@pangloss/interface-core";
 import type { ApiClient } from "@pangloss/interface-core";
 import { useSearchParams } from "@solidjs/router";
 import { createEffect, For, Show } from "solid-js";
@@ -19,6 +19,7 @@ export function readCluster(api: ApiClient, id: string, steps: Steps = "all"): P
  * deny joins nothing and may say they are not the same (its spaces are named)
  */
 export function ClusterWarnings(props: { cluster: Cluster }) {
+  const nameOf = useItemName();
   const ReferenceChip = useComponent("ReferenceChip");
   const { t, modelName } = useTranslations();
   return (
@@ -56,7 +57,7 @@ export function ClusterWarnings(props: { cluster: Cluster }) {
               </span>
               <ReferenceChip
                 type={different.claim.type}
-                label={different.claim.label ?? different.claim.id}
+                label={nameOf(different.claim)}
                 href={clusterClaimHref(different.claim)}
               />
             </li>
@@ -75,7 +76,7 @@ export function ClusterWarnings(props: { cluster: Cluster }) {
               </span>
               <ReferenceChip
                 type={dispute.claim.type}
-                label={dispute.claim.label ?? dispute.claim.id}
+                label={nameOf(dispute.claim)}
                 href={clusterClaimHref(dispute.claim)}
               />
             </li>

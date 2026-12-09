@@ -362,13 +362,17 @@ export function useCustom(): ModulesValue["custom"] {
  * (`createRoomFormState`), before it is drawn: there a part is added by an optimistic write of a pending action, and
  * a lazy component loaded for the first time inside one sends Solid's scheduler round for ever (found in step 2.5 of
  * implementation_docs/live-editing-plan.md, Solid 2.0.1: "Maximum call stack size exceeded" in `linkBlocked`). One
- * that fails to load says so where it is shown, not here
+ * that fails to load says so where it is shown, not here. With them, the code of the modules' buttons in the form's
+ * console (`consoleActions`): fetched only when the console was drawn, each one's own read (Zotero's classes, review's
+ * feed) waited for it, which the development build reported as three async waits one after another
+ * (`[ASYNC_WATERFALL]`: the room, the code, the read)
  */
 export function loadFormParts(modules: ModulesValue, definitions: ModelDefinitions): Promise<void> {
   const parts: unknown[] = [
     ...Object.keys(definitions.models).map((type) => modules.custom(type, "editCard")),
     ...modules.partActions(),
     ...modules.editItemFields(),
+    ...modules.consoleActions().map((action) => action.component),
   ];
   return Promise.all(
     parts.map((part) => (part as { preload?: () => Promise<unknown> } | undefined)?.preload?.()?.catch(() => undefined)),

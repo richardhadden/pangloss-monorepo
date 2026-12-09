@@ -113,6 +113,43 @@ def test_a_task_that_returns_is_not_started_again():
     assert calls == [1]
 
 
+def test_a_task_that_finds_the_database_migrated_under_it_is_stopped_and_said_once(
+    caplog,
+):
+    """(a worker of marks whose models are no longer the database's: `pangloss_cypher.worker_loop`)"""
+    import logging
+
+    from pangloss_models import PanglossModelsChanged
+
+    calls = []
+
+    async def stale(settings):
+        calls.append(1)
+        raise PanglossModelsChanged("Test: the database has been migrated")
+
+    async def main():
+        supervisor = Supervisor(None, [BackgroundTask("t", stale, first_delay=0)])
+        supervisor.start()
+        await until(lambda: supervisor.status()["t"]["state"] == "stopped")
+        await asyncio.sleep(0.05)
+        status = supervisor.status()["t"]
+        await supervisor.stop()
+        return status
+
+    with caplog.at_level(logging.INFO, logger="pangloss.api.background"):
+        status = run(main())
+    assert calls == [1]
+    assert status["restarts"] == 0
+    assert status["last_error"] == (
+        "PanglossModelsChanged: Test: the database has been migrated"
+    )
+    [said] = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert said.exc_info is None
+    assert said.getMessage() == (
+        "Background task t stopped, and is not started again: Test: the database has been migrated"
+    )
+
+
 def test_stopping_cancels_the_tasks_and_leaves_none_running():
     cancelled = []
 

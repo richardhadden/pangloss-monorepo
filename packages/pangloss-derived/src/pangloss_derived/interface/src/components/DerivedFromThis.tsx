@@ -1,5 +1,5 @@
 import { createMemo, For, Loading, Show } from "solid-js";
-import { SectionBar, useApi, useComponent, useSessionKey, useTranslations } from "@pangloss/interface-core";
+import { SectionBar, useApi, useComponent, useSessionKey, useTranslations, useItemName } from "@pangloss/interface-core";
 import type { ItemSectionProps } from "@pangloss/interface-core";
 import { getDerivedFrom } from "../api";
 import type { DerivedFromRow } from "../api";
@@ -12,6 +12,7 @@ export const SHOWN = 50;
  * part of it, as chips. Nothing for a document nothing is derived from. Those the reader may not see are counted.
  */
 export default function DerivedFromThis(props: ItemSectionProps) {
+  const nameOf = useItemName();
   const api = useApi();
   const ReferenceChip = useComponent("ReferenceChip");
   const { t } = useTranslations();
@@ -40,7 +41,7 @@ export default function DerivedFromThis(props: ItemSectionProps) {
               {(row) => (
                 <ReferenceChip
                   type={row.type ?? ""}
-                  label={row.label ?? row.id ?? ""}
+                  label={nameOf({ ...row, type: row.type ?? "" })}
                   href={`/${encodeURIComponent(row.type ?? "")}/${encodeURIComponent(row.id ?? "")}`}
                 />
               )}
