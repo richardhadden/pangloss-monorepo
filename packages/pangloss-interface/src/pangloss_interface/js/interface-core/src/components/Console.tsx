@@ -1,5 +1,5 @@
 import { Portal } from "@solidjs/web";
-import { Errored, For, Loading, onSettled, Show } from "solid-js";
+import { Errored, For, Loading, onSettled, Show, untrack } from "solid-js";
 import type { ParentProps } from "solid-js";
 import {
   useConsoleMount,
@@ -175,11 +175,17 @@ function ModuleListFilters(props: {
 
 /**
  * What the interface modules add to the console of an item (their `consoleActions`), each given the item. One that
- * fails, or is still loading, shows nothing, and the rest of the console is unaffected.
+ * fails, or is still loading, shows nothing, and the rest of the console is unaffected. They are of two kinds, drawn
+ * apart: what shows the item another way (`views`: for anyone, a network, the item as data, a timeline) and what is
+ * done to it (for someone logged in: review, history, a merge).
  */
-function ModuleActions(props: { item: ConsoleProps["item"]; page: "item" | "edit" }) {
+function ModuleActions(props: { item: ConsoleProps["item"]; page: "item" | "edit"; views: boolean }) {
   const definitions = useModels();
-  const actions = useModules().consoleActions();
+  // (a snapshot: a console draws each kind in its own place, once)
+  const views = untrack(() => props.views);
+  const actions = useModules()
+    .consoleActions()
+    .filter((action) => action.loggedIn !== views);
   return (
     <Show when={actions.length > 0 && props.item}>
       {(item) => (
@@ -349,8 +355,14 @@ export function Console(props: ConsoleProps) {
                   </Show>
                 </div>
               </Show>
-              <ModuleActions item={props.item} page={props.page ?? "item"} />
-              {props.children}
+              {/* What shows the item another way, together, with a small space after it; then what is done to it,
+                  together at the right: the modules', then Delete and Edit. (The space and its hairline are there
+                  only when a view is: `has-[*]`, as a component decides for itself whether it shows anything) */}
+              <div
+                class="peer/views flex h-full shrink-0 border-slate-400/70 has-[*]:border-r-[0.5px]"
+                data-testid="console-views"
+              >
+              <ModuleActions item={props.item} page={props.page ?? "item"} views />
               {/* An item's HeadView as the API gives it, for anyone who can see the item (a new tab: not a page of the interface) */}
               <Show when={props.page === "item" && !jsonLinkTaken() && props.item}>
                 {(item) => (
@@ -369,6 +381,10 @@ export function Console(props: ConsoleProps) {
                   </ConsoleButton>
                 )}
               </Show>
+              </div>
+              <div class="flex h-full shrink-0 peer-has-[*]/views:ml-3" data-testid="console-actions">
+              <ModuleActions item={props.item} page={props.page ?? "item"} views={false} />
+              {props.children}
               {/* An item can be deleted and edited by someone who is logged in */}
               <Loading fallback={null}>
                 <Show when={props.item && props.onDeleted && userIsLoggedIn()}>
@@ -424,6 +440,7 @@ export function Console(props: ConsoleProps) {
                   </ConsoleButton>
                 </Show>
               </Loading>
+              </div>
             </div>
           </div>
         </Portal>

@@ -343,7 +343,12 @@ export interface ListFilterProps {
 /** What a loader gives: a module with a component as its default export */
 export type ComponentLoader = () => Promise<{ default: Component<any> }>;
 
-/** A console action: its loader, or with `loggedIn`, one shown only to someone logged in, whose code no one else fetches */
+/**
+ * A console action: its loader, or with `loggedIn`, one shown only to someone logged in, whose code no one else
+ * fetches. The two are drawn apart in the console: a plain one is a way of seeing the item (a network, the item as
+ * data, a timeline), and they are together at the left; one for someone logged in is something done to the item
+ * (review, history, a merge), and they are together after a small space, before the console's own Delete and Edit
+ */
 export type ConsoleAction = ComponentLoader | { loggedIn: true; load: ComponentLoader };
 
 export interface ModuleRoute {

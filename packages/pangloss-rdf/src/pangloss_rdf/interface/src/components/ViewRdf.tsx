@@ -83,12 +83,15 @@ export default function ViewRdf(props: ConsoleActionProps) {
           elementRef={(element: HTMLElement) => (opener = element)}
           onClick={() => (open() ? setOpen(false) : show())}
         >
-          {/* (three nodes joined: a graph) */}
-          <svg viewBox="0 0 24 24" class="size-5 select-none fill-none stroke-current stroke-[1.5]" aria-hidden="true">
-            <circle cx="6" cy="6" r="2.5" />
-            <circle cx="18" cy="9" r="2.5" />
-            <circle cx="9" cy="18" r="2.5" />
-            <path d="M8.4 6.6l7.2 1.8M6.9 8.4l1.4 7.2M16.3 10.9l-5.6 5.3" />
+          {/* (a pair of braces: the item as data. Not three nodes joined, which is the mark of a network:
+              `pangloss_network`'s link in the same console) */}
+          <svg
+            viewBox="0 0 24 24"
+            class="size-5 select-none fill-none stroke-current stroke-[1.5]"
+            stroke-linecap="square"
+            aria-hidden="true"
+          >
+            <path d="M9 4.5H7v5.5l-2 2 2 2v5.5h2M15 4.5h2v5.5l2 2-2 2v5.5h-2" />
           </svg>
         </ConsoleButton>
         <Show when={open()}>

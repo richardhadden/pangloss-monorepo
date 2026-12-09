@@ -66,14 +66,15 @@ afterEach(() => {
   seen.length = 0;
 });
 
-function show(props: ConsoleProps) {
+function show(props: ConsoleProps, given: { modules?: ModuleManifest[]; loggedIn?: boolean } = {}) {
+  const user = given.loggedIn ? { username: "ann", admin: false } : undefined;
   const container = document.createElement("div");
   document.body.append(container);
   dispose = render(
     () => (
-      <SessionProvider user={() => undefined}>
+      <SessionProvider user={() => user as never}>
         <ModelsProvider definitions={definitions}>
-          <ModulesProvider modules={modules}>
+          <ModulesProvider modules={given.modules ?? modules}>
             <NavExpandedProvider>
               <ConsoleMountProvider>
                 <ConsoleBar />
@@ -114,4 +115,48 @@ test("a console without an item (a list, a new item) has none", async () => {
   await settle();
   expect(document.querySelector('[data-testid="module-action"]')).toBeNull();
   expect(document.querySelector('[data-testid="page-button"]')).not.toBeNull();
+});
+
+test("what shows the item another way is together, then what is done to it, whatever the order of the modules", async () => {
+  const named = (name: string) => async () => ({
+    default: () => (
+      <button type="button" data-testid={name}>
+        {name}
+      </button>
+    ),
+  });
+  // (as installed: an action, a view, an action, a view)
+  const mixed: ModuleManifest[] = [
+    { name: "review", components: {}, consoleActions: { Review: { loggedIn: true, load: named("review") } } },
+    { name: "dates", components: {}, consoleActions: { Timeline: named("timeline") } },
+    { name: "history", components: {}, consoleActions: { History: { loggedIn: true, load: named("history") } } },
+    { name: "network", components: {}, consoleActions: { Network: named("network") } },
+  ];
+  show(
+    { type: "Letter", item: { type: "Letter", id: "abc" }, editHref: "/Letter/abc/edit", page: "item" },
+    { modules: mixed, loggedIn: true },
+  );
+  await settle();
+  const order = [...document.querySelectorAll("header button, header a")].map(
+    (button) => button.getAttribute("data-testid") ?? button.getAttribute("aria-label"),
+  );
+  // (the views, the item as JSON among them; then the modules' actions, the page's own buttons, and Edit last)
+  expect(order).toEqual(["timeline", "network", "View as JSON", "review", "history", "page-button", "Edit"]);
+  const views = document.querySelector('[data-testid="console-views"]')!;
+  const actions = document.querySelector('[data-testid="console-actions"]')!;
+  expect([...views.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["timeline", "network"]);
+  expect(actions.querySelector('[data-testid="review"]')).not.toBeNull();
+  expect(views.nextElementSibling).toBe(actions);
+});
+
+test("someone not logged in is shown the views and none of the actions", async () => {
+  const one = (name: string) => async () => ({ default: () => <button type="button" data-testid={name} /> });
+  const mixed: ModuleManifest[] = [
+    { name: "review", components: {}, consoleActions: { Review: { loggedIn: true, load: one("review") } } },
+    { name: "network", components: {}, consoleActions: { Network: one("network") } },
+  ];
+  show({ type: "Letter", item: { type: "Letter", id: "abc" } }, { modules: mixed });
+  await settle();
+  expect(document.querySelector('[data-testid="network"]')).not.toBeNull();
+  expect(document.querySelector('[data-testid="review"]')).toBeNull();
 });
