@@ -411,6 +411,28 @@ async def derived() -> None:
     await check("A derived document (`DerivedFactoid`)", documents)
 
 
+async def network() -> None:
+    from pangloss_network import meta, read, settings
+
+    async def graph():
+        rows = await cypher("MATCH (p:Person) WHERE p.label STARTS WITH 'Charlemagne' RETURN p.id AS id LIMIT 1")
+        view = meta.view_of(models.Person)
+        kinds = meta.kinds_of(models.Person, view)
+        found = await read.ego_network(
+            models.Person, str(rows[0]["id"]), view, view.hops, settings.limits_of(view), kinds, True, kinds
+        )
+        if found is None:
+            return False, "no person called Charlemagne is seen"
+        drawn = sorted({edge["kind"] for edge in found["edges"]})
+        far = sum(1 for node in found["nodes"] if node["hop"] == 2)
+        groups = [node["label"] for node in found["nodes"] if node["type"] != "Person"]
+        return len(drawn) >= 2 and far >= 1 and not groups, (
+            f"{len(found['nodes'])} people ({far} two steps away), {len(found['edges'])} lines of {drawn}"
+        )
+
+    await check("Network graphs (Charlemagne's network, `/network/Person/{id}`)", graph)
+
+
 async def library() -> None:
     from pangloss_library import expectations
 
@@ -525,7 +547,7 @@ async def main() -> None:
             walk(factoid)
         for feast in await every(models.Feast):
             walk(feast)
-        for section in (core, dates_and_calendar, typology, review, history, zotero, identity, derived, library,
+        for section in (core, dates_and_calendar, typology, review, history, zotero, identity, derived, network, library,
                         criteria, compare, similarity, users):  # fmt: skip
             await section()
     finally:

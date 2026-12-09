@@ -25,6 +25,33 @@ def errors(page: Page) -> list[str]:
     return found
 
 
+def test_the_network_of_a_person(page: Page, grouped, dev_url: str, errors: list[str]):
+    """The page of pangloss_network, reached by its link in the console (rendered in the browser), with the graph
+    drawn by code fetched for it, a row shown beside the graph and the network centred on another"""
+    page.goto(f"{dev_url}/Person/{grouped.jan}")
+    hydrated(page)
+    expect(page.get_by_test_id("similar-section")).to_be_visible()
+    page.get_by_role("link", name="Network", exact=True).click()
+    expect(page.get_by_test_id("network-graph")).to_have_attribute("data-state", "drawn", timeout=30_000)
+    expect(page.get_by_test_id("network-listed")).to_have_count(27)
+    pieter = page.get_by_test_id("network-listed").filter(has=page.get_by_role("link", name=re.compile(r"^Person\s*Pieter$")))
+    pieter.get_by_role("button", name="Show in the graph").click()
+    panel = page.get_by_test_id("network-panel")
+    panel.get_by_test_id("network-panel-edge").first.get_by_role("button").click()
+    expect(panel.get_by_test_id("network-derived-edge")).to_contain_text("Two people said to be members of one group")
+    pick(page.get_by_role("combobox", name="Steps", exact=True), "1")
+    expect(page.get_by_test_id("network-counts")).to_have_text("28 shown, 27 connections")
+    pieter.get_by_test_id("network-recentre").click()
+    expect(page.get_by_test_id("network-page").get_by_role("link", name="Pieter")).to_be_visible()
+    expect(page.get_by_test_id("network-graph")).to_have_attribute("data-state", "drawn", timeout=30_000)
+    # (opened at its address: rendered on the server, then the graph in the browser)
+    page.goto(f"{dev_url}/network/Person/{grouped.jan}")
+    hydrated(page)
+    expect(page.get_by_test_id("network-graph")).to_have_attribute("data-state", "drawn", timeout=30_000)
+    assert errors == []
+    assert not any(SOLID_ERROR.search(text) for text in errors)
+
+
 def test_homepage_and_a_page(page: Page, data, dev_url: str, errors: list[str]):
     page.goto(f"{dev_url}/")
     hydrated(page)

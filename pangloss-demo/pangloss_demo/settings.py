@@ -42,6 +42,9 @@ class Settings(BaseSettings[MemgraphDatabaseSettings]):
         # (comparison of statements: the section "Compared" on a statement's page, the page of two side by side, and
         # "Similar" labelled by how each statement stands to this one)
         "pangloss_compare",
+        # (network graphs: the link "Network" in the console of a person's page, the graph of the derived edges
+        # between people two edges out, drawn with Sigma.js; nothing is stored, each graph is read when asked for)
+        "pangloss_network",
         "demo_app",
         "pangloss_interface",
         "pangloss_history",

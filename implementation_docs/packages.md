@@ -341,6 +341,18 @@ always answering the commoner, or against a likelihood set by hand (`baseline=`)
 ranking and "none of these" models, steps 11.5 and 11.6) and `pangloss-compare` (step 6.6 of the spaces plan). See [Learning](learn.md) and [the build plan](similarity-build-plan.md),
 phase 11.
 
+## pangloss-network ✅
+
+An app: the ego network of an item (it, what is one edge away, what is two, and the edges between them), read when
+it is asked for and drawn with Sigma.js. A class declares its views (`_network_meta = NetworkMeta(views=[EgoNetwork(
+...)])`), a view's edges come from a source (`pangloss_network.Source`) that the package owning the data supplies,
+and the package has the walk with its limits (`walk.py`, no database in it), the read (`read.py`), the route
+`GET /api/network/{type}/{id}` and the interface module (the first with npm dependencies of its own: `sigma`,
+`graphology`, `graphology-layout-forceatlas2`). Depends on `pangloss-core` and `pangloss-models`;
+`requires = {"cypher"}`. The one source is `pangloss_derived.network.DerivedEdges`, for which `pangloss-derived` has
+the extra `network`; neither package imports the other at its root. No models, no migrations, no commands. See
+[Network graphs](network.md) and the guide, [Network graphs](../guide/network/README.md).
+
 ## pangloss-compare ✅
 
 An app (phase 6 of [the spaces plan](spaces-and-comparison-plan.md#phase-6-pangloss-compare); not built: how

@@ -1,0 +1,54 @@
+// The fixed text of the interface module of pangloss_network (the link "Network" and the page of a network):
+// {"key": {"language": "text"}}. Read for every installed app, after the interface's own; a project changes or adds a
+// language in its own translations/ui.jsonc, where it also names its views (`network_view_<name>`).
+{
+  // (the link in the console of an item's page)
+  "network_link": { "en": "Network", "de": "Netzwerk", "fr": "Réseau" },
+  // (the page: its title, and its head, before the item's chip)
+  "network_title": { "en": "Network", "de": "Netzwerk", "fr": "Réseau" },
+  "network_heading": { "en": "Network of", "de": "Netzwerk von", "fr": "Réseau de" },
+  "network_back": { "en": "Back to the item", "de": "Zurück zum Eintrag", "fr": "Retour à la fiche" },
+  // (the menus of the head, each after its caption)
+  "network_view": { "en": "View", "de": "Ansicht", "fr": "Vue" },
+  "network_view_caption": { "en": "Showing", "de": "Gezeigt", "fr": "Affiché" },
+  // (the name of a view called "relations": a project names its own views in its own file)
+  "network_view_relations": { "en": "Relations", "de": "Beziehungen", "fr": "Relations" },
+  "network_hops": { "en": "Steps", "de": "Schritte", "fr": "Pas" },
+  "network_hops_caption": { "en": "As far as", "de": "Bis zu", "fr": "Jusqu’à" },
+  "network_hops_1": { "en": "1 step", "de": "1 Schritt", "fr": "1 pas" },
+  "network_hops_n": { "en": "{count} steps", "de": "{count} Schritte", "fr": "{count} pas" },
+  // (the legend, which also chooses which kinds are read)
+  "network_kinds": { "en": "Kinds of connection", "de": "Arten von Verbindungen", "fr": "Types de liens" },
+  "network_kind_hide": { "en": "Leave these out", "de": "Diese weglassen", "fr": "Les laisser de côté" },
+  "network_kind_show": { "en": "Show these too", "de": "Diese auch zeigen", "fr": "Les montrer aussi" },
+  "network_counts": { "en": "{nodes} shown, {edges} connections", "de": "{nodes} gezeigt, {edges} Verbindungen", "fr": "{nodes} affichés, {edges} liens" },
+  "network_faint": { "en": "A fainter line is not simply asserted.", "de": "Eine blassere Linie ist nicht einfach behauptet.", "fr": "Un trait plus pâle n’est pas simplement affirmé." },
+  "network_none": { "en": "No connections found.", "de": "Keine Verbindungen gefunden.", "fr": "Aucun lien trouvé." },
+  // (what a limit left out)
+  "network_cut_neighbours": { "en": "{shown} of the {of} one step away are shown: those with the strongest ties.", "de": "{shown} der {of} einen Schritt entfernten werden gezeigt: die mit den stärksten Verbindungen.", "fr": "{shown} des {of} à un pas sont affichés : ceux dont les liens sont les plus forts." },
+  "network_cut_nodes": { "en": "{shown} of {of} found are shown: those with the strongest ties.", "de": "{shown} von {of} gefundenen werden gezeigt: die mit den stärksten Verbindungen.", "fr": "{shown} des {of} trouvés sont affichés : ceux dont les liens sont les plus forts." },
+  "network_cut_edges": { "en": "{shown} of {of} connections are shown: the nearest, then the strongest.", "de": "{shown} von {of} Verbindungen werden gezeigt: die nächsten, dann die stärksten.", "fr": "{shown} des {of} liens sont affichés : les plus proches, puis les plus forts." },
+  // (the graph)
+  "network_undrawn": { "en": "The graph cannot be drawn in this browser. It is listed below.", "de": "Der Graph kann in diesem Browser nicht gezeichnet werden. Er ist unten aufgelistet.", "fr": "Le graphe ne peut pas être dessiné dans ce navigateur. Il est listé ci-dessous." },
+  "network_layout_stop": { "en": "Stop arranging", "de": "Anordnen anhalten", "fr": "Arrêter la disposition" },
+  "network_layout_start": { "en": "Arrange again", "de": "Neu anordnen", "fr": "Disposer à nouveau" },
+  "network_fit": { "en": "Show the whole graph", "de": "Den ganzen Graphen zeigen", "fr": "Montrer tout le graphe" },
+  "network_zoom_wheel": { "en": "Hold Ctrl and scroll to zoom the graph", "de": "Strg halten und scrollen, um den Graphen zu vergrößern", "fr": "Maintenez Ctrl et faites défiler pour zoomer le graphe" },
+  "network_zoom_wheel_apple": { "en": "Hold ⌘ and scroll to zoom the graph", "de": "⌘ halten und scrollen, um den Graphen zu vergrößern", "fr": "Maintenez ⌘ et faites défiler pour zoomer le graphe" },
+  "network_zoom_touch": { "en": "Use two fingers to move the graph", "de": "Mit zwei Fingern den Graphen bewegen", "fr": "Utilisez deux doigts pour déplacer le graphe" },
+  // (the panel of what is selected)
+  "network_selected_node": { "en": "Selected", "de": "Ausgewählt", "fr": "Sélection" },
+  "network_selected_edge": { "en": "Connection", "de": "Verbindung", "fr": "Lien" },
+  "network_panel_close": { "en": "Close", "de": "Schließen", "fr": "Fermer" },
+  "network_ego": { "en": "The network is drawn from here", "de": "Von hier aus ist das Netzwerk gezeichnet", "fr": "Le réseau est tracé à partir d’ici" },
+  "network_degree": { "en": "{count} connected in all", "de": "insgesamt {count} verbunden", "fr": "{count} reliés en tout" },
+  "network_centre": { "en": "Centre the network here", "de": "Netzwerk hier zentrieren", "fr": "Centrer le réseau ici" },
+  "network_show_edge": { "en": "Show this connection", "de": "Diese Verbindung zeigen", "fr": "Montrer ce lien" },
+  "network_edge_count": { "en": "This line stands for {count} connections of the kind", "de": "Diese Linie steht für {count} Verbindungen dieser Art", "fr": "Ce trait représente {count} liens de ce type" },
+  // (the list under the graph, by how far from the item)
+  "network_hop_1": { "en": "One step away", "de": "Einen Schritt entfernt", "fr": "À un pas" },
+  "network_hop_2": { "en": "Two steps away", "de": "Zwei Schritte entfernt", "fr": "À deux pas" },
+  "network_hop_3": { "en": "Three steps away", "de": "Drei Schritte entfernt", "fr": "À trois pas" },
+  "network_select": { "en": "Show in the graph", "de": "Im Graphen zeigen", "fr": "Montrer dans le graphe" },
+  "network_list_all": { "en": "Show all {count}", "de": "Alle {count} zeigen", "fr": "Tout afficher ({count})" }
+}

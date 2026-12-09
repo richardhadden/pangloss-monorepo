@@ -732,6 +732,13 @@ the item's `_derived` if the item came with it, and otherwise reads `/api/derive
 boundary (the item's page reads the item with `?extras=false`, so that it is on show before what is derived about it has been found;
 the section appears after what refers to the item, never before it).
 
+**As a network graph** ✅ (2026-12-08): `pangloss_derived/network.py` has `DerivedEdges(types=, classes=)`, a source
+of [`pangloss-network`](network.md#derived-edges-): the derived edges between two items of one class, one line for
+each pair and class, by `fragments.derived_visible`, for the ego network drawn on `/network/:type/:id`. Imported only
+by a project that draws such graphs (the extra `pangloss-derived[network]`). The module also gives, in that page's
+place `networkEdge`, why a selected line is there (`NetworkEdgeWhy`: each stored edge with its qualifiers and what
+"Why" says of it).
+
 ## Commands
 
 `pangloss derive explain [rule] [--queries]` (the rule as Datalog, what triggers it, the join order from each place),

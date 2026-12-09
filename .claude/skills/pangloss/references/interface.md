@@ -276,7 +276,7 @@ export default defineModule({
 | Its own list page, item page, view card or edit card for a model | `InterfaceMeta(list_page="app:Name", item_page=…, view_card=…, edit_card=…)` on the model |
 | A page not about one type (a month, a tree, a queue) | `routes` in the manifest |
 | Links and sections in the navigation bar | `<app>/interface_config.py`: `config = InterfaceConfig(nav=[NavModel(...), NavLink(...)], sections=[...])` |
-| A button or panel in the console of a page | `consoleActions` (`{ loggedIn: true, load }` if only for someone logged in: no one else fetches its code) |
+| A button or panel in the console of a page | `consoleActions` (`{ loggedIn: true, load }` if only for someone logged in: no one else fetches its code). The console draws the two kinds apart, whatever the order of the modules: the plain ones, which show the item another way (network, RDF, timeline), together; a small space; then those for someone logged in, which do something to it (review, history, merge), with Delete and Edit last. An icon alone, no word, unless the action matters enough to say (`text`) |
 | A button on the form of a new item that fills it in, or sends it another way | `newItemActions` (`NewItemForm`: `get`, `set`, `sendBy`) |
 | A row among the fields of a new item's form (page and relation dialog), with the same powers | `newItemFields` (draw a `FieldRow`) |
 | Fields a form must not edit (kept up to date by the package) | `Protection(read_only=...)` on the model: exported as `readOnly`, left off every form |
@@ -299,7 +299,7 @@ export default defineModule({
 | Entities the search of a relation does not offer on the form of an item that exists (`pangloss_typology`: the types above and below a type, as its type) | `notOffered` (a function of the item and the path of the field: a promise of ids, or nothing at once where it has nothing to say) |
 | Labels on the items another module lists (each statement "Similar" lists labelled with its relation, by `pangloss_compare`) | `listLabels: { Name: { lists: ["similar"], applies(model), component } }` (`ListLabeller`): drawn by the list in the browser after itself, a boundary per labeller and item, it tells the list `{of, label(id)}` by `onRead` (`of` the id it was given); the list keeps their place from the start where one `applies`, and shows a read only while `of` is its own item |
 | A control in the console of every list that narrows the list (review's status button, users' "by me" and menu of people) | `listFilters: { Name: { params: ["by"], loggedIn: true, component: loader } }` (`ListFilterControl`): the list page keeps each parameter in the address and sends it with every read, to the list's route and to `POST /api/search`, so the API must take it in both. The component gets `values` and `set` (`ListFilterProps`) and draws `ConsoleButton`s; a menu there is `MenuSelect` with `over` (the bar clips what is inside it). Read who is logged in in the component's body, never in a click |
-| A part of a page that another module draws (`/admin`; review's reconcile dialog, `reconcileCandidates`, which `pangloss_reconcile` fills) | `slots: { place: { Name: loader } }`, read with `useModules().slot("place")`; no change to core for a new place. A module cannot import the module that offers the place: it declares the props it is given itself |
+| A part of a page that another module draws (`/admin`; review's reconcile dialog, `reconcileCandidates`, which `pangloss_reconcile` fills; the panel of a selected line of a network graph, `networkEdge`, which `pangloss_derived` fills) | `slots: { place: { Name: loader } }`, read with `useModules().slot("place")`; no change to core for a new place. A module cannot import the module that offers the place: it declares the props it is given itself |
 | A rule for folding a wrapper into the one thing it holds | `collapseRules`, named from `InterfaceMeta(collapse="app:rule")` |
 
 Other `InterfaceMeta` options: `list_used_only` (an Entity's list shows what something refers to until *Show all*, each with a count; `True`, `False`, or a function of the class; unset, the class's `Usage`), `colour`, `nav_section`, `collapse=True | Collapse(...)`, `headless=True` (a reified
@@ -316,7 +316,13 @@ the Derived section to derived, the review panel to review) lives in that packag
 tests. If core would have to know a package's trait, field names or API to do something, add or use a hook instead.
 
 A module may import `@pangloss/interface-core`, Solid, the router and its own dependencies; not the application, not
-another module's files. `pangloss interface check` type-checks the modules, checks the layers, and reports a model
+another module's files. **Its own npm packages are `dependencies` of its `package.json`** (`pangloss_network`: Sigma,
+graphology), pinned: a project's interface installs them with the rest, as a module is an npm workspace of it, but
+`pangloss interface dev --link` runs a module where it is, with no `node_modules`, and does not. **A library that
+only a browser can run** (WebGL) is imported in one file of the module, fetched by a plain `import()` from
+`onSettled` in a component drawn inside `<Show when={inBrowser()}>`, which returns the cleanup that kills it; what
+Solid draws is beside the element the library owns, never in it (`pangloss_network`'s `NetworkGraph.tsx` and
+`sigma.ts`; its tests give the component a stand-in for that file, as happy-dom has no WebGL). `pangloss interface check` type-checks the modules, checks the layers, and reports a model
 that names a component no manifest has. `pangloss interface modules` lists what is installed.
 
 ## Running it

@@ -190,6 +190,10 @@ MATCH (a:Person {id: $id})-[:SameGroup*1..3]-(b:Person) RETURN DISTINCT b.label
 These edges are for analysis only. They are there for every derived edge, whether or not a reader may see it, and
 nothing in the web interface or the API reads them. `pangloss derive shortcuts` says how many there are.
 
+To **see** the network of one person in the web interface (who they are connected to, and who those are connected
+to, as a graph to click through), install `pangloss-network` and declare a view on the class:
+[Network graphs](../network/README.md).
+
 ## 10. A document, not an edge
 
 A rule can also derive a whole document: from "A was a child of P" and "B was a child of P", a factoid saying that A

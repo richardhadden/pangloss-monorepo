@@ -1,0 +1,29 @@
+{
+  "name": "@pangloss-module/pangloss_network",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The interface module of pangloss_network",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "graphology": "0.26.0",
+    "graphology-layout-forceatlas2": "0.10.1",
+    "graphology-types": "0.24.8",
+    "sigma": "4.0.6"
+  },
+  "peerDependencies": {
+    "@pangloss/interface-core": "*",
+    "@solidjs/router": "^2.0.0",
+    "@solidjs/web": "^2.0.1",
+    "solid-js": "^2.0.1"
+  }
+}

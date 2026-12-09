@@ -119,6 +119,7 @@ from pangloss_derived import (
     DerivesEdge,
     RuleType,
 )
+from pangloss_derived.network import DerivedEdges
 from pangloss_fastrp import FastRPMeta
 from pangloss_interface import Collapse, InterfaceMeta, Slider
 from pangloss_library import (
@@ -181,6 +182,7 @@ from pangloss_models import (
     update_validator,
 )
 from pangloss_names import NamesMeta
+from pangloss_network import EgoNetwork, NetworkMeta
 from pangloss_rdf import RDFField, RDFMeta
 from pangloss_rdf.ontologies.crm import (
     E5_Event,
@@ -426,6 +428,20 @@ class Person(Entity, Agent, E21_Person):
     _vectors_meta = VectorsMeta(searchable=True)
     # (the name part of similarity reads the label and the other names: "Karolus" finds Charlemagne)
     _names_meta = NamesMeta(fields=["label", "aliases"])
+    # (the network of a person: the derived edges between people (`derived.py`, and the `_derives` of `Transfer` and
+    # `Activity` below), two edges out, drawn from the link "Network" in the console of the person's page. By the
+    # types of their rules, as `derived.py` imports this module; only the classes between two people are drawn, so
+    # no group is a node. Read when asked for, as its reader may see it: implementation_docs/network.md)
+    _network_meta = NetworkMeta(
+        views=[
+            EgoNetwork(
+                "relations",
+                source=DerivedEdges(types=[family, social, exchange, office]),
+                hops=2,
+                default=True,
+            )
+        ]
+    )
 
     # (a search of people reads the aliases besides the label: "Karolus" finds Charlemagne; and what namings and
     # identifications say of a person, below)

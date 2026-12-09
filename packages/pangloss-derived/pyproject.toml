@@ -18,6 +18,10 @@ dependencies = [
     "typer>=0.12",
 ]
 
+[project.optional-dependencies]
+# derived edges drawn as network graphs (`pangloss_derived.network.DerivedEdges`, a source of `pangloss-network`)
+network = ["pangloss-network"]
+
 [project.urls]
 Repository = "https://github.com/richardhadden/pangloss-monorepo"
 
@@ -33,6 +37,7 @@ pangloss-cypher = { workspace = true }
 pangloss-memgraph = { workspace = true }
 pangloss-neo4j = { workspace = true }
 pangloss-models = { workspace = true }
+pangloss-network = { workspace = true }
 
 [dependency-groups]
 dev = [

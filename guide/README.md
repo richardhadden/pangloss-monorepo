@@ -35,6 +35,7 @@ Tutorials and how-tos. The reference, with the design of each part and what is b
 | [Statements that are not simply asserted](spaces/README.md) | Semantic spaces for modellers: denied, possible, reported, ordered; the four options, a family of spaces, a statement type that brings its space (`Attribution`), the degree, the ground, the form and the marks, the walk in two worked examples, and how expected a denial was (`Expectation`) |
 | [Entering what a source says](spaces/entering-data.md) | A page to hand to the people who enter data: "not", "perhaps", orders and what was ordered, what the marks mean, and the comparison they get for it. No model words |
 | [Where sources agree and where they do not](compare/README.md) | Comparison of statements: `CompareMeta`, the relations (agree, contradiction, carried out, breach...), the "Compared" section and the page of two, people's judgements, learning from them (`pangloss-compare`) |
+| [Network graphs](network/README.md) | The network of an item on a page of its own: declaring a view, which edges it draws, the limits, the page and the route (`pangloss-network`) |
 | [Zotero](zotero/README.md) | A Zotero library kept in the database as sources and subjects (`pangloss-zotero`) |
 | [The interface](interface/README.md) | The web interface: running it, colours, navigation, your own components, languages |
 
@@ -59,6 +60,7 @@ Tutorials and how-tos. The reference, with the design of each part and what is b
 | Explain to the people entering data how to enter "not", "perhaps" and orders | [Entering what a source says](spaces/entering-data.md) |
 | Record how expected something a source denies was (or how likely an order was carried out) | [How expected a denial was](spaces/README.md#10-how-expected-a-denial-was) |
 | See where two sources contradict each other, or whether an order was carried out | [Where sources agree and where they do not](compare/README.md) |
+| See who a person is connected to, and who those are connected to, as a graph | [Network graphs](network/README.md) |
 | Undo a bad edit | [History](history/README.md) |
 | Know what a command is called, or what options it has | [The command line](cli.md) |
 | Find a mistake in my models before anything runs, or have my editor show it | `pangloss check` ([the command line](cli.md#models)); [the language server](../implementation_docs/language-server.md) |

@@ -1,0 +1,232 @@
+import { MultiGraph } from "graphology";
+import forceAtlas2 from "graphology-layout-forceatlas2";
+import FA2Layout from "graphology-layout-forceatlas2/worker";
+import Sigma from "sigma";
+import { extremityArrow, pathCurved, pathLine, pathLoop } from "sigma/rendering";
+import type { Drawn, DrawnEdge, DrawnNode } from "./network";
+
+// The drawing of a graph with Sigma.js 4 (WebGL 2), graphology and ForceAtlas2. This is the one file that imports
+// them: it is fetched by `import()` in the browser, by the component that shows a graph, so no other page has their
+// code. It knows nothing of what a graph is of: it is given nodes and edges to draw (`network.ts`: `drawn`) and
+// tells what is clicked. (implementation_docs/network.md, "The drawing")
+
+type NodeAttributes = Omit<DrawnNode, "id"> & { fixed?: boolean };
+type EdgeAttributes = Omit<DrawnEdge, "id" | "source" | "target">;
+
+/** What is lit: a node (with what it has an edge to) or an edge (with its two ends) */
+export type Focus = { node: string } | { edge: string } | null;
+
+export interface Handlers {
+  /** A node or an edge was clicked, or the space between them (null) */
+  onSelect: (focus: Focus) => void;
+  /** The layout has started or stopped moving the nodes */
+  onLayout: (running: boolean) => void;
+  /** What Sigma says over the graph when the wheel or one finger scrolls the page past it, in the reader's language */
+  words: { wheel: string; appleWheel: string; touch: string };
+}
+
+export interface Drawing {
+  /** Draw another graph: a node drawn already stays where it is */
+  setGraph: (data: Drawn) => void;
+  /** Light the selection (and what it touches), and dim the rest; null for none */
+  select: (focus: Focus) => void;
+  /** Start the layout again, or stop it */
+  layout: (run: boolean) => void;
+  /** Show all of the graph again, after zooming or moving */
+  fit: () => void;
+  /** How many nodes and edges are drawn (for the tests of the page) */
+  size: () => { nodes: number; edges: number };
+  kill: () => void;
+}
+
+const DIM = 0.12;
+
+/** How long the layout moves the nodes of a graph of this size, in milliseconds */
+export const layoutTime = (nodes: number) => Math.min(1500 + nodes * 6, 8000);
+
+function fill(graph: MultiGraph<NodeAttributes, EdgeAttributes>, data: Drawn): void {
+  // (a node that was drawn keeps its place, so that a graph read again does not jump)
+  const kept = new Map<string, { x: number; y: number }>();
+  graph.forEachNode((key, attributes) => kept.set(key, { x: attributes.x, y: attributes.y }));
+  graph.clear();
+  for (const { id, ...attributes } of data.nodes) {
+    graph.addNode(id, { ...attributes, ...kept.get(id) });
+  }
+  for (const { id, source, target, ...attributes } of data.edges) {
+    if (!graph.hasNode(source) || !graph.hasNode(target)) continue;
+    if (attributes.directed) graph.addDirectedEdgeWithKey(id, source, target, attributes);
+    else graph.addUndirectedEdgeWithKey(id, source, target, attributes);
+  }
+}
+
+/**
+ * Draw the graph in the container, which must have a size and nothing else in it (Sigma empties it when killed).
+ * Throws where the browser has no WebGL 2.
+ */
+export function draw(container: HTMLElement, data: Drawn, handlers: Handlers): Drawing {
+  const graph = new MultiGraph<NodeAttributes, EdgeAttributes>();
+  fill(graph, data);
+
+  const sigma = new Sigma(graph, container, {
+    // (arrows and curves are not among Sigma's default primitives)
+    primitives: {
+      edges: { paths: [pathLine(), pathCurved(), pathLoop()], extremities: [extremityArrow()] },
+    },
+    styles: {
+      nodes: {
+        x: { attribute: "x" },
+        y: { attribute: "y" },
+        label: { attribute: "label" },
+        color: { attribute: "color", defaultValue: "#64748b" },
+        size: (attributes, state) => attributes.size + (state.isHovered ? 2 : 0),
+        // (while something is lit, the rest steps back)
+        opacity: (_attributes, state, graphState) =>
+          graphState.hasHighlighted && !state.isHighlighted && !state.isHovered ? DIM : 1,
+        visibility: { whenState: "isHidden", then: "hidden", else: "visible" },
+        depth: (_attributes, state) => (state.isHighlighted || state.isHovered ? "topNodes" : "nodes"),
+        labelVisibility: (attributes, state) =>
+          attributes.ego || state.isHovered || state.isHighlighted ? "visible" : "auto",
+        // (a label that is hovered is set on white, as Sigma's own default has it)
+        backdropVisibility: { whenState: "isHovered", then: "visible", else: "hidden" },
+        backdropColor: "#ffffff",
+        backdropShadowColor: "rgba(15, 23, 42, 0.35)",
+        backdropShadowBlur: 8,
+        backdropPadding: 5,
+      },
+      edges: {
+        color: { attribute: "color", defaultValue: "#94a3b8" },
+        size: (attributes, state) => attributes.size + (state.isHighlighted || state.isHovered ? 1 : 0),
+        opacity: (attributes, state, graphState) => {
+          if (state.isHighlighted || state.isHovered) return 1;
+          if (graphState.hasHighlighted) return DIM;
+          return attributes.faint ? 0.35 : 0.75;
+        },
+        head: { whenData: "directed", then: "arrow", else: "none" },
+        path: "straight",
+        // (two kinds between one pair are drawn apart)
+        parallelPath: "curved",
+        visibility: { whenState: "isHidden", then: "hidden", else: "visible" },
+        depth: (_attributes, state) => (state.isHighlighted || state.isHovered ? "topEdges" : "edges"),
+      },
+    },
+    settings: {
+      // (off by default)
+      enableEdgeEvents: true,
+      enableNodeDrag: true,
+      // (sizes are pixels on the screen: Sigma 4's own default is the graph's units, which a layout stretches)
+      itemSizesReference: "screen",
+      labelDensity: 0.6,
+      labelRenderedSizeThreshold: 7,
+      minEdgeThickness: 1,
+      stagePadding: 40,
+      // (the page scrolls under the graph: the wheel zooms it only with Ctrl or ⌘ held, and Sigma says so)
+      gestureTarget: "shared",
+      sharedGestureWheelMessage: handlers.words.wheel,
+      sharedGestureAppleWheelMessage: handlers.words.appleWheel,
+      sharedGestureTouchMessage: handlers.words.touch,
+    },
+  });
+
+  // --- what is lit ---------------------------------------------------------------------------------------------
+  let selected: Focus = null;
+  let lit: { nodes: string[]; edges: string[] } = { nodes: [], edges: [] };
+  const light = (focus: Focus) => {
+    sigma.setNodesState(lit.nodes.filter((key) => graph.hasNode(key)), { isHighlighted: false });
+    sigma.setEdgesState(lit.edges.filter((key) => graph.hasEdge(key)), { isHighlighted: false });
+    lit = { nodes: [], edges: [] };
+    if (focus && "node" in focus && graph.hasNode(focus.node)) {
+      lit = { nodes: [focus.node, ...graph.neighbors(focus.node)], edges: graph.edges(focus.node) };
+    } else if (focus && "edge" in focus && graph.hasEdge(focus.edge)) {
+      lit = { nodes: [...graph.extremities(focus.edge)], edges: [focus.edge] };
+    }
+    sigma.setNodesState(lit.nodes, { isHighlighted: true });
+    sigma.setEdgesState(lit.edges, { isHighlighted: true });
+  };
+  sigma.on("enterNode", ({ node }) => light({ node }));
+  sigma.on("leaveNode", () => light(selected));
+  sigma.on("enterEdge", ({ edge }) => light({ edge }));
+  sigma.on("leaveEdge", () => light(selected));
+  sigma.on("clickNode", ({ node }) => handlers.onSelect({ node }));
+  sigma.on("clickEdge", ({ edge }) => handlers.onSelect({ edge }));
+  sigma.on("clickStage", () => handlers.onSelect(null));
+  // (a node that is dragged stays where it is put: the layout leaves a `fixed` node alone)
+  sigma.on("nodeDragStart", ({ node }) => graph.setNodeAttribute(node, "fixed", true));
+
+  // --- the layout ----------------------------------------------------------------------------------------------
+  let supervisor: FA2Layout | undefined;
+  let stopping: ReturnType<typeof setTimeout> | undefined;
+  const settingsOf = () => ({
+    ...forceAtlas2.inferSettings(graph),
+    gravity: 1,
+    scalingRatio: 8,
+    slowDown: 4 + Math.log(Math.max(graph.order, 2)),
+    barnesHutOptimize: graph.order > 300,
+  });
+  const stop = () => {
+    clearTimeout(stopping);
+    stopping = undefined;
+    if (supervisor) {
+      supervisor.kill();
+      supervisor = undefined;
+      handlers.onLayout(false);
+    }
+  };
+  const start = () => {
+    stop();
+    if (graph.order < 3) return;
+    // (the item itself stays in the middle)
+    if (graph.hasNode(data.ego)) graph.setNodeAttribute(data.ego, "fixed", true);
+    const still =
+      typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    try {
+      if (still) throw new Error("no motion");
+      // (the weights are not given to it: a pair with many justifications would be pulled on top of each other)
+      supervisor = new FA2Layout(graph, { settings: settingsOf(), getEdgeWeight: null });
+      supervisor.start();
+      handlers.onLayout(true);
+      stopping = setTimeout(stop, layoutTime(graph.order));
+    } catch {
+      // (no worker, or no motion wanted: worked out at once)
+      supervisor = undefined;
+      forceAtlas2.assign(graph, {
+        iterations: Math.max(50, Math.min(300, Math.round(60000 / graph.order))),
+        settings: settingsOf(),
+        getEdgeWeight: null,
+      });
+    }
+  };
+  start();
+
+  // (Sigma follows the window's size, not its container's: a panel opening beside it changes only the container)
+  const watcher = typeof ResizeObserver === "function" ? new ResizeObserver(() => sigma.resize()) : undefined;
+  watcher?.observe(container);
+
+  return {
+    setGraph(next) {
+      stop();
+      data = next;
+      fill(graph, next);
+      lit = { nodes: [], edges: [] };
+      sigma.refresh();
+      light(selected);
+      start();
+    },
+    select(focus) {
+      selected = focus;
+      light(focus);
+    },
+    layout(run) {
+      if (run) start();
+      else stop();
+    },
+    fit() {
+      void sigma.getCamera().reset({ duration: 300 });
+    },
+    size: () => ({ nodes: graph.order, edges: graph.size }),
+    kill() {
+      stop();
+      watcher?.disconnect();
+      sigma.kill();
+    },
+  };
+}

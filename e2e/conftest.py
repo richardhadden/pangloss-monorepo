@@ -94,6 +94,8 @@ MODELS = textwrap.dedent(
     from pangloss_criteria import MatchesCriteria
     from pangloss_dates import Date, Dateable
     from pangloss_derived import DerivedDocument, DerivedFrom
+    from pangloss_derived.network import DerivedEdges
+    from pangloss_network import EgoNetwork, NetworkMeta
     from pangloss_library import Excludes, Expectation, ExpectationMeta, Identification, IdentificationByToolchain, IdentityClaim, SameEntity, WeightedAlternative
     from pangloss_review import ReviewMeta
     from pangloss_typology import Typed, Typology, TypologyMeta
@@ -112,9 +114,14 @@ MODELS = textwrap.dedent(
     # (a group of similarity: the menu of types of the section "Similar" offers people; and its page lists everything
     # found, as a document's does, where the page of any other entity lists only what is very similar, the default:
     # `test_similar.py`. A search of people reads the aliases, and what a naming says of a person, below, besides the
-    # label: `test_found_by.py`)
+    # label: `test_found_by.py`. The network of a person (`pangloss_network`): who is of one group with them, and with
+    # those, drawn from the link "Network" in the console of the person's page; the class by its name, as `derived.py`
+    # imports this module: `test_network.py`)
     class Person(Entity):
         _vectors_meta = VectorsMeta(searchable=True, listed_from=0)
+        _network_meta = NetworkMeta(
+            views=[EgoNetwork("relations", source=DerivedEdges(classes=["SameGroup"]), hops=2)]
+        )
 
         has_role: list[Role]
         aliases: Annotated[list[str], Searchable()] = []
@@ -909,7 +916,7 @@ def make_project(root: Path) -> Path:
         '        "pangloss_calendar",\n        "pangloss_review",\n        "pangloss_library",\n        "pangloss_history",\n'
         '        "pangloss_derived",\n        "pangloss_zotero",\n        "pangloss_rdf",\n        "pangloss_admin",\n'
         '        "pangloss_criteria",\n        "pangloss_vectors",\n        "pangloss_fastrp",\n'
-        '        "pangloss_names",\n        "pangloss_reconcile",\n        "pangloss_compare",',
+        '        "pangloss_names",\n        "pangloss_reconcile",\n        "pangloss_compare",\n        "pangloss_network",',
         1,
     )
     text = text.replace('DB_URL="bolt://localhost:7687"', f'DB_URL="{MEMGRAPH_URI}"')

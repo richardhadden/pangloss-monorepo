@@ -88,6 +88,7 @@ loaded = await Statement.get(statement.id)        # a Statement.HeadView
 | 🧮 **Derived relations** | Rules that make networks (person to person) from what documents say, each with its justification, kept up to date in the background. [Derived](guide/derived/README.md) |
 | 🧭 **Similarity** | "Items like this one" on every page and over the API, by class, by what an item is connected to, by name (other spellings and variants) and by date; suggestions of who an unidentified person may be, learning from what people choose. [Similar items](guide/vectors/README.md), [By name](guide/vectors/names.md), [By date](guide/vectors/time.md), [Reconciliation](guide/vectors/reconcile.md) |
 | ⚖️ **Comparison** | Where sources agree and where they do not: statements of the same event side by side (agreement, contradiction, an order carried out or breached), people's judgements recorded over what is worked out. [Comparison](guide/compare/README.md) |
+| 🕸️ **Network graphs** | The network of a person on a page of its own: who they are connected to by derived relations, and who those are connected to, drawn as a graph you can filter and click through, each line with the documents it rests on. Read live, as its reader may see it. [Network graphs](guide/network/README.md) |
 | 🎯 **Matches criteria** | Someone described and not named, as a stored search linked to everyone it fits, kept up to date in the background (partly built). [Matches criteria](implementation_docs/matches-criteria.md) |
 | 🖥️ **Interface** | A Solid 2.0 web interface: lists, search and a structured search form, item pages, forms to make and edit items (checked before saving, with a clipboard and a stash of unsaved work), several people editing one item together, review, history, calendar pages, a typology tree, an admin page with long-running jobs, and your own components as interface modules. [Guide](guide/interface/README.md), [Editing together](implementation_docs/live-editing.md) |
 | 🕊️ **RDF export** | Every document and entity as RDF, an ontology made from the models, alignment to CIDOC-CRM and the like. [Exporting as RDF](guide/rdf/README.md) |
@@ -167,6 +168,7 @@ separate distributable package.
 | [`pangloss-fastrp`](packages/pangloss-fastrp) · [`-names`](packages/pangloss-names) · [`-dates-vectors`](packages/pangloss-dates-vectors) | The parts of similarity: what an item is connected to, its name, its dates |
 | [`pangloss-reconcile`](packages/pangloss-reconcile) | Who an unidentified person may be: candidates, suggestions written by a toolchain, learning from people's choices |
 | [`pangloss-compare`](packages/pangloss-compare) | Statements of the same event compared, and people's judgements of them |
+| [`pangloss-network`](packages/pangloss-network) | Network graphs: an item's ego network over edges other packages supply (derived relations), read live and drawn with Sigma.js |
 | [`pangloss-learn`](packages/pangloss-learn) | A small library with no database in it: the fitting that reconciliation and comparison learn with |
 | [`pangloss-library`](packages/pangloss-library) | Ready-made models built from the primitives: weighted alternatives, identifications and suggestions of them, `SameEntity`, `Expectation` |
 | [`pangloss-lsp`](packages/pangloss-lsp) | A language server: what `initialise()` refuses at the line, fresh stubs, what a field means |
@@ -238,7 +240,7 @@ PANGLOSS_TEST_DATABASE_PER_WORKER=1 uv run coverage run -m pytest --dist=loadgro
 uv run coverage run -m pytest packages/pangloss-neo4j
 PANGLOSS_TEST_BACKEND=neo4j PANGLOSS_TEST_DATABASE_PER_WORKER=1 uv run coverage run -m pytest --dist=loadgroup -n 2 \
     packages/pangloss-testing/src/pangloss_testing/conformance \
-    packages/pangloss-{typology,calendar,dates,zotero,rdf,derived,criteria,vectors,fastrp,names,dates-vectors,reconcile,compare}/tests/live
+    packages/pangloss-{typology,calendar,dates,zotero,rdf,derived,criteria,vectors,fastrp,names,dates-vectors,reconcile,compare,network}/tests/live
 uv run coverage combine && uv run coverage report
 ```
 

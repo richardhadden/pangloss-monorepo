@@ -3,7 +3,7 @@
 Keep this current: when a page or feature is added to the interface (or a test is added here), change its row.
 ✅ tested · 🚧 partly · ⬜ not yet · — not built, so nothing to test
 
-335 tests. The e2e project (`conftest.py`) has `Person` (`has_role: list[Role]`, `aliases` marked `Searchable()`), `Role` (`has_type`), `RoleType` (a
+344 tests. The e2e project (`conftest.py`) has `Person` (`has_role: list[Role]`, `aliases` marked `Searchable()`), `Role` (`has_type`), `RoleType` (a
 typology, also a `Role`) with Clerk > Secretary and Advisor, and `Statement` (a document: `text`, `about: Person`). The `data`
 fixture adds Maximilian (his secretary: a `Role` of the type Secretary), Marie of Burgundy (her advisor, and a statement
 about her "held court at Ghent") and Charles the Bold (no role); `types` has only the types; `stack` has one admin user.
@@ -366,6 +366,26 @@ current after each write (a test waits for it by asking the route: `helpers.unti
 | "Not worked out yet" (pending), "Nothing similar found", nothing at all for a class with `VectorsMeta(include=False)`, "due for a rebuild" for someone logged in only; asked again on login and logout | 🚧 | Vitest `SimilarSection.test.tsx` (the states); not in a browser |
 | `/admin`, Similarity (`slots.admin`): a table of the parts (generation, built, vectors, stale, state and reasons) and of the profiles (weights, …); Rebuild starts the job `vectors_rebuild` and the generation changes without a reload (live feed of `/api/vectors/status`); not for a non-admin | ✅ | `test_similar.py::test_the_admin_section_shows_the_figures_and_rebuild_changes_them_without_a_reload`, `::test_someone_who_is_not_an_admin_does_not_get_the_section`; `rebuilding` in the status: API test `test_the_status_says_who_is_rebuilding_while_a_rebuild_runs_and_nothing_after`. "Rebuilding since … (by …)" and a refusal shown: not in a browser |
 | The dev build: the section on a person's page (the menu of types, a chip followed) and on a nested document's; the slot on `/admin` | ✅ | `test_dev_mode.py::test_the_similar_section_of_a_person_and_of_a_nested_document`, `::test_the_admin_page` |
+
+## `pangloss_network` module (network graphs)
+
+The e2e project installs `pangloss_network`, and its `Person` has a view of the derived class `SameGroup`
+(`EgoNetwork("relations", source=DerivedEdges(classes=["SameGroup"]))`). The fixture `grouped` gives Jan a network of
+28 people and 328 lines. The graph is a WebGL canvas: the tests assert the page round it (its state, the list, the
+panel), not what is painted.
+
+| Area | State | Where / notes |
+| --- | --- | --- |
+| The link "Network" in the console of the page of an item whose class has a view, to `/network/Person/{id}`; the page's head ("Network of" and the item's chip), its title, back by the console; no link on a group's page, and no page for a class with no view | ✅ | `test_network.py::test_a_person_has_a_link_to_their_network_and_a_group_has_none`; Vitest `NetworkLink.test.tsx` (not on a form, an id that is an address) |
+| The network drawn and listed: the list rendered by the server (27 one step away, each with the kinds of its edges), the counts, no cut; in the browser the graph drawn in its container (a canvas, `data-state="drawn"`), the legend with the view's one kind, which cannot be left out, the buttons over the graph, no error in the page | ✅ | `test_network.py::test_the_network_is_drawn_and_listed`; Vitest `NetworkGraph.test.tsx` (with a stand-in for the drawing: drawn once the code has come, a graph read again given to the same drawing, the selection lit, arrange and fit, killed on leaving, "cannot be drawn" where it fails), `network.test.ts` (what the canvas is given, colours, where the nodes start, the kinds turned on and off) |
+| Fewer steps chosen in the bar ("As far as"), kept in the address and read so on the server; back to the view's own, the address says nothing | ✅ | `test_network.py::test_fewer_steps_are_chosen_in_the_bar_and_kept_in_the_address` |
+| One listed shown beside the graph: the panel with its chip, how far it is, its edges here (the nearest first), "Centre the network here"; the graph makes room; a line selected from it: its kind and, from `pangloss_derived` in the place `networkEdge`, the group it is of and the rule and documents it rests on; Close | ✅ | `test_network.py::test_one_listed_is_shown_beside_the_graph_with_why_a_line_is_there` |
+| The link of one listed centres the network on them (the address changes, back returns) | ✅ | `test_network.py::test_the_link_of_one_listed_centres_the_network_on_them` |
+| Someone with no connections ("No connections found", no graph); an id that is not there, and a kind the view has not: not found | ✅ | `test_network.py::test_someone_with_no_connections_and_someone_not_there` |
+| The code that draws (Sigma) is fetched only by the page of a network | ✅ | `test_network.py::test_no_other_page_fetches_the_code_that_draws_a_graph` |
+| The dev build: the page by its link and by its address, a row shown, a line's why, fewer steps, the network centred on another | ✅ | `test_dev_mode.py::test_the_network_of_a_person` |
+| A node or a line clicked, hovered or dragged in the canvas; zooming; the layout settling; several kinds, an arrow, a fainter line, two kinds between one pair; what a limit left out, in words; a menu of views; the graph at its limits (1,000 nodes); no WebGL in a real browser | ⬜ | Not in a browser. The limits and the cut: `packages/pangloss-network/tests/` (the walk, and the route on both backends); the words of the cut and the menu of views: not tested |
+| The module's Vitest and type check in the built project | ✅ | `test_module_unit_tests.py` (`pangloss_network`) |
 
 ## `pangloss_compare` module (comparison of statements)
 

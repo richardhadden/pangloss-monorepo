@@ -1,4 +1,4 @@
-import { For, lazy, Loading, Show } from "solid-js";
+import { children, For, lazy, Loading, Show } from "solid-js";
 import { useModels, useTranslations } from "../context";
 import { kindRule, kindTint } from "../primitives";
 import { getModel } from "../schema";
@@ -20,19 +20,22 @@ const ClipButtons = lazy(() => import("./form/ClipButtons"));
  */
 export function ReferenceChip(props: ReferenceChipProps) {
   const here = useHere(props);
+  // (made once: asked whether there are any, and drawn. Read twice, the buttons were made twice, and a chip with
+  // buttons that the server had rendered was not taken over in the browser: "Hydration key miss")
+  const actions = children(() => props.actions);
   // (a card of an interface module that the model names is used instead)
   return (
     <Customised
       slot="viewCard"
       type={props.type}
-      skip={props.onRemove !== undefined || props.actions !== undefined}
+      skip={props.onRemove !== undefined || actions() !== undefined}
       props={{
         type: props.type,
         label: props.label,
         href: here() ? undefined : props.href,
         context: "reference",
       }}
-      fallback={<DefaultReferenceChip {...props} />}
+      fallback={<DefaultReferenceChip {...props} actions={actions()} />}
     />
   );
 }

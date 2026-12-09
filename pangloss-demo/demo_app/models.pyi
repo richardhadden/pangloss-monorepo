@@ -39,11 +39,13 @@ from pangloss_compare import CompareMeta, EventJudgement
 from pangloss_criteria import CriteriaMeta, NoCriteria
 from pangloss_dates import Date, Dateable, PeriodDateable, SingleDateable, SortBy, SortDefault
 from pangloss_derived import DerivedDocument, DerivedDocumentMeta, DerivedFrom, DerivedMeta, DerivesEdge, RuleType
+from pangloss_derived.network import DerivedEdges
 from pangloss_fastrp import FastRPMeta
 from pangloss_interface import Collapse, InterfaceMeta, Slider
 from pangloss_library import Excludes, Expectation, ExpectationMeta, Identification, IdentificationByToolchain, IdentificationByToolchainFromText, IdentificationFromText, IdentityClaim, SameEntity, WeightedAlternative
 from pangloss_models import AnnotatedValue, Attribution, Cites, Companion, CompanionPart, Computed, Conjunction, CopyFromOuter, DBField, Degree, DegreeStep, Document, EdgeModel, Embedded, Entity, FieldBinding, FieldSubclassing, Formatter, Fulfils, Ground, KeepOnMerge, LabelTemplate, Match, MergeRules, Modal, NonHeritableTrait, PanglossWriteRefused, Protection, ReifiedRelation, RelationConfig, Searchable, SemanticSpace, SemanticTrait, Standalone, SumsTo, Trait, Usage, ViaEdge, Within, before_create, before_update, create_validator, register_label_formatter, server_only, update_validator
 from pangloss_names import NamesMeta
+from pangloss_network import EgoNetwork, NetworkMeta
 from pangloss_rdf import RDFField, RDFMeta
 from pangloss_rdf.ontologies.crm import E5_Event, E7_Activity, E21_Person, E39_Actor, E53_Place, E74_Group, P7_took_place_at, P14_carried_out_by
 from pangloss_review import NoUnreconciled, ReviewMeta
@@ -263,6 +265,7 @@ class Person(Entity, Agent, E21_Person):
     _criteria_meta = ...
     _vectors_meta = ...
     _names_meta = ...
+    _network_meta = ...
     aliases: Annotated[list[str], RDFField(name='alias'), Searchable()] = ...
     epithets: list[WithCertainty[str]]
     has_type: list[Typed[OccupationTypology]]

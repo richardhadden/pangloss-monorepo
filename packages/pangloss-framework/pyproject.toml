@@ -38,6 +38,7 @@ all = [
     "pangloss-lsp",
     "pangloss-names",
     "pangloss-neo4j",
+    "pangloss-network",
     "pangloss-rdf",
     "pangloss-reconcile",
     "pangloss-review",
@@ -77,6 +78,7 @@ pangloss-memgraph = { workspace = true }
 pangloss-models = { workspace = true }
 pangloss-names = { workspace = true }
 pangloss-neo4j = { workspace = true }
+pangloss-network = { workspace = true }
 pangloss-rdf = { workspace = true }
 pangloss-reconcile = { workspace = true }
 pangloss-review = { workspace = true }

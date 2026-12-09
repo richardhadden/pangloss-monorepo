@@ -3,7 +3,7 @@ import { buttonClass, fieldGridClass, fieldRowClass, SectionBar, useApi, useComp
 import type { ItemSectionProps } from "@pangloss/interface-core";
 
 /** A thing a derived edge names: an entity */
-interface DerivedRef {
+export interface DerivedRef {
   id: string;
   type: string;
   label?: string | null;
@@ -22,7 +22,7 @@ type JustificationStatus =
   | "nothing";
 
 /** What a fact's justifications say, summed up (`pangloss_derived.status.summed`) */
-type FactStatus = "asserted" | "contested" | "reported" | "prescribed" | "denied" | "nothing";
+export type FactStatus = "asserted" | "contested" | "reported" | "prescribed" | "denied" | "nothing";
 
 /**
  * Whose a fact or a justification is, by the grounds of what it rests on (`pangloss_derived.status.STANDINGS`): a
@@ -99,7 +99,7 @@ interface DerivedPage {
   nextPage: number | null;
 }
 
-interface Justification {
+export interface Justification {
   key: string;
   rule: string;
   description: string;
@@ -111,7 +111,7 @@ interface Justification {
   standing: Standing;
 }
 
-const isRef = (value: unknown): value is DerivedRef =>
+export const isRef = (value: unknown): value is DerivedRef =>
   typeof value === "object" && value !== null && "id" in value && "type" in value;
 
 /** A derived class's name: its translation, or its own name in words (`SameGroup`, "Same group") */
@@ -148,7 +148,7 @@ function shownFields(item: DerivedItem, itemId: string, own: string[]): [string,
  * How a fact or a justification holds, in words: nothing for what is asserted, a small mark for the rest (what
  * speaks against it in rose)
  */
-function StatusMark(props: { status: FactStatus | JustificationStatus }) {
+export function StatusMark(props: { status: FactStatus | JustificationStatus }) {
   const { t } = useTranslations();
   const words = (): string => {
     switch (props.status) {
@@ -244,20 +244,16 @@ function StandingMark(props: { standing: Standing }) {
   );
 }
 
-/** The rules and documents a fact rests on: read when it is asked for */
-function Why(props: { type: string; id: string }) {
+/**
+ * The rules and documents a fact of the class `type` rests on, as its view has them. (Also drawn by
+ * `NetworkEdgeWhy`, for a line of a network graph)
+ */
+export function Justifications(props: { type: string; justifications: Justification[] }) {
   const ReferenceChip = useComponent("ReferenceChip");
-  const api = useApi();
-  const { t, fieldName } = useTranslations();
-  const fact = createMemo(() =>
-    api.get<{ justifications: Justification[] }>(
-      `/derived/${encodeURIComponent(props.type)}/${encodeURIComponent(props.id)}`,
-    ),
-  );
+  const { fieldName } = useTranslations();
   return (
-    <Loading fallback={<p class="text-xs text-slate-500">{t("loading", "Loading…")}</p>}>
       <ul class="mt-2 flex w-full flex-col gap-2 border-l-2 border-slate-300 pl-3">
-        <For each={fact().justifications}>
+        <For each={props.justifications}>
           {(justification) => (
             <li class="flex flex-col gap-1 text-sm">
               <span class="text-slate-700">
@@ -294,6 +290,21 @@ function Why(props: { type: string; id: string }) {
           )}
         </For>
       </ul>
+  );
+}
+
+/** The rules and documents a fact rests on: read when it is asked for */
+function Why(props: { type: string; id: string }) {
+  const api = useApi();
+  const { t } = useTranslations();
+  const fact = createMemo(() =>
+    api.get<{ justifications: Justification[] }>(
+      `/derived/${encodeURIComponent(props.type)}/${encodeURIComponent(props.id)}`,
+    ),
+  );
+  return (
+    <Loading fallback={<p class="text-xs text-slate-500">{t("loading", "Loading…")}</p>}>
+      <Justifications type={props.type} justifications={fact().justifications} />
     </Loading>
   );
 }
