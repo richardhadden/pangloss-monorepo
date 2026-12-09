@@ -368,6 +368,17 @@ export function merged(base: Network, added: readonly Added[]): Merged {
   };
 }
 
+/** The graph with the degrees read after it (`getDegrees`) said of the nodes that had none */
+export function withDegrees(network: Network, degrees: Readonly<Record<string, number>> | undefined): Network {
+  if (!degrees) return network;
+  return {
+    ...network,
+    nodes: network.nodes.map((node) =>
+      node.degree === null && degrees[node.id] !== undefined ? { ...node, degree: degrees[node.id]! } : node,
+    ),
+  };
+}
+
 /** The sign drawn in a node (the numbers are what the drawing's shader is given) */
 export type Mark = 0 | 1 | 2;
 export const NO_MARK = 0;
@@ -389,13 +400,16 @@ export function shownNeighbours(network: Network): Map<string, number> {
 
 /**
  * The sign of each node that has one: a minus where its own network was added (it can be taken out), a plus where it
- * can be added and may bring something (a node known to be connected to no more than is shown has none). The item
- * the graph is of has none: its network is the graph. `canOpen` says whether a type has the view at all.
+ * can be added and brings something: it is known to be connected to more than is shown. The item the graph is of
+ * has none: its network is the graph. `canOpen` says whether a type has the view at all. A node of which it is not
+ * known how many it is connected to (the last hop's, until their degrees are read) has none, unless `unknown` says
+ * that it will not be known (the read of the degrees failed): then it has a plus, which may bring nothing.
  */
 export function marksOf(
   network: Network,
   opened: readonly string[],
   canOpen: (type: string) => boolean,
+  unknown = false,
 ): Map<string, Mark> {
   const shown = shownNeighbours(network);
   const has = new Set(opened);
@@ -403,7 +417,7 @@ export function marksOf(
   for (const node of network.nodes) {
     if (node.id === network.ego) continue;
     if (has.has(node.id)) marks.set(node.id, MINUS);
-    else if (canOpen(node.type) && (node.degree === null || node.degree > (shown.get(node.id) ?? 0)))
+    else if (canOpen(node.type) && (node.degree === null ? unknown : node.degree > (shown.get(node.id) ?? 0)))
       marks.set(node.id, PLUS);
   }
   return marks;

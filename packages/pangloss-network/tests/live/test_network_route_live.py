@@ -280,6 +280,38 @@ async def test_fewer_hops_other_views_and_some_kinds_may_be_asked(clear_database
 
 
 @no_type_check
+async def test_the_degrees_of_the_last_hop_are_read_apart(clear_database):
+    m, n, f = await world(clear_database)
+    path = f"/api/network/Person/{n['A'].id}/degrees"
+    async with client() as api:
+        response = await api.get(path)
+        assert response.status_code == 200, response.text
+        answer = response.json()
+        assert answer["ego"] == str(n["A"].id) and answer["view"] == "relations"
+        # (two hops from A: only C is of the last hop, and it has B, D and E, of which D is not in the graph)
+        assert answer["degrees"] == {str(n["C"].id): 3}
+        # (one hop: B and E are the last, each with A and C)
+        one = (await api.get(path, params={"hops": 1})).json()
+        assert one["degrees"] == {str(n["B"].id): 2, str(n["E"].id): 2}
+        # (of one kind only: E is no node of that graph, and C has B and D by it)
+        groups = (await api.get(path, params={"kinds": "SameGroup"})).json()
+        assert groups["degrees"] == {str(n["C"].id): 2}
+        # (someone with no edges: nothing to count)
+        alone = await api.get(f"/api/network/Person/{n['F'].id}/degrees")
+        assert alone.status_code == 200 and alone.json()["degrees"] == {}
+        # (refused as the network is)
+        assert (await api.get(path, params={"hops": 3})).status_code == 422
+        assert (await api.get(path, params={"kinds": "Friends"})).status_code == 422
+        assert (
+            await api.get(f"/api/network/Group/{n['G'].id}/degrees")
+        ).status_code == 404
+        missing = "01900000-0000-7000-8000-000000000000"
+        assert (
+            await api.get(f"/api/network/Person/{missing}/degrees")
+        ).status_code == 404
+
+
+@no_type_check
 async def test_what_a_view_does_not_allow_is_a_422(clear_database):
     m, n, f = await world(clear_database)
     path = f"/api/network/Person/{n['A'].id}"

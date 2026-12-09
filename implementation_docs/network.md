@@ -81,6 +81,10 @@ class Source(Protocol):
   complete**: every stored edge of that kind between the two, whichever of them was asked. The walk relies on it (a
   pair found from each end is one edge). `count` is how many stored edges it stands for, `ids` the first of them.
 - A source leaves out, in its own query, an end it does not mean to be drawn (another class, a deleted item).
+- **Optional: `degrees_at`**, with the arguments of `edges_at`, answering `{id: count}`: how many different nodes
+  each node asked has an edge to. Asked of the last hop's nodes by the route of the degrees (below). A source
+  without it is counted from its `edges_at` (`pangloss_network.source.degrees_at`), which reads every edge to count
+  them. `DerivedEdges` has one.
 
 ### Derived edges ✅
 
@@ -148,6 +152,29 @@ degree}`, by hop and then by label; each edge `{id, source, target, kind, direct
 - Anyone may read it. One read transaction; it writes nothing. A node is in the answer only if the reader may read
   its label (`fragments.listed`).
 
+```
+GET /api/network/{type}/{id}/degrees        the same parameters, but ties
+```
+
+It answers `{ego, view, degrees}`: for each node of that network whose `degree` is null (the last hop's), how many
+nodes it has an edge to in the whole graph. The same walk again, then one count (`read.last_degrees`); the same 404
+and 422s. It is a route of its own so that a page does not wait for it: the page asks it once the graph is drawn.
+
+Measured 2026-12-09 on Memgraph with 1.96 million nodes, default limits, best of four, beside the network's own
+read (which the route repeats: the count itself is 8 to 190 ms for 50 to 950 nodes):
+
+| Ego (by degree) | The network | Its degrees | Nodes counted |
+|---|---|---|---|
+| median (7) | 16 ms | 20 ms | 51 |
+| 90th percentile (50) | 77 ms | 256 ms | 949 |
+| 99th (164) | 599 ms | 573 ms | 49 |
+| 99.9th (256) | 644 ms | 846 ms | 899 |
+| the most (600) | 82 ms | 274 ms | 899 |
+
+In that data nearly every node of the last hop has more than is shown (945 of 949). **The count's query asks the
+class of the other end after reaching it, not in the pattern**: with the label in the pattern Memgraph started from
+every node of the class, and 51 nodes took 178 seconds. Not timed on Neo4j.
+
 ## The interface ✅
 
 An interface module with dependencies of its own, the first to have any: `sigma` 4.0.6, `graphology` 0.26.0,
@@ -175,9 +202,13 @@ are, with no `node_modules`: install them in the module's folder by hand for tha
   again, with any that were opened from nodes only it brought. The address keeps which are open (`?open=` and the
   ids, replaced, not added to the history), so the server renders the same graph and its list. Rules:
   - the item the page is of has no sign: its network is the graph;
-  - a plus only where there may be more: a node whose `degree` is known and no more than the nodes it has an edge
-    to here has none (after an opening, the degree of everything it brought is known). A node of the page's last
-    hop has no known degree, so it has a plus, and opening it may add nothing;
+  - a plus only where there is more: a node whose `degree` is greater than the number of nodes it has an edge to
+    here. It counts nodes, not lines: a node all of whose neighbours are shown has none, though a line among them
+    may be missing. After an opening, the degree of everything it brought is known;
+  - the page's last hop has no degree in the network, so the page asks the route of the degrees in the browser,
+    once the network has come (an effect; not on the server, and not awaited by the page), and those nodes get
+    their plus when it answers, with no new layout (the drawing changes the signs in place). If that read fails,
+    each of them has a plus, which may bring nothing;
   - a node of a type without the page's view has none;
   - a node added is as many steps away as the shortest way to it in the graph as merged, and the list has a
     heading for each ("4 steps away");
@@ -232,7 +263,7 @@ What was read of Sigma 4's API, from the package itself, is in
 - The walk, with a made-up source and no database: `tests/test_network_walk.py`.
 - The meta, the limits, and the derived source's checks: `tests/test_network_meta.py`,
   `tests/test_network_derived_source.py`.
-- The route and the derived source on both backends: `tests/live/test_network_route_live.py` (what is in the graph,
+- The route, the degrees and the derived source on both backends: `tests/live/test_network_route_live.py` (what is in the graph,
   parallel edges as one line, the parameters and refusals, the 404s, a deleted and an unpublished factoid, a merged
   person, a qualifier that is no end, nothing written).
 - The module's Vitest: `network.test.ts` (views, addresses, colours, starting places, what the canvas is given, the

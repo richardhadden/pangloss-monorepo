@@ -5,7 +5,7 @@ out afterwards."""
 import asyncio
 
 import pytest
-from pangloss_network.source import Edge
+from pangloss_network.source import Edge, degrees_at
 from pangloss_network.walk import Limits, walk
 
 WIDE = Limits(neighbours=100, nodes=1000, edges=5000)
@@ -248,3 +248,34 @@ def test_an_edge_at_neither_node_asked_is_not_taken():
 
     found = walked(Loose(knows("ego", "a"), knows("p", "q")), hops=1)
     assert pairs(found) == {("a", "ego")}
+
+
+class Counted:
+    """A source with no count of its own, and one with: what `degrees_at` asks of each"""
+
+    def __init__(self, graph: Graph):
+        self.graph = graph
+
+    async def edges_at(self, tx, owner, ids, kinds, see_unpublished):
+        return await self.graph.at(list(ids))
+
+
+class Counting(Counted):
+    async def degrees_at(self, tx, owner, ids, kinds, see_unpublished):
+        return {id: 7 for id in ids}
+
+
+def test_degrees_are_counted_from_the_edges_of_a_source_with_no_count_of_its_own():
+    graph = Graph(*chain().edges, knows("c", "c"), knows("a", "c", kind="other"))
+    found = asyncio.run(
+        degrees_at(Counted(graph), None, object, ["c", "e", "lone"], ["knows"], True)
+    )  # ty: ignore[invalid-argument-type]
+    # (c has a, d and e, a by two kinds once, and itself not at all; one with no edge is not said)
+    assert found == {"c": 3, "e": 1}
+
+
+def test_a_source_s_own_count_is_used_where_it_has_one():
+    found = asyncio.run(
+        degrees_at(Counting(chain()), None, object, ["c"], ["knows"], True)
+    )  # ty: ignore[invalid-argument-type]
+    assert found == {"c": 7}

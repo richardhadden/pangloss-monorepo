@@ -13,10 +13,10 @@ from pangloss_core import Transaction, backend
 from pangloss_models import ModelRegistry
 
 from pangloss_network.meta import owner_of
-from pangloss_network.source import Edge, Kind
+from pangloss_network.source import Edge, Kind, degrees_at
 from pangloss_network.walk import Limits, walk
 
-__all__ = ["ego_network"]
+__all__ = ["ego_network", "last_degrees"]
 
 
 def _nodes_query() -> str:
@@ -102,5 +102,49 @@ async def ego_network(
             "cut": walked.cut,
             "limits": limits.as_json(),
         }
+
+    return await read()
+
+
+async def last_degrees(
+    asked: type,
+    id: str,
+    view: Any,
+    hops: int,
+    limits: Limits,
+    kinds: Sequence[Kind],
+    see_unpublished: bool,
+) -> dict[str, int] | None:
+    """For each node of the ego network of `id` whose `degree` the network does not say (the last hop's: their edges
+    are not read), how many different nodes it has an edge to in the whole graph, of the `kinds` given. The same
+    walk as `ego_network` with the same arguments, then one count for those nodes; None where the reader sees no
+    such item. Asked by the page once the graph is drawn, so that it does not wait for it."""
+    owner = owner_of(asked)
+    if owner is None:
+        return None
+    names = [kind.name for kind in kinds]
+    db = backend.current().database()
+
+    @db.read_transaction
+    async def read(tx: Transaction) -> dict[str, int] | None:
+        ego = (await _nodes(tx, [id], see_unpublished)).get(id)
+        own = None if ego is None else ModelRegistry._model_dict.get(ego["type"])
+        if ego is None or not isinstance(own, type) or not issubclass(own, asked):
+            return None
+        if not names:
+            return {}
+
+        async def edges_at(ids: list[str]) -> Sequence[Edge]:
+            return await view.source.edges_at(tx, owner, ids, names, see_unpublished)
+
+        walked = await walk(id, hops, limits, edges_at)
+        unknown = [node for node in walked.hop if node not in walked.degree]
+        if not unknown:
+            return {}
+        found = await degrees_at(
+            view.source, tx, owner, unknown, names, see_unpublished
+        )
+        # (one with no edge that the count sees has none: it is said, so that the page knows it was asked)
+        return {node: int(found.get(node, 0)) for node in unknown}
 
     return await read()

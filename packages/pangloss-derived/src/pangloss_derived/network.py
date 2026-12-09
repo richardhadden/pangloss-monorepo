@@ -195,6 +195,46 @@ class DerivedEdges:
             async for row in result
         ]
 
+    async def degrees_at(
+        self,
+        tx: Transaction,
+        owner: type,
+        ids: Sequence[str],
+        kinds: Sequence[str],
+        see_unpublished: bool,
+    ) -> dict[str, int]:
+        """(`pangloss_network.Source`, optional) how many different items each of these has a derived edge to: the
+        count of what `edges_at` would find at each, with no edge sent"""
+        from pangloss_cypher import fragments
+
+        from pangloss_derived.store import FACT
+
+        known = {kind.name for kind in self.kinds(owner)}
+        classes = [name for name in kinds if name in known]
+        if not classes or not ids:
+            return {}
+        label = fragments.label(owner.__name__)
+        # (the other end's class is asked after it is reached, not in the pattern: with the label in the pattern
+        # Memgraph starts from every node of the class, and 51 nodes took 178 s on 1.96 million; so, 8 ms)
+        result = await tx.run(
+            f"""
+            UNWIND $ids AS id
+            MATCH (n:PGIndexableNode {{id: id}})<-[r]-(d:{FACT})
+            WHERE type(r) IN [d.pg_subject, d.pg_object] AND d.type IN $classes
+            WITH id, d
+            WHERE {fragments.derived_visible("d")}
+            MATCH (d)-[ro]->(o)
+            WHERE type(ro) IN [d.pg_subject, d.pg_object] AND o.id <> id AND o:{label}
+            RETURN id, count(DISTINCT o) AS degree
+            """,
+            {
+                "ids": [str(id) for id in ids],
+                "classes": classes,
+                "see_unpublished": see_unpublished,
+            },
+        )
+        return {str(row["id"]): int(row["degree"]) async for row in result}
+
 
 # (the views are checked after this package has made its classes at `initialise()`: `pangloss_network.meta`)
 network_meta.install()

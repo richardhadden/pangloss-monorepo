@@ -20,12 +20,19 @@ GET /api/network/{type}/{id}
                 lower limits than the view's (1 or more; more than the view's is a 422)
 ?ties=true      also the edges among the nodes of the last hop, whose `degree` is then known: what the page asks,
                 with `hops=1`, to add one node's own network to a graph already drawn
+
+GET /api/network/{type}/{id}/degrees
+    with the same parameters (but `ties`): `{ego, view, degrees}`, where `degrees` has, for each node of that
+    network whose `degree` is null (the last hop's), how many nodes it has an edge to in the whole graph
+    (`read.last_degrees`). One more read, which the network's own route does not make a page wait for: the page
+    asks it once the graph is drawn, to know which of those nodes have more than is shown. The same 404 and 422s.
 """
 
+import dataclasses
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 router = APIRouter(prefix="/api/network", tags=["network"])
 
@@ -54,8 +61,21 @@ def _within(name: str, asked: int | None, most: int) -> int:
     return asked
 
 
-@router.get("/{model_name}/{ref}", operation_id="ego_network")
-async def ego_network(
+@dataclasses.dataclass
+class _Asked:
+    """What a request asks of a view, checked: shared by the route of a network and that of its last degrees"""
+
+    model_name: str
+    ref: UUID
+    model: type
+    view: Any
+    hops: int
+    limits: Any
+    kinds: list[Any]
+    available: list[Any]
+
+
+def _asked(
     model_name: str,
     ref: UUID,
     view: Annotated[
@@ -84,18 +104,8 @@ async def ego_network(
         int | None,
         Query(ge=1, description="The most edges: at most the view's"),
     ] = None,
-    ties: Annotated[
-        bool,
-        Query(
-            description="Also the edges among the nodes of the last hop (what a page asks to add one node's own "
-            "network to a graph already drawn)"
-        ),
-    ] = False,
-) -> dict[str, Any]:
-    """The ego network of an item: it, what is one edge away, what is two, and the edges between them"""
-    from pangloss_core import backend
-
-    from pangloss_network import meta, read, settings
+) -> _Asked:
+    from pangloss_network import meta, settings
     from pangloss_network.walk import Limits
 
     asked = _asked_class(model_name)
@@ -108,7 +118,7 @@ async def ego_network(
         nodes=_within("max_nodes", max_nodes, most.nodes),
         edges=_within("max_edges", max_edges, most.edges),
     )
-    available = meta.kinds_of(asked, chosen)
+    available = list(meta.kinds_of(asked, chosen))
     known = available
     if kinds is not None:
         names = list(
@@ -123,17 +133,69 @@ async def ego_network(
                 f"{', '.join(by_name) or 'none'}",
             )
         known = [by_name[name] for name in names]
+    return _Asked(
+        model_name=model_name,
+        ref=ref,
+        model=asked,
+        view=chosen,
+        hops=_within("hops", hops, chosen.hops),
+        limits=limits,
+        kinds=known,
+        available=available,
+    )
+
+
+@router.get("/{model_name}/{ref}", operation_id="ego_network")
+async def ego_network(
+    asked: Annotated[_Asked, Depends(_asked)],
+    ties: Annotated[
+        bool,
+        Query(
+            description="Also the edges among the nodes of the last hop (what a page asks to add one node's own "
+            "network to a graph already drawn)"
+        ),
+    ] = False,
+) -> dict[str, Any]:
+    """The ego network of an item: it, what is one edge away, what is two, and the edges between them"""
+    from pangloss_core import backend
+
+    from pangloss_network import read
+
     found = await read.ego_network(
-        asked,
-        str(ref),
-        chosen,
-        _within("hops", hops, chosen.hops),
-        limits,
-        known,
+        asked.model,
+        str(asked.ref),
+        asked.view,
+        asked.hops,
+        asked.limits,
+        asked.kinds,
         backend.current().unpublished_visible(),
-        available,
+        asked.available,
         ties,
     )
     if found is None:
-        raise none_for(model_name, ref)
+        raise none_for(asked.model_name, asked.ref)
     return found
+
+
+@router.get("/{model_name}/{ref}/degrees", operation_id="ego_network_degrees")
+async def ego_network_degrees(
+    asked: Annotated[_Asked, Depends(_asked)],
+) -> dict[str, Any]:
+    """How many nodes each node of the last hop of an item's ego network has an edge to: what the network itself
+    does not say of them"""
+    from pangloss_core import backend
+
+    from pangloss_network import read
+
+    found = await read.last_degrees(
+        asked.model,
+        str(asked.ref),
+        asked.view,
+        asked.hops,
+        asked.limits,
+        asked.kinds,
+        backend.current().unpublished_visible(),
+    )
+    if found is None:
+        raise none_for(asked.model_name, asked.ref)
+    return {"ego": str(asked.ref), "view": asked.view.name, "degrees": found}

@@ -25,10 +25,10 @@ import {
 } from "@pangloss/interface-core";
 import type { RouteProps } from "@solidjs/router";
 import { useSearchParams } from "@solidjs/router";
-import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { Component } from "solid-js";
-import { getNetwork } from "../api";
+import { getDegrees, getNetwork } from "../api";
 import type { Cut, Network, NetworkEdge, NetworkEdgeProps, NetworkKind, NetworkNode } from "../api";
 import {
   MINUS,
@@ -48,6 +48,7 @@ import {
   openedOf,
   toggledKinds,
   viewsOf,
+  withDegrees,
 } from "../network";
 import type { Added, ListedNode, Mark, NetworkView } from "../network";
 import type { Focus } from "../sigma";
@@ -427,12 +428,44 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
       ([base, found]) => ({ base, added: found.filter((one): one is Added => one !== null) }),
     );
   });
+  // (how many each node of the last hop is connected to is not in the network: read after it, in the browser, so
+  // that the page does not wait for it. Until it has come those nodes have no sign; if it cannot be read, each
+  // has a plus, which may bring nothing)
+  const [counted, setCounted] = createSignal<{ of: string; degrees?: Record<string, number>; failed?: boolean }>();
+  const counting = createMemo(() => {
+    const now = asked();
+    return JSON.stringify([session(), props.type, props.id, now.view?.name, now.hops, now.kinds]);
+  });
+  createEffect(
+    // (everything the read needs is said here: a prop read in the second function is not followed)
+    () => ({
+      of: counting(),
+      now: asked(),
+      type: props.type,
+      id: props.id,
+      unknown: parts().base.nodes.some((node) => node.degree === null),
+    }),
+    ({ of, now, type, id, unknown }) => {
+      if (!unknown) return;
+      getDegrees(api, type, id, { view: now.view?.name, hops: now.hops, kinds: now.kinds }).then(
+        (found) => setCounted({ of, degrees: found.degrees }),
+        (error: unknown) => {
+          console.error("How many each node of the network is connected to could not be read:", error);
+          setCounted({ of, failed: true });
+        },
+      );
+    },
+  );
+  const degrees = () => (counted()?.of === counting() ? counted() : undefined);
   // (what is read is what the server writes into the page; the one graph of it is worked out on each side)
-  const read = createMemo(() => ({ ...parts(), ...merged(parts().base, parts().added) }));
+  const read = createMemo(() => {
+    const base = withDegrees(parts().base, degrees()?.degrees);
+    return { base, added: parts().added, ...merged(base, parts().added) };
+  });
   const network = () => read().network;
   const canOpen = (type: string) =>
     viewsOf(getModel(definitions, type)).some((view) => view.name === network().view);
-  const marks = createMemo(() => marksOf(network(), read().opened, canOpen));
+  const marks = createMemo(() => marksOf(network(), read().opened, canOpen, degrees()?.failed === true));
   // (a network taken out takes with it those that were opened from its own nodes)
   const toggle = (id: string) => {
     const now = read();

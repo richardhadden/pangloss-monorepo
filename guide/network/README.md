@@ -88,7 +88,8 @@ The page then has a menu of views. A view's name is in the address and must be l
 - **Hover** over a node to light it and what it is connected to. **Click** a node or a line to see it beside the
   graph: a node with its connections here and a link that centres the network on it; a line with the two it
   connects and, for derived relations, the rule and the documents it rests on.
-- **A plus in a node** says it may be connected to more than is shown. **Double-click** it (or use "Add the
+- **A plus in a node** says it is connected to more than is shown (on the outer ring the pluses come a moment
+  after the graph, as they are counted apart). **Double-click** it (or use "Add the
   connections from here" beside the graph) to add its own connections, and the lines among them, to the graph. It
   then has a **minus**: double-click that to take them out again. The address keeps what you opened, so the page
   can be reloaded or sent to someone as it is. The item the page is of has neither sign.
@@ -125,6 +126,7 @@ and the page says how many are shown of how many. A view can have limits of its 
 GET /api/network/Person/{id}
 GET /api/network/Person/{id}?view=gifts&hops=1&kinds=GaveTo&max_nodes=100
 GET /api/network/Person/{id}?hops=1&ties=true      # with the connections among those one step away
+GET /api/network/Person/{id}/degrees               # how many each node of the outer ring is connected to
 ```
 
 The answer has `nodes` (each with its `hop` from the item and its `degree` in the whole network), `edges` (each with

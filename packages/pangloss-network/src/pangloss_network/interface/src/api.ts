@@ -77,6 +77,23 @@ export const getNetwork = (api: ApiClient, type: string, id: string, asked: Aske
   });
 
 /**
+ * `GET /api/network/{type}/{id}/degrees`, with what the network itself was asked: for each node whose `degree` the
+ * network does not say (the last hop's), how many nodes it has an edge to in the whole graph. A second read, asked
+ * once the graph is drawn.
+ */
+export const getDegrees = (
+  api: ApiClient,
+  type: string,
+  id: string,
+  asked: Omit<Asked, "ties"> = {},
+): Promise<{ ego: string; view: string; degrees: Record<string, number> }> =>
+  api.get(`/network/${encodeURIComponent(type)}/${encodeURIComponent(id)}/degrees`, {
+    ...(asked.view ? { view: asked.view } : {}),
+    ...(asked.hops ? { hops: String(asked.hops) } : {}),
+    ...(asked.kinds ? { kinds: asked.kinds.join(",") } : {}),
+  });
+
+/**
  * What a component another module gives for the place `networkEdge` is given: a selected edge, its kind and its two
  * ends. It shows nothing for an edge that is not of its own source (`kind.source`).
  */

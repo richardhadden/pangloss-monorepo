@@ -22,6 +22,7 @@ import {
   shownNeighbours,
   startingPlaces,
   toggledKinds,
+  withDegrees,
   viewsOf,
 } from "./network";
 
@@ -370,10 +371,17 @@ describe("a node's own network added to the graph", () => {
     const marks = marksOf(found.network, found.opened, () => true);
     // (b is known to be connected to one, which is shown; c to two, both shown; x to three, of which two are)
     expect([...marks]).toEqual([["a", MINUS], ["x", PLUS]]);
-    // (before: a's three are not all shown, and c, of the last hop, is not known)
-    expect([...marksOf(base(), [], () => true)]).toEqual([["a", PLUS], ["c", PLUS]]);
+    // (before: a's three are not all shown; c, of the last hop, is not known, and has no sign until it is)
+    expect([...marksOf(base(), [], () => true)]).toEqual([["a", PLUS]]);
+    // (its degree read after the graph: two, of which one is shown; or one, the one shown)
+    expect([...marksOf(withDegrees(base(), { c: 2, a: 99 }), [], () => true)]).toEqual([["a", PLUS], ["c", PLUS]]);
+    expect([...marksOf(withDegrees(base(), { c: 1 }), [], () => true)]).toEqual([["a", PLUS]]);
+    expect(withDegrees(base(), { c: 2, a: 99 }).nodes.map((one) => one.degree)).toEqual([2, 3, 1, 2]);
+    expect(withDegrees(base(), undefined)).toEqual(base());
+    // (the degrees could not be read: what is not known may have more)
+    expect([...marksOf(base(), [], () => true, true)]).toEqual([["a", PLUS], ["c", PLUS]]);
     // (a type with no such view cannot be opened)
-    expect([...marksOf(base(), [], () => false)]).toEqual([]);
+    expect([...marksOf(base(), [], () => false, true)]).toEqual([]);
     const marked = drawn(found.network, { node: () => "#000", kind: () => "#000" }, marks);
     expect(marked.nodes.map((one) => one.mark)).toEqual([0, 2, 0, 0, 1]);
   });

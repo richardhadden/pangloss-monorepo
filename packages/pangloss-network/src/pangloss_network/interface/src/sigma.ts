@@ -262,6 +262,19 @@ export function draw(container: HTMLElement, data: Drawn, handlers: Handlers): D
 
   return {
     setGraph(next) {
+      // (the same nodes and edges, said differently (a sign that has come): nothing moves, and the layout goes on)
+      if (
+        next.nodes.length === graph.order &&
+        next.edges.length === graph.size &&
+        next.nodes.every((node) => graph.hasNode(node.id)) &&
+        next.edges.every((edge) => graph.hasEdge(edge.id))
+      ) {
+        data = next;
+        for (const { id, x: _x, y: _y, ...attributes } of next.nodes) graph.mergeNodeAttributes(id, attributes);
+        for (const { id, source: _source, target: _target, ...attributes } of next.edges)
+          graph.mergeEdgeAttributes(id, attributes);
+        return;
+      }
       stop();
       data = next;
       fill(graph, next);

@@ -82,8 +82,37 @@ class Edge:
         }
 
 
+async def degrees_at(
+    source: Any,
+    tx: Transaction,
+    owner: type,
+    ids: Sequence[str],
+    kinds: Sequence[str],
+    see_unpublished: bool,
+) -> dict[str, int]:
+    """How many different nodes each of these nodes has an edge to, of the kinds given: by the source's own
+    `degrees_at` where it has one (a count, with no edge sent), else counted from its `edges_at`. A node with no
+    edge is not in the answer."""
+    own = getattr(source, "degrees_at", None)
+    if own is not None:
+        return dict(await own(tx, owner, ids, kinds, see_unpublished))
+    asked = set(ids)
+    beside: dict[str, set[str]] = {}
+    for edge in await source.edges_at(tx, owner, ids, kinds, see_unpublished):
+        if edge.source == edge.target:
+            continue
+        for here, there in ((edge.source, edge.target), (edge.target, edge.source)):
+            if here in asked:
+                beside.setdefault(here, set()).add(there)
+    return {node: len(others) for node, others in beside.items()}
+
+
 @runtime_checkable
 class Source(Protocol):
+    """What a view's edges come from. A source may also have `degrees_at`, with the arguments of `edges_at`: for
+    each node asked, how many different nodes it has an edge to (`{id: count}`), which the page asks of the last
+    hop's nodes after the graph is drawn; without it they are counted from `edges_at`."""
+
     def check(self, owner: type) -> None: ...
 
     def kinds(self, owner: type) -> Sequence[Kind]: ...
