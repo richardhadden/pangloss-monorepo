@@ -21,12 +21,20 @@ export type Focus = { node: string } | { edge: string } | null;
 export interface Handlers {
   /** A node or an edge was clicked, or the space between them (null) */
   onSelect: (focus: Focus) => void;
-  /** A node with a sign in it (a plus or a minus) was double-clicked */
-  onToggle?: (node: string) => void;
+  /**
+   * Where the selected node is in the container after each time the graph is drawn, in pixels from its top left
+   * corner, with the node's radius; null when no node is selected. For what is drawn beside the selected node
+   * (the button that opens or closes it), which is the page's and not Sigma's.
+   */
+  onPlace?: (place: Place | null) => void;
   /** The layout has started or stopped moving the nodes */
   onLayout: (running: boolean) => void;
-  /** What Sigma says over the graph when the wheel or one finger scrolls the page past it, in the reader's language */
-  words: { wheel: string; appleWheel: string; touch: string };
+}
+
+export interface Place {
+  x: number;
+  y: number;
+  size: number;
 }
 
 export interface Drawing {
@@ -84,7 +92,8 @@ function fill(graph: MultiGraph<NodeAttributes, EdgeAttributes>, data: Drawn): v
   );
   const beside = placesBeside(
     kept,
-    data.nodes.filter((node) => !kept.has(node.id)).map((node) => node.id),
+    // (the item itself, brought back into a graph drawn without it, starts in the middle, where it was)
+    data.nodes.filter((node) => !kept.has(node.id) && node.id !== data.ego).map((node) => node.id),
     data.edges,
     data.ego,
   );
@@ -163,11 +172,13 @@ export function draw(container: HTMLElement, data: Drawn, handlers: Handlers): D
       labelRenderedSizeThreshold: 7,
       minEdgeThickness: 1,
       stagePadding: 40,
-      // (the page scrolls under the graph: the wheel zooms it only with Ctrl or ⌘ held, and Sigma says so)
+      // (the page scrolls under the graph: the wheel zooms it only with Ctrl or ⌘ held. Sigma would say so over
+      // the whole graph, darkened, each time the page is scrolled past it: with no words it says nothing, and the
+      // page says it once, under the graph)
       gestureTarget: "shared",
-      sharedGestureWheelMessage: handlers.words.wheel,
-      sharedGestureAppleWheelMessage: handlers.words.appleWheel,
-      sharedGestureTouchMessage: handlers.words.touch,
+      sharedGestureWheelMessage: "",
+      sharedGestureAppleWheelMessage: "",
+      sharedGestureTouchMessage: "",
     },
   });
 
@@ -190,24 +201,19 @@ export function draw(container: HTMLElement, data: Drawn, handlers: Handlers): D
   sigma.on("leaveNode", () => light(selected));
   sigma.on("enterEdge", ({ edge }) => light({ edge }));
   sigma.on("leaveEdge", () => light(selected));
-  // (a click on a node with a sign waits to see whether it is the first of two: selecting it opens the panel beside
-  // the graph, which moves the node from under the second)
-  let waiting: ReturnType<typeof setTimeout> | undefined;
-  const marked = (node: string) => graph.hasNode(node) && graph.getNodeAttribute(node, "mark") !== 0;
-  sigma.on("clickNode", ({ node }) => {
-    clearTimeout(waiting);
-    if (!handlers.onToggle || !marked(node)) return handlers.onSelect({ node });
-    waiting = setTimeout(() => handlers.onSelect({ node }), sigma.getSetting("doubleClickTimeout"));
-  });
-  sigma.on("doubleClickNode", (clicked) => {
-    if (!handlers.onToggle || !marked(clicked.node)) return;
-    // (Sigma's own answer to two clicks is to zoom in)
-    clicked.preventSigmaDefault();
-    clearTimeout(waiting);
-    handlers.onToggle(clicked.node);
-  });
+  sigma.on("clickNode", ({ node }) => handlers.onSelect({ node }));
   sigma.on("clickEdge", ({ edge }) => handlers.onSelect({ edge }));
   sigma.on("clickStage", () => handlers.onSelect(null));
+  // (the selected node's place is told after every drawing: it moves with the layout, the camera and a drag)
+  if (handlers.onPlace) {
+    const tell = handlers.onPlace;
+    sigma.on("afterRender", () => {
+      if (!selected || !("node" in selected) || !graph.hasNode(selected.node)) return tell(null);
+      const attributes = graph.getNodeAttributes(selected.node);
+      const at = sigma.graphToViewport({ x: attributes.x, y: attributes.y });
+      tell({ x: at.x, y: at.y, size: sigma.getNodeDisplayData(selected.node)?.size ?? attributes.size });
+    });
+  }
   // (a node that is dragged stays where it is put: the layout leaves a `fixed` node alone)
   sigma.on("nodeDragStart", ({ node }) => graph.setNodeAttribute(node, "fixed", true));
 
@@ -273,6 +279,9 @@ export function draw(container: HTMLElement, data: Drawn, handlers: Handlers): D
         for (const { id, x: _x, y: _y, ...attributes } of next.nodes) graph.mergeNodeAttributes(id, attributes);
         for (const { id, source: _source, target: _target, ...attributes } of next.edges)
           graph.mergeEdgeAttributes(id, attributes);
+        // (Sigma does not draw a changed variable of a layer, the sign, again by itself: found on a network
+        // centred anew, whose signs come after its drawing)
+        sigma.refresh();
         return;
       }
       stop();
@@ -286,6 +295,8 @@ export function draw(container: HTMLElement, data: Drawn, handlers: Handlers): D
     select(focus) {
       selected = focus;
       light(focus);
+      // (drawn again, so that the selected node's place is told even where nothing else changed)
+      sigma.scheduleRefresh();
     },
     layout(run) {
       if (run) start();
@@ -296,7 +307,6 @@ export function draw(container: HTMLElement, data: Drawn, handlers: Handlers): D
     },
     size: () => ({ nodes: graph.order, edges: graph.size }),
     kill() {
-      clearTimeout(waiting);
       stop();
       watcher?.disconnect();
       sigma.kill();

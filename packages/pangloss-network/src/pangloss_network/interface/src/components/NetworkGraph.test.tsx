@@ -81,7 +81,8 @@ test("the graph is drawn in its container once the code has come, with the data 
   expect(given.container!.children).toHaveLength(0);
   expect(drawing.select).toHaveBeenCalledWith(null);
   expect(shown.box().dataset.state).toBe("drawn");
-  expect(given.handlers!.words.wheel).toContain("Ctrl");
+  // (how to zoom is said under the graph, not over it)
+  expect(shown.host.querySelector('[data-testid="network-zoom-hint"]')!.textContent).toContain("hold Ctrl");
 });
 
 test("a graph read again is given to the same drawing, and the selection is lit", async () => {
@@ -107,9 +108,6 @@ test("a click in the graph is told, and the buttons arrange and fit", async () =
   await settle();
   given.handlers!.onSelect({ edge: "e1" });
   expect(onSelect).toHaveBeenCalledWith({ edge: "e1" });
-  // (two clicks on a node with a sign)
-  given.handlers!.onToggle!("a");
-  expect(onToggle).toHaveBeenCalledWith("a");
 
   const layout = shown.host.querySelector<HTMLButtonElement>('[data-testid="network-layout"]')!;
   expect(layout.getAttribute("aria-pressed")).toBe("false");
@@ -151,4 +149,36 @@ test.each(["load", "draw"] as const)("where it cannot be drawn (%s) it says so a
   expect(shown.host.querySelector('[data-testid="network-undrawn"]')!.textContent).toContain("cannot be drawn");
   expect(shown.host.querySelector('[data-testid="network-layout"]')).toBeNull();
   expect(console.error).toHaveBeenCalled();
+});
+
+test("a selected node with a sign has a button beside it, which follows the node and opens or closes it", async () => {
+  const { given, loader } = standIn();
+  const onToggle = vi.fn();
+  const signed = graph("ego", "a", "b");
+  signed.nodes[1]!.mark = 1;
+  const shown = show(loader, signed, () => {}, onToggle);
+  await settle();
+  const button = () => shown.host.querySelector<HTMLButtonElement>('[data-testid="network-node-toggle"]');
+  expect(button()).toBeNull();
+  // (one with no sign: none; the one with a plus: a button, not seen until the drawing says where the node is)
+  shown.setSelected({ node: "b" });
+  await settle();
+  expect(button()).toBeNull();
+  shown.setSelected({ node: "a" });
+  await settle();
+  expect(button()!.dataset.open).toBe("false");
+  expect(button()!.getAttribute("aria-label")).toBe("Add the connections from here");
+  expect(button()!.style.visibility).toBe("hidden");
+  given.handlers!.onPlace!({ x: 100, y: 80, size: 6 });
+  expect(button()!.style.visibility).toBe("visible");
+  expect(button()!.style.transform).toBe("translate(108px, 56px)");
+  button()!.click();
+  expect(onToggle).toHaveBeenCalledWith("a");
+  // (opened: the same button takes it out again)
+  shown.setData({ ...signed, nodes: signed.nodes.map((node) => (node.id === "a" ? { ...node, mark: 2 as const } : node)) });
+  await settle();
+  expect(button()!.dataset.open).toBe("true");
+  expect(button()!.getAttribute("aria-label")).toBe("Remove the connections added from here");
+  given.handlers!.onPlace!(null);
+  expect(button()!.style.visibility).toBe("hidden");
 });

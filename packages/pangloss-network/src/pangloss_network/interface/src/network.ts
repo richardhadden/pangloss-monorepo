@@ -379,6 +379,19 @@ export function withDegrees(network: Network, degrees: Readonly<Record<string, n
   };
 }
 
+/**
+ * The graph without the item it is of, and without that item's edges: what its neighbours are to each other, which
+ * the item's own edges, one to each of them, otherwise hide. The others stay as far from it as they were, and one
+ * that had an edge to it alone stays, with none.
+ */
+export function withoutEgo(network: Network): Network {
+  return {
+    ...network,
+    nodes: network.nodes.filter((node) => node.id !== network.ego),
+    edges: network.edges.filter((edge) => edge.source !== network.ego && edge.target !== network.ego),
+  };
+}
+
 /** The sign drawn in a node (the numbers are what the drawing's shader is given) */
 export type Mark = 0 | 1 | 2;
 export const NO_MARK = 0;

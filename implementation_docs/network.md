@@ -183,7 +183,7 @@ An interface module with dependencies of its own, the first to have any: `sigma`
 are, with no `node_modules`: install them in the module's folder by hand for that.
 
 - **The link** (`consoleActions.Network`): "Network" in the console of the page of an item whose class has a view.
-- **The page**, `/network/:type/:id` (`?view=`, `?hops=`, `?kinds=`, `?open=`):
+- **The page**, `/network/:type/:id` (`?view=`, `?hops=`, `?kinds=`, `?open=`, `?ego=off`):
   - the head: "Network of" and the item's chip; menus, each after its caption, of the view (where there are several)
     and of how many steps;
   - the legend: each kind of edge with its line and colour. It is also the filter: a kind turned off is left out of
@@ -195,10 +195,17 @@ are, with no `node_modules`: install them in the module's folder by hand for tha
   - **the same graph as a list** under it, by how far from the item: each a chip with the kinds of its edges, a
     button that shows it in the graph and a link to its own network. It is what the server renders, what is read
     where the graph cannot be drawn, and what a test can assert.
+- **Without the item itself** (2026-12-09): after the kinds, the legend has the item (its dark dot and its label),
+  a button that leaves it out of its own network and brings it back (`?ego=off`, replaced in the address). Left
+  out, the item and its edges are not drawn, not counted and not listed in the panel (`network.ts`: `withoutEgo`):
+  what is left is what its neighbours are to each other, and one that had an edge to it alone stays, with none.
+  Only what is shown changes: the same network is read, the list is still by how far each is from the item, and
+  which nodes have a plus is still worked out with it. Brought back, it is drawn in the middle again.
 - **Opening a node** (2026-12-09; only this kind of view): a node that may have more than is shown has a **plus**
-  drawn in it. Two clicks on it, or "Add the connections from here" in its panel, read its own network (one hop,
+  drawn in it. Selected, it has a small button of the same sign beside it in the graph ("Add the connections from
+  here"; the panel has the same): it reads the node's own network (one hop,
   `?ties=true`, the page's view and kinds) and add it to the graph: the nodes and edges of both, each once
-  (`network.ts`: `merged`). It then has a **minus**, and two clicks (or the panel's button) take its network out
+  (`network.ts`: `merged`). It then has a **minus**, and the same button takes its network out
   again, with any that were opened from nodes only it brought. The address keeps which are open (`?open=` and the
   ids, replaced, not added to the history), so the server renders the same graph and its list. Rules:
   - the item the page is of has no sign: its network is the graph;
@@ -207,7 +214,8 @@ are, with no `node_modules`: install them in the module's folder by hand for tha
     may be missing. After an opening, the degree of everything it brought is known;
   - the page's last hop has no degree in the network, so the page asks the route of the degrees in the browser,
     once the network has come (an effect; not on the server, and not awaited by the page), and those nodes get
-    their plus when it answers, with no new layout (the drawing changes the signs in place). If that read fails,
+    their plus when it answers, with no new layout (the drawing changes the signs in place, and then tells
+    Sigma to draw again, `refresh()`: Sigma does not repaint a layer's variable that was changed on the graph). If that read fails,
     each of them has a plus, which may bring nothing;
   - a node of a type without the page's view has none;
   - a node added is as many steps away as the shortest way to it in the graph as merged, and the list has a
@@ -248,11 +256,16 @@ the container. Where there is no WebGL 2 the page says so and the list stands in
   and a half at least, not drawn in a node under some ten pixels across; a node that is hovered is made large
   enough to show it. In a layer's GLSL `context.pixelToUV` is one screen pixel as a part of the node's radius;
   `context.pixelSize` is **not** pixels, whatever its comment says.
-- **Two clicks** on a node with a sign are told to the page (`doubleClickNode`, with Sigma's own zoom prevented);
-  on anything else they zoom, as Sigma has it. A single click on such a node waits Sigma's `doubleClickTimeout`
-  (300 ms) before it selects: selecting opens the panel, which moves the node from under a second click.
-- The wheel zooms the graph only with Ctrl or ⌘ held, since the page scrolls under it (`gestureTarget: "shared"`),
-  and Sigma says so in the reader's language.
+- **The button beside the selected node** is the page's, not Sigma's: an ordinary button over the canvas (a
+  sibling of Sigma's container, so a click on it is no click on the graph), for a selected node with a sign. The
+  drawing tells where that node is after every time it draws (`Handlers.onPlace`, from Sigma's `afterRender` and
+  `graphToViewport`), and the component moves the button there by its style, not by a signal: it follows the
+  layout, the camera and a drag. Two clicks on a node were tried first (2026-12-09) and taken out the same day: to
+  tell them from one, every click on a node with a sign had to wait 300 ms before it selected. Two clicks zoom
+  again, as Sigma has it.
+- The wheel zooms the graph only with Ctrl or ⌘ held, since the page scrolls under it (`gestureTarget: "shared"`).
+  Sigma's own notice of that, over the whole graph each time the page is scrolled past it, is off (its three
+  messages are empty, and it shows nothing for an empty one); a small line under the graph says how to zoom.
 - Sigma follows the window's size only; a `ResizeObserver` tells it when the panel opens beside it.
 
 What was read of Sigma 4's API, from the package itself, is in

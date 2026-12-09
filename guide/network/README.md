@@ -84,14 +84,17 @@ The page then has a menu of views. A view's name is in the address and must be l
 - **The legend** names each kind of connection with its colour, and an arrow where the kind has a direction. Click
   one to leave it out, and again to bring it back.
 - **As far as** chooses fewer steps than the view reads.
+- After the kinds, the legend has **the item itself**: click it to leave the item out of its own network, which
+  shows how the others are connected to each other without the lines that all lead to it; click again to bring
+  it back.
 - The item the network is of is the dark node in the middle; the others have the colour of their type.
 - **Hover** over a node to light it and what it is connected to. **Click** a node or a line to see it beside the
   graph: a node with its connections here and a link that centres the network on it; a line with the two it
   connects and, for derived relations, the rule and the documents it rests on.
 - **A plus in a node** says it is connected to more than is shown (on the outer ring the pluses come a moment
-  after the graph, as they are counted apart). **Double-click** it (or use "Add the
-  connections from here" beside the graph) to add its own connections, and the lines among them, to the graph. It
-  then has a **minus**: double-click that to take them out again. The address keeps what you opened, so the page
+  after the graph, as they are counted apart). **Click** it, then the small plus that appears
+  beside it (or "Add the connections from here" in the panel) to add its own connections, and the lines among them, to the graph. It
+  then has a **minus**: the same button takes them out again. The address keeps what you opened, so the page
   can be reloaded or sent to someone as it is. The item the page is of has neither sign.
 - **Drag** a node to move it; it stays where you put it. The buttons at the top right arrange the graph again and
   show the whole of it. To zoom, hold Ctrl (⌘ on a Mac) and scroll.

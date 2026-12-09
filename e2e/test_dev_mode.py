@@ -27,7 +27,7 @@ def errors(page: Page) -> list[str]:
 
 def test_the_network_of_a_person(page: Page, grouped, dev_url: str, errors: list[str]):
     """The page of pangloss_network, reached by its link in the console (rendered in the browser), with the graph
-    drawn by code fetched for it, a row shown beside the graph, one's own network added and taken out, and the network centred on another"""
+    drawn by code fetched for it, a row shown beside the graph, one's own network added and taken out, the item itself left out, and the network centred on another"""
     page.goto(f"{dev_url}/Person/{grouped.jan}")
     hydrated(page)
     expect(page.get_by_test_id("similar-section")).to_be_visible()
@@ -43,14 +43,21 @@ def test_the_network_of_a_person(page: Page, grouped, dev_url: str, errors: list
     expect(page.get_by_test_id("network-counts")).to_have_text("28 shown, 27 connections")
     # (Pieter's own network added to the graph: his line to Margriet; and taken out again)
     pieter.get_by_role("button", name="Show in the graph").click()
-    panel.get_by_test_id("network-toggle").click()
+    page.get_by_test_id("network-graph").get_by_test_id("network-node-toggle").click()
     expect(page.get_by_test_id("network-counts")).to_have_text("28 shown, 28 connections")
     expect(panel.get_by_test_id("network-toggle")).to_have_attribute("data-open", "true")
     panel.get_by_test_id("network-toggle").click()
     expect(page.get_by_test_id("network-counts")).to_have_text("28 shown, 27 connections")
+    # (Jan left out of his own network, and brought back)
+    page.get_by_test_id("network-ego").click()
+    expect(page.get_by_test_id("network-counts")).to_have_text("27 shown, 0 connections")
+    page.get_by_test_id("network-ego").click()
+    expect(page.get_by_test_id("network-counts")).to_have_text("28 shown, 27 connections")
     pieter.get_by_test_id("network-recentre").click()
     expect(page.get_by_test_id("network-page").get_by_role("link", name="Pieter")).to_be_visible()
     expect(page.get_by_test_id("network-graph")).to_have_attribute("data-state", "drawn", timeout=30_000)
+    # (the signs of the network it is now centred on: its last hop is counted anew)
+    expect(page.get_by_test_id("network-marks")).to_be_visible()
     # (opened at its address: rendered on the server, then the graph in the browser)
     page.goto(f"{dev_url}/network/Person/{grouped.jan}")
     hydrated(page)

@@ -31,6 +31,7 @@ import type { Component } from "solid-js";
 import { getDegrees, getNetwork } from "../api";
 import type { Cut, Network, NetworkEdge, NetworkEdgeProps, NetworkKind, NetworkNode } from "../api";
 import {
+  EGO_COLOUR,
   MINUS,
   PLUS,
   askedOf,
@@ -49,6 +50,7 @@ import {
   toggledKinds,
   viewsOf,
   withDegrees,
+  withoutEgo,
 } from "../network";
 import type { Added, ListedNode, Mark, NetworkView } from "../network";
 import type { Focus } from "../sigma";
@@ -394,7 +396,7 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
       kinds: firstParam(search.kinds),
     }),
   );
-  // (the nodes whose own networks are added to the graph: double-clicked, or opened from the panel)
+  // (the nodes whose own networks are added to the graph: opened by the button beside the selected node, or the panel's)
   const open = createMemo(() => openedOf(firstParam(search.open)).filter((id) => id !== props.id));
   // (each network is read once while the page is of one reader: opening one more does not read the rest again)
   let held: { reader: unknown; reads: Map<string, Promise<Network>> } | undefined;
@@ -477,10 +479,14 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
         : [...now.opened, id];
     setSearch({ open: next.length ? next.join(",") : undefined }, { replace: true });
   };
+  // (the item itself left out of its own network, with its edges: what its neighbours are to each other. Only what
+  // is shown changes: what is read, and which nodes have more than is shown, are as they were)
+  const egoHidden = () => firstParam(search.ego) === "off";
+  const shown = createMemo(() => (egoHidden() ? withoutEgo(network()) : network()));
   const colours = createMemo(() => kindColours(network().available));
   const data = createMemo(() =>
     drawn(
-      network(),
+      shown(),
       {
         node: (type) => nodeColour(definitions, type),
         kind: (name) => colours()[name] ?? OTHER,
@@ -494,8 +500,8 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
   const focus = createMemo((): Focus => {
     const now = chosen();
     if (!now) return null;
-    if ("node" in now) return network().nodes.some((node) => node.id === now.node) ? now : null;
-    return network().edges.some((edge) => edge.id === now.edge) ? now : null;
+    if ("node" in now) return shown().nodes.some((node) => node.id === now.node) ? now : null;
+    return shown().edges.some((edge) => edge.id === now.edge) ? now : null;
   });
   // (chosen in the list, which is under the graph: the graph and its panel are brought back into sight)
   let graphBox: HTMLDivElement | undefined;
@@ -591,18 +597,37 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
                 )}
               </For>
             </div>
+            <div class={segmentedClass}>
+              <button
+                type="button"
+                class={[segmentClass(false), "h-7", { "opacity-45": egoHidden() }]}
+                aria-pressed={egoHidden() ? "false" : "true"}
+                title={
+                  egoHidden()
+                    ? t("network_ego_show", "Show it in its own network")
+                    : t("network_ego_hide", "Leave it out of its own network")
+                }
+                data-testid="network-ego"
+                onClick={() => setSearch({ ego: egoHidden() ? undefined : "off" }, { replace: true })}
+              >
+                <svg viewBox="0 0 10 10" class="size-2.5 shrink-0 select-none" aria-hidden="true">
+                  <circle cx="5" cy="5" r="5" fill={EGO_COLOUR} />
+                </svg>
+                <span class="max-w-48 truncate">{item().label ?? t("network_ego_itself", "The item itself")}</span>
+              </button>
+            </div>
             <span class={quiet} data-testid="network-counts">
               {t("network_counts", "{nodes} shown, {edges} connections", {
-                nodes: network().nodes.length,
-                edges: network().edges.length,
+                nodes: shown().nodes.length,
+                edges: shown().edges.length,
               })}
             </span>
-            <Show when={network().edges.some(isFaint)}>
+            <Show when={shown().edges.some(isFaint)}>
               <span class={quiet}>{t("network_faint", "A fainter line is not simply asserted.")}</span>
             </Show>
             <Show when={marks().size > 0}>
               <span class={quiet} data-testid="network-marks">
-                {t("network_marks", "Double-click a + to add its connections, a − to remove them.")}
+                {t("network_marks", "A + has more connections: select it to add them. A − has had its own added.")}
               </span>
             </Show>
           </div>
@@ -632,7 +657,7 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
               </Show>
               <Show when={focus()}>
                 <Panel
-                  network={network()}
+                  network={shown()}
                   focus={focus()}
                   colours={colours()}
                   asked={kept()}
@@ -643,7 +668,7 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
               </Show>
             </div>
             <div class="mt-10 flex flex-col gap-8" data-testid="network-list">
-              <For each={byHop(network())} keyed={(group) => group.hop}>
+              <For each={byHop(shown())} keyed={(group) => group.hop}>
                 {(group) => <Hop hop={group().hop} nodes={group().nodes} asked={kept()} onSelect={selectListed} />}
               </For>
             </div>
@@ -659,7 +684,7 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
  * its class, drawn with Sigma.js, and the same graph as a list under it (what the server renders, and what is read
  * where the graph cannot be drawn). The address says the view (`?view=`), fewer steps than the view's (`?hops=`) and
  * some of its kinds of connection (`?kinds=`); a click on a node or a line shows it beside the graph. A node with a
- * plus has more than is shown: two clicks on it (or the button in its panel) add its own network, one step out with
+ * plus has more than is shown: selected, it has a button beside it (and one in its panel) that adds its own network, one step out with
  * the ties among those it finds, and it then has a minus, which takes it out again (`?open=`, the ids). A class with no
  * view, an item not there or not the reader's to see: the interface's ordinary not-found.
  * (implementation_docs/network.md, "The page")

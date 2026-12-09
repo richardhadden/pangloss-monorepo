@@ -23,6 +23,7 @@ import {
   startingPlaces,
   toggledKinds,
   withDegrees,
+  withoutEgo,
   viewsOf,
 } from "./network";
 
@@ -358,6 +359,21 @@ describe("a node's own network added to the graph", () => {
     const deep = merged(base(), [{ id: "a", network: ofA() }, { id: "x", network: ofX() }, { id: "b", network: ofB }]);
     expect(deep.network.nodes.find((one) => one.id === "x")!.hop).toBe(2);
     expect(deep.network.nodes.find((one) => one.id === "y")!.hop).toBe(3);
+  });
+
+  it("without the item itself: its neighbours and the edges among them, one with no other edge still there", () => {
+    const found = withoutEgo(merged(base(), [{ id: "a", network: ofA() }]).network);
+    expect(found.nodes.map((one) => [one.id, one.hop])).toEqual([["a", 1], ["b", 1], ["c", 2], ["x", 2]]);
+    expect(found.edges.map((one) => one.id).sort()).toEqual(["SameGroup:a:c", "SameGroup:a:x", "SameGroup:c:x"]);
+    expect(found.ego).toBe("ego");
+    // (drawn: every node has a place; in the list b, which had an edge to the item alone, has none)
+    const shown = drawn(found, { node: () => "#000", kind: () => "#000" });
+    expect(shown.nodes.map((one) => one.id)).toEqual(["a", "b", "c", "x"]);
+    expect(shown.nodes.every((one) => Number.isFinite(one.x) && Number.isFinite(one.y) && !one.ego)).toBe(true);
+    expect(byHop(found).map((group) => group.nodes.map((row) => [row.node.id, row.edges]))).toEqual([
+      [["a", 2], ["b", 0]],
+      [["c", 2], ["x", 2]],
+    ]);
   });
 
   it("reads the ids an address names, each once", () => {
