@@ -9,6 +9,7 @@ use, and only one); nothing new; more, and a second fit in use; a worse one kept
 signatures, weights and features left out and counted, and those lacking a part; `use` of an earlier fit, of one of
 other signatures, of none; a dry run; a "none of these" model that cannot be fitted; the admin job."""
 
+import asyncio
 import datetime
 import json
 import random
@@ -421,6 +422,36 @@ async def test_use_none_leaves_no_fit_in_use(learnable):
     assert await fits.use(None) is None
     assert in_use(learnable) == []
     assert len(written(learnable)) == 1
+
+
+def a_fit(n: int) -> dict[str, Any]:
+    """The properties of a fit, as `fits.write` takes them (what they say does not matter here)"""
+    at = START + datetime.timedelta(seconds=n)
+    return {
+        "id": f"fit-{n}",
+        "at": at,
+        **{name: "" for name in decisions.SIGNATURES},
+        "decisions": 100,
+        "latest": at,
+        "ranking": None,
+        "none": None,
+        "ranking_why": "not fitted here",
+        "none_why": "not fitted here",
+        "compared": "{}",
+        "in_use": True,
+    }
+
+
+async def test_two_fits_written_in_use_at_once_leave_one_in_use(learnable):
+    """(two `learn` runs at once: each write unmarks the fit in use and marks its own; without the lock (`LOCK_KEY`)
+    neither sees the other's, and both are left in use. Several rounds, from none in use and from one)"""
+    for turn in range(5):
+        await asyncio.gather(
+            fits.write(a_fit(2 * turn)), fits.write(a_fit(2 * turn + 1))
+        )
+        assert len(in_use(learnable)) == 1, turn
+        if turn % 2:
+            await fits.use(None)
 
 
 # ---------------------------------------------------------------------------

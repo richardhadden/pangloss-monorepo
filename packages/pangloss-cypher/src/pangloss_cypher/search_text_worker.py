@@ -47,6 +47,7 @@ from pangloss_models import search_text as declared
 from pangloss_cypher import fragments, pending, search_text
 from pangloss_cypher.named_entities import held_fields
 from pangloss_cypher.transactions import current, dialect
+from pangloss_cypher.worker_loop import give_back_failed, keep_working
 
 logger = logging.getLogger("pangloss.search_text")
 
@@ -387,8 +388,8 @@ class Worker:
                     await pending.release(tx, KIND, head_ids)
 
                 await database.run_write(release)
-            except Exception:
-                logger.exception("Could not give back the claims of a failed batch")
+            except Exception as error:
+                give_back_failed(error, "a failed batch", logger)
             raise
         stats = self.stats
         stats.batches += 1
@@ -429,47 +430,18 @@ class Worker:
 
     async def run(self, settings: Any = None) -> None:
         """Runs until cancelled (a `BackgroundTask`): woken at once by a write that concerns it, and looking every
-        `idle` seconds besides"""
+        `idle` seconds besides. While the database is being migrated it waits, and says so once (`worker_loop`)"""
         self._loop = asyncio.get_running_loop()
         self._wake = asyncio.Event()
         hooks.after_write.append(self.listen)
         hooks.work_marked.append(self.marked)
         try:
-            while not await self.take_lease():
-                await asyncio.sleep(self.settings.idle)
-            batch, delay = self.settings.batch, 1.0
-            while True:
-                self._wake.clear()
-                try:
-                    await self.drain()
-                except Exception:
-                    # (the claims were given back. Smaller batches meet fewer writes; the size grows back as they go)
-                    self.stats.failures += 1
-                    self.settings.batch = max(10, self.settings.batch // 2)
-                    logger.warning(
-                        "Search text: a batch failed; trying again in %.0f s, %s heads at a time",
-                        delay,
-                        self.settings.batch,
-                        exc_info=True,
-                    )
-                    await asyncio.sleep(delay)
-                    delay = min(delay * 2, 60.0)
-                    continue
-                delay = 1.0
-                self.settings.batch = batch
-                try:
-                    await asyncio.wait_for(self._wake.wait(), self.settings.idle)
-                except TimeoutError:
-                    pass
-                while not await self.take_lease():
-                    await asyncio.sleep(self.settings.idle)
+            await keep_working(self, self._wake, name="Search text", logger=logger)
         finally:
-            for listeners, listener in (
-                (hooks.after_write, self.listen),
-                (hooks.work_marked, self.marked),
-            ):
-                if listener in listeners:
-                    listeners.remove(listener)
+            if self.listen in hooks.after_write:
+                hooks.after_write.remove(self.listen)
+            if self.marked in hooks.work_marked:
+                hooks.work_marked.remove(self.marked)
             self._wake = None
             self._loop = None
             try:

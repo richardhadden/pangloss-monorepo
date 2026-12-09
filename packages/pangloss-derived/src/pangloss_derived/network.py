@@ -63,7 +63,8 @@ class DerivedEdges:
     """Derived classes, by name or themselves"""
 
     def _selected(self, owner: type, said: str) -> list[type[DerivedEdge]]:
-        from pangloss_derived.read import can_hold
+        # (not from `read`, which imports the database driver: this runs at `initialise()`, on an SDK's client too)
+        from pangloss_derived.check import can_hold
 
         known = DerivedRegistry.concrete_classes()
 

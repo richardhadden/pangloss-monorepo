@@ -580,7 +580,8 @@ to say `fragments.model_edge`**; that test is where to add its read.
   claims a batch (200), finds every justification a node of those heads is in (one seeded query per place of each rule,
   for the whole batch), writes what is new and deletes what is not found again, in short transactions, then completes
   the claims whose token is unchanged. A head written again meanwhile is done again. One worker works at a time (a 30 s
-  lease); a write wakes it.
+  lease); a write wakes it. A batch that fails halves the next and the worker backs off; while a migration runs it
+  waits instead, the rules' sync too, said once with no failure counted (`pangloss_cypher.worker_loop`, 2026-12-09).
 - **Exact**: a churn of creates, updates, deletes and undeletes run with the worker, then every rule built again from
   scratch, found nothing missing and nothing stale (see the measurements).
 - A **deleted or unpublished** document hides what only it justifies at once (the read rule `fragments.derived_visible`),

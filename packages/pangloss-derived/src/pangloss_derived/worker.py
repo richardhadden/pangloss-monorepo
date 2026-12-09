@@ -34,6 +34,7 @@ from typing import Any
 
 from pangloss_core import Transaction, backend
 from pangloss_cypher import pending
+from pangloss_cypher.worker_loop import give_back_failed, keep_working
 from pangloss_models import hooks
 
 from pangloss_derived import shortcuts, store, written
@@ -203,8 +204,8 @@ class Worker:
                     await pending.release(tx, KIND, heads)
 
                 await release()
-            except Exception:
-                logger.exception("Could not give back the claims of a failed batch")
+            except Exception as error:
+                give_back_failed(error, "a failed batch", logger)
             raise
         stats = self.stats
         stats.batches += 1
@@ -264,8 +265,8 @@ class Worker:
             except BaseException:
                 try:
                     await release(kind, ids)
-                except Exception:
-                    logger.exception("Could not give back the claims of documents")
+                except Exception as error:
+                    give_back_failed(error, "documents", logger)
                 raise
             self.stats.documents.add(counts)
             done += len(claimed)
@@ -467,40 +468,15 @@ class Worker:
     # -- the loop --
 
     async def run(self, settings: Any = None) -> None:
-        """Runs until cancelled (a `BackgroundTask`)"""
+        """Runs until cancelled (a `BackgroundTask`): brings the rules up to date once it holds the lease, then does
+        what is pending. A failed batch is most often a write that met saves too many times. While the database is
+        being migrated it waits, and says so once (`pangloss_cypher.worker_loop`), the rules' sync too"""
         self._loop = asyncio.get_running_loop()
         self._wake = asyncio.Event()
         try:
-            while not await self.take_lease():
-                await asyncio.sleep(self.settings.idle)
-            await self.sync_rules()
-            batch, delay = self.settings.batch, 1.0
-            while True:
-                self._wake.clear()
-                try:
-                    await self.drain()
-                except Exception:
-                    # (most often a write that met saves too many times: the claims were given back. Smaller batches
-                    # meet fewer; the size grows back as they go through)
-                    self.stats.failures += 1
-                    self.settings.batch = max(10, self.settings.batch // 2)
-                    logger.warning(
-                        "Derived: a batch failed; trying again in %.0f s, %s heads at a time",
-                        delay,
-                        self.settings.batch,
-                        exc_info=True,
-                    )
-                    await asyncio.sleep(delay)
-                    delay = min(delay * 2, 60.0)
-                    continue
-                delay = 1.0
-                self.settings.batch = batch
-                try:
-                    await asyncio.wait_for(self._wake.wait(), self.settings.idle)
-                except TimeoutError:
-                    pass
-                while not await self.take_lease():
-                    await asyncio.sleep(self.settings.idle)
+            await keep_working(
+                self, self._wake, name="Derived", logger=logger, start=self.sync_rules
+            )
         finally:
             try:
                 await self.give_up_lease()

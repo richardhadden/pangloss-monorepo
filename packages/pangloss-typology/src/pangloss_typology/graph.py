@@ -274,31 +274,32 @@ async def typed_types(label: str) -> set[tuple[str, str]]:
 async def uses(label: str, id: str) -> list[dict[str, Any]]:
     """What refers to the type other than as a type or in the hierarchy: the entities that have it as a type (`has_type`),
     and anything that has it by another relation (it is also a `Role`, and a role is held). Each is
-    `{relation, id, label}`; the hierarchy is not included. A node below a head that is neither a document nor an
-    entity (a wrapper: `InRole[Role]`'s `target`, an edge model's node) counts as a use by its head, under the name
-    of the field that holds the wrapper, and only while the reader would see that head"""
+    `{relation, id, label}`; the hierarchy is not included. A node below a head counts as a use by its head, and only
+    while the reader would see that head (a nested node has no flag of its own: it is deleted, unpublished or merged
+    with its head): a document nested in another under its own relation (`has_type`), a wrapper (`InRole[Role]`'s
+    `target`, an edge model's node) under the name of the field that holds it"""
     database = _database()
     forward = backend.current().fragments.forward
 
     @database.read_transaction
     async def read(tx: Transaction) -> list[dict[str, Any]]:
-        # (both halves start from the type by its id and follow its incoming edges; the second goes on only from a
-        # wrapper, to its head by id and to the one edge that holds it, so the edges of a document or entity that
-        # refers to the type are not expanded. Sorted here: neither backend orders what a UNION gives)
+        # (both halves start from the type by its id and follow its incoming edges; the first takes a head, the
+        # second goes on only from a node below a head, to its head by id and, from a wrapper, to the one edge that
+        # holds it, so the edges of a document or entity that refers to the type are not expanded. Sorted here:
+        # neither backend orders what a UNION gives)
         result = await tx.run(
             f"""
             MATCH (n:{label} {{id: $id}})<-[r]-(m)
-            WHERE {forward("r")} AND type(r) <> '{SUBTYPE}' AND {seen("m")}
-                AND ('Entity' IN labels(m) OR 'Document' IN labels(m))
+            WHERE {forward("r")} AND type(r) <> '{SUBTYPE}' AND m.head_node_id IS NULL
+                AND ('Entity' IN labels(m) OR 'Document' IN labels(m)) AND {seen("m")}
             RETURN type(r) AS relation, m.id AS id, m.label AS label
             UNION
             MATCH (n:{label} {{id: $id}})<-[r]-(w)
             WHERE {forward("r")} AND type(r) <> '{SUBTYPE}' AND w.head_node_id IS NOT NULL
-                AND NOT ('Entity' IN labels(w) OR 'Document' IN labels(w))
             MATCH (h:HeadNode {{id: w.head_node_id}})
             WHERE {seen("h")}
             OPTIONAL MATCH ()-[f]->(w)
-            WHERE {forward("f")}
+            WHERE {forward("f")} AND NOT ('Document' IN labels(w))
             RETURN coalesce(type(f), type(r)) AS relation, h.id AS id, h.label AS label
             """,
             id=id,

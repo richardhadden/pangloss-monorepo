@@ -13,7 +13,7 @@ says where to see it). (Python names cannot have hyphens, so the directory is `p
 | `demo_app/derived.py` | The rules of `pangloss-derived` that join two documents |
 | `demo_app/judges.py` | The project's judge of the reconcile worker's suggestions (`RECONCILE_SUGGEST_WITH`) |
 | `demo_app/admin.py` | The project's job on `/admin`, `demo_counts` |
-| `demo_app/interface_config.py`, `demo_app/interface/`, `pages/` | What the demo tells the interface; its interface module; its pages |
+| `demo_app/interface_config.py`, `demo_app/interface/`, `pages/` | What the demo tells the interface; its interface module; its pages (the tour, `pages/10-Tour.tsx`, links to the lists of the types it names: `packages/pangloss-testing/tests/test_demo_tour.py` holds each name to a class of `demo_app/models*.py` or a typology's `TypologyMeta(name=...)`, read with `ast`, nothing imported; the page warns of an unknown name in development) |
 | `demo_app/typologies/occupations.jsonc` | The typology of occupations, loaded by `pangloss typology load` |
 | `demo_app/migrations/0001_initial.py` | One migration: the database is made afresh, nothing is carried over |
 | `pangloss_demo/settings.py`, `pangloss_demo/name_variants.csv` | The settings; the table of given-name variants of the name part |

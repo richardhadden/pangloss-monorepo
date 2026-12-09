@@ -4,7 +4,8 @@ implementation_docs/similarity-build-plan.md, rows d and e).
 For each unknown (`pangloss_vectors.unknowns_of`), with what every part says it would be
 (`pangloss_vectors.unknown_vectors`):
 
-1. **found**: for each part that gave it a vector and that the profile weighs, the nearest `RECONCILE_FETCH` items
+1. **found**: for each part that gave it a vector, that the profile weighs and that the score weighs (`settings.weights`:
+   a part weighed 0 in `RECONCILE_WEIGHTS` is not searched by), the nearest `RECONCILE_FETCH` items
    by that part alone (`nearest(vector={part: vector}, exact=True)`, narrowed to the classes the unknown stands for,
    as the reader may see them), and the union of their ids. A hit's score from these searches is not used: with one
    part in the query it lifts hits that lack the other parts;
@@ -140,7 +141,14 @@ async def candidates_of(
         types = classes_of(unknown.type)
         hits: dict[str, str] = {}
         for part_name, vector in sorted(vectors.items()):
-            if searched.get(part_name, 0) <= 0 or not types or not any(vector):
+            # (searched by a part the profile weighs and the score does too: what a part weighed 0 in
+            # `RECONCILE_WEIGHTS` finds would be scanned for nothing)
+            if (
+                searched.get(part_name, 0) <= 0
+                or weighed.get(part_name, 0) <= 0
+                or not types
+                or not any(vector)
+            ):
                 continue
             near = await nearest(
                 vector={part_name: vector},

@@ -232,24 +232,34 @@ def test_a_client_of_the_api_gets_the_model_without_asking(monkeypatch):
     """(the SDK of a project: its models say `ReviewMeta`, and nothing there imports `pangloss_review.models`)"""
     import sys
 
+    import pangloss_review
     from pangloss_models import ModelRegistry, initialise
 
-    # (as in a process that has not imported it)
-    monkeypatch.delitem(sys.modules, "pangloss_review.models", raising=False)
+    with monkeypatch.context() as patched:
+        # (as in a process that has not imported it: the module and the package's attribute, which an import sets
+        # together and so are given back together, or a later `importlib.reload(pangloss_review.models)` fails)
+        patched.delitem(sys.modules, "pangloss_review.models", raising=False)
+        patched.delattr(pangloss_review, "models", raising=False)
 
-    class Person(Entity):
-        _review_meta = ReviewMeta(allow_unreconciled=True)
+        class Person(Entity):
+            _review_meta = ReviewMeta(allow_unreconciled=True)
 
-    class Hearing(Document):
-        witness: Person
+        class Hearing(Document):
+            witness: Person
 
-    initialise()
-    assert "Unreconciled" in ModelRegistry._model_dict
-    made = Hearing.Create(
-        label="A hearing",
-        witness={"type": "Unreconciled", "unreconciled_type": "Person", "label": "J."},
-    )
-    assert made.witness.type == "Unreconciled"
+        initialise()
+        assert "Unreconciled" in ModelRegistry._model_dict
+        made = Hearing.Create(
+            label="A hearing",
+            witness={
+                "type": "Unreconciled",
+                "unreconciled_type": "Person",
+                "label": "J.",
+            },
+        )
+        assert made.witness.type == "Unreconciled"
+    if "pangloss_review.models" in sys.modules:
+        assert sys.modules["pangloss_review.models"] is pangloss_review.models
 
 
 def test_labels_are_folded_for_comparing():

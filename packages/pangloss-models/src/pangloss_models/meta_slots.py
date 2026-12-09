@@ -10,7 +10,9 @@ replaces it, and a class with none anywhere has `None`. Which classes set a slot
 (`declared_slots`), for a slot where only the class that says it counts and not the ones that inherit it.
 
 Pydantic turns an unannotated `_name = value` into a private attribute and removes it from the class, so the
-value is taken from `__private_attributes__` and put back as a plain class attribute (see implementation_docs/meta-slots.md).
+value is taken from `__private_attributes__` and put back as a plain class attribute. A slot written with its type,
+`_interface_meta: ClassVar[InterfaceMeta] = InterfaceMeta(...)`, is no private attribute but a class variable, and is
+taken from the class's own `__dict__` (see implementation_docs/meta-slots.md).
 """
 
 from typing import TYPE_CHECKING, Any
@@ -23,6 +25,9 @@ if TYPE_CHECKING:
 _slots: dict[str, type] = {}
 
 OWN = "__own_meta_slots__"
+# (the slots set on a class from a parent's value, by `apply_meta_slot`: they are in the class's `__dict__` as a class
+# variable of its own would be, and must not be taken for one when the slot is applied again)
+INHERITED = "__inherited_meta_slots__"
 
 
 def register_meta_slot(name: str, meta_class: type, plain_name: bool = False) -> None:
@@ -65,9 +70,23 @@ def declared_slots(cls: type) -> frozenset[str]:
     return cls.__dict__.get(OWN, frozenset())
 
 
+def _own_class_var(cls: type, name: str) -> tuple[bool, Any]:
+    """(whether the class declares the slot as a class variable in its own body, `_x_meta: ClassVar[X] = X()`, its
+    value). Pydantic leaves a class variable in the class's `__dict__`, where `apply_meta_slot` also puts the value
+    a class inherits: that one is not the class's own"""
+    if name not in getattr(cls, "__class_vars__", ()) or name not in cls.__dict__:
+        return False, None
+    if name in cls.__dict__.get(INHERITED, ()):
+        return False, None
+    return True, cls.__dict__[name]
+
+
 def _own_value(cls: type, name: str) -> tuple[bool, Any]:
     """(whether the class set the slot itself, its value). A private attribute that is the one of a parent
     is inherited."""
+    own, value = _own_class_var(cls, name)
+    if own:
+        return True, value
     private = getattr(cls, "__private_attributes__", {}).get(name)
     if private is None:
         return False, None
@@ -96,10 +115,15 @@ def apply_meta_slot(cls: type, name: str, meta_class: type) -> None:
     else:
         value = _inherited_value(cls, name)
     setattr(cls, name, value)
+    inherited = cls.__dict__.get(INHERITED, frozenset())
     if own:
         setattr(cls, OWN, declared_slots(cls) | {name})
-    elif OWN not in cls.__dict__:
-        setattr(cls, OWN, frozenset())
+        if name in inherited:
+            setattr(cls, INHERITED, inherited - {name})
+    else:
+        setattr(cls, INHERITED, inherited | {name})
+        if OWN not in cls.__dict__:
+            setattr(cls, OWN, frozenset())
 
 
 def apply_meta_slots(cls: type[_DeclaredClass]) -> None:
@@ -120,10 +144,15 @@ def _shaped_like_a_slot(name: str) -> bool:
 
 
 def unregistered_slots(cls: type) -> dict[str, Any]:
-    """The names shaped like a meta slot (`_something_meta = ...`) that the class sets in its own body and that no
-    slot is registered for, with their values. Nothing reads them: pydantic keeps each as a private attribute"""
+    """The names shaped like a meta slot (`_something_meta = ...`, or `_something_meta: ClassVar[X] = ...`) that the
+    class sets in its own body and that no slot is registered for, with their values. Nothing reads them: pydantic
+    keeps each as a private attribute, or a class variable"""
     found: dict[str, Any] = {}
-    for name in getattr(cls, "__private_attributes__", {}):
+    names = [
+        *getattr(cls, "__private_attributes__", {}),
+        *getattr(cls, "__class_vars__", ()),
+    ]
+    for name in dict.fromkeys(names):
         if not _shaped_like_a_slot(name) or name in _slots:
             continue
         own, value = _own_value(cls, name)

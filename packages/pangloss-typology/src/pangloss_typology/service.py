@@ -346,13 +346,16 @@ async def why_not_deletable(typology: type[Typology], id: UUID | str) -> str | N
     return None
 
 
-async def delete(typology: type[Typology], id: UUID | str) -> None:
+async def delete(
+    typology: type[Typology], id: UUID | str, expected_version: int | None = None
+) -> None:
     """Delete a type. Refused while it has subtypes, or anything has it as a type or refers to it (merge it, or move
-    those, first)"""
+    those, first). With `expected_version`, only if that is the type's version now (`PanglossVersionConflictError`,
+    and nothing deleted), as for the delete of any entity"""
     reason = await why_not_deletable(typology, id)
     if reason:
         raise Refused(reason)
-    await typology.Type.delete(UUID(str(id)))
+    await typology.Type.delete(UUID(str(id)), expected_version=expected_version)
 
 
 @dataclass

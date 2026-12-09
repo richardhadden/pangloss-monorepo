@@ -151,7 +151,7 @@ tested there. A backend's own `tests/` are for what only it has.
 - Query parameters are read in either case (`pageSize` is `page_size`) and one a route does not have is a 422
   (`pangloss_api/query.py`). An app's route that reads parameters it does not declare is marked
   `@checks_own_parameters` and calls `refuse_unknown_parameters(request, also=...)`; a middleware that reads a
-  parameter of its own takes it out of the query string (as `pangloss_review` does with `review_status` on a write).
+  parameter of its own takes it out of the query string (as `pangloss_review` does with `review_status` on a model's create or update, and on no other route).
 - A 422 for a body is FastAPI's list, cleaned (`pangloss_api/validation.py`): `loc` is the path in what was sent,
   the union member it was read as is in `model`, and a long `input` is left out. Do not rely on Pydantic's own `loc`.
 - The server will not start with migrations pending, or with an app whose `requires` the backend does not meet. A
@@ -182,7 +182,8 @@ An app is a Python package named in `INSTALLED_APPS`: a library (`pangloss_revie
 The general hooks in the core that packages use, instead of the core knowing about them:
 
 - **Meta slots** (`pangloss_models.meta_slots.register_meta_slot("_x_meta", XMeta)`): a typed, inherited setting on a
-  model class. Needed because pydantic turns a bare `_name = value` into a private attribute. A `_x_meta` no slot is
+  model class. Needed because pydantic turns a bare `_name = value` into a private attribute (written with its type,
+  `_x_meta: ClassVar[X] = X()`, it is a class variable, taken as the class's own too). A `_x_meta` no slot is
   registered for is a warning at the end of `initialise()`, when the installed apps have registered theirs. See `implementation_docs/meta-slots.md`.
 - **`pangloss_models.hooks`**: lists a package appends to. `after_write` (a `WriteEvent` for each committed create,
   update, delete, undelete, merge, unmerge: history records from it); `before_merge` (an app refuses a merge of two
@@ -344,7 +345,8 @@ the package out. In a script, `sdk.connect(url)` sets `STORAGE` to a backend who
   `pangloss_sdk.no_interface`; a setting that changes what a model is must be named in
   `pangloss_core.settings.model_settings` (read with `model_setting`), or the SDK's models will differ from the
   server's and the build's check will fail. A framework package that declares models must import on a client: no
-  server package at module level.
+  server package at module level, and nothing its `initialise()` checks may reach the driver (`neo4j`, through
+  `pangloss_cypher.transactions`); `pangloss-sdk-server`'s `test_client_without_driver.py` tries every app so.
 - The packages ship stubs of their own model modules. After changing a model of a package:
   `uv run python -m pangloss_testing.framework_stubs` (`run_tests.sh` runs its `--check`).
 

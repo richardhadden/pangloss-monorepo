@@ -46,7 +46,7 @@ worker before each batch, and a refusal there is raised by `drain()` and `--once
 |---|---|---|
 | `RECONCILE_PROFILE` | None | The profile candidates are found and scored by. None: the profile that weighs the most parts that have `unknown` (at least one). Refused: a name that is no profile, one that weighs no such part, no profile that does, or, without a name, several that weigh as many (with `pangloss-fastrp` installed, `default` weighs the class and the graph, as many as a `who` of the name and the graph: such a project names `who`) |
 | `RECONCILE_FETCH` | 50 | How many candidates each part is asked for. A whole number from 1 to 1,000 |
-| `RECONCILE_WEIGHTS` | `{}` | The weight of each part in the score; a part not named has the profile's. `shared` may be named beside the parts (the entities shared, below): 1.5 unless given; `{"shared": 0}` is phase 10's score exactly. Refused: a name that is no part and not `shared`, a weight that is not a number of 0 or more, and weights that leave none of the parts the profile weighs above 0 (`shared` alone is not enough: with no part nothing is found); a part registered as `shared` is refused at `initialise()` |
+| `RECONCILE_WEIGHTS` | `{}` | The weight of each part in the score; a part not named has the profile's. `shared` may be named beside the parts (the entities shared, below): 1.5 unless given; `{"shared": 0}` is phase 10's score exactly. Refused: a name that is no part and not `shared`, a weight that is not a number of 0 or more, and weights that leave none of the parts the profile weighs above 0 (`shared` alone is not enough: with no part nothing is found); a part registered as `shared` is refused at `initialise()`. Candidates are found only by the parts both the profile and these weights weigh above 0; a part weighed here that the profile does not weigh is never searched by and only scores what the others find: a `PanglossModelWarning` at `initialise()` (`settings.check_weights_searched`) |
 | `RECONCILE_MOST_UNKNOWNS` | 20 | The most unknowns asked about at once. A plan with more is refused before any part is asked (`TooManyUnknowns`; a 422 that says how many it has and the most). A whole number of 1 or more |
 | `RECONCILE_REASONS` | 5 | The most entities a candidate is said to share with the payload (`shared`); 0 shows none. It does not decide whether they are counted (the score counts them while the weight of `shared` is above 0). A whole number of 0 or more |
 | `RECONCILE_LEAST_SCORE` | 0.15 | The least score of a candidate either route gives: those under it are left out, after ranking and before the cut to `limit`. A number from 0 to 1. Not a query parameter |
@@ -89,8 +89,9 @@ with more unknowns than `RECONCILE_MOST_UNKNOWNS` has the parts asked of those o
 answers for one stand-in of a document with many at the cost of one). More asked about than the cap is refused
 (`TooManyUnknowns`) before any part is asked.
 
-1. **Found**: for each part that gave the unknown a vector and that the profile weighs, the `RECONCILE_FETCH`
-   nearest by that part alone: `nearest(vector={part: vector}, profile=..., types=classes_of(unknown.type),
+1. **Found**: for each part that gave the unknown a vector, that the profile weighs and that the score weighs (a
+   part `RECONCILE_WEIGHTS` sets at 0 is not searched by: what it found would be scanned for nothing; 2026-12-09), the
+   `RECONCILE_FETCH` nearest by that part alone: `nearest(vector={part: vector}, profile=..., types=classes_of(unknown.type),
    asked=[unknown.type], exact=True, see_unpublished=...)`. Exact, because the vector index of Memgraph does not
    find items whose vectors repeat, and namesakes share a name vector. The union of their ids. A hit's score from
    these searches is not used: with one part in the query it lifts hits that lack the other parts.
@@ -169,9 +170,10 @@ route be opened later.
 a create route (another is a 422 that names it). It is a create that stops before it writes: the body is validated
 as that create route validates it (the same 422), refused as it refuses (401 not logged in, 403 a read-only field or
 creators named by someone not an admin), checked by `checked_create` with the creators the route names
-(`?created_by=`, `?toolchain=`, `?toolchain_version=`, `?toolchain_date=`, an admin's) and the request's user, and
-review's `?review_status=` read by its middleware as for a create. A refusal of `checked_create` is answered by the
-API's own handlers, as the create's is.
+(`?created_by=`, `?toolchain=`, `?toolchain_version=`, `?toolchain_date=`, an admin's) and the request's user.
+A refusal of `checked_create` is answered by the API's own handlers, as the create's is. Review's `?review_status=`
+is not read here (its middleware reads it only on a model's create and update routes, since 2026-12-09): it is a
+parameter the route does not have, a 422 as any other.
 
 `GET /api/reconcile/candidates/{id}?limit=10`: `id` is a stored stand-in, a node below a head. Since step 11.4 it
 writes one thing, after its answer is made: what it offered the user (below, "Decisions kept"). Since step 11.6 it reads
@@ -245,8 +247,11 @@ migrated nothing is written and nothing is logged. The payload route writes noth
 
 **What was chosen**, `PGReconcileExample`, one for each stand-in: `stand_in`, `at` (when it was decided), `rows`,
 `profile`, `signature`, `parts`, `weights`, `features`, `least` as they were shown, and `taken`, the id of the row that is the
-entity put in the stand-in's place, among all the rows kept (displayed or not), or null when it is none of them
-(someone else, or an entity just made). **Who decided is not kept**, and there is no label anywhere: ids and numbers.
+entity put in the stand-in's place, among all the rows kept (displayed or not), as it stands or through merges since
+(`decisions.taken_of`, as a confirmation takes it: criteria's `resolve` may name an entity merged away, or the
+survivor of a row merged away since; 2026-12-09), or null when it is none of them
+(someone else, or an entity just made). When several rows are that entity (merged since into one), no example is made
+and an earlier one is removed, logged. **Who decided is not kept**, and there is no label anywhere: ids and numbers.
 Made by `decisions.heard`, a listener of `hooks.resolved` (appended when the app is imported; it does nothing unless
 the app is installed and `RECONCILE_KEEP_DECISIONS` is true), in one write transaction that reads the shown records
 of the stand-in (of every user), writes the example when the resolution is `direct`, by the user of one of them, and
@@ -387,7 +392,7 @@ suggestions"). In, they count towards `RECONCILE_LEARN_FROM`. What the worker wr
 | `ranking`, `none` | Each `Model.to_json()`, or null when it could not be fitted |
 | `ranking_why`, `none_why` | Why that model could not be fitted (the `Unfittable`'s message), or, fitted, why its comparison could not be made; null otherwise |
 | `compared` | JSON: `{"ranking": {decisions, model, baseline} \| null, "none": … \| null}` (null: not fitted, or the comparison could not be made) |
-| `in_use` | **At most one fit is in use**: set and unset in one write transaction |
+| `in_use` | **At most one fit is in use**: set and unset in one write transaction, which first takes the backend's lock `pangloss_reconcile.fits` (`backend.lock`, a `PGLock` node, no model data; `fits.LOCK_KEY`), so that two runs at once (`learn` from the command and the admin job, or `--use`) run one after the other (2026-12-09) |
 
 **The check** (the build plan's call e), `fits.why_not`: a fit is put in use only when (1) its "none of these" model
 is of `RECONCILE_LEARN_FROM` decisions or more (the decisions it was fitted on, those with a row displayed: it is the
@@ -891,8 +896,6 @@ the one on what "refused as the create is" does not cover (what `checked_create`
 
 - The `limit` a request of the stored route asks for changes which rows are `displayed`, and is not among the
   signatures an example is compared by (the dialog always asks for five).
-- Two runs of `learn` at the same instant (the command beside the admin job) can each write a fit in use: there is no
-  lock. `fits.in_use()` gives the newest, and the next fit put in use, or any `--use`, leaves one.
 - `learn --dry-run` reads, and counts as examples, those the sweep would remove (a dry run sweeps nothing; the real
   run sweeps first).
 - Turning `RECONCILE_LEARN_FROM_SUGGESTIONS` off retires no fit in use that learnt from them: only another fit put in

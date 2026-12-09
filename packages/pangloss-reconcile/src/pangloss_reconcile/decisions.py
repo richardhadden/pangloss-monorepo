@@ -331,8 +331,10 @@ async def heard(resolution: hooks.Resolution) -> None:
     """(`hooks.resolved`) A stand-in was resolved: in one write transaction, the shown records of it read; if the
     resolution was made directly (`direct`) by a user who was shown a list for it within `RECONCILE_SHOWN_FOR`
     minutes, the example of the stand-in written from that list (replacing an earlier one), `taken` the row that is
-    the entity put in its place or null, and otherwise an earlier example of the stand-in removed (it was resolved
-    before, and is there again: that decision was undone); and every shown record of the stand-in removed. Nothing with
+    the entity put in its place, as it stands or through merges since (`taken_of`, as a confirmation's), or null
+    (when several rows are that entity, merged since into one, no example, and an earlier one removed), and otherwise
+    an earlier example of the stand-in removed (it was resolved before, and is there again: that decision was
+    undone); and every shown record of the stand-in removed. Nothing with
     `RECONCILE_KEEP_DECISIONS` false. (The transaction may be run again by the driver: it does only what can be done
     twice)"""
     if not _installed() or not settings.keep_decisions():
@@ -349,14 +351,21 @@ async def heard(resolution: hooks.Resolution) -> None:
         mine = [record for record in shown if record["user"] == resolution.user]
         if resolution.direct and mine and _fresh(mine[0]["at"], resolution.at, minutes):
             record = mine[0]
-            ids = {row["id"] for row in json.loads(record["rows"] or "[]")}
-            await write_example(
-                tx,
-                stand_in,
-                resolution.at,
-                record,
-                entity if entity in ids else None,
-            )
+            # (the row that is the entity, as it stands or through merges since: a resolution may name an entity
+            # merged away, which writes the survivor, or the list a row merged away since)
+            taken = await taken_of(tx, json.loads(record["rows"] or "[]"), entity)
+            if len(taken) > 1:
+                logger.info(
+                    "The resolution of %s is not learnt from: %s of the rows shown have been merged since into "
+                    "the entity put in its place",
+                    stand_in,
+                    len(taken),
+                )
+                await (await tx.run(FORGET_QUERY, stand_in=stand_in)).consume()
+            else:
+                await write_example(
+                    tx, stand_in, resolution.at, record, taken[0] if taken else None
+                )
         else:
             # (a stand-in resolved again was there again: the earlier decision was undone, by a restore say, and
             # is no example of what it is now said to be)

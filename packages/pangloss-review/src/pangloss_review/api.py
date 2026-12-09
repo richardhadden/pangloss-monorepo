@@ -82,20 +82,40 @@ ASSIGNEE_PARAMETER = ("review_assigned_to", "reviewAssignedTo")
 
 
 class RequestedStatus:
-    """`?review_status=published` (or `unchecked`, `errors_found`) on a create (`POST /api/Letter`) or an update
-    (`PUT /api/Letter/{id}`): the document is written with that status, `published` at once, for data that
-    is known to be right when it is loaded. It applies to documents of reviewed classes only (for any other the
-    parameter is ignored). Without it, a new document is `unchecked` and an update leaves the state alone."""
+    """`?review_status=published` (or `unchecked`, `errors_found`) on a create (`POST /api/Letter`, and
+    `POST /api/Person/with-companions`, whose companions are created) or an update (`PUT /api/Letter/{id}`): the
+    document is written with that status, `published` at once, for data that is known to be right when it is
+    loaded. It applies to documents of reviewed classes only (for any other the parameter is ignored). Without it, a
+    new document is `unchecked` and an update leaves the state alone. Only those routes of a model's: any other
+    request is passed on untouched, so the parameter is one a route does not have, refused as any other is (a 422)"""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
+        # (the names of the models with routes, read at the first request: the models are made before it)
+        self._models: frozenset[str] | None = None
+
+    def model_names(self) -> frozenset[str]:
+        if self._models is None:
+            from pangloss_api.routes.models import routable_models
+
+            self._models = frozenset(model.__name__ for model in routable_models())
+        return self._models
+
+    def is_model_write(self, method: str, path: str) -> bool:
+        """Whether this is a model's create (`POST /api/NAME`, `POST /api/NAME/with-companions`) or update
+        (`PUT /api/NAME/{id}`, an entity's `{ref}` a URL too)"""
+        if not path.startswith("/api/"):
+            return False
+        name, _, rest = path.removeprefix("/api/").partition("/")
+        if name not in self.model_names():
+            return False
+        if method == "POST":
+            return rest in ("", "with-companions")
+        return method == "PUT" and rest != ""
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if (
-            scope["type"] != "http"
-            or scope["method"] not in ("POST", "PUT")
-            or not scope["path"].startswith("/api/")
-            or scope["path"].startswith("/api/review")
+        if scope["type"] != "http" or not self.is_model_write(
+            scope["method"], scope["path"]
         ):
             return await self.app(scope, receive, send)
         query = parse_qsl(scope["query_string"].decode(), keep_blank_values=True)

@@ -3,6 +3,7 @@
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 from pangloss_models import (
@@ -119,6 +120,68 @@ def test_a_subclass_of_an_inheriting_class_that_repeats_the_same_value_declares_
         _colour_meta = value
 
     assert declared_slots(Student) == {"_colour_meta"}
+
+
+def test_a_slot_written_as_a_class_variable_is_the_classs_own():
+    register_meta_slot("_colour_meta", ColourMeta)
+    value = ColourMeta("red")
+
+    class Person(Entity):
+        _colour_meta: ClassVar[ColourMeta] = value
+
+    class Student(Person):
+        pass
+
+    class Teacher(Person):
+        _colour_meta: ClassVar[ColourMeta] = ColourMeta("blue")
+
+    class Governor(Teacher):
+        _colour_meta = ColourMeta("green")
+
+    assert Person._colour_meta is value
+    assert Student._colour_meta is value
+    assert Teacher._colour_meta == ColourMeta("blue")
+    assert Governor._colour_meta == ColourMeta("green")
+    assert declared_slots(Person) == {"_colour_meta"}
+    assert declared_slots(Student) == frozenset()
+    assert declared_slots(Teacher) == {"_colour_meta"}
+    assert declared_slots(Governor) == {"_colour_meta"}
+
+    # (applying the slot again, as registering it again does, keeps each class's own and inherited values)
+    register_meta_slot("_colour_meta", ColourMeta)
+    assert Person._colour_meta is value
+    assert Student._colour_meta is value
+    assert declared_slots(Student) == frozenset()
+
+
+def test_a_class_variable_slot_registered_after_the_class_is_applied_to_it():
+    class Person(Entity):
+        _colour_meta: ClassVar[ColourMeta] = ColourMeta("red")
+
+    class Student(Person):
+        pass
+
+    class Negative[T](SemanticSpace[T]):
+        _colour_meta: ClassVar[ColourMeta] = ColourMeta("grey")
+
+    register_meta_slot("_colour_meta", ColourMeta)
+
+    assert Person._colour_meta == ColourMeta("red")
+    assert Student._colour_meta == ColourMeta("red")
+    assert declared_slots(Person) == {"_colour_meta"}
+    assert declared_slots(Student) == frozenset()
+    assert Negative[Person]._colour_meta == ColourMeta("grey")
+    assert declared_slots(Negative[Person]) == frozenset()
+
+
+def test_a_class_variable_of_the_wrong_type_is_refused():
+    register_meta_slot("_colour_meta", ColourMeta)
+    with pytest.raises(
+        PanglossMetaError, match="Person._colour_meta must be a ColourMeta"
+    ):
+
+        class Person(Entity):
+            _colour_meta: ClassVar[str] = "red"
 
 
 def test_a_value_of_the_wrong_type_is_refused_when_the_class_is_made():
@@ -328,6 +391,20 @@ def test_an_unregistered_slot_is_warned_of_once_at_the_class_that_sets_it():
         ("Parent", "_colour_meta"),
         ("Space", "_colour_meta"),
     ]
+
+
+def test_an_unregistered_slot_written_as_a_class_variable_is_warned_of_once():
+    register_meta_slot("_colour_meta", ColourMeta)
+
+    class ClassVarPerson(Entity):
+        _colur_meta: ClassVar[ColourMeta] = ColourMeta("red")
+
+    class ClassVarStudent(ClassVarPerson):
+        pass
+
+    (warning,) = _slot_warnings()
+    assert (warning.model, warning.member) == (ClassVarPerson, "_colur_meta")
+    assert "Did you mean '_colour_meta'?" in str(warning)
 
 
 def test_a_registered_slot_and_a_slot_registered_before_initialise_are_not_warned_of():

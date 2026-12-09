@@ -14,6 +14,7 @@ The databases' query plans are their own (implementation_docs/backend-profiling.
 compared on one backend, never between them."""
 
 import contextlib
+import contextvars
 import logging
 import re
 from collections.abc import Generator
@@ -59,20 +60,31 @@ class Recorded:
 WRITES = re.compile(r"\b(CREATE|MERGE|SET|DELETE|REMOVE)\b")
 
 
+# (the recording that the code running now belongs to: set by `recorded()` in the task that opens the block, and so
+# in every task or thread started from it while it is open, which copy their context then. Work on the same loop that
+# was started elsewhere, before the block or by another test, has another value or none, and is not counted)
+_recording: contextvars.ContextVar[Recorded | None] = contextvars.ContextVar(
+    "_recording", default=None
+)
+
+
 class _Counter(logging.Handler):
     def __init__(self, recorded: Recorded) -> None:
         super().__init__(logging.DEBUG)
         self.recorded = recorded
 
     def emit(self, record: logging.LogRecord) -> None:
-        if " transaction " in record.getMessage():
+        # (a handler is called in the code that logs, so the context is that of the transaction's task)
+        if _recording.get() is self.recorded and " transaction " in record.getMessage():
             self.recorded.transactions += 1
 
 
 @contextlib.contextmanager
 def recorded() -> Generator[Recorded]:
-    """What the database was asked while the block ran. (The statements are those of `LoggedTransaction`, which
-    every transaction is run through when its logger is at DEBUG)"""
+    """What the database was asked while the block ran, by the task that runs it and what that task starts (tasks,
+    threads, an ASGI application's tasks): not by other work on the same loop, such as a background task an earlier
+    write left (review's `uris.drain`, reconcile's `in_background`). (The statements are those of
+    `LoggedTransaction`, which every transaction is run through when its logger is at DEBUG)"""
     name = under_test().name
     found = Recorded()
     queries = logging.getLogger(f"pangloss.{name}.queries")
@@ -82,16 +94,19 @@ def recorded() -> Generator[Recorded]:
     original = LoggedTransaction.run
 
     async def run(self, query: Any, parameters: Any = None, **kwargs: Any) -> Any:
-        found.statements.append((str(query), {**(parameters or {}), **kwargs}))
+        if _recording.get() is found:
+            found.statements.append((str(query), {**(parameters or {}), **kwargs}))
         return await original(self, query, parameters, **kwargs)
 
     queries.setLevel(logging.DEBUG)
     transactions.setLevel(logging.DEBUG)
     transactions.addHandler(counter)
     LoggedTransaction.run = run  # ty: ignore[invalid-assignment]
+    token = _recording.set(found)
     try:
         yield found
     finally:
+        _recording.reset(token)
         LoggedTransaction.run = original  # ty: ignore[invalid-assignment]
         transactions.removeHandler(counter)
         queries.setLevel(levels[0])
@@ -297,6 +312,41 @@ async def test_each_read_is_one_transaction_of_the_statements_it_has_always_had(
     assert not over, f"(taken, budget): {over}"
     # (and the size of a document makes no difference)
     assert took["a document"] == took["a document of twenty nested documents"]
+
+
+@no_type_check
+async def test_what_another_task_asks_while_a_read_is_recorded_is_not_counted(
+    clear_database,
+):
+    """(work left on the loop by something before, as review's `uris.drain` is, is not the read's; a task the read
+    starts is)"""
+    import asyncio
+
+    Person, Place, Citation, Statement, Note = models()
+    await initialise_database()
+    ada = await Person.Create(label="Ada Lovelace").save()
+    go = asyncio.Event()
+
+    async def elsewhere() -> None:
+        await go.wait()
+        await Person.get(ada.id)
+
+    other = asyncio.create_task(elsewhere())
+    # (once before, so that what is read once for a process is read)
+    await Person.get(ada.id)
+    with recorded() as alone:
+        await Person.get(ada.id)
+    with recorded() as beside:
+        go.set()
+        await other
+        await Person.get(ada.id)
+    with recorded() as started:
+        await asyncio.create_task(Person.get(ada.id))
+
+    assert alone.transactions > 0 and alone.statements
+    expected = (alone.transactions, len(alone.statements))
+    assert (beside.transactions, len(beside.statements)) == expected
+    assert (started.transactions, len(started.statements)) == expected
 
 
 @no_type_check

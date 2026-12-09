@@ -1,6 +1,6 @@
 # Meta slots: extra metas on a model class 🚧
 
-**Status: built in `pangloss_models` (`meta_slots.py`, 28 tests, with the warning for an unregistered slot). `pangloss_interface` uses it: `InterfaceMeta(colour=...)` (see [below](#interfacemeta-built)); `card`, `view` and `edit` are not built.**
+**Status: built in `pangloss_models` (`meta_slots.py`, 32 tests, with the warning for an unregistered slot). `pangloss_interface` uses it: `InterfaceMeta(colour=...)` (see [below](#interfacemeta-built)); `card`, `view` and `edit` are not built.**
 The first users are `pangloss-zotero` (`_zotero_meta`, see [Zotero](zotero.md)) and the models' own
 `_protect_meta` ([Protection](#protection-a-slot-of-the-models-own)). What is below is the design; where the build
 differs, it says so ("Built:").
@@ -130,7 +130,7 @@ A type checker does not know `_interface_meta` exists on `Entity`. Two ways, bot
 
 - the user annotates in the class: `_interface_meta: ClassVar[InterfaceMeta] = InterfaceMeta(...)`
   (this also keeps pydantic from treating it as private, so step 1 of "Design" would then find it as a
-  plain class attribute: handle both);
+  plain class attribute: handle both; **built** 2026-12-09, below);
 - `pangloss make-stubs` (`typestubs.py`) writes `_interface_meta: ClassVar[InterfaceMeta | None]` for
   each registered slot into the stubs.
 
@@ -162,8 +162,13 @@ A type checker does not know `_interface_meta` exists on `Entity`. Two ways, bot
   exist already. `plain_name=True` (2026-11-17) takes any name with one leading underscore, for a slot that is a
   declaration and not settings: `_derives = [DerivesEdge(...)]` of `pangloss-derived`, whose "class" is `list`.
 - `apply_meta_slots(cls)`: on every declared class (traits and generic parametrisations too): the class's own
-  value is checked to be an instance (`PanglossMetaError` at the line that made the class); with none of its own,
-  the nearest parent's is used; with none anywhere, `None`. It is set as a plain class attribute.
+  value (either form: `_x_meta = X()`, which pydantic makes a private attribute, or `_x_meta: ClassVar[X] = X()`,
+  which pydantic leaves in the class's own `__dict__` as a class variable; until 2026-12-09 the second was taken for
+  no value and the inherited one, or `None`, set over it) is checked to be an instance (`PanglossMetaError` at the
+  line that made the class); with none of its own, the nearest parent's is used; with none anywhere, `None`. It is
+  set as a plain class attribute. (An inherited value set so is in the class's `__dict__` as a class variable of its
+  own would be: the names set from a parent are kept, `__inherited_meta_slots__`, so that applying the slot again,
+  as registering it again does, does not take them for the class's own.)
 - `declared_slots(cls)`: **which slots the class set in its own body**. A subclass that only inherits is not in
   it. This is the answer to "a subclass's value replaces its parent's": it does, but a package can ask who *said*
   it (`pangloss-zotero` takes only a class's own `_zotero_meta` as a claim on a Zotero type).
@@ -188,9 +193,10 @@ app may not be installed (`INSTALLED_APPS`) or not imported before `initialise()
 
 - **Once, at the class that sets it.** Pydantic keeps the attribute as a private attribute, which subclasses share; a
   subclass that does not set it again is not warned of (nor a generic's parametrisation).
-- **Only the unannotated form** is looked at (`_x_meta = X(...)`, which pydantic makes private). A name a class
-  annotates (`_typology_meta: ClassVar[TypologyMeta]`) is its own attribute, and plain classes such as a `Typology`
-  are not models: neither is checked. A slot with a plain name (`_derives`) cannot be told from any other attribute.
+- **Both forms** are looked at (`_x_meta = X(...)`, which pydantic makes private, and `_x_meta: ClassVar[X] = X(...)`,
+  a class variable; the second since 2026-12-09), on model classes only: plain classes such as a `Typology` (whose
+  `_typology_meta` is read by the typology) are not models and are not checked. A slot with a plain name (`_derives`)
+  cannot be told from any other attribute.
 - **For the language server** (`pangloss check`), the warning is at the attribute, and its fix `meta_slot_name`
   renames it to the nearest slot, when there is one.
 - Not checked: a slot that *is* registered, by an app imported but not in `INSTALLED_APPS` (most apps register

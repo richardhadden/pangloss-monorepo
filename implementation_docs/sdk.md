@@ -684,6 +684,16 @@ import in a process where the server's modules are blocked. Their distributions 
 sdk_client.sh` does), and the SDK's `requires` does not list them. ⏳ Not decided: splitting those packages, or
 listing them as requirements.
 
+**No database driver on a client** (2026-12-09). The demo's build was refused ("a client does not have neo4j"): a
+network view of derived edges (`pangloss_derived.network.DerivedEdges`) is checked at `initialise()`, and its check
+imported `can_hold` from `pangloss_derived.read`, which reaches `neo4j` through `pangloss_cypher.transactions`.
+`can_hold` is now in `pangloss_derived.check` (still importable from `read`). `pangloss-sdk-server`'s
+`tests/test_client_without_driver.py` keeps it so: in a process where `neo4j` and the backends cannot be imported,
+every app a client may have is imported (its root, each public name but the workers', its `models`), a model with
+such a view declared, and `initialise()` run; every package of the workspace is listed there as a client's or not.
+The demo's models, imported in the same way from outside its directory, initialise too. The rest of the demo's
+build (the order of `$defs`, the stubs' `Template`s, `TODO.md`) was not tried.
+
 **Model settings travel with the SDK.** A model can depend on a setting (a typology has a label for each of
 `INTERFACE_LANGUAGES`), and a client has no project settings, so its models differed from the server's. A package
 names such settings (`pangloss_core.settings.model_settings`, a set; `model_setting(name, default)` reads one); the

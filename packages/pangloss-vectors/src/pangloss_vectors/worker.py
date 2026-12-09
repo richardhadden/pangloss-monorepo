@@ -47,6 +47,7 @@ from typing import Any
 
 from pangloss_core import Transaction, backend
 from pangloss_cypher import fragments, pending
+from pangloss_cypher.worker_loop import give_back_failed, keep_working
 from pangloss_models import hooks
 
 from pangloss_vectors import KIND, pending_work_of, store
@@ -446,8 +447,8 @@ class Worker:
                     ).consume()
 
                 await release()
-            except Exception:
-                logger.exception("Could not give back the claims of a failed batch")
+            except Exception as error:
+                give_back_failed(error, "a failed batch", logger)
             raise
         stats = self.stats
         stats.batches += 1
@@ -515,45 +516,19 @@ class Worker:
                 return done
 
     async def run(self, settings: Any = None) -> None:
-        """Runs until cancelled (a `BackgroundTask`)"""
+        """Runs until cancelled (a `BackgroundTask`). While the database is being migrated it waits, and says so once
+        (`pangloss_cypher.worker_loop`)"""
         self._loop = asyncio.get_running_loop()
         self._wake = asyncio.Event()
         try:
-            while not await self.take_lease():
-                await asyncio.sleep(self.settings.idle)
-            batch, delay = self.settings.batch, 1.0
-            while True:
-                self._wake.clear()
-                paused = self.stats.paused
-                try:
-                    await self.drain()
-                except Exception:
-                    # (the claims were given back. Smaller batches meet fewer saves; the size grows back as they go)
-                    self.stats.failures += 1
-                    self.settings.batch = max(10, self.settings.batch // 2)
-                    logger.warning(
-                        "Vectors: a batch failed; trying again in %.0f s, %s heads at a time",
-                        delay,
-                        self.settings.batch,
-                        exc_info=True,
-                    )
-                    await asyncio.sleep(delay)
-                    delay = min(delay * 2, 60.0)
-                    continue
-                delay = 1.0
-                self.settings.batch = batch
-                # (while a rebuild runs, look again soon: nothing wakes the worker when it ends)
-                wait = (
-                    self.settings.paused
-                    if self.stats.paused > paused
-                    else self.settings.idle
-                )
-                try:
-                    await asyncio.wait_for(self._wake.wait(), wait)
-                except TimeoutError:
-                    pass
-                while not await self.take_lease():
-                    await asyncio.sleep(self.settings.idle)
+            # (while a rebuild runs, `stats.paused` grows: look again soon, as nothing wakes the worker when it ends)
+            await keep_working(
+                self,
+                self._wake,
+                name="Vectors",
+                logger=logger,
+                held_back=lambda: self.stats.paused,
+            )
         finally:
             self._wake = None
             self._loop = None

@@ -442,7 +442,8 @@ them yet (step 4). The code is `pangloss_cypher.search_text_worker`; the marks a
   `search_text` first (`backend.lock`), the last also completing the claims (`pending.complete`: a head written
   again meanwhile has a new token and stays pending). On any failure the claims are given back (`pending.release`)
   and the error raised; in the server's loop, the batch is halved and tried again after a growing delay (as vectors'
-  worker). A conflict of Memgraph ("Cannot resolve conflicting transactions", a transient error) makes the driver run
+  worker; the loop is theirs, `pangloss_cypher.worker_loop`). While a migration runs it waits instead, said once, no
+  failure counted (2026-12-09). A conflict of Memgraph ("Cannot resolve conflicting transactions", a transient error) makes the driver run
   the transaction again, as for every write of the kit. **One worker at a time** on a database: a lease on
   `PGSearchText {key: "worker"}` (`holder`, `until`, 30 s, renewed between batches); a second worker does nothing
   while it is held (`run_once` gives None). Woken at once by a write of a holding head or a target class

@@ -12,6 +12,7 @@ from pangloss_admin import Choice, Flag, JobKind
 from pangloss_admin.kinds import job_kinds
 from pangloss_admin.runner import JobContext, run_job
 from pangloss_admin.store import JobConflict, JobStore, launch
+from pangloss_models import PanglossReadOnlyError
 
 
 async def nothing(context):
@@ -155,6 +156,22 @@ def test_a_job_that_fails_says_why_and_keeps_nothing(store):
     assert done["error"] == "RuntimeError: no disk"
     assert done["files"] == []
     assert not store.files(job["id"]).exists()
+
+
+def test_a_job_stopped_by_a_migration_says_so_in_the_errors_words_with_no_traceback(
+    store, capsys
+):
+    async def run(context):
+        (context.directory / "half.txt").write_text("half")
+        raise PanglossReadOnlyError("A migration is running: wait for it")
+
+    job = store.create("a", {}, "me")
+    assert not asyncio.run(run_job(store, job["id"], {"a": JobKind("a", run)}))
+    done = store.read(job["id"])
+    assert done["state"] == "failed"
+    assert done["error"] == "A migration is running: wait for it"
+    assert done["files"] == []
+    assert "Traceback" not in capsys.readouterr().err
 
 
 def test_a_job_cancelled_before_it_starts_does_not_run(store):

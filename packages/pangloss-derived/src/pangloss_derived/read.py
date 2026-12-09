@@ -17,7 +17,7 @@ from pangloss_core import Transaction, backend
 from pangloss_cypher import fragments
 from pangloss_cypher.values import native_datetime
 
-from pangloss_derived.check import ends_of
+from pangloss_derived.check import can_hold, ends_of
 from pangloss_derived.registry import DerivedRegistry, PanglossDerivedError
 from pangloss_derived.status import stored_counts, summed, summed_standing
 from pangloss_derived.store import FACT, JUSTIFICATION
@@ -490,12 +490,6 @@ async def edges_with_evidence(
 # ---------------------------------------------------------------------------
 # `_derived` of a head node's view
 # ---------------------------------------------------------------------------
-
-
-def can_hold(field: Any, owner: type) -> bool:
-    return isinstance(field.model, type) and (
-        issubclass(owner, field.model) or issubclass(field.model, owner)
-    )
 
 
 def symmetric_label_of(model: type[DerivedEdge]) -> dict[str, Any] | None:

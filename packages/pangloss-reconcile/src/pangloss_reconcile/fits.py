@@ -36,6 +36,11 @@ from pangloss_reconcile import score as scoring
 
 MODEL = "PGReconcileModel"
 
+# (the key of the backend's lock (`backend.lock`, a `PGLock` node, no model data) that every transaction changing
+# which fit is in use takes first, so that two at once run one after the other: two `learn` runs could otherwise each
+# unmark the fit in use, which neither sees the other's new one as, and each mark its own)
+LOCK_KEY = "pangloss_reconcile.fits"
+
 # (how the comparisons are made: the same each time, so that a fit says the same of the same decisions)
 FOLDS = 5
 SEED = 0
@@ -66,7 +71,7 @@ RETURN {", ".join(f"m.{name} AS {name}" for name in PROPERTIES)}
 ORDER BY at DESC, id
 """
 
-# (the newest of those marked: two runs at the same instant could each have marked one)
+# (the newest of those marked: since `LOCK_KEY` there is one, but two runs before it could each have marked one)
 IN_USE_QUERY = f"""
 MATCH (m:{MODEL})
 WHERE m.in_use = true
@@ -329,6 +334,20 @@ def _database() -> Any:
     return decisions._database()
 
 
+async def _ensure_lock() -> None:
+    """The lock's node made, before a transaction that takes it is opened (`backend.ensure_lock`)"""
+    from pangloss_core import backend
+
+    await backend.current().ensure_lock(LOCK_KEY)
+
+
+async def _lock(tx: Any) -> None:
+    """Take the lock in this write transaction: another that takes it conflicts, and runs again after it"""
+    from pangloss_core import backend
+
+    await backend.current().lock(tx, LOCK_KEY)
+
+
 async def fits() -> list[dict[str, Any]]:
     """Every fit written, newest first"""
     database = _database()
@@ -364,15 +383,19 @@ def usable(fit: Mapping[str, Any] | None, now: Mapping[str, Any]) -> bool:
 
 async def write(properties: Mapping[str, Any]) -> None:
     """Write a fit (`PROPERTIES`, each given but those of `OPTIONAL`, null when not), in one write transaction: when it
-    is `in_use`, the fit in use before is no longer. What `learn` writes with"""
+    is `in_use`, the fit in use before is no longer (under the lock, `LOCK_KEY`: at most one in use, whatever else
+    runs). What `learn` writes with"""
     database = _database()
     given = {
         name: properties.get(name) if name in OPTIONAL else properties[name]
         for name in PROPERTIES
     }
 
+    await _ensure_lock()
+
     @database.write_transaction
     async def written(tx: Any) -> None:
+        await _lock(tx)
         if given["in_use"]:
             await (await tx.run(UNUSE_QUERY)).consume()
         await (await tx.run(WRITE_QUERY, **given)).consume()
@@ -510,10 +533,12 @@ async def use(id: str | None) -> dict[str, Any] | None:
     from pangloss_vectors import store
 
     database = _database()
+    await _ensure_lock()
     if id is None:
 
         @database.write_transaction
         async def unuse(tx: Any) -> None:
+            await _lock(tx)
             await (await tx.run(UNUSE_QUERY)).consume()
 
         await unuse()
@@ -545,6 +570,7 @@ async def use(id: str | None) -> dict[str, Any] | None:
 
     @database.write_transaction
     async def put(tx: Any) -> None:
+        await _lock(tx)
         await (await tx.run(UNUSE_QUERY)).consume()
         await (await tx.run(USE_QUERY, id=id)).consume()
 

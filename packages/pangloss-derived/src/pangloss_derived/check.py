@@ -511,6 +511,15 @@ def ends_of(model: type[DerivedEdge]) -> tuple[str, str]:
     return model._ends
 
 
+def can_hold(field: Any, owner: type) -> bool:
+    """Whether an end of a derived class (its field) can be an item of `owner`: a class of the field's or one that
+    the field's class is. (Here, with no database in it: `pangloss_derived.network` asks it at `initialise()`, on an
+    SDK's client too)"""
+    return isinstance(field.model, type) and (
+        issubclass(owner, field.model) or issubclass(field.model, owner)
+    )
+
+
 class DeriveBase(BaseModel):
     """The head of a rule: `SameFamily.Derive(first=a, second=b, family=f)`, then `.when(...)`"""
 

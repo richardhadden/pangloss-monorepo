@@ -103,6 +103,14 @@ def test_a_variant_that_is_itself_the_canonical_form_of_another_is_refused():
         maths.variants_table({"hans": ["hansi"], "johannes": ["hans"]})
 
 
+def test_two_canonical_forms_that_fold_to_one_word_are_refused():
+    with pytest.raises(
+        ValueError,
+        match="'Jörg' and 'jorg' are one canonical form \\('jorg' once folded\\)",
+    ):
+        maths.variants_table({"Jörg": ["Georg"], "jorg": ["Juri"]})
+
+
 def test_a_canonical_form_of_two_words_is_refused():
     with pytest.raises(ValueError):
         maths.variants_table({"Anne Marie": ["annemarie"]})

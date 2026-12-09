@@ -55,6 +55,7 @@ from typing import Any
 from pangloss_core import Transaction, backend, storage_of
 from pangloss_cypher import fragments, pending
 from pangloss_cypher.heads import VERSION_OF_HEAD
+from pangloss_cypher.worker_loop import give_back_failed, keep_working
 from pangloss_models import ComputedWrite, ModelRegistry, PanglossSearchError, hooks
 from pangloss_models.computed import EVERYONE
 
@@ -683,8 +684,8 @@ class Worker:
                     await pending.release(tx, KIND, ids)
 
                 await release()
-            except Exception:
-                logger.exception("Could not give back the claims of a failed batch")
+            except Exception as error:
+                give_back_failed(error, "a failed batch", logger)
             raise
         stats = self.stats
         stats.batches += 1
@@ -741,39 +742,12 @@ class Worker:
                 return done
 
     async def run(self, settings: Any = None) -> None:
-        """Runs until cancelled (a `BackgroundTask`)"""
+        """Runs until cancelled (a `BackgroundTask`). A failed batch is most often a write that met saves too many
+        times. While the database is being migrated it waits, and says so once (`pangloss_cypher.worker_loop`)"""
         self._loop = asyncio.get_running_loop()
         self._wake = asyncio.Event()
         try:
-            while not await self.take_lease():
-                await asyncio.sleep(self.settings.idle)
-            batch, delay = self.settings.batch, 1.0
-            while True:
-                self._wake.clear()
-                try:
-                    await self.drain()
-                except Exception:
-                    # (most often a write that met saves too many times: the claims were given back. Smaller
-                    # batches meet fewer; the size grows back as they go through)
-                    self.stats.failures += 1
-                    self.settings.batch = max(10, self.settings.batch // 2)
-                    logger.warning(
-                        "Criteria: a batch failed; trying again in %.0f s, %s heads at a time",
-                        delay,
-                        self.settings.batch,
-                        exc_info=True,
-                    )
-                    await asyncio.sleep(delay)
-                    delay = min(delay * 2, 60.0)
-                    continue
-                delay = 1.0
-                self.settings.batch = batch
-                try:
-                    await asyncio.wait_for(self._wake.wait(), self.settings.idle)
-                except TimeoutError:
-                    pass
-                while not await self.take_lease():
-                    await asyncio.sleep(self.settings.idle)
+            await keep_working(self, self._wake, name="Criteria", logger=logger)
         finally:
             self._wake = None
             self._loop = None

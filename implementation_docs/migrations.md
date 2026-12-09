@@ -448,7 +448,7 @@ A migration is a list of operations; `RunCypher` and `RunPython` (which gets the
 A failed non-atomic migration is `failed`, and the next `migrate` **resumes** it. An atomic one has changed nothing.
 
 While it runs the database is **read-only**: the lock a running `migrate` holds is checked in the transaction of every write (`Database.write_transaction`), and a write is refused with `PanglossReadOnlyError` (a `PanglossWriteError`; the API answers `503` with `Retry-After`; a `pangloss` command that writes stops with one line and exit code 1,
-`pangloss_cli.main.CommandGroup`). Reads are as usual. `pangloss run` also refuses to start with pending migrations (3.3). A write already running when the lock is taken is not waited for.
+`pangloss_cli.main.CommandGroup`). The background workers of marks (search text, `pangloss-vectors`, `pangloss-criteria`, `pangloss-derived`: `pangloss_cypher.worker_loop.keep_working`; `pangloss-reconcile` in its own loop) wait: said once at warning with no traceback, no failure counted, the batch's size kept, `idle` seconds between tries, a claim that could not be given back left to run out (2026-12-09). Reads are as usual. `pangloss run` also refuses to start with pending migrations (3.3). A write already running when the lock is taken is not waited for.
 
 ### 7.3a What an installed app keeps ✅
 

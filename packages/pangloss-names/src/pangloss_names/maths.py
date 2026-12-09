@@ -49,14 +49,22 @@ def canonical(words: Iterable[str], table: Mapping[str, str]) -> list[str]:
 
 def variants_table(variants: Mapping[str, Iterable[str]]) -> dict[str, str]:
     """A table for `canonical` from canonical forms and their variants, all folded. A form of several words is not
-    taken (a table is of single words). Raises `ValueError` for a variant of two canonical forms, or one that is
-    itself a canonical form of another"""
+    taken (a table is of single words). Raises `ValueError` for two canonical forms that fold to one word, a variant
+    of two canonical forms, or one that is itself a canonical form of another"""
     table: dict[str, str] = {}
     forms: dict[str, str] = {}
+    # (each folded form, as it was written first)
+    written: dict[str, str] = {}
     for form in variants:
         words = fold(form)
         if len(words) != 1:
             raise ValueError(f"A canonical form is one word, not {form!r}")
+        if words[0] in written:
+            raise ValueError(
+                f"{written[words[0]]!r} and {form!r} are one canonical form ({words[0]!r} once folded): give their "
+                "variants under one"
+            )
+        written[words[0]] = form
         forms[form] = words[0]
     said = set(forms.values())
     for form, others in variants.items():

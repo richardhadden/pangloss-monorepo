@@ -451,6 +451,51 @@ def test_nothing_is_warned_of_when_no_part_actual_is_registered():
     )
 
 
+# -- a part weighed in RECONCILE_WEIGHTS that the profile does not search by ---------------------------------------
+
+
+def warned_of_weights(settings_given: SimpleNamespace) -> list[str]:
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        settings.check_weights_searched(settings_given)
+    return [
+        str(warning.message)
+        for warning in caught
+        if issubclass(warning.category, PanglossModelWarning)
+    ]
+
+
+def test_a_part_weighed_only_in_the_weights_is_warned_of_as_never_searched_by():
+    with pytest.warns(
+        PanglossModelWarning,
+        match=r"RECONCILE_WEIGHTS weighs 'time', which the profile candidates are found by \('who'\) does not: no "
+        r"candidate is found by it, and it only scores what the other parts find\. Weigh it in 'who' "
+        r"\(VECTORS_PROFILES\) to search by it too, or leave it out of RECONCILE_WEIGHTS",
+    ):
+        settings.check_weights_searched(
+            given(VECTORS_PROFILES=WHO, RECONCILE_WEIGHTS={"time": 0.5})
+        )
+
+
+@pytest.mark.parametrize(
+    "weights",
+    [{}, {"graph": 1}, {"graph": 0}, {"shared": 2}, {"time": 0}],
+    ids=[
+        "none",
+        "a part searched",
+        "a part searched at 0",
+        "shared",
+        "a part not searched at 0",
+    ],
+)
+def test_weights_of_parts_the_profile_searches_by_or_of_shared_or_0_are_not_warned_of(
+    weights,
+):
+    assert (
+        warned_of_weights(given(VECTORS_PROFILES=WHO, RECONCILE_WEIGHTS=weights)) == []
+    )
+
+
 # -- at initialise() -----------------------------------------------------------------------------------------------
 
 
@@ -548,5 +593,18 @@ def test_a_profile_of_the_actual_network_alone_is_warned_of_at_initialise_and_th
         )
     )
     with pytest.warns(PanglossModelWarning, match="RECONCILE_PROFILE names 'who_met'"):
+        people()
+    assert ModelRegistry._model_dict["Person"].Create is not None
+
+
+def test_a_part_weighed_only_in_the_weights_is_warned_of_at_initialise_and_the_project_still_starts(
+    project_settings,
+):
+    configure(
+        project_settings(
+            INSTALLED_APPS=APPS, VECTORS_PROFILES=WHO, RECONCILE_WEIGHTS={"time": 1}
+        )
+    )
+    with pytest.warns(PanglossModelWarning, match="RECONCILE_WEIGHTS weighs 'time'"):
         people()
     assert ModelRegistry._model_dict["Person"].Create is not None

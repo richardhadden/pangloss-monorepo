@@ -460,7 +460,8 @@ with them as small index nodes. The scan is enough to begin with.
   that changed it marked it, after this batch was claimed, so a later run evaluates its descriptions in full.
 - **Completing the claims** (`pending.complete`) is in the last transaction. A head marked again while it was
   worked on has a new token, stays pending, and is done again.
-- **Failures.** On a transient error or a timeout the batch is halved and the worker backs off. A description
+- **Failures.** On a transient error or a timeout the batch is halved and the worker backs off (while a migration
+  runs it waits instead, said once, no failure counted: `pangloss_cypher.worker_loop`, 2026-12-09). A description
   whose pattern no longer passes `check_match` is set `broken`, so it is not retried for ever.
 
 ### 7. Commands

@@ -649,7 +649,9 @@ one at a time on a database:
    joins, with three steps), from the graph five joins out ([FastRP](fastrp.md#rebuild-refresh-and-overlay));
 4. deletes every vector of what is gone: the heads removed, the documents nested in them, and what the mark kept of
    before that no longer exists;
-5. completes the claims. On a failure they are given back and tried again.
+5. completes the claims. On a failure they are given back and tried again, with half as many heads, after a delay
+   that doubles up to a minute. While a migration runs (`PanglossReadOnlyError`) it waits instead: said once at
+   warning with no traceback, no failure counted, the batch's size kept (`pangloss_cypher.worker_loop`, 2026-12-09).
 
 A part that has never been built is skipped: the first vectors come from a rebuild.
 

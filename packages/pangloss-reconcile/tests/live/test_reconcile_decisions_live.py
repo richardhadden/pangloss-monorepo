@@ -453,6 +453,56 @@ async def test_reconciled_with_an_entity_not_among_the_rows_or_made_just_before_
     assert shown_records(database) == []
 
 
+def resolution_of(mention: str, head: str, entity: str) -> hooks.Resolution:
+    """What criteria's `resolve` tells of a mention put in a place directly by `root` (it does not go through review)"""
+    return hooks.Resolution(
+        stand_in_id=UUID(mention),
+        stand_in_type="Unreconciled",
+        head_id=UUID(head),
+        head_type="Factoid",
+        entity_id=UUID(entity),
+        entity_type="Person",
+        user="root",
+        at=datetime.datetime.now(datetime.UTC),
+        direct=True,
+    )
+
+
+@no_type_check
+async def test_resolved_to_an_entity_merged_since_the_list_takes_the_row_it_was_by_either_id(
+    database, client
+):
+    """(criteria's `resolve` may name an entity merged away, of which the survivor is written; or the survivor, which
+    no row is: either is the row of the entity merged away, as a confirmation takes it, `taken_of`)"""
+    from pangloss_reconcile import decisions
+
+    m, ids = await world(database)
+    headers = await bearer(client)
+    first, second = await mentioned(database, m, ids, count=2)
+    (head,) = [
+        row["head"]
+        for row in run(
+            database,
+            "MATCH (u:Unreconciled {id: $id}) RETURN u.head_node_id AS head",
+            id=first,
+        )
+    ]
+    await shown_to(client, headers, first)
+    await shown_to(client, headers, second)
+    elder = str((await m.Person.Create(label=NAME).save()).id)
+    await m.Person.merge(absorb=UUID(ids["jon"]), into=UUID(elder))
+
+    await decisions.heard(resolution_of(first, head, ids["jon"]))
+    await decisions.heard(resolution_of(second, head, elder))
+
+    found = {e["stand_in"]: e for e in examples(database)}
+    assert set(found) == {first, second}
+    for example in found.values():
+        assert example["taken"] == ids["jon"]
+        assert elder not in {row["id"] for row in rows(example)}
+    assert shown_records(database) == []
+
+
 @no_type_check
 async def test_reconciled_with_a_row_kept_but_not_displayed_takes_it_and_says_it_was_not_displayed(
     database, client

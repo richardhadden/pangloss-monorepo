@@ -144,7 +144,10 @@ and `Johannes Mayer` have the same name vector. A variant that folds to its own 
 **Refused at `initialise()`** (`PanglossInitialisationError`, by the file and the line), when the app is installed: a
 file that is not there, is a directory or is not UTF-8; a line with no variant; a cell that is not one word (two
 words, or none: an empty cell); a canonical form on two lines; a variant of two canonical forms; a variant that is
-itself a canonical form. A setting that is not a path is refused too.
+itself a canonical form. A setting that is not a path is refused too. ("On two lines" is once folded: `Jörg` and
+`jorg` are one form.) A table given to `maths.variants_table` directly, as the planted worlds of the tests give
+theirs, is refused for the same faults by a `ValueError` (two canonical forms that fold to one word, 2026-12-09,
+naming both); the file is checked by itself first, for the line numbers.
 
 The file is read once for a settings object (`settings.variants()`) and forgotten when the models are reset, so **a
 running server sees a changed table only when it starts again**; `pangloss vectors status` from the command line

@@ -3,8 +3,8 @@
     POST /api/reconcile/candidates?limit=10
         the body a `Create` payload, its `type` the class (one that has a create route): validated as that create
         route validates it (the same 422), checked as its create would be without writing (`checked_create`, with
-        the creators and the user the create route gives it: `?created_by=`, `?toolchain=` for an admin, and review's
-        `?review_status=` read by its middleware), refused as the create route refuses (401, 403, and each
+        the creators and the user the create route gives it: `?created_by=`, `?toolchain=` for an admin; review's
+        `?review_status=` is not taken here, a 422), refused as the create route refuses (401, 403, and each
         `PanglossWriteError` answered by the API's own handlers), then the candidates of its unknowns. Login required
     GET /api/reconcile/candidates/{id}?limit=10
         the candidates of a stand-in already stored, by its id: a node below a head, its head read as the reader

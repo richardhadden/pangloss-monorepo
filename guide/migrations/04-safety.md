@@ -115,6 +115,7 @@ While `migrate` runs it holds a lock in the database, and **while the lock is he
 - Through the API a refused write is answered with **`503 Service Unavailable`**, `Retry-After: 30`, and `The database is being migrated: it can be read, and not written to, until that is done`. Reads go on as usual.
 - A write that was already running when the lock was taken is not waited for. For a migration that matters, stop the writers (or wait for quiet) before you start.
 - The same goes for the changes in your own migrations: a `RunPython` must write through `tx`, not through the models (those are refused while the lock is held).
+- The background workers (search text, and those of the vectors, criteria, derived relations and reconciliation apps) wait while the lock is held, say so once in the log, and go on when it is gone.
 - If a run was killed and left the lock, writes stay refused until `pangloss migrate --unlock`. The message says so.
 - `--plan`, `--dry-run` and `--check` take no lock, so they do not stop anyone writing.
 

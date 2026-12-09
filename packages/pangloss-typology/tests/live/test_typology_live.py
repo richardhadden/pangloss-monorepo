@@ -269,6 +269,24 @@ async def test_a_type_in_use_or_with_subtypes_is_not_deleted(clear_database):
     assert (await RoleTypology.view(secretary.id)).subtypes == []
 
 
+@no_type_check
+async def test_the_delete_of_a_type_takes_the_version_it_is_based_on(clear_database):
+    from pangloss_models import PanglossVersionConflictError
+
+    _, RoleTypology = vocabulary()
+    official, secretary, private, chancellor, bard = await build(RoleTypology)
+    before = (await RoleTypology.Type.get_for_edit(private.id)).meta.version
+    await RoleTypology.move(private.id, to=bard.id)
+
+    with pytest.raises(PanglossVersionConflictError):
+        await RoleTypology.delete(private.id, expected_version=before)
+    assert (await service.get(RoleTypology, private.id)).supertype == bard.id
+
+    await RoleTypology.delete(private.id, expected_version=before + 1)
+    with pytest.raises(NotFound):
+        await service.get(RoleTypology, private.id)
+
+
 # --- a type that is also another class ------------------------------------------------------------
 
 
@@ -463,6 +481,48 @@ async def test_a_type_used_as_a_role_only_through_a_wrapper_is_not_switched_off(
     assert await graph.uses("RoleType", str(secretary.id)) == []
     off = await RoleTypology.set_concrete(secretary.id, False)
     assert off.is_concrete is False
+
+
+@no_type_check
+async def test_a_type_used_by_a_nested_document_is_used_by_its_head_until_it_is_deleted(
+    clear_database,
+):
+    """(a nested document has no `deleted` flag of its own: it is deleted with its head, which is the use)"""
+
+    class Letter(Document):
+        statements: list[Statement]
+
+    class Statement(Document):
+        has_type: list[Typed[RoleTypology]]
+
+    class RoleTypology(Typology):
+        _typology_meta = TypologyMeta(name="RoleType")
+
+    initialise()
+    clerk = await RoleTypology.create("Clerk")
+    letter = await Letter.Create(
+        label="A letter",
+        statements=[
+            {
+                "type": "Statement",
+                "label": "He was a clerk",
+                "has_type": [{"type": "RoleType", "id": str(clerk.id)}],
+            }
+        ],
+    ).save()
+
+    found = await graph.uses("RoleType", str(clerk.id))
+    assert [(u["relation"], str(u["id"]), u["label"]) for u in found] == [
+        ("has_type", str(letter.id), "A letter")
+    ]
+    with pytest.raises(Refused, match="in use by A letter"):
+        await RoleTypology.delete(clerk.id)
+
+    await Letter.delete(letter.id)
+    assert await graph.uses("RoleType", str(clerk.id)) == []
+    await RoleTypology.delete(clerk.id)
+    with pytest.raises(NotFound):
+        await service.get(RoleTypology, clerk.id)
 
 
 @no_type_check

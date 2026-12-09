@@ -53,7 +53,9 @@ uv run pytest e2e
   `kept_models.registry_for(request)`; a fixture of a test file that calls `ModelRegistry._reset()` itself
   silently undoes the sharing.
 - `conformance/test_query_costs.py` holds the transactions, statements and `PROFILE` work of the common operations
-  to budgets: a change that adds a round trip or makes a read scan fails there. Raise a budget only on purpose.
+  to budgets: a change that adds a round trip or makes a read scan fails there. Raise a budget only on purpose. Its
+  `recorded()` counts what the block's own task asks, and the tasks and threads started from it (a context
+  variable), not other work on the loop such as a background task an earlier write left.
 - The fixtures start a Memgraph (and, for the Neo4j runs, a Neo4j) in Docker if none is reachable, and **empty the
   database** between tests. A run stops (exit 3) if that database has more than 20,000 nodes, which a test run never
   leaves: it looks like a project's data (`refuse_to_empty_real_data`; `PANGLOSS_TEST_WIPE=1` goes ahead). A small
@@ -191,7 +193,9 @@ checks that every feature shows.
 - Errors are specific exception classes with a message that names the model, field or setting at fault
   (exported by `pangloss_models`). A command shows a message and exits with a status, not a traceback, for a mistake
   the user can fix. A write during a migration (`PanglossReadOnlyError`) is said once for every command by the
-  `pangloss` group (`pangloss_cli.main.CommandGroup`): a command need not catch it.
+  `pangloss` group (`pangloss_cli.main.CommandGroup`): a command need not catch it; nor need an admin job
+  (`pangloss_admin.runner.run_job` ends it as `failed` in the error's words). A background worker of marks waits
+  through it, said once (`pangloss_cypher.worker_loop.keep_working`: a new worker's loop is that one).
 - No new dependency, setting, shared component or public name without a reason the user would recognise; ask when in
   doubt.
 - When a design choice is the user's (a name in the public API, what a page should show, a permission rule), give a

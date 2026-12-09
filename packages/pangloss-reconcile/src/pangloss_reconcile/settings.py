@@ -18,7 +18,11 @@
   weight the profile gives it. `shared` may be named beside the parts (the entities of the document a candidate is
   named with elsewhere, `score.py`): 1.5 unless given, 0 for phase 10's score. Refused: a name that is no part and
   not `shared`, a weight that is not a number of 0 or more, and weights that leave no part the profile weighs above 0
-  (nothing would be found: `shared` alone is not enough). A part registered as `shared` is refused too.
+  (nothing would be found: `shared` alone is not enough). A part registered as `shared` is refused too. Candidates
+  are found only by the parts both the profile and these weights weigh above 0 (`candidates.py`): a part weighed 0
+  here is not searched by. A warning (`PanglossModelWarning`, `check_weights_searched`), not a refusal, for a part
+  weighed here above 0 that the profile does not weigh: nothing is found by it, and it only scores what the others
+  find.
 - `RECONCILE_LEAST_SCORE` (0.15): the least score of a candidate given by either route; those under it are left out
   (after ranking, before the cut to `limit`). A number from 0 to 1.
 - `RECONCILE_KEEP_DECISIONS` (True): whether the stored route keeps what it offered, and a reconciliation made of it
@@ -117,6 +121,7 @@ SUGGESTION_FIELDS = ("text", "uris", "identified_by", "toolchain_version", "targ
 __all__ = [
     "check",
     "check_network",
+    "check_weights_searched",
     "check_suggest_as",
     "fetch",
     "keep_decisions",
@@ -230,6 +235,37 @@ def check_network(settings: Any = None) -> None:
             f"{which}, which weighs the part {ACTUAL!r} and not the part {GRAPH!r}: the actual network leaves out "
             "what is denied, and being named together in a denial is evidence of who someone is. Weigh "
             f"{GRAPH!r} in {name!r} (VECTORS_PROFILES), or set RECONCILE_PROFILE to a profile that weighs it"
+        ),
+        stacklevel=2,
+    )
+
+
+def check_weights_searched(settings: Any = None) -> None:
+    """Warn (`PanglossModelWarning`) of each part `RECONCILE_WEIGHTS` weighs above 0 that the profile candidates are
+    found by (`profile()`) does not: candidates are found only by the parts the profile weighs, so such a part is
+    never searched by and only scores what the others find (and a part no profile weighs may have no vectors at all).
+    `shared` is no part, and is not warned of"""
+    from pangloss_vectors.parts import profiles
+
+    settings = _settings(settings)
+    name = profile(settings)
+    searched = profiles(settings)[name]
+    never = sorted(
+        part
+        for part, weight in weights(settings).items()
+        if part != SHARED and searched.get(part, 0) <= 0
+    )
+    if not never:
+        return
+    which = ", ".join(repr(part) for part in never)
+    it, does = (
+        ("them", "they only score") if len(never) > 1 else ("it", "it only scores")
+    )
+    warnings.warn(
+        PanglossModelWarning(
+            f"RECONCILE_WEIGHTS weighs {which}, which the profile candidates are found by ({name!r}) does not: "
+            f"no candidate is found by {it}, and {does} what the other parts find. Weigh {it} in "
+            f"{name!r} (VECTORS_PROFILES) to search by {it} too, or leave {it} out of RECONCILE_WEIGHTS"
         ),
         stacklevel=2,
     )
@@ -631,6 +667,7 @@ def check() -> None:
     suggest_within(settings)
     weights(settings)
     check_network(settings)
+    check_weights_searched(settings)
     worker_in_server(settings)
     toolchain(settings)
     suggest_as(settings)

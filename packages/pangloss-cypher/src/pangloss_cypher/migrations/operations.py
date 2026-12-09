@@ -1702,14 +1702,17 @@ async def recompute_contexts(tx: Transaction, head_ids: list[str], state: dict) 
             id=head_id,
         )
         nodes = {row["id"]: row for row in rows}
+        # (in the list's order, by its position; the database's own id only between edges with none, as it is no
+        # order of making: Neo4j gives a deleted edge's id to a new one)
         edges = await run(
             tx,
-            """
+            f"""
             MATCH (a)-[e]->(b)
             WHERE (a.id = $id OR a.head_node_id = $id) AND b.head_node_id = $id
               AND NOT coalesce(e.reverse, false)
-            RETURN a.id AS source, b.id AS target, type(e) AS type ORDER BY """
-            + dialect().tie_break("e"),
+            RETURN a.id AS source, b.id AS target, type(e) AS type
+            ORDER BY coalesce(e.{POSITION}, 0), {dialect().tie_break("e")}
+            """,
             id=head_id,
         )
         children: dict[str, dict[str, list[str]]] = {}

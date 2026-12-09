@@ -212,10 +212,10 @@ class Typology:
         return await service.merge(cls, from_, into)
 
     @classmethod
-    async def delete(cls, id: Any):
+    async def delete(cls, id: Any, expected_version: int | None = None):
         from pangloss_typology import service
 
-        return await service.delete(cls, id)
+        return await service.delete(cls, id, expected_version=expected_version)
 
     @classmethod
     async def set_concrete(cls, id: Any, on: bool):

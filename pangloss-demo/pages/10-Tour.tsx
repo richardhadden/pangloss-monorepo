@@ -114,6 +114,13 @@ export default function Tour() {
   const definitions = useModels();
   const { t, modelName } = useTranslations();
   const known = (type: string) => getModel(definitions, type) !== undefined;
+  // (a type the tour names that is no model, renamed or removed, has no link: said where it is seen while the demo
+  // is changed; `test_demo_tour.py` holds the names to the demo's models)
+  if (import.meta.env.DEV) {
+    for (const type of new Set(STOPS.flatMap((stop) => stop.types ?? []))) {
+      if (!known(type)) console.warn(`The tour names the type ${type}, which is not a model of the demo`);
+    }
+  }
   return (
     <main class="mx-auto max-w-3xl px-6 py-12">
       <PageTitle section={t("page_tour", "Tour")} />

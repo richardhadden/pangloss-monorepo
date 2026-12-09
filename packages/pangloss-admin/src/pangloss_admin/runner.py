@@ -10,6 +10,8 @@ import traceback
 from pathlib import Path
 from typing import Any
 
+from pangloss_models import PanglossReadOnlyError
+
 from pangloss_admin.kinds import JobKind
 from pangloss_admin.store import HEARTBEAT_EVERY, JobStore, now
 
@@ -104,6 +106,10 @@ async def run_job(store: JobStore, job_id: str, kinds: dict[str, JobKind]) -> bo
         await kinds[job["kind"]].run(JobContext(store, job, files))
     except asyncio.CancelledError:
         return ended("cancelled")
+    except PanglossReadOnlyError as error:
+        # (no fault of the job's: a write while `pangloss migrate` holds its lock. Said in the error's own words,
+        # which name the migration's way out, as the `pangloss` command says it, with no traceback)
+        return ended("failed", str(error))
     except Exception as error:
         traceback.print_exc()
         return ended("failed", f"{type(error).__name__}: {error}")
