@@ -227,8 +227,8 @@ for a model whose package has its own rule for deleting (a type of a typology).
 - ✅ The flag is in what the interface is given (`readOnly` of a field in `pangloss_interface.meta.export_definitions`,
   typed in `interface-core/src/types/models.ts`, held together by `test_models_match_typescript.py`), and a form leaves
   such a field out (`editableFields`). It is not in `export_models()`, on purpose: that is what the migrations'
-  snapshot is made from. Showing the fields read-only in a form, instead of leaving them out, is not built and not
-  decided.
+  snapshot is made from. Decided (2026-12-10): what a person cannot set is not in the form at all; it is not shown
+  there read-only.
 
 ## InterfaceMeta (built)
 

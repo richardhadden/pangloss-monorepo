@@ -296,10 +296,9 @@ by hand beside the server's is safe, as writes are against the version read (the
 
 ## Not built
 
-- **The Zotero fields shown read-only in a form**: the flag is exported ([meta slots](meta-slots.md)) and the form
-  of a `Book` leaves the Zotero fields out; showing them, greyed, is not built. The interface has *From Zotero*,
-  *Link to Zotero* and *Unlink* ([below](#turning-an-item-into-a-book-by-hand)); a search of the library in a source
-  field is not built.
+- A **search of the library in a source field**. (The form of a `Book` leaves the Zotero fields out, by the
+  read-only flag, [meta slots](meta-slots.md): decided 2026-12-10, what a person cannot set is not in the form. The
+  interface has *From Zotero*, *Link to Zotero* and *Unlink*, [below](#turning-an-item-into-a-book-by-hand).)
 - **`check` for the database**: duplicates (two nodes for one work), a node whose class is not the one the table now gives,
   a node whose item is not in the library any more. It needs reading every item.
 - A **lease** for several workers (above); a general **merge of two entities** that are both referred to (re-point
