@@ -1,5 +1,14 @@
 import { createMemo, For, Show } from "solid-js";
-import { itemHref, SectionBar, useApi, useComponent, useModels, useSessionKey, useTranslations } from "@pangloss/interface-core";
+import {
+  itemHref,
+  SectionBar,
+  useApi,
+  useComponent,
+  useItemName,
+  useModels,
+  useSessionKey,
+  useTranslations,
+} from "@pangloss/interface-core";
 import type { ItemSectionProps } from "@pangloss/interface-core";
 import { getAbsences, hasExpectations, JUDGED_WORDS } from "../expectations";
 import type { Absence, Absences as AbsencesRead } from "../expectations";
@@ -9,7 +18,8 @@ import { Ground, Scale } from "./ExpectationsSection";
  *  entities it names */
 function Row(props: { absence: Absence }) {
   const ReferenceChip = useComponent("ReferenceChip");
-  const { t, modelName } = useTranslations();
+  const { t } = useTranslations();
+  const nameOf = useItemName();
   const absence = () => props.absence;
   return (
     <li
@@ -32,7 +42,7 @@ function Row(props: { absence: Absence }) {
           </span>
           <For each={absence().others}>
             {(other) => (
-              <ReferenceChip type={other.type} label={other.label ?? modelName(other.type)} href={itemHref(other)} />
+              <ReferenceChip type={other.type} label={nameOf(other)} href={itemHref(other)} />
             )}
           </For>
         </span>

@@ -480,7 +480,7 @@ API is not there (a 502, and "The interface cannot reach the API" on the page) i
 ## Writing tests: what was learned
 
 - Wait for `window._$HY.done` before something needs a handler (`helpers.hydrated`).
-- An entity chosen from a search moves the cursor into what was added, on the next frame (`revealAdded`), unless a box that is typed in has been focused since (a button or a menu has not that effect): wait for it (`to_be_focused`) where the test means the cursor to be there. Type into an entity search with `press_sequentially`; a `fill` right after another choice can be lost.
+- An entity chosen from a search moves the cursor into what was added, on the next frame (`revealAdded`), unless a box that is typed in has been focused since (a button or a menu has not that effect); after several adds before the frame each row added flashes (each add pins its own row, `rowAt`) and the cursor goes into the last (`reveal.test.ts`): wait for it (`to_be_focused`) where the test means the cursor to be there. Type into an entity search with `press_sequentially`; a `fill` right after another choice can be lost.
 - The other tests use the built interface, which does not check what the development build does: a page that
   writes state while it renders works there and stops the app in `pangloss dev`. Add new pages to `test_dev_mode.py`.
 - The development server (`dev_url`) is `localhost`, not `127.0.0.1`: a login is a cookie of the host, so log in there.

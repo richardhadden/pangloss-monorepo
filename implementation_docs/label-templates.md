@@ -1,7 +1,9 @@
 # Label templates 🚧
 
-**Status: plan of 2026-11-11, built as a trial the same day on `implement-autolabels`. The plan below is as written;
-what differs is in "As built", and what the trial showed about readable English and German in "The trial".**
+**Status: plan of 2026-11-11, built the same day on `implement-autolabels`, which is in `dev` and `main` (its commits,
+from 2f7d8153, are ancestors of both; checked 2026-12-10). Partly built: `pangloss labels rederive` is not, the formatters
+are English only, and it is not measured on a large database ("As built"). The plan below is as written; what differs is
+in "As built", and what the trial showed about readable English and German in "The trial".**
 
 Each nested document now needs a label typed by hand, and the label usually just repeats what the document holds. A
 label template says how to build the label from the fields. The label is worked out on the client as the user types

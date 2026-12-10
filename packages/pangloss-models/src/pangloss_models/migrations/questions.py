@@ -45,6 +45,11 @@ def required_literals(model: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def is_edge_model(state: dict[str, Any], model: str) -> bool:
+    """Whether a model is an edge model: its fields are values of edges, not of nodes"""
+    return state["models"].get(model, {}).get("kind") == "EdgeModel"
+
+
 def answers_needed(change: c.Change, state: dict[str, Any]) -> list[Question]:
     """The questions for a change, given the snapshot before it"""
     if (
@@ -77,10 +82,15 @@ def answers_needed(change: c.Change, state: dict[str, Any]) -> list[Question]:
             and change.definition["kind"] != "list"
             and not change.definition.get("many")
         ):
+            where = (
+                f"the edges of {change.model}"
+                if is_edge_model(state, change.model)
+                else "the nodes"
+            )
             return [
                 Question(
                     "default",
-                    f"A value for {change.model}.{change.name} on the nodes that exist "
+                    f"A value for {change.model}.{change.name} on {where} that exist "
                     "(nothing: it fails if any exist)",
                     field_descriptor(change.definition),
                     optional=True,
@@ -98,10 +108,15 @@ def answers_needed(change: c.Change, state: dict[str, Any]) -> list[Question]:
         if entry and entry["kind"] in ("relation", "embedded"):
             # (no default for a relation or an embedded object: the migration checks that each node has one)
             return []
+        where = (
+            f"on the edges of {change.model} that exist, where there is none"
+            if is_edge_model(state, change.model)
+            else "where there is none"
+        )
         return [
             Question(
                 "default",
-                f"A value for {change.model}.{change.name} where there is none",
+                f"A value for {change.model}.{change.name} {where}",
                 field_descriptor(entry) if entry else None,
             )
         ]

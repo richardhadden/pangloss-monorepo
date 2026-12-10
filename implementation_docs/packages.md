@@ -96,7 +96,7 @@ The FastAPI application (`pangloss_api.app.create_app`). Done: token and session
 
 ## pangloss-interface 🚧
 
-A Python package that holds the JavaScript of the web interface: `interface-core` (a Solid 2.0 component library) and `interface-app` (a server-rendered Solid 2.0 application), with `pangloss interface` commands that wrap Node or Bun, endpoints under `/api/interface`, `InterfaceMeta` and `InterfaceConfig`, interface modules and the translation commands. Reading is built; forms are not. See [The interface](interface.md).
+A Python package that holds the JavaScript of the web interface: `interface-core` (a Solid 2.0 component library) and `interface-app` (a server-rendered Solid 2.0 application), with `pangloss interface` commands that wrap Node or Bun, endpoints under `/api/interface`, `InterfaceMeta` and `InterfaceConfig`, interface modules and the translation commands. Reading and forms (making and editing an item) are built; what is not yet is listed part by part in the interface page. See [The interface](interface.md).
 
 ## pangloss-zotero 🚧
 

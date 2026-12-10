@@ -33,7 +33,9 @@ care with documentation, examples and AI suggestions that are for 1.x. [SolidSta
 Solid **1.x**](https://docs.solidjs.com/solid-start/v2) (and is in maintenance), so it is **not**
 used. Solid 2.0 has its own turnkey SSR in its Vite plugin, which is what the application uses.
 
-Packages (`next` / RC versions; they are released in lockstep and must match):
+Packages (released versions: `interface-app` pins `solid-js`, `@solidjs/signals` and `@solidjs/web` at 2.0.4,
+`@solidjs/router` ^2.0.1, `@solidjs/meta` ^2.0.0 and `@solidjs/vite-plugin` ^3.0.1; `solid-js`, `@solidjs/signals` and
+`@solidjs/web` are released in lockstep and must match):
 
 | Package | Is |
 |---------|----|
@@ -200,8 +202,8 @@ The interface uses **the API's own cookie session** (`POST /api/users/session` p
 cookies; `DELETE` ends it; `GET /api/users/me` says who it is: see [api.md](api.md)). Because the browser only talks to the interface's
 origin, which passes `/api` on, the cookies are first-party. A server render passes the request's `Cookie` header on to the API, so the
 page is rendered for the user. See [sessions and logging in](#sessions-and-logging-in-) below. (The opaque
-session token that `api.py` was to give is not needed; its stubs at `/api/interface/session`, which answer 501, are still in
-`pangloss_interface/api.py`.) (The API refuses a write with the cookies from another site: see api.md.) A 401 in the middle of a
+session token that `api.py` was to give is not needed; its stubs at `/api/interface/session`, which answered 501, were
+removed from `pangloss_interface/api.py` on 2026-12-10.) (The API refuses a write with the cookies from another site: see api.md.) A 401 in the middle of a
 session renews the session unseen, or asks to log in over the page (below).
 
 ### Layers of `interface-core`
@@ -395,8 +397,8 @@ null and nothing is shown.
   it for an anonymous visitor.
 - **Not done**: a page loaded by the server after the access cookie has run out is drawn as for no one, then changes
   when the browser renews the cookie, because the refresh cookie is sent only to `/api/users/session` (widening its path
-  was declined by the user, 2026-11-13). The old stubs `/api/interface/session` (501) are still in
-  `pangloss_interface/api.py`.
+  was declined by the user, 2026-11-13). The old stubs `/api/interface/session` (501) were removed from
+  `pangloss_interface/api.py` on 2026-12-10.
 
 ### Reading and writing ✅
 

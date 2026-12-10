@@ -1,10 +1,18 @@
-# Interface: hard-coded strings
+# Interface: hard-coded strings (a record, no longer kept)
+
+> **This page is a record, not a list to keep.** It was written on 2026-10-28, while the interface's fixed text was
+> being moved into translation slots, and kept up to about 2026-11-05; it is **not up to date** and is not to be added
+> to. The rule now: no fixed English in a component. Every string a person reads or hears is `t("slot_name")` from
+> `useTranslations()`, with its text in every language of a `ui.jsonc`: core's and the application's in
+> `packages/pangloss-interface/src/pangloss_interface/translations/ui.jsonc`, an interface module's in its own app's
+> `translations/ui.jsonc`, a project's own words and overrides in `<project>/translations/ui.jsonc`.
+> `pangloss interface translations check` reports a slot of a `ui.jsonc` that has no text in a language. The files are
+> the list of slots. See [translations.md](translations.md).
 
 Every piece of fixed text in the interface (`packages/pangloss-interface/.../js/interface-core` and `interface-app`) that a
 person reads, hears (screen reader labels) or sees as a tooltip, and so that has to be translated. Written 2026-10-28 from
-a read of the source; **keep it up to date as strings are added** (and see [translations.md](translations.md), whose
-`ui.jsonc` slots, `title`, `log_in` and `log_out`, are where these are meant to go: slots are `snake_case`, with a text
-per language).
+a read of the source (and see [translations.md](translations.md), whose `ui.jsonc` slots, `title`, `log_in` and
+`log_out`, are where these were meant to go: slots are `snake_case`, with a text per language).
 
 Connected to `ui.jsonc` (with `useTranslations().t`, see [translations.md](translations.md)): the nav bar, `NavModelList` (section titles, model names), `Console` and `ConsoleSearch` (`search`, `found`, `found_more`, `deep_search`, `deep_search_run`, `search_form`, `new_item`), the search form (`search_*`) and `LoginForm`. Still English in the code: `LoginDialog`, the pages (`Loading…`, not found), `Modal`, `Spinner`, `ItemContents` (yes/no, and the field names, which should use `fieldName`), `EntityCard`, `FieldList`, `ResultButton`. "Slot" is a suggested name.
 

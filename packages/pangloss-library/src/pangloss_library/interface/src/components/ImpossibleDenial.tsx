@@ -4,6 +4,7 @@ import {
   itemHref,
   useApi,
   useComponent,
+  useItemName,
   useModels,
   useSessionKey,
   userIsLoggedIn,
@@ -18,7 +19,8 @@ import { Ground, ReasonLine } from "./ExpectationsSection";
  *  judgement (the expectation as a chip), or the data's reasons in words with their chips */
 function One(props: { denial: Denial }) {
   const ReferenceChip = useComponent("ReferenceChip");
-  const { t, modelName } = useTranslations();
+  const { t } = useTranslations();
+  const nameOf = useItemName();
   const denial = () => props.denial;
   return (
     <li
@@ -47,11 +49,7 @@ function One(props: { denial: Denial }) {
           {(expectation) => (
             <div class="flex flex-wrap items-center gap-2" data-testid="impossible-denial-judged">
               <span>{t("impossible_denial_judged", "judged impossible in")}</span>
-              <ReferenceChip
-                type={expectation().type}
-                label={expectation().label ?? modelName(expectation().type)}
-                href={itemHref(expectation())}
-              />
+              <ReferenceChip type={expectation().type} label={nameOf(expectation())} href={itemHref(expectation())} />
             </div>
           )}
         </Show>

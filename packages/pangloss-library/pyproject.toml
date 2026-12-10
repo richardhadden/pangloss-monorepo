@@ -9,8 +9,13 @@ authors = [
     { name = "Richard Hadden", email = "richard.hadden@oeaw.ac.at" }
 ]
 requires-python = ">=3.15"
+# (not `pangloss-interface`, `pangloss-sdk` nor `pangloss-users`: each is imported only where it is there, the first
+# guarded, the others in the server or in a client of the API)
 dependencies = [
     "annotated-types>=0.7",
+    "fastapi>=0.115",
+    "pangloss-core",
+    "pangloss-cypher",
     "pangloss-derived",
     "pangloss-models",
 ]
@@ -28,6 +33,8 @@ source-exclude = ["**/node_modules/**", "**/dist/**", "**/.env", "**/*.tsbuildin
 wheel-exclude = ["**/node_modules/**", "**/dist/**", "**/.env", "**/*.tsbuildinfo"]
 
 [tool.uv.sources]
+pangloss-core = { workspace = true }
+pangloss-cypher = { workspace = true }
 pangloss-derived = { workspace = true }
 pangloss-interface = { workspace = true }
 pangloss-models = { workspace = true }

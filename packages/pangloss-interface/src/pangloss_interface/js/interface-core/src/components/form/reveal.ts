@@ -5,10 +5,16 @@
  * first thing marked `data-tint` in it, the outermost: a space, the type of a block, a chip; sky
  * for what has none); and (`focus`) the cursor goes in the first thing in it that takes a value, so
  * it can be filled in at once, unless the person has meanwhile put it in another box that is typed in
- * (`typedElsewhere`).
+ * (`typedElsewhere`), or something else has been added since that will take it (several adds before
+ * the frame: the cursor goes into the last, and each flashes).
+ *
+ * `find` must name what this add made, not what is last when the frame comes: a row of a list is
+ * found by the place it was given (`rowAt`), or a second add before the frame reveals the second row twice.
  */
 export function revealAdded(find: () => Element | null | undefined, focus = true): void {
   const focusedThen = document.activeElement;
+  // (only called from the browser's events: a count of the reveals that move the cursor, not state of a request)
+  const turn = focus ? ++focusing : focusing;
   // (after the form has drawn the new item)
   requestAnimationFrame(() => {
     const added = find();
@@ -35,6 +41,8 @@ export function revealAdded(find: () => Element | null | undefined, focus = true
     // the cursor, and the page stays where it is, or what is typed goes into the new item; seen in the browser tests,
     // where a fill of the first of two values just added put its text in the second)
     if (typedElsewhere(focusedThen, added)) return;
+    // (a later add will put the cursor in what it made, and scroll there: this one only flashes)
+    if (turn !== focusing) return;
     if (!focus) {
       added.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
       return;
@@ -47,6 +55,18 @@ export function revealAdded(find: () => Element | null | undefined, focus = true
     if (field) field.focus();
     else added.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   });
+}
+
+// (how many reveals that move the cursor have been asked for: the latest one does)
+let focusing = 0;
+
+/**
+ * What an add of a row to a list reveals: the row at `index` of `list` (the place the new row was given,
+ * taken when it is added) once it is drawn. `list` is asked then, as the element may only be drawn with
+ * its first row
+ */
+export function rowAt(list: () => Element | null | undefined, index: number): () => Element | undefined {
+  return () => list()?.children[index];
 }
 
 /**

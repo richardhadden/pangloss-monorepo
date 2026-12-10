@@ -4,7 +4,8 @@
 over stdio. The two editor extensions are installed and work in Zed (the VS Code one compiles, and has not been run in
 VS Code). Not built: a warning for two fields of one model sharing a `reverse_name`.**
 
-It sits beside your type checker and does what a type checker cannot: it knows Pangloss's rules.
+It sits beside your type checker and does what a type checker cannot: it knows Pangloss's rules. How to use it is
+[the guide](../guide/language-server/README.md).
 
 - **On save**, what `initialise()` refuses is shown at the field or class, every field at once, and the warnings too.
 - **Payload keys**: in a dict that says `"type": "Person"`, the keys of that model in camelCase, and the model names

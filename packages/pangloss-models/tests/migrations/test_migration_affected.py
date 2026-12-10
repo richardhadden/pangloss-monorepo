@@ -393,3 +393,94 @@ def test_which_added_fields_leave_nothing_unreadable():
     assert not adds_nothing_unreadable(added("embedded"))
     # (a field that narrowed it wrote it already)
     assert adds_nothing_unreadable(added("embedded", from_narrowing=True))
+
+
+@no_type_check
+def test_a_changed_edge_model_reads_the_classes_whose_relations_have_its_edges_not_itself():
+    from pangloss_models import EdgeModel, ViaEdge
+
+    def declare(field: type):
+        def models():
+            class Certainty(EdgeModel):
+                certainty: field
+
+            class Sure(Certainty):
+                why: str | None
+
+            class Other(EdgeModel):
+                weight: int
+
+            class Person(Entity):
+                pass
+
+            class Place(Entity):
+                pass
+
+            class Group(Entity):
+                pass
+
+            class Agent(Entity):
+                pass
+
+            class InRole[T](ReifiedRelation[T]):
+                role: str | None
+
+            class Holder[T](ReifiedRelation[T]):
+                target: list[ViaEdge[T, Certainty]]
+
+            class Letter(Document):
+                # (directly; through a wrapper's use; into a wrapper)
+                sender: list[ViaEdge[Person, Certainty]]
+                witnesses: list[InRole[ViaEdge[Place, Certainty]]]
+
+            class Charter(Document):
+                wrapped: list[ViaEdge[InRole[Group], Sure]]
+
+            class Deed(Document):
+                # (the wrapper's own relation has the edge model)
+                held: list[Holder[Agent]]
+
+            class Note(Document):
+                about: list[ViaEdge[Person, Other]]
+
+        return models
+
+    assert affected(declare(int), declare(str)) == {
+        "Letter",
+        "Charter",
+        "Holder",
+        "Deed",
+        "Person",
+        "Place",
+        "Group",
+        "Agent",
+    }
+
+
+@no_type_check
+def test_a_changed_edge_model_below_another_reads_only_the_relations_with_its_edges():
+    from pangloss_models import EdgeModel, ViaEdge
+
+    def declare(field: type):
+        def models():
+            class Certainty(EdgeModel):
+                certainty: int
+
+            class Sure(Certainty):
+                why: field
+
+            class Person(Entity):
+                pass
+
+            class Place(Entity):
+                pass
+
+            class Letter(Document):
+                sender: list[ViaEdge[Person, Certainty]]
+
+            class Charter(Document):
+                sender: list[ViaEdge[Place, Sure]]
+
+        return models
+
+    assert affected(declare(int), declare(str)) == {"Charter", "Place"}

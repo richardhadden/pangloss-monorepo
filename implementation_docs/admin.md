@@ -1,6 +1,7 @@
 # The admin page and jobs 🚧
 
-`pangloss-admin`: the page `/admin`, and long-running jobs. First user: the RDF dump.
+`pangloss-admin`: the page `/admin`, and long-running jobs. First user: the RDF dump. How to use it is
+[the guide](../guide/admin/README.md).
 
 Written as the plan, 2026-11-09, with the user's decisions; the markers say what is built.
 

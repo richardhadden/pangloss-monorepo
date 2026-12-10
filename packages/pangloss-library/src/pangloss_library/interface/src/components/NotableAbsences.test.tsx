@@ -159,4 +159,21 @@ describe("NotableAbsences", () => {
       "7 more statements that deny something of this were not looked at",
     );
   });
+
+  it("names a statement or an entity with no label by its class (`useItemName`), never by nothing", async () => {
+    const { root } = show(async () =>
+      answer([
+        absence("s1", {
+          statement: statement("s1", { state: "removed", label: "" }),
+          others: [{ id: "g1", type: "Group", label: null }],
+        }),
+      ]),
+    );
+    await settle();
+    const [row] = rows(root);
+    // (the chip's label, not its type, which the chip says anyway)
+    const labelOf = (chip: string) => row.querySelector(`${chip} span.truncate`)?.textContent;
+    expect(labelOf('[data-testid="absence-statement"]')).toBe("Battle");
+    expect(labelOf('[data-testid="absence-others"] a[href="/Group/g1"]')).toBe("Group");
+  });
 });

@@ -10,9 +10,13 @@ def test_health():
     assert client.get("/api/interface/health").json() == {"status": "ok"}
 
 
-def test_sessions_are_not_implemented_yet():
+def test_there_are_no_session_routes_here_logging_in_is_the_apis_own():
+    # (the stubs that answered 501 were taken out: the interface uses /api/users/session)
+    assert {getattr(route, "path", None) for route in router.routes} == {
+        "/api/interface/health"
+    }
     for method in ("post", "get", "delete"):
-        assert getattr(client, method)("/api/interface/session").status_code == 501
+        assert getattr(client, method)("/api/interface/session").status_code == 404
 
 
 def test_the_js_is_where_the_commands_expect():

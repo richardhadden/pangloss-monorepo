@@ -22,6 +22,10 @@ Tutorials and how-tos. The reference, with the design of each part and what is b
 | [Exporting as RDF](rdf/README.md) | Every item as RDF, the ontology, and aligning models to CIDOC-CRM |
 | [Users, logins and the API](accounts/README.md) | Users, tokens (including personal access tokens for scripts), running the REST API |
 | [Choosing and running a database](backends/README.md) | Memgraph or Neo4j; settings, differences, tests of add-ons |
+| [Settings](settings/README.md) | A project's settings file, environment variables and `.env`, the database's settings, the ones most projects change, and where each add-on's are |
+| [Logging](logging/README.md) | Levels, text or JSON, slow queries and slow requests, and where to look when something fails |
+| [The admin page and its jobs](admin/README.md) | `/admin`: who sees it, running a job and reading its log, and adding your own job or part of the page (`pangloss-admin`) |
+| [Finding mistakes in your models](language-server/README.md) | `pangloss check`, and the language server in your editor: errors at the line, quick fixes, completion, hover, fresh stubs (`pangloss-lsp`) |
 | [Review](review/README.md) | Checking documents before they are published, with comments (`pangloss-review`) |
 | [History](history/README.md) | Every version of every document, diffs and restore (`pangloss-history`) |
 | [Dates](dates/README.md) | Uncertain dates, ranges, periods and repeated events in the Julian or Gregorian calendar (`pangloss-dates`) |
@@ -63,6 +67,8 @@ Tutorials and how-tos. The reference, with the design of each part and what is b
 | See who a person is connected to, and who those are connected to, as a graph | [Network graphs](network/README.md) |
 | Undo a bad edit | [History](history/README.md) |
 | Know what a command is called, or what options it has | [The command line](cli.md) |
-| Find a mistake in my models before anything runs, or have my editor show it | `pangloss check` ([the command line](cli.md#models)); [the language server](../implementation_docs/language-server.md) |
+| Find a mistake in my models before anything runs, or have my editor show it | [Finding mistakes in your models](language-server/README.md) |
 | Make and edit data in the browser | [The interface](interface/README.md#making-and-editing-items) |
-| Manage users or run a long job (an RDF dump) from the browser | [The admin page](../implementation_docs/admin.md) (reference; no guide yet) |
+| Manage users or run a long job (an RDF dump) from the browser | [The admin page and its jobs](admin/README.md) |
+| Set a setting for one run, or keep the database's password out of the settings file | [Settings](settings/README.md#the-environment-and-env), [the database](settings/README.md#the-database) |
+| Find out why a request failed, or which queries are slow | [Logging](logging/README.md#when-something-fails) |

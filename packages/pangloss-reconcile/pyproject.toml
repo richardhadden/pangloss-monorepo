@@ -9,6 +9,7 @@ authors = [
     { name = "Richard Hadden", email = "richard.hadden@oeaw.ac.at" }
 ]
 requires-python = ">=3.15"
+# (not `pangloss-admin`: `admin.py` is imported only by `pangloss_admin`)
 dependencies = [
     "fastapi>=0.115",
     "pangloss-api",
@@ -16,7 +17,9 @@ dependencies = [
     "pangloss-cypher",
     "pangloss-learn",
     "pangloss-models",
+    "pangloss-users",
     "pangloss-vectors",
+    "typer>=0.12",
 ]
 
 [project.urls]

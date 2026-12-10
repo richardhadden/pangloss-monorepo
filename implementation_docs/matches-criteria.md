@@ -1881,8 +1881,11 @@ description made out of date by setting its computed fields) and the dev-mode te
 
 **Open:**
 
-- Not tested: an `$incoming.field` when only one subclass of the source renames the field (the pattern is left, and
-  finds less). (Tested since 2026-12-10: `pangloss_criteria.broken()` through the SDK and the blocking SDK,
+- ~~Not tested: an `$incoming.field` when only one subclass of the source renames the field (the pattern is left, and
+  finds less).~~ Done 2026-12-10: it is **broken** (`patterns._Walk.renamed_alone`), the condition left in place, so
+  the check after `migrate` names the description; a class that keeps the old name only because the migration renames
+  it in its turn (one the renamed class inherits the field from, or that inherits it from one already renamed: the
+  planner writes the classes below first) does not break it (`test_migration_patterns.py`, +2). (Tested since 2026-12-10: `pangloss_criteria.broken()` through the SDK and the blocking SDK,
   `test_criteria_routes_live.py`; `AlterListItemType`, `test_migration_patterns.py`, which needed no change to the
   walk.)
 - The dialog on a pattern the form cannot show has no browser test.

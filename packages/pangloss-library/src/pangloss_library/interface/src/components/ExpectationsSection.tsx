@@ -8,6 +8,7 @@ import {
   useApi,
   useComponent,
   useDegreeName,
+  useItemName,
   useSessionKey,
   userIsLoggedIn,
   useTranslations,
@@ -68,7 +69,10 @@ export function Scale(props: { how: Expectation["howExpected"] }) {
  *  may not see it or it is gone, that it is so */
 export function Ground(props: { cited: Cited }) {
   const ReferenceChip = useComponent("ReferenceChip");
-  const { t, modelName } = useTranslations();
+  const { t } = useTranslations();
+  const nameOf = useItemName();
+  // (a reference: only its class and label are the item's; `state` and `path` are the route's, not fields to read)
+  const name = () => nameOf({ type: props.cited.type, label: props.cited.label });
   return (
     <span class="flex items-center gap-2" data-testid="expectation-ground" data-id={props.cited.id} data-state={props.cited.state}>
       <Show
@@ -76,7 +80,7 @@ export function Ground(props: { cited: Cited }) {
         fallback={
           <Show
             when={props.cited.state === "hidden"}
-            fallback={<ReferenceChip type={props.cited.type} label={props.cited.label ?? modelName(props.cited.type)} />}
+            fallback={<ReferenceChip type={props.cited.type} label={name()} />}
           >
             <span class="text-sm text-slate-600 italic">
               {t("expectation_hidden", "Something in a document that is not yet published")}
@@ -86,7 +90,7 @@ export function Ground(props: { cited: Cited }) {
       >
         <ReferenceChip
           type={props.cited.type}
-          label={props.cited.label ?? modelName(props.cited.type)}
+          label={name()}
           href={itemHref(props.cited)}
           path={props.cited.path}
         />
@@ -104,7 +108,8 @@ export function Ground(props: { cited: Cited }) {
  *  notices; the note; what it rests on, as chips */
 function Row(props: { expectation: Expectation }) {
   const ReferenceChip = useComponent("ReferenceChip");
-  const { t, language, modelName } = useTranslations();
+  const { t, language } = useTranslations();
+  const nameOf = useItemName();
   const x = () => props.expectation;
   return (
     <li
@@ -113,7 +118,7 @@ function Row(props: { expectation: Expectation }) {
       data-id={x().id}
     >
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <ReferenceChip type={x().type} label={x().label ?? modelName(x().type)} href={itemHref(x())} />
+        <ReferenceChip type={x().type} label={nameOf(x())} href={itemHref(x())} />
         <Scale how={x().howExpected} />
         <span class="text-sm text-slate-700" data-testid="expectation-defeated" data-how={x().howDefeated}>
           {t(...HOW_DEFEATED_WORDS[x().howDefeated])}
@@ -159,7 +164,8 @@ function Row(props: { expectation: Expectation }) {
  *  dates") */
 function GuardReasonLine(props: { reason: Reason; cited: Cited[] }) {
   const ReferenceChip = useComponent("ReferenceChip");
-  const { t, modelName } = useTranslations();
+  const { t } = useTranslations();
+  const nameOf = useItemName();
   const words = () => reasonWords(props.reason);
   const ground = () => props.cited.find((each) => each.id === props.reason.ground);
   const entity = () => props.reason.entity;
@@ -170,7 +176,7 @@ function GuardReasonLine(props: { reason: Reason; cited: Cited[] }) {
       data-when={props.reason.when}
       data-certain={String(props.reason.certain)}
     >
-      <ReferenceChip type={entity().type} label={entity().label ?? modelName(entity().type)} href={itemHref(entity())} />
+      <ReferenceChip type={entity().type} label={nameOf(entity())} href={itemHref(entity())} />
       <span>{t(...words().rule)}</span>
       <Show when={ground()}>{(cited) => <Ground cited={cited()} />}</Show>
       <Show when={words().how}>{(how) => <span class="text-slate-500">{t(...how())}</span>}</Show>
@@ -185,6 +191,7 @@ function GuardReasonLine(props: { reason: Reason; cited: Cited[] }) {
 function RuleReasonLine(props: { reason: Reason; cited: Cited[] }) {
   const ReferenceChip = useComponent("ReferenceChip");
   const { t, modelName } = useTranslations();
+  const nameOf = useItemName();
   const words = () => ruleWords(props.reason);
   const ground = () => props.cited.find((each) => each.id === props.reason.ground);
   const entity = () => props.reason.entity;
@@ -197,7 +204,7 @@ function RuleReasonLine(props: { reason: Reason; cited: Cited[] }) {
       data-certain={String(props.reason.certain)}
       data-direction={props.reason.direction ?? undefined}
     >
-      <ReferenceChip type={entity().type} label={entity().label ?? modelName(entity().type)} href={itemHref(entity())} />
+      <ReferenceChip type={entity().type} label={nameOf(entity())} href={itemHref(entity())} />
       <Show
         when={!defeating()}
         fallback={<span data-testid="expectation-reason-defeated">{t("expectation_reason_defeated_by", "defeated by")}</span>}
@@ -206,9 +213,7 @@ function RuleReasonLine(props: { reason: Reason; cited: Cited[] }) {
           {(name) => <span data-testid="expectation-reason-class">{factClassName(modelName, name())}</span>}
         </Show>
         <Show when={props.reason.other}>
-          {(other) => (
-            <ReferenceChip type={other().type} label={other().label ?? modelName(other().type)} href={itemHref(other())} />
-          )}
+          {(other) => <ReferenceChip type={other().type} label={nameOf(other())} href={itemHref(other())} />}
         </Show>
       </Show>
       <Show when={ground()}>{(cited) => <Ground cited={cited()} />}</Show>

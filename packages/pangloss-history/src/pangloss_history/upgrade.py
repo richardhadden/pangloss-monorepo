@@ -166,8 +166,85 @@ class Upgrader:
             if model in self.state["models"][node["type"]]["labels"]
         ]
 
-    def field_of(self, node: dict[str, Any], name: str) -> dict[str, Any] | None:
-        for entry in self.state["models"][node["type"]]["fields"]:
+    def is_edge_model(self, model: str) -> bool:
+        return self.state["models"].get(model, {}).get("kind") == "EdgeModel"
+
+    def edge_values(self) -> list[tuple[str, str, dict[str, Any]]]:
+        """Every value of an edge in the document (the `edge_properties` of what a relation holds: of a reference to
+        an entity too, which is not walked further), with its path and the edge model it is of. That is the edge
+        model the relation's option for the value's class declares, as the write names it (`pg_edge_model`): a value
+        of a class below the declared edge model is written, and stored here, as the declared one. Through a wrapper
+        the option of what its parameter stands for in this use (`InRole[ViaEdge[Person, Certainty]]`), else the
+        edge model the wrapper's own relation declares (`target: list[ViaEdge[T, Certainty]]`); the values of a
+        `ViaEdge[InRole[Person], Certainty]` are on the wrapper"""
+        found: list[tuple[str, str, dict[str, Any]]] = []
+        models = self.state["models"]
+
+        def visit(node: dict[str, Any], path: str, params: dict[str, Any]) -> None:
+            for entry in models.get(node["type"], {}).get("fields", []):
+                kind = entry.get("kind")
+                value = node.get(entry["name"])
+                if kind not in ("relation", "embedded") or value is None:
+                    continue
+                here = self.at(path, entry["name"])
+                items = (
+                    [(f"{here}[{i}]", v) for i, v in enumerate(value)]
+                    if isinstance(value, list)
+                    else [(here, value)]
+                )
+                for at, item in items:
+                    if not is_node(item, self.state):
+                        continue
+                    if kind == "embedded":
+                        visit(item, at, {})
+                        continue
+                    option, edge_model = self.option_of(
+                        item["type"], entry.get("options") or [], params
+                    )
+                    values = item.get("edge_properties")
+                    if edge_model is not None and isinstance(values, dict):
+                        found.append((f"{at}.edge_properties", edge_model, values))
+                    if not is_reference(item, self.state):
+                        visit(item, at, (option or {}).get("params") or {})
+
+        if is_node(self.data, self.state):
+            visit(self.data, "", {})
+        return found
+
+    def option_of(
+        self, type_name: str, options: list[dict[str, Any]], params: dict[str, Any]
+    ) -> tuple[dict[str, Any] | None, str | None]:
+        """The option of a relation that a value of the class `type_name` is held by (its own class first, then its
+        parents), with the edge model of its edge. A type variable's options are those its use gives (`params`)"""
+        candidates: list[tuple[dict[str, Any], str | None]] = []
+        for option in options:
+            if option.get("kind") == "typeVar":
+                parameter = params.get(option.get("name"))
+                for inner in (parameter or {}).get("options") or []:
+                    candidates.append((inner, option.get("edgeModel")))
+            else:
+                candidates.append((option, None))
+        labels = self.state["models"].get(type_name, {}).get("labels") or [type_name]
+        for label in labels:
+            for option, given in candidates:
+                if option.get("type") == label:
+                    return option, option.get("edgeModel") or given
+        return None, None
+
+    def holders_of(self, model: str) -> list[tuple[str, dict[str, Any], str]]:
+        """What has the fields of `model`, with its path and the class whose fields it has: the nodes of it, or for an
+        edge model the values of its edges (`edge_values`, only those of the edge model itself: an edge records the one
+        its relation declares, and a change to the fields of a class below it is a change of its own)"""
+        if self.is_edge_model(model):
+            return [
+                (path, values, edge_model)
+                for path, edge_model, values in self.edge_values()
+                if edge_model == model
+            ]
+        return [(path, node, node["type"]) for path, node in self.nodes_of(model)]
+
+    def field_of(self, type_name: str, name: str) -> dict[str, Any] | None:
+        for entry in self.state["models"][type_name]["fields"]:
             if entry["name"] == name:
                 return entry
         return None
@@ -188,7 +265,7 @@ class Upgrader:
         if handler is None:
             model = getattr(change, "model", None)
             # (a change to a model this version has nothing of cannot have changed it)
-            if not isinstance(model, str) or self.nodes_of(model):
+            if not isinstance(model, str) or self.holders_of(model):
                 self.problem(
                     "unsupported-change",
                     f"{change.describe()}: this cannot be applied to a stored version (yet)",
@@ -250,7 +327,7 @@ class Upgrader:
         if change.from_narrowing:
             return
         definition = change.definition
-        for path, node in self.nodes_of(change.model):
+        for path, node, _ in self.holders_of(change.model):
             if change.name in node:
                 continue
             if change.default is not None:
@@ -273,11 +350,11 @@ class Upgrader:
     def remove_field(self, change: c.RemoveField) -> None:
         if change.absorbed:
             return
-        for path, node in self.nodes_of(change.model):
+        for path, node, type_name in self.holders_of(change.model):
             # (a node of a subclass that still has the field keeps it, as the database does: `kept_below`)
             if (
-                node["type"] != change.model
-                and self.field_of(node, change.name) is not None
+                type_name != change.model
+                and self.field_of(type_name, change.name) is not None
             ):
                 continue
             if change.name in node:
@@ -293,7 +370,7 @@ class Upgrader:
                 )
 
     def rename_field(self, change: c.RenameField) -> None:
-        for _, node in self.nodes_of(change.model):
+        for _, node, _ in self.holders_of(change.model):
             if change.old in node:
                 node[change.new] = node.pop(change.old)
 
@@ -322,7 +399,7 @@ class Upgrader:
 
     def convert(self, change: c.AlterLiteralType | c.AlterListItemType) -> None:
         enums = self.state["enums"]
-        for path, node in self.nodes_of(change.model):
+        for path, node, _ in self.holders_of(change.model):
             if change.name not in node:
                 continue
             here = self.at(path, change.name)
@@ -358,7 +435,7 @@ class Upgrader:
     def alter_nullability(self, change: c.AlterNullability) -> None:
         if change.nullable:
             return
-        for path, node in self.nodes_of(change.model):
+        for path, node, _ in self.holders_of(change.model):
             if node.get(change.name) is None:
                 if change.default is not None:
                     node[change.name] = change.default

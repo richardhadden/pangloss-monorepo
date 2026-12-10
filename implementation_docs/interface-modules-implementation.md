@@ -416,7 +416,9 @@ Uses the system that exists ([translations.md](translations.md)), with no new fi
 - `pangloss interface translations check` lists the slots a module's components use that have no text in a language, per module.
   The slots are found from the module's source by `gather` (the same extraction that reads `interface-app/src`), now also reading
   `modules/*/src` in the working directory.
-- Hard-coded strings in a *library's* module are added to `implementation_docs/interface-strings.md` when it is written, as the application's are.
+- A module has no hard-coded strings: each is a `t()` slot with its text, in every language, in its app's own `translations/ui.jsonc`,
+  as the application's are in the interface's (corrected 2026-12-10: this said to list them in `interface-strings.md`, which is now
+  only a record and is not kept; the files are the list).
 
 ## 9. What is deliberately not here
 
@@ -468,7 +470,8 @@ Still open: none that block phase 0.
 ## 12. Phases
 
 Each ends with the tests passing, the docs updated (`implementation_docs/interface.md`, `implementation_docs/interface-to-document.md`, `implementation_docs/cli.md`) and the
-strings in `implementation_docs/interface-strings.md`. Nothing is added to a page the user has not asked for; phases 2 and 3 change the generic
+strings as `t()` slots in the `ui.jsonc` they belong to (this said `implementation_docs/interface-strings.md`, which is no longer
+kept: corrected 2026-12-10). Nothing is added to a page the user has not asked for; phases 2 and 3 change the generic
 pages only to dispatch.
 
 **Phase 0: the contract (Python and types only).**
@@ -665,5 +668,5 @@ Done afterwards (2026-10-29):
 Not done:
 
 - A module's strings are not *extracted from its source* to be listed as slots to translate (the interface itself has no extraction either; its slots are
-  in `implementation_docs/interface-strings.md`).
+  the keys of its `ui.jsonc`).
 - Edit cards: `edit_card` is drawn for a **document, reified relation or conjunction held by a relation** (below; a reified relation's or conjunction's since 2026-11-19, in place of its block, with the same `EditCardProps`; not for one shown headless); for a head item's own form nothing renders it yet.

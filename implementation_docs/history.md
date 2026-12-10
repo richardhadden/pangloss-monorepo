@@ -495,7 +495,8 @@ not walked.
 | `DeleteModel` | `model-removed` |
 | `RunCypher`, `RunPython` | `hand-written-migration`: the structure around it is still upgraded |
 | Enum creation, renames, model labels and options, indexes, constraints, reverse names, parent fields, `RecomputeFulfils`, `StateOnly` | nothing: not in the stored document, or worked out again on write |
-| Everything else (wrapping and unwrapping relations, annotated values, embedded objects and literals into each other, edge models) | `unsupported-change`: **not applied yet** |
+| `AddField`, `RemoveField`, `RenameField`, `AlterLiteralType`, `AlterListItemType`, `AlterNullability` of an **edge model** (2026-12-10) | as for a node, on each value of an edge of it (`edge_properties`, in a reference to an entity too: `Upgrader.edge_values`); the edge model of a value is the one the option of the relation that holds it declares, as the write names it (`pg_edge_model`): through a wrapper, the option its use gives the parameter, else the wrapper's own relation's; a value of an edge model below the declared one is stored as the declared one, and only a change of that one reaches it. A problem's path ends `….edge_properties.<field>`, its `model` the edge model |
+| Everything else (wrapping and unwrapping relations, annotated values, embedded objects and literals into each other, `AlterEdgeModel`) | `unsupported-change`: **not applied yet** |
 
 Each `Problem` is `{kind, message, path?, oldValue?, migration?, blocking}`. The equivalence tests
 (`pangloss-memgraph/tests/test_history_upgrade.py`) write data with the old models, then migrate the database with

@@ -596,6 +596,94 @@ def test_a_relation_that_no_longer_holds_a_class_breaks_the_patterns_of_it():
     assert narrowed.model == "HoldsOffice"
 
 
+def offices(alpha: str, beta: str, gamma: str = "employer"):
+    """`Appointment`, with no relation of its own, below it `Alpha` and `Beta`, each declaring a relation to a
+    `Person` (by the names given), and `Grant`, which declares `gamma` and has a class below it"""
+
+    def declare() -> None:
+        class Person(Entity):
+            pass
+
+        class Appointment(Document):
+            pass
+
+        type("Alpha", (Appointment,), {"__annotations__": {alpha: list[Person]}})
+        type("Beta", (Appointment,), {"__annotations__": {beta: list[Person]}})
+        grant = type("Grant", (Document,), {"__annotations__": {gamma: list[Person]}})
+        type("Endowment", (grant,), {})
+        type("Benefice", (grant,), {})
+
+    return declare
+
+
+def employed(source: str) -> dict:
+    return {
+        "type": "Person",
+        "where": {"$incoming": [{"type": source, "field": "employer"}]},
+    }
+
+
+def test_a_relation_one_class_below_the_source_renames_and_another_keeps_breaks_incoming():
+    old = snapshot_of(offices("employer", "employer"))
+    result = changes(
+        offices("employer", "employer"),
+        offices("boss", "employer"),
+        confirmed=[renamed_field("Alpha", "employer", "boss")],
+    )
+    (rename,) = only(result, c.RenameField)
+    found, broken = walk(old, result, employed("Appointment"))
+    # (by either name it finds less: the condition is left as it was, and said)
+    assert found == employed("Appointment")
+    assert broken == [
+        Broken(
+            "$incoming",
+            "Alpha.employer was renamed to 'boss', and another class of Appointment keeps 'employer': the "
+            "relation has two names now",
+        )
+    ]
+    # (of the class that renamed it, renamed; of the one that kept it, as it was)
+    assert walk(old, result, employed("Alpha")) == (
+        {
+            "type": "Person",
+            "where": {"$incoming": [{"type": "Alpha", "field": "boss"}]},
+        },
+        [],
+    )
+    assert walk(old, result, employed("Beta")) == (employed("Beta"), [])
+    # (and once both have, renamed)
+    both = upgrade(employed("Appointment"), rename, old)
+    renamed = apply_change(old, rename)
+    beta = c.RenameField(model="Beta", old="employer", new="boss")
+    assert upgrade(both.pattern, beta, renamed) == upgrade(
+        employed("Appointment"), beta, renamed
+    )
+    after_both = upgrade(employed("Appointment"), beta, renamed).pattern
+    assert incoming_of(after_both)["field"] == "boss"
+
+
+def test_a_relation_inherited_and_renamed_by_every_class_is_renamed_whatever_the_order():
+    old = snapshot_of(offices("employer", "employer"))
+    result = changes(
+        offices("employer", "employer"),
+        offices("employer", "employer", gamma="patron"),
+        confirmed=[
+            renamed_field(name, "employer", "patron")
+            for name in ("Grant", "Endowment", "Benefice")
+        ],
+    )
+    renames = only(result, c.RenameField)
+    assert {r.model for r in renames} == {"Grant", "Endowment", "Benefice"}
+    for order in (renames, list(reversed(renames))):
+        state, pattern, broken = old, employed("Grant"), []
+        for change in order:
+            upgraded = upgrade(pattern, change, state)
+            pattern = upgraded.pattern
+            broken += [upgraded.broken] if upgraded.broken else []
+            state = apply_change(state, change)
+        assert broken == []
+        assert pattern["where"]["$incoming"][0]["field"] == "patron"
+
+
 # --- `via`: the places of the way of a relation, in order ---------------------------------------------------------------
 
 

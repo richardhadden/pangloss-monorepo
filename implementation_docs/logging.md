@@ -1,5 +1,7 @@
 # Logging
 
+How to use it is [the guide](../guide/logging/README.md).
+
 Everything Pangloss logs goes to a logger under `pangloss` (`pangloss.api.auth`, `pangloss.memgraph.queries`, ...),
 through Python's `logging`. The server sets up one handler (to stderr) when the app is made, from the settings:
 

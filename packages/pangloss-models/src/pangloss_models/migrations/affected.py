@@ -9,7 +9,9 @@ nothing to read. A change to what exists can break the reading of:
 - the entities on the other end of a relation that changed: an entity is read with the documents
   that refer to it (and chains of reified relations), so if `Statement.person` changes, `Person`
   is read differently;
-- the models that use an enum which changed.
+- the models that use an enum which changed;
+- for an edge model, which has no nodes of its own: the models with a relation whose edges are of it (or of an edge
+  model below it), and the entities those relations are to.
 
 `affected_models(changes, snapshot)` gives their names (all that are models in the snapshot, not
 only those that can be read on their own; `check_data` reads those that can).
@@ -119,6 +121,18 @@ def enums_in(field: dict[str, Any]) -> set[str]:
     return found
 
 
+def edge_models_in(options: Iterable[dict[str, Any]]) -> set[str]:
+    """The edge models of an option list (its own, and those of the parameters of a wrapper, as `model_names_in`
+    walks them)"""
+    found: set[str] = set()
+    for option in options:
+        if option.get("edgeModel"):
+            found.add(option["edgeModel"])
+        for parameter in (option.get("params") or {}).values():
+            found |= edge_models_in(parameter.get("options") or [])
+    return found
+
+
 def adds_nothing_unreadable(change: c.Change) -> bool:
     """An added field that every node can do without: optional, or a list"""
     if not isinstance(change, c.AddField):
@@ -201,6 +215,23 @@ def affected_models(changes: Iterable[c.Change], snapshot: dict[str, Any]) -> se
     for name, model in models.items():
         if set(model.get("labels", [])) & touched:
             touched.add(name)
+
+    # an edge model has nothing to read: what is read with its values is the models whose relations have edges of it
+    # (or of one below it, which the last step added), and the entities those relations are to
+    edge_models = {n for n in touched if models.get(n, {}).get("kind") == "EdgeModel"}
+    if edge_models:
+        touched -= edge_models
+        for name, model in models.items():
+            for entry in model["fields"]:
+                if (
+                    entry["kind"] == "relation"
+                    and edge_models_in(entry.get("options", [])) & edge_models
+                ):
+                    touched.add(name)
+                    entity_roots |= entity_targets(entry.get("options", []), snapshot)
+        for name, model in models.items():
+            if set(model.get("labels", [])) & touched:
+                touched.add(name)
 
     # the models that hold them, and what they refer to
     affected = set(touched)

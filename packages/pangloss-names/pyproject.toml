@@ -10,11 +10,13 @@ authors = [
 ]
 requires-python = ">=3.15"
 dependencies = [
+    "fastapi>=0.115",
     "numpy>=2.2",
     "pangloss-core",
     "pangloss-cypher",
     "pangloss-models",
     "pangloss-vectors",
+    "typer>=0.12",
 ]
 
 [project.urls]

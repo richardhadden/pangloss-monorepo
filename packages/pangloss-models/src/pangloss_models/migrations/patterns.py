@@ -9,7 +9,7 @@ before)` gives it as the change leaves it:
 | Change | What happens to a pattern |
 |---|---|
 | `RenameModel` | Every class it names: its `type`, those of the patterns in it, `$incoming`, `$somewhere`, `$spaces`, a wrapper in `through`, an edge model in `edge`, either in `via` |
-| `RenameField` | The key of the field in a `where` of that class or a class below it; `field` of `$incoming`; and so in the `where` of a `through` step (the wrapper's own values), of an `edge` (the edge model's) and of an item of `via` (either) |
+| `RenameField` | The key of the field in a `where` of that class or a class below it; `field` of `$incoming` (once no class of the source has the old name; renamed by a class below the source while another keeps it, **broken**); and so in the `where` of a `through` step (the wrapper's own values), of an `edge` (the edge model's) and of an item of `via` (either) |
 | `AlterEnumMemberValue` | The values compared with a field of the enum |
 | `AlterLiteralType`, `AlterListItemType` | The values compared with the field, converted as the data is (`conversion`). One that cannot be is **broken** |
 | `ChangeWrapper` | The wrapper's name in `through` and in `via` of the field |
@@ -612,6 +612,13 @@ class _Walk:
             # (once no class of those it can be has the field by its old name)
             if field in before and field not in after and change.new in after:
                 return change.new
+            # (a class below the source renamed it, and another keeps it: by either name the pattern finds less)
+            if field in before and field in after and self.renamed_alone(source):
+                self.fail(
+                    path,
+                    f"{change.model}.{field} was renamed to '{change.new}', and another class of {source} keeps "
+                    f"'{field}': the relation has two names now",
+                )
         if isinstance(change, c.RemoveField) and field == change.name:
             if field in before and field not in after:
                 self.fail(
@@ -637,6 +644,36 @@ class _Walk:
             ):
                 self.fail(path, f"{source}.{field} no longer refers to a {model}")
         return field
+
+    def renamed_alone(self, source: str) -> bool:
+        """(`RenameField` of a class strictly below `source`) whether a class at or below `source` keeps the old name
+        that is not one with the renamed class in this field: a class that shares with it no class (above both, or
+        either itself) that has the field by either name. A class the renamed one inherits the field from, or that
+        inherits it from a class already renamed, is one the migration renames in its turn (the planner writes a
+        rename for each class that has the field, those below first), not one that keeps it"""
+        change = self.change
+        renamed = getattr(change, "model", None)
+        if not isinstance(change, c.RenameField) or not isinstance(renamed, str):
+            return False
+        if renamed == source or not self.before.below(renamed, source):
+            return False
+        models = self.after
+
+        def lineage(name: str) -> set[str]:
+            return {label for label in models.labels(name) if label in models.models}
+
+        def one_with_renamed(other: str) -> bool:
+            return any(
+                models.field(shared, change.old) is not None
+                or models.field(shared, change.new) is not None
+                for shared in lineage(renamed) & lineage(other)
+            )
+
+        return any(
+            not one_with_renamed(other)
+            for other in models.at_or_below(source)
+            if models.field(other, change.old) is not None
+        )
 
     def incoming_wrapper(
         self, source: str | None, field: Any, name: Any, path: str

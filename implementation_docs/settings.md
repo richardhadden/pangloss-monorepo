@@ -1,5 +1,7 @@
 # Settings
 
+How to set them, with the environment and `.env`, is [the guide](../guide/settings/README.md).
+
 Defined in `pangloss_core.settings`. Create **one** `BaseSettings` subclass for your project and instantiate it before calling `initialise()`: construction stores the instance in `pangloss_core.settings.SETTINGS` (once it is valid: a construction that fails leaves the settings before), which the rest of Pangloss reads.
 
 ```python

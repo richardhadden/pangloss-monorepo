@@ -396,6 +396,50 @@ def test_the_fields_of_a_wrapper_are_asked_for():
     assert collect_questions([changes[0], answered], old) == []
 
 
+@no_type_check
+def test_a_question_for_the_field_of_an_edge_model_is_of_its_edges_not_of_nodes():
+    from pangloss_models import EdgeModel, ViaEdge
+    from pangloss_models.migrations import diff
+
+    def one():
+        class Certainty(EdgeModel):
+            certainty: int | None
+
+        class Person(Entity):
+            name: str | None
+
+        class Statement(Document):
+            person: list[ViaEdge[Person, Certainty]]
+
+    def two():
+        class Certainty(EdgeModel):
+            certainty: int
+            source: str
+
+        class Person(Entity):
+            name: str
+            born: int
+
+        class Statement(Document):
+            person: list[ViaEdge[Person, Certainty]]
+
+    old, new = snapshot_of(one), snapshot_of(two)
+    changes = diff(old, new).changes
+    asked = {
+        f"{changes[i].model}.{changes[i].name}": q.prompt
+        for i, q in collect_questions(changes, old)
+    }
+    fails = "(nothing: it fails if any exist)"
+    assert asked == {
+        "Certainty.source": "A value for Certainty.source on the edges of Certainty "
+        f"that exist {fails}",
+        "Certainty.certainty": "A value for Certainty.certainty on the edges of "
+        "Certainty that exist, where there is none",
+        "Person.born": f"A value for Person.born on the nodes that exist {fails}",
+        "Person.name": "A value for Person.name where there is none",
+    }
+
+
 def test_answers_are_parsed_by_type():
     from pangloss_models import PanglossMigrationError
 

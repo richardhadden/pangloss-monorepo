@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { revealAdded } from "./reveal";
+import { revealAdded, rowAt } from "./reveal";
 
 // (the frame the reveal waits for, run when the test says)
 let frames: FrameRequestCallback[] = [];
@@ -67,4 +67,70 @@ test("the box that had the focus when the item was added is not taken for one ty
   revealAdded(() => get("#second"));
   nextFrame();
   expect(document.activeElement).toBe(second);
+});
+
+/** A list whose rows the test adds as the form would draw them, before an Add button in the same element */
+function list() {
+  document.body.innerHTML = `<div id="list"><div><input aria-label="Names 1"></div><button>Add</button></div>`;
+  const rows = document.querySelector<HTMLElement>("#list")!;
+  const add = rows.querySelector("button")!;
+  const flashed: Element[] = [];
+  const draw = (n: number) => {
+    const row = document.createElement("div");
+    row.innerHTML = `<input aria-label="Names ${n}">`;
+    // (happy-dom has no animation: the flash is counted)
+    (row as unknown as { animate: () => void }).animate = () => flashed.push(row);
+    add.before(row);
+    return row;
+  };
+  return { rows, add, draw, flashed };
+}
+
+test("two adds before the frame each reveal the row they made, and the cursor goes into the last", () => {
+  const { rows, add, draw, flashed } = list();
+  add.focus();
+  // (each add pins the place it gives its row; the form draws both before the frame)
+  revealAdded(rowAt(() => rows, 1));
+  revealAdded(rowAt(() => rows, 2));
+  const second = draw(2);
+  const third = draw(3);
+  nextFrame();
+  expect(flashed).toEqual([second, third]);
+  expect(document.activeElement).toBe(third.querySelector("input"));
+});
+
+test("two quick adds, then a box typed in before the frame: each flashes, and the cursor stays where it was put", () => {
+  const { rows, add, draw, flashed } = list();
+  add.focus();
+  revealAdded(rowAt(() => rows, 1));
+  revealAdded(rowAt(() => rows, 2));
+  const second = draw(2);
+  const third = draw(3);
+  const typing = second.querySelector("input")!;
+  typing.focus();
+  nextFrame();
+  expect(flashed).toEqual([second, third]);
+  expect(document.activeElement).toBe(typing);
+});
+
+test("a row is found in a list drawn only after the add (the first row of a list that had none)", () => {
+  document.body.innerHTML = `<button>Add</button>`;
+  let drawn: HTMLElement | undefined;
+  revealAdded(rowAt(() => drawn, 0));
+  drawn = document.createElement("div");
+  drawn.innerHTML = `<div><input aria-label="Thing 1"></div>`;
+  document.body.prepend(drawn);
+  nextFrame();
+  expect(document.activeElement).toBe(drawn.querySelector("input"));
+});
+
+test("an add that does not move the cursor, after one that does, leaves the cursor to the first", () => {
+  const { rows, add, draw } = list();
+  add.focus();
+  revealAdded(rowAt(() => rows, 1));
+  revealAdded(rowAt(() => rows, 2), false);
+  const second = draw(2);
+  draw(3);
+  nextFrame();
+  expect(document.activeElement).toBe(second.querySelector("input"));
 });

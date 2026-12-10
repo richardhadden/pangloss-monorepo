@@ -14,7 +14,7 @@ import {
   smallButtonClass,
 } from "./styles";
 import { allowOnly, decimalCharacters, NumberInput } from "./NumberInput";
-import { revealAdded } from "./reveal";
+import { revealAdded, rowAt } from "./reveal";
 import { useDegreeName } from "../SpaceBands";
 import { segmentClass, segmentedClass } from "../../primitives";
 
@@ -185,9 +185,11 @@ function ListEditor(props: {
         aria-label={t("add_to", "Add to {name}", { name: props.label })}
         onClick={(event) => {
           const slot = event.currentTarget;
-          form.set([...props.path(), items().length], blank());
-          // (the new one is just before the slot)
-          revealAdded(() => slot.previousElementSibling);
+          const index = items().length;
+          form.set([...props.path(), index], blank());
+          // (the rows are before the slot, in the same element: the new one is the row at its place, not whatever
+          // is last when the frame comes, which another add before it would make the next)
+          revealAdded(rowAt(() => slot.parentElement, index));
         }}
       >
         + {t("add", "Add")}

@@ -117,7 +117,7 @@ import {
   typeChipClass,
 } from "./styles";
 import { TypeChooser, TypeGrid, TypeMenu, useSelectTitle } from "./TypeMenu";
-import { revealAdded } from "./reveal";
+import { revealAdded, rowAt } from "./reveal";
 import { RetypeButtons } from "./Retype";
 import { HeldAboveProvider, HeldAsOne, HeldBy, useHeldSaying, useRowClaim } from "./Held";
 import { ClipButtons, EmbeddedPasteSlot, RelationPasteSlot, useClipActions } from "./Clip";
@@ -789,9 +789,10 @@ function AnnotatedListEditor(props: { field: AnnotatedValueField; path: Accessor
         aria-label={t("add_to", "Add to {name}", { name: props.label })}
         onClick={(event) => {
           const slot = event.currentTarget;
-          form.set([...props.path(), items().length], {});
-          // (the new one is just before the slot)
-          revealAdded(() => slot.previousElementSibling);
+          const index = items().length;
+          form.set([...props.path(), index], {});
+          // (the rows are before the slot, in the same element: the new one is the row at its place)
+          revealAdded(rowAt(() => slot.parentElement, index));
         }}
       >
         + {t("add", "Add")}
@@ -955,18 +956,21 @@ function RelationEditor(props: {
   const canAdd = () =>
     !fixed() &&
     (props.field.many ? items().length < (lengthBound(props.field.validators, "max") ?? Infinity) : items().length === 0);
-  // (the items, side by side or a line each: the last is the one just added)
+  // (the items, side by side or a line each; drawn with the first)
   let list: HTMLDivElement | undefined;
-  const lastAdded = () => (props.field.many ? list?.lastElementChild : list);
+  // (what an add is about to make, taken before it writes: the item at the place it is given, not the last when the
+  // frame comes, which a second add before it would make another)
+  const toAdd = () => (props.field.many ? rowAt(() => list, items().length) : () => list);
   const add = (choice: Choice) => {
     const option = optionFor(options(), choice.type);
+    const added = toAdd();
     form.set(
       where(),
       choice.spaces.length === 0 && option
         ? blankItem(definitions, choice.type, envOf(option, props.env))
         : choiceValue(definitions, choice),
     );
-    revealAdded(lastAdded);
+    revealAdded(added);
   };
   const only = () => choicesOf(groups());
   const pasteSlot = () => (
@@ -974,8 +978,9 @@ function RelationEditor(props: {
       options={options()}
       env={props.env}
       onPaste={(pasted) => {
+        const added = toAdd();
         form.set(where(), pasted);
-        revealAdded(lastAdded);
+        revealAdded(added);
       }}
     />
   );
@@ -986,8 +991,9 @@ function RelationEditor(props: {
       env={props.env}
       onPaste={(pasted) => {
         close();
+        const added = toAdd();
         form.set(where(), inSpaces(definitions, spaces, pasted));
-        revealAdded(lastAdded);
+        revealAdded(added);
       }}
     />
   );
@@ -1071,10 +1077,11 @@ function RelationEditor(props: {
                 const found = { type: entity.type, id: entity.id, label: entity.label };
                 const reach = reachFor(definitions, layout().search, entity.type);
                 const wrapped = reach && reach.wrappers.length > 0;
+                const added = toAdd();
                 form.set(where(), wrapped ? wrapEntity(definitions, reach, found) : found);
                 // (an entity alone: the chip lights up, but the cursor stays in the search, for the next; put in a
                 // reified relation, the cursor goes to the fields of that, to be filled in)
-                revealAdded(lastAdded, !wrapped);
+                revealAdded(added, !wrapped);
               }}
             />
             <Show when={layout().rest.length > 0}>
