@@ -35,6 +35,7 @@ try {
       partActions: Object.keys(manifest.partActions ?? {}),
       listLabels: Object.keys(manifest.listLabels ?? {}),
       listFilters: Object.keys(manifest.listFilters ?? {}),
+      labelFormatters: Object.keys(manifest.labelFormatters ?? {}),
       routes: (manifest.routes ?? []).map(({ path, component }) => ({ path, component })),
     });
   }

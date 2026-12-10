@@ -30,6 +30,31 @@ class NotBuilt(RebuildDue):
     """The name part has never been built, so there is no table of rarity to weigh a name by"""
 
 
+class NameSearchRefused(ValueError):
+    """A search by a name that cannot be made as it was asked: one of the classes below (a 422 at
+    `GET /api/names/search`, with the class's name in `error`)"""
+
+
+class NoNameProfile(NameSearchRefused):
+    """No profile weighs the name part, or the profile named does not"""
+
+
+class UnknownProfile(NameSearchRefused):
+    """There is no profile of that name"""
+
+
+class UnknownType(NameSearchRefused):
+    """A class to narrow to that is no class of documents or entities, or has none that is not abstract"""
+
+
+class NoName(NameSearchRefused):
+    """The text has no letter or digit: there is no name in it"""
+
+
+class KOutOfRange(NameSearchRefused):
+    """How many items were asked for is not a number the search gives"""
+
+
 async def vector_of(text: str | Iterable[str]) -> list[float] | None:
     """The name vector of a text (or of several names of one item), as a stored item with those names would have it:
     by the table of rarity in use (the one kept with the generation of the last rebuild) and the table of variants;
@@ -47,24 +72,25 @@ async def vector_of(text: str | Iterable[str]) -> list[float] | None:
 
 def profile_for(profile: str | None = None) -> str:
     """The profile a search by a name uses: the one named, which must weigh the name part, or else the first of the
-    settings' profiles that does, in the order of their names. `ValueError`, saying what to set, if there is none"""
+    settings' profiles that does, in the order of their names. `UnknownProfile` for a name that is no profile;
+    `NoNameProfile`, saying what to set, if the one named does not weigh the name part or none does"""
     from pangloss_vectors.parts import profiles
 
     known = profiles()
     if profile is not None:
         if profile not in known:
-            raise ValueError(
+            raise UnknownProfile(
                 f"There is no profile named {profile!r}: the profiles are {', '.join(sorted(known))}"
             )
         if known[profile].get(NAME, 0) <= 0:
-            raise ValueError(
+            raise NoNameProfile(
                 f"The profile {profile!r} does not weigh the name part, so a name cannot be searched by it: a "
                 f"profile must weigh the name part (VECTORS_PROFILES = {EXAMPLE_PROFILE})"
             )
         return profile
     weighing = [name for name in sorted(known) if known[name].get(NAME, 0) > 0]
     if not weighing:
-        raise ValueError(
+        raise NoNameProfile(
             "No profile weighs the name part, so a name cannot be searched: a profile must weigh the name part "
             f"(VECTORS_PROFILES = {EXAMPLE_PROFILE})"
         )
@@ -73,10 +99,22 @@ def profile_for(profile: str | None = None) -> str:
 
 def classes_of(types: Collection[str]) -> list[str]:
     """The concrete classes the names stand for (each class and those below it, or a trait's), in order of name.
-    `pangloss_vectors.fields.NotAClass` (a `ValueError`) for a name that is not one of documents or entities"""
+    `UnknownType` for a name that is not one of documents or entities, or has no class that is not abstract"""
+    from pangloss_vectors.fields import NotAClass
     from pangloss_vectors.fields import classes_of as of_one
 
-    return sorted({found for name in types for found in of_one(name)})
+    found: set[str] = set()
+    for name in types:
+        try:
+            classes = of_one(name)
+        except NotAClass as error:
+            raise UnknownType(str(error)) from None
+        if not classes:
+            raise UnknownType(
+                f"{name!r} has no classes that are not abstract: there are no items of it to find"
+            )
+        found |= set(classes)
+    return sorted(found)
 
 
 async def search(
@@ -89,19 +127,20 @@ async def search(
 ) -> Nearest:
     """The `k` items nearest the name vector of `text` (`vector_of`), by a profile that weighs the name part
     (`profile_for`), narrowed to the classes `types` (and those below them), as `pangloss_vectors.nearest(vector=...)`
-    gives them (a hit's score: see the module). Unpublished documents only with `see_unpublished`. `ValueError` if the
-    text has no letter or digit, or no profile weighs the name part; `NotBuilt` if the part was never built"""
+    gives them (a hit's score: see the module). Unpublished documents only with `see_unpublished`. A
+    `NameSearchRefused` (a `ValueError`) if it cannot be made: `NoName` (no letter or digit), `NoNameProfile`,
+    `UnknownProfile`, `UnknownType`, `KOutOfRange` (`k` below 1); `NotBuilt` if the part was never built"""
     from pangloss_vectors.search import nearest
 
+    if k < 1:
+        raise KOutOfRange(f"k must be at least 1, not {k}")
     if isinstance(types, str):
         types = [types]
     chosen = profile_for(profile)
     narrowed = classes_of(types) if types else None
     vector = await vector_of(text)
     if vector is None:
-        raise ValueError(
-            f"{text!r} has no letter or digit: there is no name to search by"
-        )
+        raise NoName(f"{text!r} has no letter or digit: there is no name to search by")
     asked: Any = list(types) if types else None
     return await nearest(
         vector={NAME: vector},

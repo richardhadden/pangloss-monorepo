@@ -21,7 +21,8 @@ const isObject = (value: unknown): value is Data =>
 export interface Ref {
   id: string;
   type: string;
-  label: string;
+  /** Its label, or none: named where it is drawn (`useItemName`), never by its id */
+  label: string | null;
   /** The entity it has been merged into, if it has */
   mergedInto?: string | null;
 }
@@ -94,7 +95,7 @@ export function identityIncoming(definitions: ModelDefinitions, type: string): I
 const asRef = (value: Data): Ref => ({
   id: String(value.id ?? ""),
   type: String(value.type ?? ""),
-  label: typeof value.label === "string" && value.label ? value.label : String(value.id ?? ""),
+  label: typeof value.label === "string" && value.label ? value.label : null,
   mergedInto: typeof value.mergedInto === "string" ? value.mergedInto : null,
 });
 
@@ -188,7 +189,8 @@ export function claimDirect(listed: Data, read: Data, self: string, definitions:
         ? asRef(listed).label
         : typeof readMeta.headNodeLabel === "string" && readMeta.headNodeLabel
           ? readMeta.headNodeLabel
-          : asRef(listed).label,
+          : // (not the statement's own label: the head is another item, named by its class where it has none)
+            null,
   };
   const path = storedPath(listed) ?? storedPath(read);
   const spaces = path
@@ -324,12 +326,12 @@ export function stepsOf(value: unknown): Steps | null {
 export function included(cluster: Cluster, steps: Steps): Ref[] {
   return cluster.members
     .filter((member) => steps === "all" || member.distance === 1)
-    .map(({ type, id, label }) => ({ type, id, label: label || id }));
+    .map(({ type, id, label }) => ({ type, id, label: label || null }));
 }
 
 const memberRef = (cluster: Cluster, id: string): Ref => {
   const found = id === cluster.entity.id ? cluster.entity : cluster.members.find((member) => member.id === id);
-  return { id, type: found?.type ?? "", label: found?.label || id };
+  return { id, type: found?.type ?? "", label: found?.label || null };
 };
 
 /**

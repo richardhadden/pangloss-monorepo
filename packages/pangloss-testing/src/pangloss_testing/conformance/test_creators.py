@@ -192,6 +192,48 @@ async def test_a_creator_must_be_a_user_of_the_kind_it_is_named_as(
 
 
 @no_type_check
+async def test_a_create_names_no_disabled_toolchain_but_may_name_a_disabled_person(
+    clear_database, db_driver
+):
+    from pangloss_core import storage_of
+    from pangloss_models import create_heads
+
+    _, _, Letter = models()
+    await people_and_a_toolchain(db_driver)
+    # (a toolchain that is disabled, and a person who has left)
+    db_driver.execute_query(
+        "MERGE (:PGUser {username: 'old', kind: 'toolchain', disabled: true})",
+        database_=DATABASE_NAME,
+    )
+    db_driver.execute_query(
+        "MATCH (u:PGUser {username: 'ann'}) SET u.disabled = true",
+        database_=DATABASE_NAME,
+    )
+    new = Letter.Create(label="L", about=[], notes=[])
+    # (the words of an update's refusal: `test_update_by_toolchain.py`)
+    refusal = "The toolchain 'old' is disabled, and cannot be named as one"
+    with pytest.raises(PanglossWriteRefused, match=refusal):
+        await new.save(toolchain="old")
+    with pytest.raises(PanglossWriteRefused, match=refusal):
+        await new.save(created_by=["bob"], toolchain=ToolchainRun("old"))
+    with writing_as(creators_asked(toolchain="old")):
+        with pytest.raises(PanglossWriteRefused, match=refusal):
+            await create_heads(Letter.Create(label="L", about=[], notes=[]))
+        with pytest.raises(PanglossWriteRefused, match=refusal):
+            await storage_of().operations.checked_create(
+                Letter.Create(label="L", about=[], notes=[])
+            )
+    assert (await Letter.list()).count == 0
+
+    made = await new.save(created_by=["ann", "bob"], toolchain=RUN)
+    assert [c.username for c in (await Letter.get(made.id)).meta.created_by] == [
+        "ann",
+        "bob",
+        "extractor",
+    ]
+
+
+@no_type_check
 async def test_a_toolchain_is_a_user_that_cannot_log_in(clear_database, db_driver):
     models()
     made = await service.create_toolchain("extractor", "The extractor")

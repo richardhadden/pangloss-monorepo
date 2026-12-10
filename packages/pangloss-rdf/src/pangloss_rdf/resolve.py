@@ -83,6 +83,33 @@ def resolver_router() -> APIRouter:
         if type_name == "api":
             # (at the root of a site: `/api/{id}` is nothing, and is not a class called api)
             raise HTTPException(404)
+        into = await _merged_into(type_name, item_id)
+        if into is not None:
+            return _resolve_item(*into, request)
         return _resolve_item(type_name, item_id, request)
 
     return router
+
+
+async def _merged_into(type_name: str, item_id: UUID) -> tuple[str, UUID] | None:
+    """The class in URIs and the id of the entity this one was merged into, if it was: its URI leads there (a `303`,
+    not a `301`, as a merge can be undone, and then it leads to itself again). One read, of an entity class only"""
+    from pangloss_core.storage import storage_of
+    from pangloss_models import Entity, ModelRegistry
+
+    from pangloss_rdf.api import model_of
+    from pangloss_rdf.export import _called
+    from pangloss_rdf.uris import class_name
+
+    model = model_of(type_name)
+    head_state = getattr(storage_of().operations, "head_state", None)
+    if model is None or not issubclass(model, Entity) or head_state is None:
+        return None
+    state = await _called(head_state(item_id))
+    if state is None or state.merged_into is None:
+        return None
+    found = await _called(Entity.references([state.merged_into]))  # ty: ignore[unresolved-attribute]
+    survivor = ModelRegistry.all_models().get(found[0].type) if found else None
+    if survivor is None:
+        return None
+    return class_name(survivor), state.merged_into

@@ -670,6 +670,31 @@ async def test_a_description_found_broken_after_the_migrations_is_broken_since_t
     assert await is_pending(court.activity.id)
 
 
+@no_type_check
+async def test_criteria_of_a_class_their_place_no_longer_takes_are_broken_after_the_migrations(
+    clear_database, db_driver
+):
+    """The check after `migrate` tests that the criteria are of a class the field they are in still takes
+    (`migrating.check_place`): here criteria of an office, in a place that takes people"""
+    court, old = await a_court("Serntein")
+    migration = Migration(
+        app="courtapp", name="0002_by_hand", changes=(c.RunCypher(query="RETURN 1"),)
+    )
+    after = await backend.apply([migration], old)
+    run(
+        db_driver,
+        "MATCH (d:MatchesCriteria) SET d.criteria = $text",
+        text=SearchPattern({"type": "Office", "where": {}}).text(),
+    )
+    await after_step(migration, after)
+    row = stored(db_driver, court)
+    assert row["broken"] == (
+        "description: the criteria are of Office, which is not taken here (Person)"
+    )
+    assert row["broken_since"] == "courtapp.0002_by_hand"
+    assert await is_pending(court.activity.id)
+
+
 # --- by hand ------------------------------------------------------------------------------------------------------------
 
 # (what `to_the_chancellery` puts in the place of the office the criteria name: set by the test)

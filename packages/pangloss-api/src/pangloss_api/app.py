@@ -22,6 +22,7 @@ from pangloss_core import check_requirements, storage_of
 from pangloss_core import settings as core_settings
 from pangloss_core.logs import configure_from_settings
 from pangloss_models import ModelRegistry
+from pangloss_models.migrations.running import server_migrations
 
 from pangloss_api.background import Supervisor
 from pangloss_api.dependencies import set_visibility
@@ -145,10 +146,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         # (what installed apps asked to be done when the server starts; see `configure_apps`)
         for hook in app.state.startup_hooks:
             await hook()
-        # (what installed apps keep running as long as the server does: see `background.py`)
+        # (what installed apps keep running as long as the server does: see `background.py`. They compare with the
+        # server's own check of the migrations, made when it started, each run of them: `migrations.running`)
         supervisor = Supervisor(settings, list(app.state.background_tasks))
         app.state.supervisor = supervisor
-        supervisor.start()
+        shared = server_migrations.set(watch.same if watch is not None else None)
+        try:
+            supervisor.start()
+        finally:
+            server_migrations.reset(shared)
         logger.info("%s is ready", settings.PROJECT_NAME)
         try:
             yield

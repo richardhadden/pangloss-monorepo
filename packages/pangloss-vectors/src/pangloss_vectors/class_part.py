@@ -27,6 +27,7 @@ from typing import Any
 
 from pangloss_models import ModelRegistry
 
+from pangloss_vectors.items import below_query, shown
 from pangloss_vectors.parts import (
     Changed,
     Refreshed,
@@ -351,27 +352,16 @@ def left_out() -> list[str]:
 _ITEM = "any(kind IN labels(n) WHERE kind IN $kinds) AND NOT n.type IN $left_out"
 
 
-def _kept(fragments: Any) -> str:
-    """An expression: the node `n`, whose head `h` was looked for, is one a reader could be shown: not merged into
-    another, and its head (`n` itself, if it is one) there and not deleted. (Whether it is published is the search's:
-    it depends on the reader)"""
-    head = fragments.head_of("n", "h")
-    return (
-        f"((n.head_node_id IS NULL OR h IS NOT NULL) AND {fragments.not_deleted(str(head))} "
-        f"AND {fragments.not_merged('n')})"
-    )
-
-
 def _page_query(fragments: Any) -> str:
     """A page of the documents and entities after an id (keyset: the index of `PGIndexableNode(id)` finds where to
     start), head or nested, as one row of `[id, type, labels, kept]`: `kept` false for one a reader could not be shown
-    (`_kept`), which the page counts all the same (so that a page short of `$limit` is the last)"""
+    (`items.shown`), which the page counts all the same (so that a page short of `$limit` is the last)"""
     head = fragments.head_of("n", "h")
     return (
         f"MATCH (n:PGIndexableNode) WHERE n.id > $after AND {_ITEM} "
         "WITH n ORDER BY n.id LIMIT $limit "
         f"{head.match} "
-        f"RETURN collect([n.id, n.type, labels(n), {_kept(fragments)}]) AS rows"
+        f"RETURN collect([n.id, n.type, labels(n), {shown(fragments)}]) AS rows"
     )
 
 
@@ -382,18 +372,13 @@ def _items_query(fragments: Any) -> str:
         "UNWIND $ids AS id MATCH (n:PGIndexableNode {id: id}) "
         f"WHERE {_ITEM} "
         f"{head.match} "
-        f"WITH n, h WHERE {_kept(fragments)} "
+        f"WITH n, h WHERE {shown(fragments)} "
         "RETURN n.id AS id, n.type AS type, labels(n) AS labels"
     )
 
 
-# The documents nested in these heads (by the index of `PGIndexableNode(head_node_id)`)
-BELOW_QUERY = f"""
-UNWIND $ids AS id
-MATCH (n:PGIndexableNode {{head_node_id: id}})
-WHERE {_ITEM}
-RETURN n.id AS id
-"""
+# The documents nested in these heads
+BELOW_QUERY = below_query(_ITEM)
 
 
 PART = ClassPart()

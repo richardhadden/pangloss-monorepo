@@ -1862,7 +1862,13 @@ says how many there are and links to it; there is no link in the navigation.
 - `UnwrapRelation`, `ChangeWrapper` and the like change nothing in a pattern (as the table says): a `through` that
   names a wrapper that is gone is found by the check, not rewritten. `RemoveEnumMember` breaks a pattern even when
   the migration gave a replacement member.
-- The check after `migrate` is the worker's: it does not test that the pattern's class is still one the field takes.
+- The check after `migrate` is the worker's, and (2026-12-10) also tests that the criteria are of a class the place
+  still takes (`migrating.check_place`): the field that holds the description is found by its stored path, from the
+  head through the field of each entry, and what its `MatchesCriteria[T]`'s `T` stands for there now; criteria of a
+  class it no longer takes are broken ("description: the criteria are of Office, which is not taken here (Person)"),
+  and so is a description in a field that takes none now ("description: Activity.seen takes no description now"),
+  since the last migration, as the other reasons are. `stands_for` is written again from it. A path the models
+  cannot follow (a class or field gone) says nothing here: the worker's check finds what is wrong with it.
 - `migrate --fake` tells `after_migrate` too (`complete` as it then is).
 - Fixed on the way: `pangloss_criteria.forget_models` (on every registry reset) imported the models, and so declared
   the class into the registry just reset; a CLI test failed with it now and then.
@@ -1875,8 +1881,10 @@ description made out of date by setting its computed fields) and the dev-mode te
 
 **Open:**
 
-- Not tested: `pangloss_criteria.broken()` through the SDK; `AlterListItemType`; an `$incoming.field` when only one
-  subclass of the source renames the field (the pattern is left, and finds less).
+- Not tested: an `$incoming.field` when only one subclass of the source renames the field (the pattern is left, and
+  finds less). (Tested since 2026-12-10: `pangloss_criteria.broken()` through the SDK and the blocking SDK,
+  `test_criteria_routes_live.py`; `AlterListItemType`, `test_migration_patterns.py`, which needed no change to the
+  walk.)
 - The dialog on a pattern the form cannot show has no browser test.
 - The full run of this step: all passed but one test of `pangloss-sdk-server`, which fails after a test file of
   `pangloss-derived` in the same process, with or without this step (`TODO.md`).

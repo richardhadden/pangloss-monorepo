@@ -1,6 +1,6 @@
 import { action, createMemo, createOptimistic, createSignal, Errored, For, Loading, Show } from "solid-js";
 import { ApiError, checkDeletable, deleteItem } from "../../api";
-import { useApi, useComponent, useItemName, useToasts, useTranslations } from "../../context";
+import { useApi, useComponent, useToasts, useTranslations } from "../../context";
 import { buttonClass } from "../../primitives";
 
 // (the footer of a dialog: buttons of the larger size)
@@ -13,11 +13,14 @@ const dangerButtonClass = buttonClass("danger", "md");
  * links), and there is only Close. (Should something come to refer to an entity in between, the API refuses the
  * delete with a 409, and that is said instead.) What refers to it is shown as chips, as references are everywhere.
  * Given the `version` the page has of the item, the delete is based on it, as an update is: if someone has saved the
- * item since, the API refuses it (a 412), nothing is deleted, and the dialog says so.
+ * item since, the API refuses it (a 412), nothing is deleted, and the dialog says so. `label` is what to call the
+ * item (its `itemTitle`: the label, or the start of its text); an item with neither is "this {type}", never its id
+ * nor its class's name in quotes.
  */
 export function DeleteDialog(props: {
   type: string;
   id: string;
+  /** What to call the item (`itemTitle`); none for an item with no label and no text */
   label: string | undefined;
   /** The `meta.version` of the item as the page has it (sent as `If-Match`); without it, whatever the version is */
   version?: number;
@@ -32,9 +35,9 @@ export function DeleteDialog(props: {
   const check = createMemo(() => checkDeletable(api, props.type, props.id));
   const [deleting, setDeleting] = createOptimistic(false);
   const [refused, setRefused] = createSignal<string>();
-  const nameOf = useItemName();
-  // (an item with no label and no text is called by its class, never by its id)
-  const named = () => ({ type: modelName(props.type), label: nameOf({ type: props.type, label: props.label }) });
+  // (an item with no label and no text is "this {type}": not its id, and not its class's name in quotes)
+  const label = () => (props.label?.trim() ? props.label : undefined);
+  const named = () => ({ type: modelName(props.type), label: label() ?? "" });
 
   const send = action(function* () {
     setDeleting(true);
@@ -54,7 +57,9 @@ export function DeleteDialog(props: {
       );
       return;
     }
-    toasts?.show(t("toast_deleted", "{type} “{label}” deleted", named()));
+    toasts?.show(
+      label() ? t("toast_deleted", "{type} “{label}” deleted", named()) : t("toast_deleted_unnamed", "{type} deleted", named()),
+    );
     props.onDeleted();
   }
 
@@ -75,7 +80,9 @@ export function DeleteDialog(props: {
                 <div role="alert" class="flex flex-col gap-3">
                   <p>
                     <span class="font-semibold">
-                      {t("delete_cannot", "“{label}” cannot be deleted.", named())}
+                      {label()
+                        ? t("delete_cannot", "“{label}” cannot be deleted.", named())
+                        : t("delete_cannot_unnamed", "This {type} cannot be deleted.", named())}
                     </span>{" "}
                     {refused() ?? check().reason}
                   </p>
@@ -109,7 +116,11 @@ export function DeleteDialog(props: {
                 </div>
               }
             >
-              <p>{t("delete_confirm", "Are you sure you want to delete the {type} “{label}”?", named())}</p>
+              <p>
+                {label()
+                  ? t("delete_confirm", "Are you sure you want to delete the {type} “{label}”?", named())
+                  : t("delete_confirm_unnamed", "Are you sure you want to delete this {type}?", named())}
+              </p>
               <div class="flex justify-end gap-2">
                 <button type="button" class={footerButtonClass} onClick={props.onClose} autofocus>
                   {t("cancel", "Cancel")}

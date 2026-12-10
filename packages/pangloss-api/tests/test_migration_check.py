@@ -311,3 +311,54 @@ def test_the_watch_looks_by_itself_and_not_when_the_check_is_off(project):
         assert client.app.state.migration_watch is None
         apply_one_the_server_does_not_have()
         assert client.get("/api/Person").status_code != 503
+
+
+TASK_API = """
+from pangloss_api import BackgroundTask
+from pangloss_models.migrations.running import server_migrations
+
+seen = []
+
+
+async def watch(settings):
+    seen.append(server_migrations.get())
+    if len(seen) == 1:
+        raise RuntimeError("the first run fails")
+
+
+def configure_app(app, settings):
+    app.state.background_tasks.append(BackgroundTask("watcher", watch, first_delay=0.001))
+"""
+
+
+def test_the_tasks_compare_with_the_check_the_server_made_when_it_started(project):
+    """(each run of a background task, a run started again after a failure too, is given the server's own check,
+    started when the server started: `migrations.running.server_migrations`, which the workers of marks read)"""
+    import time
+
+    (project.parent / "api.py").write_text(TASK_API)
+    Settings(INSTALLED_APPS=["checkapp"])
+    create_app()
+    write_migrations()
+    mark_applied()
+    from checkapp import api
+
+    with running(MIGRATION_WATCH_SECONDS=0) as client:
+        deadline = time.monotonic() + 5
+        while len(api.seen) < 2:
+            assert time.monotonic() < deadline, "the task was not started again"
+            time.sleep(0.01)
+        watch = client.app.state.migration_watch
+        assert api.seen[:2] == [watch.same, watch.same]
+        # (and nothing outside the server's tasks is given it)
+        from pangloss_models.migrations.running import server_migrations
+
+        assert server_migrations.get() is None
+
+    # (with the check off, nothing: a worker then looks at the settings, which say off)
+    with running("off"):
+        deadline = time.monotonic() + 5
+        while len(api.seen) < 3:
+            assert time.monotonic() < deadline, "the task was not started"
+            time.sleep(0.01)
+        assert api.seen[2] is None

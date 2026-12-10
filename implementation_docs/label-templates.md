@@ -227,7 +227,11 @@ Where it differs from the plan, or what the plan did not say:
 - **The cursor:** a new nested document puts the cursor in its first field that can be typed in
   (`reveal.ts` skips `[readonly]`), not in the locked label.
 - **The guide** is [guide/labels](../guide/labels/README.md); its examples were run through the interpreter.
-- **Not built:** `pangloss interface check` of formatter names; templates in the demo; `pangloss labels rederive`.
+- **Templates in the demo** ✅ (checked 2026-12-10): `pangloss-demo/demo_app/models.py` gives most of its statements,
+  reified relations, conjunctions and semantic spaces a `label_template` (38 of them), with a `LabelTemplate` in two
+  places and a `Formatter` (`demo_app:seal`) on an embedded model.
+- ✅ `pangloss interface check` reports a `Formatter("app:name")` whose app has no interface module, or whose module's `labelFormatters` does not list the name (2026-12-10).
+- **Not built:** `pangloss labels rederive`.
 
 ## The trial: readable English, and German (2026-11-11)
 

@@ -49,9 +49,9 @@ export function ClusterWarnings(props: { cluster: Cluster }) {
         <For each={saidDifferent(props.cluster)}>
           {(different) => (
             <li class="flex flex-wrap items-center gap-2" data-testid="identity-said-different">
-              <ReferenceChip type={different.between[0].type} label={different.between[0].label} href={refHref(different.between[0])} />
+              <ReferenceChip type={different.between[0].type} label={nameOf(different.between[0])} href={refHref(different.between[0])} />
               <span class="text-amber-900">{t("identity_and", "and")}</span>
-              <ReferenceChip type={different.between[1].type} label={different.between[1].label} href={refHref(different.between[1])} />
+              <ReferenceChip type={different.between[1].type} label={nameOf(different.between[1])} href={refHref(different.between[1])} />
               <span class="text-amber-900">
                 {t("identity_said_different", "are both in this group, though a statement says they are different:")}
               </span>
@@ -66,9 +66,9 @@ export function ClusterWarnings(props: { cluster: Cluster }) {
         <For each={disputes(props.cluster)}>
           {(dispute) => (
             <li class="flex flex-wrap items-center gap-2" data-testid="identity-dispute">
-              <ReferenceChip type={dispute.between[0].type} label={dispute.between[0].label} href={refHref(dispute.between[0])} />
+              <ReferenceChip type={dispute.between[0].type} label={nameOf(dispute.between[0])} href={refHref(dispute.between[0])} />
               <span class="text-amber-900">{t("identity_and", "and")}</span>
-              <ReferenceChip type={dispute.between[1].type} label={dispute.between[1].label} href={refHref(dispute.between[1])} />
+              <ReferenceChip type={dispute.between[1].type} label={nameOf(dispute.between[1])} href={refHref(dispute.between[1])} />
               <span class="text-amber-900">
                 {t("identity_dispute", "are both in this group, though a statement in {spaces} is about the two:", {
                   spaces: dispute.claim.spaces.map((space) => modelName(space)).join(" › "),
@@ -95,6 +95,7 @@ export function ClusterWarnings(props: { cluster: Cluster }) {
  */
 export function ClusterPart(props: { cluster: Cluster | null }) {
   const ReferenceChip = useComponent("ReferenceChip");
+  const nameOf = useItemName();
   const { t } = useTranslations();
   const [search, setSearch] = useSearchParams();
   const included = () => stepsOf(search.same) ?? "off";
@@ -102,7 +103,10 @@ export function ClusterPart(props: { cluster: Cluster | null }) {
   createEffect(
     () => {
       const steps = stepsOf(search.same);
-      return steps && hasCluster(props.cluster) ? { id: props.cluster.entity.id, others: includedOf(props.cluster, steps) } : null;
+      // (each named as its chip is, by its class where it has no label)
+      return steps && hasCluster(props.cluster)
+        ? { id: props.cluster.entity.id, others: includedOf(props.cluster, steps).map((other) => ({ ...other, label: nameOf(other) })) }
+        : null;
     },
     (wanted) => (wanted ? incoming.include(wanted.id, wanted.others) : undefined),
   );
@@ -124,12 +128,12 @@ export function ClusterPart(props: { cluster: Cluster | null }) {
                 <For each={further(cluster())}>
                   {(found) => (
                     <li class="flex flex-wrap items-center gap-2" data-testid="identity-further" data-id={found.member.id}>
-                      <ReferenceChip type={found.member.type} label={found.member.label} href={refHref(found.member)} />
+                      <ReferenceChip type={found.member.type} label={nameOf(found.member)} href={refHref(found.member)} />
                       <span class="text-xs font-semibold text-slate-500 uppercase select-none">
                         {t("identity_through", "through")}
                       </span>
                       <For each={found.through}>
-                        {(step) => <ReferenceChip type={step.type} label={step.label} href={refHref(step)} />}
+                        {(step) => <ReferenceChip type={step.type} label={nameOf(step)} href={refHref(step)} />}
                       </For>
                     </li>
                   )}

@@ -478,6 +478,14 @@ async def refuse_unless_toolchain(toolchain: Creator) -> None:
         raise PanglossWriteRefused(refused, field="toolchain")
 
 
+async def refuse_named_toolchain(creators: tuple[Creator, ...] | None) -> None:
+    """(a create over the API, `?toolchain=`) The toolchain it names as one of its makers is checked as an update's
+    is (`refuse_unless_toolchain`); the people it names may be disabled (old data is by people who have left)"""
+    for creator in creators or ():
+        if creator.kind == "toolchain":
+            await refuse_unless_toolchain(creator)
+
+
 def list_response_model(model: type[Document | Entity]) -> Any:
     # (with the classes that fulfil it, `Fulfils`: a list finds them by its label, and gives them as their own type)
     reference_views = [t.ReferenceView for t in get_listed_types(model)]  # type: ignore[attr-defined]
@@ -609,6 +617,7 @@ def add_with_companions_route(
         creators = named_creators(
             user, created_by, toolchain, toolchain_version, toolchain_date
         )
+        await refuse_named_toolchain(creators)
         with writing_as(creators):
             entity = item._to_db_model()
         made = []
@@ -793,7 +802,10 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
             ] = None,
             toolchain: Annotated[
                 str | None,
-                Query(description="For an admin: the toolchain that made it"),
+                Query(
+                    description="For an admin: the toolchain that made it (a user of kind `toolchain`, not "
+                    "disabled)"
+                ),
             ] = None,
             toolchain_version: Annotated[
                 str | None, Query(description="The version of the toolchain")
@@ -808,6 +820,7 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
             creators = named_creators(
                 user, created_by, toolchain, toolchain_version, toolchain_date
             )
+            await refuse_named_toolchain(creators)
             with writing_as(creators), noting_resolved() as resolved:
                 created = await called(
                     body.save(detail=detail, **instructed(instructions))  # type: ignore[attr-defined]

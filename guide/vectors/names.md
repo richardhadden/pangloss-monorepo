@@ -105,7 +105,21 @@ found.hits          # [Hit(id, type, score), ...], nearest first
 vector = await pangloss_names.vector_of("Guido of Spoleto")   # the name vector of a text
 ```
 
-There is no route over the API yet.
+Over the API (the same search, as the reader may see it: unpublished documents only when logged in):
+
+```sh
+curl 'http://localhost:8000/api/names/search?text=Guido%20of%20Spoleto&type=Person&k=10'
+```
+
+```json
+{"status": "ok", "profile": "who",
+ "results": [{"type": "Person", "id": "01a20103-…", "label": "Wido of Spoleto", "meta": {…}, "score": 1.0}, …]}
+```
+
+`type` may be given more than once; `k` is from 1 to 100; `profile` as above. `status` is `pending` until the vectors
+are built. A search that cannot be made is a 422 whose `error` says why: `NoNameProfile` (no profile weighs the name,
+or the one asked for does not), `UnknownProfile`, `UnknownType`, `NoName` (the text has no letter or digit) or
+`KOutOfRange`. In Python these are `pangloss_names.NameSearchRefused` and its classes, raised by `search`.
 
 ## 5. A table of variants
 
@@ -182,6 +196,6 @@ import.
 
 ## Not yet
 
-- A route over the API for a search by a name, and anything in the web interface ("did you mean…?" as a person is
-  made): later phases of [the build plan](../../implementation_docs/similarity-build-plan.md).
+- Anything in the web interface ("did you mean…?" as a person is made): later phases of
+  [the build plan](../../implementation_docs/similarity-build-plan.md). The SDK has no function for the route.
 - A typology as a table of variants.

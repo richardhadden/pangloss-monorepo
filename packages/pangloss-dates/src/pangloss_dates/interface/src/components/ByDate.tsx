@@ -66,21 +66,42 @@ export default function ByDate(props: IncomingViewProps) {
   let controls: VirtualRowsControls | undefined;
   let dragging = false;
   let observer: IntersectionObserver | undefined;
-  // (the page scrolled: the timeline is at the year whose heading is near the top, unless it is being dragged)
+  // (the headings drawn now: with none in the reading band, the year is the last of them above it)
+  const watched = new Set<HTMLElement>();
+  // (the page scrolled: the timeline is at the year whose heading is near the top, unless it is being dragged. A page
+  // that jumps past the last heading in one step, or past the whole section, has none in the band at any moment: the
+  // heading that leaves it says so, and the year is then that of the last heading above the band)
   const headings: Headings = {
     watch: (element) => {
       if (typeof IntersectionObserver === "undefined") return;
       observer ??= new IntersectionObserver(
         (seen) => {
           if (dragging) return;
-          const year = seen.find((entry) => entry.isIntersecting)?.target.getAttribute("data-year");
+          const inBand = seen.find((entry) => entry.isIntersecting);
+          const year = inBand ? inBand.target.getAttribute("data-year") : lastAbove(seen[0]?.rootBounds);
           if (year) setAt(Number(year));
         },
         { rootMargin: READING_BAND },
       );
+      watched.add(element);
       observer.observe(element);
     },
-    forget: (element) => observer?.unobserve(element),
+    forget: (element) => {
+      watched.delete(element);
+      observer?.unobserve(element);
+    },
+  };
+  // (the year of the heading nearest above the band; none while a heading is still in it, as its year is the one)
+  const lastAbove = (band: DOMRectReadOnly | null | undefined) => {
+    const top = band?.top ?? BAR_HEIGHT;
+    const bottom = band?.bottom ?? Infinity;
+    let found: { at: number; year: string | null } | undefined;
+    for (const element of watched) {
+      const box = element.getBoundingClientRect();
+      if (box.bottom > top && box.top < bottom) return undefined;
+      if (box.bottom <= top && (!found || box.top > found.at)) found = { at: box.top, year: element.getAttribute("data-year") };
+    }
+    return found?.year;
   };
   onCleanup(() => observer?.disconnect());
   // (the first year from `year` on that has something; the last, if none has)

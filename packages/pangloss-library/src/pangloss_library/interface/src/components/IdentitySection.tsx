@@ -5,6 +5,7 @@ import {
   numberBadgeClass,
   useApi,
   useComponent,
+  useItemName,
   useModels,
   useTranslations,
   userIsLoggedIn,
@@ -54,6 +55,7 @@ export async function readClaims(
 /** One entity the page's entity is said to be the same as: its chip, how many statements say so, and they, on demand */
 function Other(props: { group: Group; type: string; id: string; contested: boolean }) {
   const ReferenceChip = useComponent("ReferenceChip");
+  const nameOf = useItemName();
   const { t } = useTranslations();
   const [open, setOpen] = createSignal(false);
   const other = () => props.group.other;
@@ -64,7 +66,7 @@ function Other(props: { group: Group; type: string; id: string; contested: boole
       <div class="flex flex-wrap items-center gap-2">
         <ReferenceChip
           type={other().type}
-          label={other().label}
+          label={nameOf(other())}
           href={other().mergedInto ? undefined : `/${encodeURIComponent(other().type)}/${encodeURIComponent(other().id)}`}
         />
         <Show when={other().mergedInto}>
@@ -106,12 +108,12 @@ function Other(props: { group: Group; type: string; id: string; contested: boole
           <For each={props.group.claims}>
             {(claim) => (
               <li class="flex flex-wrap items-center gap-2">
-                <ReferenceChip type={claim.statement.type} label={claim.statement.label} href={claimHref(claim)} />
+                <ReferenceChip type={claim.statement.type} label={nameOf(claim.statement)} href={claimHref(claim)} />
                 <Show when={claim.head.id !== claim.statement.id}>
                   <span class="text-xs font-semibold text-slate-500 uppercase select-none">{t("identity_in", "in")}</span>
                   <ReferenceChip
                     type={claim.head.type}
-                    label={claim.head.label}
+                    label={nameOf(claim.head)}
                     href={`/${encodeURIComponent(claim.head.type)}/${encodeURIComponent(claim.head.id)}`}
                   />
                 </Show>

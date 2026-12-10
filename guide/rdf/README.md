@@ -182,6 +182,16 @@ A property belongs to the top-most class that has the field, so a subclass uses 
 the new one. The URI of an edge changes if its list is reordered, and a nested document may get a new id if an update
 makes it anew, so cite the head.
 
+**A merged entity.** When two entities are merged, the one absorbed keeps its URI. All that is said of it is that it is
+the one it was merged into, in its own graph, in its export and in a dump:
+
+```turtle
+<https://example.com/entity/Person/B> owl:sameAs <https://example.com/entity/Person/A> .
+```
+
+and its URI leads to that one (a `303`). If the merge is undone, the URI leads to the entity itself again, and the
+next dump has no such statement; a dump already downloaded keeps it, as every dump is what was there when it was made.
+
 ## Getting the data
 
 For one item:

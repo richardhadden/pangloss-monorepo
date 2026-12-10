@@ -1,7 +1,7 @@
 """The record of migrations in a Cypher database, and applying them: what a backend's `migration_backend` module is,
 but for what is the database's own (the constraints of the record, the indexes, snapshots), which each backend has.
 
-- `applied()`, `has_data()`: what the record says, and whether there is anything else in the database;
+- `applied()`, `has_data()`: what the record says, and whether the database holds data (model nodes, users);
 - `lock()` / `unlock()`: a `PGMigrationLock` node, which a uniqueness constraint lets only one `migrate` make;
 - `apply()` / `unapply()`: the migrations in order, each recorded as `running`, then `applied` or `failed`;
 - `dry_run()`: what each change would do to the data, changing nothing.
@@ -49,13 +49,21 @@ def open_session(database: Database) -> neo4j.AsyncSession:
 
 
 async def has_data(database: Database | None = None) -> bool:
-    """Whether the database holds anything besides the record of migrations (so that `migrate` can
-    say that a database made before migrations needs `--fake`)"""
+    """Whether the database holds data: a node of the models, or a user (so that `migrate` can say that a database
+    made before migrations needs `--fake`). Asked positively: every node the models write has `PGIndexableNode`
+    (`render_write`'s `HEAD_LABELS` and `TREE_LABELS`, which a bulk load and a migration's inserted nodes have too),
+    and what else the framework and its apps keep (the record of migrations and its lock, `PGLock`, marks of pending
+    work, leases, vectors, fits, the search text's state and so on) is not data. A user is, as it was before: a
+    database with users and no documents was made by someone, perhaps before the migrations"""
     database = database or current()
     await database.ensure_driver()
     async with open_session(database) as session:
         result = await session.run(
-            "MATCH (n) WHERE NOT n:PGMigration AND NOT n:PGMigrationLock RETURN n LIMIT 1"
+            """
+            MATCH (n:PGIndexableNode) RETURN true AS found LIMIT 1
+            UNION
+            MATCH (n:PGUser) RETURN true AS found LIMIT 1
+            """
         )
         return await result.single() is not None
 

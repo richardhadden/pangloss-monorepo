@@ -3,18 +3,19 @@
 import asyncio
 import datetime
 import gzip
-from collections.abc import Callable, Iterable
+from collections.abc import AsyncIterator, Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from pangloss_models import Document, Entity
+from pangloss_core.storage import storage_of
+from pangloss_models import Document, Entity, ModelRegistry
 from pangloss_users import see_unpublished
 
 from pangloss_rdf.convert import convert
 from pangloss_rdf.dataset import dataset_quads, dataset_uri
-from pangloss_rdf.export import read
+from pangloss_rdf.export import _called, read, same_as
 from pangloss_rdf.literals import to_literal
 from pangloss_rdf.meta import dumps_only_used, is_excluded
 from pangloss_rdf.ontology import exported_models
@@ -26,10 +27,11 @@ from pangloss_rdf.sections import (
 )
 from pangloss_rdf.serialise import line, serialise, without_repeated_prefixes
 from pangloss_rdf.terms import Quad
-from pangloss_rdf.uris import class_name
+from pangloss_rdf.uris import class_name, item_uri
 from pangloss_rdf.vocabulary import dcterms
 
 PAGE_SIZE = 200
+MERGES_PAGE_SIZE = 500
 DUMP_FORMATS = ("nq", "trig", "ttl")
 CONCURRENT_READS = 16
 
@@ -70,6 +72,46 @@ async def _head_ids(model: Any, used_only: bool = False) -> Any:
         if not listing.next_page:
             return
         page = listing.next_page
+
+
+async def _merged(models: list[Any]) -> AsyncIterator[list[Quad]]:
+    """Each entity merged into another, of a class dumped, as the one statement of it (`B owl:sameAs A`): lists leave
+    it out, but its URI stays published. Only where the merge stands and the one it was merged into is there and of a
+    class that is exported (implementation_docs/entity-identity.md, "Reading a merged entity")"""
+    list_merges = getattr(storage_of().operations, "list_merges", None)
+    if list_merges is None:
+        return
+    dumped = {model.__name__ for model in models}
+    skip = 0
+    while True:
+        page, total = await list_merges(
+            states=["done", "running"], skip=skip, limit=MERGES_PAGE_SIZE
+        )
+        if not page:
+            return
+        skip += len(page)
+        # (the classes as they are now: the one kept may have changed class since, or have been deleted)
+        found = await _called(
+            Entity.references(  # ty: ignore[unresolved-attribute]
+                [id for merge in page for id in (merge.absorbed, merge.survivor)]
+            )
+        )
+        types = {str(known.id): known.type for known in found}
+        everything = ModelRegistry.all_models()
+        for merge in page:
+            own = everything.get(types.get(str(merge.absorbed), ""))
+            survivor = everything.get(types.get(str(merge.survivor), ""))
+            if own is None or own.__name__ not in dumped or survivor is None:
+                continue
+            if is_excluded(survivor):
+                continue
+            yield [
+                same_as(
+                    item_uri(own, merge.absorbed), item_uri(survivor, merge.survivor)
+                )
+            ]
+        if skip >= total:
+            return
 
 
 def _is_head(item: Any) -> bool:
@@ -143,6 +185,10 @@ async def dump(
                     progress(
                         step, len(models), model.__name__, result.items, result.quads
                     )
+        async for quads in _merged(models):
+            _write(output, quads, format, declared)
+            result.items += 1
+            result.quads += len(quads)
         for section in sections:
             async for quads in section.quads():
                 _write(output, quads, format, declared)

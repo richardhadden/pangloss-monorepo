@@ -18,7 +18,7 @@ import {
   useTranslations,
 } from "../../context";
 import { buttonClass, CloseIcon, ConsoleButton } from "../../primitives";
-import { blankItem, cleanForSave, comparableItem, createFormHooks, getModel, readableTime } from "../../schema";
+import { blankItem, cleanForSave, comparableItem, createFormHooks, getModel, itemTitle, readableTime } from "../../schema";
 import type { FormData, Path, SetAside } from "../../schema";
 import type { RoomSaveResult } from "../../context";
 import type { ItemFormProps, NewItemForm } from "../../types";
@@ -462,7 +462,8 @@ export function ItemForm(props: ItemFormProps) {
             <DeleteButton
               type={props.type}
               id={String(props.initial.id)}
-              label={label()}
+              // (what to call it: the label, or the start of its text; read when the dialog opens)
+              label={itemTitle(definitions, { ...state.plain(), type: props.type })}
               version={room ? room.room().version : (version() ?? props.version)}
               onDeleted={() => {
                 done = true;

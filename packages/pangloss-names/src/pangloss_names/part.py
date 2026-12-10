@@ -21,6 +21,7 @@ from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from pangloss_models import ModelRegistry
+from pangloss_vectors.items import below_query, shown
 from pangloss_vectors.parts import (
     Changed,
     Refreshed,
@@ -48,27 +49,17 @@ LOOKUP = 1000
 type Named = tuple[str, str, list[str]]
 
 
-def _kept(fragments: Any) -> str:
-    """An expression: the node `n`, whose head `h` was looked for, is one a reader could be shown: not merged into
-    another, and its head (`n` itself, if it is one) there and not deleted (as the class part's; whether it is
-    published is the search's)"""
-    head = fragments.head_of("n", "h")
-    return (
-        f"((n.head_node_id IS NULL OR h IS NOT NULL) AND {fragments.not_deleted(str(head))} "
-        f"AND {fragments.not_merged('n')})"
-    )
-
-
 def page_query(fragments: Any) -> str:
     """A page of the items of the classes that have names after an id (keyset: the index of `PGIndexableNode(id)`),
     as one row of `[id, type, [the value of each field of $fields], kept]`: `kept` false for one a reader could not
-    be shown, which the page counts all the same (so that a page short of `$limit` is the last)"""
+    be shown (`pangloss_vectors.items.shown`), which the page counts all the same (so that a page short of `$limit`
+    is the last)"""
     head = fragments.head_of("n", "h")
     return (
         "MATCH (n:PGIndexableNode) WHERE n.id > $after AND n.type IN $types "
         "WITH n ORDER BY n.id LIMIT $limit "
         f"{head.match} "
-        f"RETURN collect([n.id, n.type, [f IN $fields | n[f]], {_kept(fragments)}]) AS rows"
+        f"RETURN collect([n.id, n.type, [f IN $fields | n[f]], {shown(fragments)}]) AS rows"
     )
 
 
@@ -79,18 +70,13 @@ def items_query(fragments: Any) -> str:
         "UNWIND $ids AS id MATCH (n:PGIndexableNode {id: id}) "
         "WHERE n.type IN $types "
         f"{head.match} "
-        f"WITH n, h WHERE {_kept(fragments)} "
+        f"WITH n, h WHERE {shown(fragments)} "
         "RETURN n.id AS id, n.type AS type, [f IN $fields | n[f]] AS names"
     )
 
 
-# The documents nested in these heads that are of a class with names (by the index of `PGIndexableNode(head_node_id)`)
-BELOW_QUERY = """
-UNWIND $ids AS id
-MATCH (n:PGIndexableNode {head_node_id: id})
-WHERE n.type IN $types
-RETURN n.id AS id
-"""
+# The documents nested in these heads that are of a class with names
+BELOW_QUERY = below_query("n.type IN $types")
 
 
 def names_of(

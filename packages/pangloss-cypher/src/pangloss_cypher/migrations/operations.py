@@ -212,6 +212,41 @@ async def any_nodes(tx: Transaction, model: str) -> bool:
     return bool(rows)
 
 
+def is_edge_model(state: dict, model: str) -> bool:
+    """Whether a model is an edge model: it has no nodes, its fields are properties of the edges whose values are of
+    it, which say so (`pg_edge_model`), both edges of each pair, forward and reverse"""
+    return state["models"].get(model, {}).get("kind") == "EdgeModel"
+
+
+def select_edges(where: str, limit: int | None) -> str:
+    """The start of a statement for the edges of an edge model (`$_edge_model`) that match, each named `e`: all of
+    them, or `limit` of them (those done no longer match, so a next call finds the next)"""
+    window = f"WITH e LIMIT {int(limit)} " if limit else ""
+    return (
+        f"MATCH ()-[e]->() WHERE e.{EDGE_MODEL} = $_edge_model AND ({where}) {window}"
+    )
+
+
+async def run_on_edges(
+    tx: Transaction, model: str, statement: str, **params: Any
+) -> int:
+    """Run a statement that starts with `select_edges` and sets something on `e`: how many edges it was for"""
+    rows = await run(
+        tx, f"{statement} RETURN count(e) AS done", _edge_model=model, **params
+    )
+    return rows[0]["done"] if rows else 0
+
+
+async def any_edges(tx: Transaction, model: str) -> bool:
+    """Whether an edge model has edges whose values are of it"""
+    rows = await run(
+        tx,
+        f"MATCH ()-[e]->() WHERE e.{EDGE_MODEL} = $model RETURN 1 AS found LIMIT 1",
+        model=model,
+    )
+    return bool(rows)
+
+
 def needs(change: c.Change, value: Any, what: str) -> None:
     if value is None:
         raise PanglossMigrationAnswerNeeded(f"{change.describe()}: {what}")
@@ -428,6 +463,9 @@ async def add_field(
         change = dataclasses.replace(
             change, default=[]
         )  # (a list that is needed starts empty)
+    if is_edge_model(state, change.model):
+        await add_edge_field(tx, change, state)
+        return None if window is None else []
     if change.default is None and not await any_nodes(tx, change.model):
         return None if window is None else []  # (there are none to give a value to)
     needs(change, change.default, "a value for the nodes that exist (`default`)")
@@ -446,6 +484,63 @@ async def add_field(
         select_nodes(ident(change.model), f"{prop} IS NULL", window)
         + f" SET {prop} = {expression}",
         **params,
+    )
+
+
+async def add_edge_field(
+    tx: Transaction, change: c.AddField, state: dict, limit: int | None = None
+) -> int:
+    """A field of an edge model, new and needing a value (`add_field`): `default` on the edges of the edge model that
+    have none, both of each pair; with a `limit`, that many at most. Returns how many were given it"""
+    field = change.definition
+    if field["kind"] not in SCALAR_PROPERTY_KINDS or not change.needs_value:
+        return 0
+    if (field["kind"] == "list" or field.get("many")) and change.default is None:
+        change = dataclasses.replace(change, default=[])
+    if change.default is None and not await any_edges(tx, change.model):
+        return 0  # (there are none to give a value to)
+    needs(change, change.default, "a value for the edges that exist (`default`)")
+    params: dict[str, Any] = {}
+    if field["kind"] in ("literal", "list"):
+        expression = literal_expression(
+            change.default, field_descriptor(field), params, "default", state["enums"]
+        )
+    else:
+        params["default"] = change.default
+        expression = "$default"
+    prop = f"e.{ident(field['name'])}"
+    return await run_on_edges(
+        tx,
+        change.model,
+        select_edges(f"{prop} IS NULL", limit) + f"SET {prop} = {expression}",
+        **params,
+    )
+
+
+async def remove_edge_field(
+    tx: Transaction, change: c.RemoveField, state: dict, limit: int | None = None
+) -> int:
+    """A field of an edge model, removed: taken off its edges, both of each pair (an edge of an edge model below it
+    names that one, `pg_edge_model`, and so keeps it); with a `limit`, that many at most"""
+    prop = f"e.{ident(change.name)}"
+    # (not REMOVE: Memgraph does not count that in a dry run)
+    return await run_on_edges(
+        tx,
+        change.model,
+        select_edges(f"{prop} IS NOT NULL", limit) + f"SET {prop} = null",
+    )
+
+
+async def rename_edge_field(
+    tx: Transaction, change: c.RenameField, state: dict, limit: int | None = None
+) -> int:
+    """A field of an edge model, renamed: the property moved on its edges, both of each pair; with a `limit`, that
+    many at most"""
+    old, new = f"e.{ident(change.old)}", f"e.{ident(change.new)}"
+    return await run_on_edges(
+        tx,
+        change.model,
+        select_edges(f"{old} IS NOT NULL", limit) + f"SET {new} = {old} REMOVE {old}",
     )
 
 
@@ -569,6 +664,12 @@ async def apply_edges(
     did, which is `limit` if there may be more. What is done is no longer there to do, so a call
     again finds the next."""
     match change:
+        case c.RenameField() if is_edge_model(state, change.model):
+            return await rename_edge_field(tx, change, state, limit)
+        case c.AddField() if is_edge_model(state, change.model):
+            return await add_edge_field(tx, change, state, limit)
+        case c.RemoveField() if is_edge_model(state, change.model):
+            return await remove_edge_field(tx, change, state, limit)
         case c.RenameField():
             return await rename_relation_edges(tx, change, state, limit)
         case c.AddField():
@@ -622,6 +723,9 @@ async def remove_field(
     if change.absorbed:
         return None  # (its edges are written by the field that narrows it now)
     field = field_of(state, change.model, change.name)
+    if is_edge_model(state, change.model):
+        await remove_edge_field(tx, change, state)
+        return None if window is None else []
     # (the nodes of a subclass that still has the field keep it: see `kept_below`)
     keep = kept_below(state, change.model, change.name)
     if field["kind"] in SCALAR_PROPERTY_KINDS:
@@ -713,6 +817,9 @@ async def rename_field_data(
     tx: Transaction, change: c.RenameField, state: dict, window: Window | None = None
 ) -> list[str] | None:
     field = field_of(state, change.model, change.old)
+    if is_edge_model(state, change.model):
+        await rename_edge_field(tx, change, state)
+        return None if window is None else []
     if field["kind"] in SCALAR_PROPERTY_KINDS:
         old, new = f"n.{ident(change.old)}", f"n.{ident(change.new)}"
         return await run_on_nodes(
@@ -2537,6 +2644,15 @@ def batch_kind(change: c.Change, state: dict) -> str | None:
             c.RecordEdgeModels,
         ),
     ):
+        return "edges"
+    if isinstance(change, (c.AddField, c.RemoveField, c.RenameField)) and is_edge_model(
+        state, change.model
+    ):
+        # (its fields are on edges: those left to do are found by what is no longer there once done)
+        if isinstance(change, c.AddField):
+            field = change.definition
+            needed = field["kind"] in SCALAR_PROPERTY_KINDS and change.needs_value
+            return "edges" if needed else None
         return "edges"
     if isinstance(change, c.RenameField):
         field = field_of(state, change.model, change.old)

@@ -343,7 +343,11 @@ async def test_data_is_told_from_the_record_of_migrations(db_driver, clear_datab
     )
     assert await backend.has_data() is False  # (the record is not data)
 
-    run(db_driver, "CREATE (:Person {id: 'a'})")
+    # (what the framework keeps beside the data is not data either; what the models write has `PGIndexableNode`)
+    run(db_driver, "CREATE (:PGLock {key: 'a'})")
+    assert await backend.has_data() is False
+
+    run(db_driver, "CREATE (:Person:PGIndexableNode {id: 'a'})")
     assert await backend.has_data() is True
 
 

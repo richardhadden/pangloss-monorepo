@@ -93,8 +93,7 @@ traps, what is open); the full text of each is in the history of the repository.
 
 | Page | |
 |---|---|
-| [The interface](interface.md) 🚧 | `pangloss-interface`: the architecture, the tooling, the build in a project |
-| [Still to document](interface-to-document.md) | The running list of what is built and not yet written up in the page above |
+| [The interface](interface.md) 🚧 | `pangloss-interface`: the architecture, the tooling, the build in a project, and what is built, part by part |
 | [Features, as built](interface-features.md) ✅ | Collapsed wrappers, form validation, unsaved changes and the stash, the hooks for modules, the order of a list |
 | [Interface modules](interface-modules-implementation.md) 🚧 | A Solid library in an installed app: its pages, cards and sections |
 | [The homepage and a project's pages](homepage-and-pages.md) ✅ | The default homepage, "search everything", `new-homepage` and `new-page` |

@@ -36,10 +36,11 @@ Nothing is kept with a generation. numpy is imported only when one of these runs
 """
 
 from array import array
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from pangloss_models import stored_path
+from pangloss_vectors.items import below_query, shown
 from pangloss_vectors.parts import (
     Changed,
     Refreshed,
@@ -77,14 +78,14 @@ def _row(fragments: Any, dialect: Any) -> str:
     """The row of a date `d`, held by `n` (at the end of its one reverse edge), under the head `h`. An item is a
     document or an entity as the class part says it (`class_part.KINDS`, not a citation or a cited basis,
     `$left_out`; by `any(...)`, as there, and not an OR of two labels). `kept`: the head is there, not deleted and
-    not merged into another (a date is never a head: it always has a `head_node_id`). Last, the date's stored path
-    (`Dialect.meta_property`: Neo4j keeps it as JSON text), for the walk"""
+    not merged into another (`pangloss_vectors.items.shown`; a date is never a head: it always has a `head_node_id`).
+    Last, the date's stored path (`Dialect.meta_property`: Neo4j keeps it as JSON text), for the walk"""
     return (
         "[d.id, d.earliest_fuzzy, d.earliest_strict, d.latest_strict, d.latest_fuzzy, d.precision, "
         f"n.id, n.type, n:{DATE}, "
         "any(kind IN labels(n) WHERE kind IN $kinds) AND NOT n.type IN $left_out, "
         "h.id, h.type, "
-        f"(h IS NOT NULL AND {fragments.not_deleted('h')} AND {fragments.not_merged('h')}), "
+        f"{shown(fragments, 'd', 'h')}, "
         f"{dialect.meta_property('d', 'path')}]"
     )
 
@@ -114,15 +115,27 @@ def under_query(fragments: Any, dialect: Any) -> str:
     )
 
 
-# The documents nested in these heads (by the index of `PGIndexableNode(head_node_id)`): those whose time vector a
-# refresh may have to remove. (As `class_part.BELOW_QUERY` and `pangloss_names.part.BELOW_QUERY`, with the documents
-# only: an entity is never nested)
-BELOW_QUERY = """
-UNWIND $ids AS id
-MATCH (n:PGIndexableNode {head_node_id: id})
-WHERE any(kind IN labels(n) WHERE kind = 'Document') AND NOT n.type IN $left_out
-RETURN n.id AS id
-"""
+# The documents nested in these heads: those whose time vector a refresh may have to remove (an entity is never
+# nested)
+BELOW_QUERY = below_query(
+    "any(kind IN labels(n) WHERE kind = 'Document') AND NOT n.type IN $left_out"
+)
+
+
+async def in_threads(
+    batches: Iterable[list[VectorRow]],
+) -> AsyncIterator[list[VectorRow]]:
+    """Each batch of `Dates.vectors` made in a thread, one after another: the numpy work does not hold the event loop,
+    on which the server's requests wait (as the graph part's maths, `pangloss_fastrp.part`)"""
+    import asyncio
+
+    made = iter(batches)
+
+    def following() -> list[VectorRow] | None:
+        return next(made, None)
+
+    while (rows := await asyncio.to_thread(following)) is not None:
+        yield rows
 
 
 def denied(path: Sequence[Any], spaces: Mapping[str, SpaceFacts]) -> bool:
@@ -329,7 +342,7 @@ class TimePart:
             # (the largest id of the page: `collect` is not promised to keep the order it is given)
             after = max(seen)
         count = 0
-        for rows in dates.vectors(self.ring()):
+        async for rows in in_threads(dates.vectors(self.ring())):
             if rows:
                 await write(rows)
                 count += len(rows)
@@ -375,7 +388,7 @@ class TimePart:
             for row in await under(batch):
                 dates.add(row)
             made: set[str] = set()
-            for rows in dates.vectors(ring):
+            async for rows in in_threads(dates.vectors(ring)):
                 if rows:
                     await write(rows)
                     written += len(rows)

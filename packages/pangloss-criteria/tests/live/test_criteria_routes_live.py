@@ -655,3 +655,80 @@ async def test_the_blocking_sdk_asks_the_same(client, clear_database, monkeypatc
         "page": 2,
         "page_size": 3,
     }
+
+
+@no_type_check
+async def test_the_broken_descriptions_through_the_sdk_are_the_server_s(
+    client, clear_database, db_driver, monkeypatch
+):
+    """`pangloss_criteria.broken()`: on the server, through the SDK (which logs in: the route needs it) and through
+    the blocking SDK, the same page (`access.broken`)"""
+    from criteria_court_support import run_database
+    from pangloss_sdk import client as sdk_client
+
+    from pangloss_criteria import BrokenPage, access, broken
+
+    admin = await bearer(client)
+    ids = await court(client, admin)
+    activity, description = await described(client, admin, ids)
+    await described(client, admin, ids, label="Another letter")
+    await run_pending()
+    # (as a migration leaves one that it made wrong: `pangloss_criteria.migrating`)
+    db_driver.execute_query(
+        """
+        MATCH (d:MatchesCriteria {id: $id})
+        SET d.criteria = '{"type": "Person", "where": {"shoe_size": {"gt": 40}}}',
+            d.broken = 'shoe_size: no such field', d.broken_since = 'courtapp.0007_shoes'
+        """,
+        id=description,
+        database_=run_database(),
+    )
+
+    direct = await broken()
+    assert isinstance(direct, BrokenPage)
+    assert direct.count == 1
+    (found,) = direct.results
+    assert (str(found.id), found.broken, found.broken_since) == (
+        description,
+        "shoe_size: no such field",
+        "courtapp.0007_shoes",
+    )
+    assert (str(found.head.id), found.head.label) == (activity, "A letter carried")
+    assert found.criteria == {"type": "Person", "where": {"shoe_size": {"gt": 40}}}
+
+    over_the_api = await client.get("/api/criteria/broken", headers=admin)
+    assert over_the_api.json() == direct.model_dump(by_alias=True, mode="json")
+    assert (await client.get("/api/criteria/broken")).status_code == 401
+
+    sdk = sdk_client.AsyncClient(
+        await sdk_settings(), httpx.ASGITransport(app=client.app)
+    )
+    sdk_client.install(sdk)
+    monkeypatch.setattr(access, "storage_kind", lambda: "api")
+    try:
+        assert await broken() == direct
+        assert (await broken(page=2, page_size=1)).results == []
+    finally:
+        await sdk.close()
+        sdk_client.install(None)
+
+    sent = []
+
+    class Canned(sdk_client.Client):
+        def send(self, call):
+            sent.append(call)
+            return over_the_api
+
+    sdk_client.install(Canned(await sdk_settings()))
+    monkeypatch.setattr(access, "storage_kind", lambda: "api_sync")
+    try:
+        assert broken(page=1, page_size=25) == direct
+    finally:
+        sdk_client.install(None)
+    (call,) = sent
+    assert (call.method, call.path, call.needs_login) == (
+        "GET",
+        "/api/criteria/broken",
+        True,
+    )
+    assert call.params == {"page": 1, "page_size": 25}

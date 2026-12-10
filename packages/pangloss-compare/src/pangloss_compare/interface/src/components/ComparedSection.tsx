@@ -1,4 +1,4 @@
-import { createMemo, createSignal, createUniqueId, Errored, For, Loading, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, Errored, For, isPending, Loading, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import {
   ApiError,
@@ -341,10 +341,17 @@ function Compared(props: { type: string; id: string }) {
   });
   // (whether the pairs through near entities have come, or failed: a mark for whoever waits for them)
   const [nearSettled, setNearSettled] = createSignal(false);
+  // (true while the section is read again, after a login or logout, the rows before still on show: greyed, and said)
+  const pending = () => isPending(answer) || isPending(near);
   return (
     <Show when={answer()}>
       {(found) => (
-        <section data-testid="compare-section" data-near-settled={nearSettled() ? "true" : "false"}>
+        <section
+          data-testid="compare-section"
+          data-near-settled={nearSettled() ? "true" : "false"}
+          aria-busy={pending() ? "true" : undefined}
+          class={["transition-opacity", { "opacity-50": pending() }]}
+        >
           <SectionBar>
             {found().statement.prescribes
               ? t("compare_heading_prescribed", "Carried out?")

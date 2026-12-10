@@ -437,6 +437,47 @@ def test_a_value_that_cannot_be_converted_breaks_the_pattern_and_stays():
     }
 
 
+def test_the_items_compared_with_a_list_whose_item_type_changes_are_converted():
+    """`AlterListItemType`: each item an operator compares with the list is converted as the data is; one that cannot
+    be breaks the pattern and is left as it was"""
+    before = court(extra="marks: list[str] = []")
+    old = snapshot_of(before)
+    result = changes(before, court(extra="marks: list[int] = []"))
+    # (one change for each class that has the field: the class below has an entry of its own)
+    altered = only(result, c.AlterListItemType)
+    assert {(a.model, a.name) for a in altered} == {
+        ("Person", "marks"),
+        ("Saint", "marks"),
+    }
+    pattern = {
+        "type": "Person",
+        "where": {
+            "marks": {"contains": "12"},
+            "$all": [{"marks": {"contains_all": ["3", "4"]}}],
+        },
+    }
+
+    converted, broken = walk(old, result, pattern)
+    assert broken == []
+    assert converted["where"] == {
+        "marks": {"contains": 12},
+        "$all": [{"marks": {"contains_all": [3, 4]}}],
+    }
+    fits(converted)
+
+    pattern["where"]["$any_of"] = [{"marks": {"contains_any": ["5", "five"]}}]
+    found, broken = walk(old, result, pattern)
+    (wrong,) = broken
+    assert wrong.path == "marks.contains_any"
+    assert wrong.reason.startswith("'five' cannot be a value of Person.marks now")
+    assert found["where"]["$any_of"] == [{"marks": {"contains_any": [5, "five"]}}]
+    # (the class below has the field too: its change is its own, and a pattern of it is converted by that one)
+    saint, broken = walk(
+        old, result, {"type": "Saint", "where": {"marks": {"contains": "7"}}}
+    )
+    assert broken == [] and saint["where"] == {"marks": {"contains": 7}}
+
+
 # --- wrappers -----------------------------------------------------------------------------------------------------------
 
 

@@ -212,7 +212,12 @@ Something an installed app keeps running for as long as the server does (`panglo
 run(settings)` that loops until it is cancelled. The server runs each as an `asyncio` task on its own event loop, after
 the migrations are checked and the startup hooks have run, and cancels them (waiting 5 s) before the database
 disconnects. A task that raises is logged, with the traceback, and started again after 1 s, doubling to 60 s (back to 1 s
-after a run that lasted a minute); one that returns, or is cancelled, is not started again. `app.state.supervisor.status()`
+after a run that lasted a minute); one that returns, or is cancelled, is not started again, nor one that raises
+`PanglossModelsChanged` (it found the database migrated since the server started). A task that asks whether it has
+been (`pangloss_models.migrations.running.project_check`: the workers of marks and Zotero's watch) is given the
+server's own check, made when the server started (`MigrationWatch.same`, set in `server_migrations` around starting
+the tasks), so a run started again after a migration compares with the server's start, not its own, and looks before
+it writes ✅ (2026-12-10). `app.state.supervisor.status()`
 gives each task's state (`starting`, `running`, `waiting` to start again, `finished` or `stopped`), number of restarts
 and last error. With several server workers each would run its tasks: see
 [Zotero](zotero.md#background-tasks-in-pangloss-api) for how a task is run apart. Built in `pangloss_api/background.py`.
@@ -258,6 +263,7 @@ An installed `pangloss_vectors` adds two routes ([vectors](vectors.md), "The API
 | Route | Gives |
 |---|---|
 | `GET /api/NAME/{id}/similar?profile=&type=&limit=` | For any document or entity class `NAME` (the item's own, or one above it): `{"status": "ok" \| "pending" \| "rebuild_due", "results": [...]}`, each result the item's reference view (as a list gives it, camelCase) with `similarity`, the cosine of the two vectors, nearest first. `pending`: the item has no vector yet, or the profile was never built; `rebuild_due`: the vectors in use are not those today's settings make (the results, if any, are of those in use). What the reader may see, as for `GET /api/NAME/{id}` (of a document nested in another, by its head): 404 for an item that is not there, is deleted, or is unpublished to a reader who is not logged in, or is of another class; such items are never among the results either. The item and the results may be nested documents (a statement in a factoid): a nested result's `meta` has `isHeadNode` false, `headNodeId` and `headNodeType`, as the search's results do. `profile` (default `default`; an unknown one is a 422), `type` a group (a class with `VectorsMeta(searchable=True)`; 422 if it is not one), `limit` 1 to 100 (10) |
+| `GET /api/names/search?text=&type=&k=&profile=` | (`pangloss-names`) The items whose names are nearest to `text`: `{"status", "profile", "results"}`, reference views each with a `score`, nearest first; `k` from 1 to 100; unpublished documents only for a reader logged in ([names](names.md)) |
 | `GET /api/vectors/status` | (logged in) For each part and profile: the generation in use, when built, the count, and whether a rebuild is due, with the reasons in words |
 
 ## Comparison of statements (`pangloss_compare`) 🚧
@@ -273,7 +279,10 @@ An installed `pangloss_compare` adds one route ([comparison](compare.md#the-comp
 `POST /api/NAME` takes, from an admin only (403 otherwise; 422 for a name that is not a user):
 `created_by` (repeated: the people who made it, in order), `toolchain` with `toolchain_version` and `toolchain_date`
 (the program that made it, and which run), and with `pangloss-review` `review_assigned_to`. `meta.createdBy` is then
-the list of those makers and `meta.uploadedBy` the admin. See [users.md](users.md#toolchains-and-who-made-an-item-).
+the list of those makers and `meta.uploadedBy` the admin. A `toolchain` that is a person or disabled is a 422
+(`PanglossWriteRefused`, the words an update's refusal has) before anything is read, on this route and the
+with-companions route ✅ (2026-12-10); a disabled person may be named in `created_by`. See
+[users.md](users.md#toolchains-and-who-made-an-item-).
 
 `PUT /api/NAME/{id}` takes, from an admin only (403 otherwise), `toolchain` with `toolchain_version` and
 `toolchain_date` (not `created_by`: an update has one maker): the update is recorded as made by that toolchain

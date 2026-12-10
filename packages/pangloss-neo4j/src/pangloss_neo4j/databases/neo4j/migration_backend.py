@@ -9,7 +9,7 @@ A backend (its `Storage`, named by `STORAGE`) has a `migration_backend` module w
 - `async backups()`, `async backup_notice()`, `async restore(path)`, `async backup()` (optional, and left out here:
   Neo4j Community has no online snapshot, so `pangloss migrate --backup` says that this database cannot take one; the way
   to make a backup of Neo4j is `neo4j-admin database dump`, with the database stopped);
-- `async has_data() -> bool` (optional): whether the database holds anything but the record;
+- `async has_data() -> bool` (optional): whether the database holds data (a node of the models, or a user);
 - `async lock(who)` / `async unlock()`: so that only one `migrate` runs; `lock` raises
   `PanglossMigrationError` if another has the lock;
 - `async unapply(migrations, state, fake=False, progress=None) -> state`: undo migrations whose

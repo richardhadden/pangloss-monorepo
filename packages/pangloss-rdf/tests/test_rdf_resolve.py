@@ -135,3 +135,68 @@ def test_a_browser_sees_the_ontology_and_the_dataset_as_text(monkeypatch, path, 
     assert answer(http, path, BROWSER) == (303, f"{data}?view=true")
     # (asked with no Accept: the data)
     assert http.get(path).headers["location"] == data
+
+
+SURVIVOR = UUID("0190a000-0000-7000-8000-000000000002")
+
+
+def merged_storage(monkeypatch, merged_into):
+    """The two reads a URI of an entity makes, as a storage that has merged `ID` into `merged_into` (or nothing)"""
+    import pangloss_core.storage
+
+    async def head_state(item_id):
+        return SimpleNamespace(merged_into=merged_into if item_id == ID else None)
+
+    async def references(ids):
+        return [SimpleNamespace(id=i, type="Organisation") for i in ids]
+
+    storage = SimpleNamespace(operations=SimpleNamespace(head_state=head_state))
+    monkeypatch.setattr(pangloss_core.storage, "storage_of", lambda: storage)
+    monkeypatch.setattr(Entity, "references", references, raising=False)
+
+
+def test_the_uri_of_an_entity_merged_into_another_leads_to_that_other(monkeypatch):
+    class Person(Entity):
+        pass
+
+    class Organisation(Entity):
+        pass
+
+    initialise()
+    merged_storage(monkeypatch, SURVIVOR)
+    http = client(monkeypatch, RDF_HTML_URL="https://site.org")
+    # (a 303 as any other: a merge can be undone, and the URI then leads to itself again)
+    assert answer(http, f"/id/Person/{ID}", "text/turtle") == (
+        303,
+        f"/api/rdf/Organisation/{SURVIVOR}",
+    )
+    assert answer(http, f"/id/Person/{ID}", BROWSER)[1] == (
+        f"https://site.org/Organisation/{SURVIVOR}"
+    )
+    assert Person and Organisation
+
+
+def test_the_uri_of_an_entity_not_merged_leads_to_itself(monkeypatch):
+    class Person(Entity):
+        pass
+
+    initialise()
+    merged_storage(monkeypatch, None)
+    http = client(monkeypatch)
+    assert answer(http, f"/id/Person/{ID}", "text/turtle")[1] == f"/api/rdf/Person/{ID}"
+    assert Person
+
+
+def test_an_item_read_through_a_merge_says_which_it_was_merged_into():
+    from pangloss_rdf.export import merged_through
+
+    a, b, c = (UUID(f"0190a000-0000-7000-8000-00000000001{n}") for n in range(3))
+    # (c was merged into b, and b into a: a read of c or of b gives a)
+    read = SimpleNamespace(id=a, meta=SimpleNamespace(merged_from=[c, b]))
+    assert merged_through(read, c) == b
+    assert merged_through(read, b) == a
+    assert merged_through(read, a) is None
+    assert (
+        merged_through(SimpleNamespace(id=a, meta=SimpleNamespace(merged_from=None)), a)
+        is None
+    )

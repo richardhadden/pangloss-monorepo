@@ -119,7 +119,15 @@ def test_the_timeline_is_dragged_to_a_year_and_follows_the_page(
     year = int(timeline.get_attribute("aria-valuenow") or 0)
     assert 1470 <= year <= 1490 and year % 4 == 2, year
     expect(page.locator(f"main [data-year='{year}']")).to_be_in_viewport()
-    # (scrolling the page moves the thumb: by less than the rest of the timeline, which the section "Similar" of
-    # pangloss_vectors now follows, and a scroll past the whole section in one step leaves the thumb where it was)
+    # (scrolling the page moves the thumb, by less than the rest of the timeline, which the section "Similar" of
+    # pangloss_vectors now follows)
     page.mouse.wheel(0, 600)
     expect(timeline).not_to_have_attribute("aria-valuenow", str(year))
+    # (and a jump past the last year and the whole section in one step, with no heading in the reading band at any
+    # moment, takes it to the last year: the last heading above the band)
+    expect(timeline).not_to_have_attribute("aria-valuenow", "1526")
+    page.evaluate("() => window.scrollTo(0, document.documentElement.scrollHeight)")
+    # (the last heading above the reading band, under the bar of 112px fixed over the top of the window)
+    bottom = page.locator("main [data-year='1526']").evaluate("(e) => e.getBoundingClientRect().bottom")
+    assert bottom <= 112, bottom
+    expect(timeline).to_have_attribute("aria-valuenow", "1526")

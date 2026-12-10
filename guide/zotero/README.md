@@ -76,7 +76,9 @@ stopped: the version it has reached is stored every half minute, and the next ru
 
 An item that cannot be written is named in `last error` (in `status`), and does not stop the others. The watcher
 tries it again by itself, after longer each time; so does any later `pangloss zotero sync`. While
-`pangloss migrate` runs nothing can be written, and the sync waits for it.
+`pangloss migrate` runs nothing can be written, and the sync waits for it. After a migration that the watcher's code
+did not have, it stops (the server's watcher until the server is restarted; `pangloss zotero watch` with a
+`Stopped:` line): start it again with the new code.
 
 ## What the nodes are
 

@@ -35,8 +35,10 @@ async def check_creators_exist(
     tx: Transaction, *, refuse_disabled: bool = False, field: str = "created_by"
 ) -> None:
     """Those a write names as the creators (`pangloss_models.creators`) are users, and each is of the kind it is named
-    as: a toolchain is not named as a person, nor a person as a toolchain. With `refuse_disabled` (an update, which
-    the toolchain it names makes: `creators.update_made_by`), none is disabled. `field`: what a refusal is about"""
+    as: a toolchain is not named as a person, nor a person as a toolchain. A toolchain named is never disabled (a
+    create's, and an update's, which it makes: `creators.update_made_by`); a disabled person may be named as a
+    creator (old data, imported, is by people who have left), unless `refuse_disabled`. `field`: what a refusal is
+    about"""
     asked = requested_creators.get()
     if asked is None:
         return
@@ -54,7 +56,11 @@ async def check_creators_exist(
     }
     for creator in asked:
         kind, disabled = found.get(creator.username, (None, False))
-        refused = creator_refused(creator, kind, refuse_disabled and disabled)
+        refused = creator_refused(
+            creator,
+            kind,
+            disabled and (refuse_disabled or creator.kind == "toolchain"),
+        )
         if refused is not None:
             raise PanglossWriteRefused(refused, field=field)
 

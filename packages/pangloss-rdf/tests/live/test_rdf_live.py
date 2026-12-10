@@ -636,3 +636,59 @@ async def test_a_uri_leads_to_the_item(client, world):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("application/n-triples")
     assert f"<{uri}>" in response.text
+
+
+async def test_an_entity_merged_into_another_is_only_said_to_be_it(
+    clear_database, tmp_path
+):
+    """implementation_docs/entity-identity.md, "Reading a merged entity": B's URI stays published as `B owl:sameAs A`,
+    in its route and in the dump, and leads to A; an undo takes the statement away"""
+    from pangloss_api import create_app
+    from pangloss_rdf import api
+    from pangloss_rdf.vocabulary import OWL_SAME_AS
+
+    class Person(Entity):
+        pass
+
+    class Note(Document):
+        about: list[Person]
+
+    initialise()
+    a = await Person(label="Max").save()
+    b = await Person(label="Maks").save()
+    await Note(label="n", about=[{"type": "Person", "id": str(b.id)}]).save()
+    merged = await Person.merge(absorb=b.id, into=a.id)
+    a_uri, b_uri = item_uri(Person, a.id), item_uri(Person, b.id)
+
+    found = await item_quads(Person, b.id)
+    assert found is not None
+    assert found[1] == [type(found[1][0])(b_uri, OWL_SAME_AS, a_uri, b_uri)]
+
+    app = create_app()
+    app.include_router(api.router)
+    api.configure_app(app, None)
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as http:
+        response = await http.get(f"/api/rdf/Person/{b.id}?format=nt")
+        assert response.status_code == 200
+        assert (
+            response.text.strip()
+            == f"<{b_uri.value}> <{OWL_SAME_AS.value}> <{a_uri.value}> ."
+        )
+        led = await http.get(
+            b_uri.value.removeprefix("http://test.com"),
+            headers={"Accept": "application/n-triples"},
+        )
+        assert led.status_code == 303
+        assert led.headers["location"] == f"/api/rdf/Person/{a.id}"
+
+    text = await dumped(tmp_path / "merged.nq")
+    # (the one statement is all there is of B: the note that named B names A now)
+    assert [line for line in text.splitlines() if b_uri.value in line] == [
+        f"<{b_uri.value}> <{OWL_SAME_AS.value}> <{a_uri.value}> <{b_uri.value}> ."
+    ]
+    await Person.unmerge(merged.merge.id)
+    found = await item_quads(Person, b.id)
+    assert found is not None and not triples(found[1], b_uri, OWL_SAME_AS)
+    assert OWL_SAME_AS.value not in await dumped(tmp_path / "undone.nq")

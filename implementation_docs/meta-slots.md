@@ -224,8 +224,11 @@ for a model whose package has its own rule for deleting (a type of a typology).
   (`RoleType.delete(id)` is the plain delete; `RoleTypology.delete(id)` is the rule).
 - A subclass **adds** to its parents' protection (`protection_of` puts the declared values together: the fields are
   the union, the nearest `delete_only_if` and `delete_refused` win), where a slot would otherwise replace it.
-- Not built: the flag in `export_models()` and the generated TypeScript (so a form could show the fields
-  read-only); it is a change to the exporter, its TypeScript type and the guard test that holds the two together.
+- ✅ The flag is in what the interface is given (`readOnly` of a field in `pangloss_interface.meta.export_definitions`,
+  typed in `interface-core/src/types/models.ts`, held together by `test_models_match_typescript.py`), and a form leaves
+  such a field out (`editableFields`). It is not in `export_models()`, on purpose: that is what the migrations'
+  snapshot is made from. Showing the fields read-only in a form, instead of leaving them out, is not built and not
+  decided.
 
 ## InterfaceMeta (built)
 

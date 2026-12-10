@@ -69,8 +69,12 @@ async def until(condition, timeout=3.0):
         await asyncio.sleep(0.005)
 
 
-def run_watch(zotero, store, connections, check, sleeps=None, settle=0.0):
-    """Run the watcher on fake connections (one per script) until `check(sent, opened)` is true, then cancel it"""
+def run_watch(
+    zotero, store, connections, check, sleeps=None, settle=0.0, migrations=None
+):
+    """Run the watcher on fake connections (one per script) until `check(sent, opened)` is true, then cancel it.
+    `migrations`: what makes the check of the migrations it is given (none by default: there is no project here;
+    `"project"`: its own default, `project_check`)"""
     sent: list = []
     scripts = list(connections)
     opened = []
@@ -94,6 +98,9 @@ def run_watch(zotero, store, connections, check, sleeps=None, settle=0.0):
                 connect=connect,
                 sleep=sleep,
                 auth_timeout=0.05,
+                migrations=None
+                if migrations == "project"
+                else (migrations or (lambda: None)),
             )
         )
         try:
@@ -279,3 +286,94 @@ def test_a_database_being_migrated_is_waited_for_and_nothing_is_reported_as_fail
     assert any(s >= 5 for s in sleeps)
     assert store.states[LIBRARY].last_error is None
     assert store.states[LIBRARY].synced_version == zotero.version
+
+
+class Migrations:
+    """The record of migrations, stood in for: `changed` gives each of `answers` in turn (None after the last); each
+    look is noted in `log`"""
+
+    def __init__(self, answers, log):
+        self.answers = iter(answers)
+        self.log = log
+
+    async def start(self):
+        self.log.append("noted")
+
+    async def changed(self):
+        answer = next(self.answers, None)
+        self.log.append("changed" if answer else "same")
+        return answer
+
+
+def test_a_migration_applied_under_the_watch_stops_it_before_its_next_sync():
+    from pangloss_models import PanglossModelsChanged
+
+    zotero, store = FakeZotero(), MemoryStore()
+    zotero.put(make_item("AAAA"))
+    log: list[str] = []
+    migrations = Migrations([None, "app.0002_more applied"], log)
+
+    def add_item():
+        zotero.put(make_item("BBBB"))
+
+    async def main():
+        client = zotero.client()
+
+        def connect(url):
+            return FakeSocket([CONNECTED, SUBSCRIBED, add_item, updated(2)], [])
+
+        async def sleep(seconds):
+            await asyncio.sleep(0)
+
+        try:
+            with pytest.raises(PanglossModelsChanged) as stopped:
+                await asyncio.wait_for(
+                    watch_module.watch(
+                        Settings,
+                        client=client,
+                        store=store,
+                        connect=connect,
+                        sleep=sleep,
+                        auth_timeout=0.05,
+                        migrations=lambda: migrations,
+                    ),
+                    3,
+                )
+        finally:
+            await client.close()
+        leftover = [
+            t for t in asyncio.all_tasks() if t.get_name().startswith("pangloss-zotero")
+        ]
+        assert leftover == []
+        return stopped.value
+
+    stopped = asyncio.run(main())
+    # (the first sync, then the look before the second finds the migration: nothing of it is written)
+    assert log == ["noted", "same", "changed"]
+    assert url("AAAA") in store.nodes and url("BBBB") not in store.nodes
+    assert "Zotero: the database has been migrated" in str(stopped)
+    assert "app.0002_more applied" in str(stopped)
+
+
+def test_in_the_server_the_watch_compares_with_the_server_s_start():
+    """(the server's own check, made when it started, is the one asked: not started again for the watch)"""
+    from pangloss_models.migrations.running import StartedCheck, server_migrations
+
+    zotero, store = FakeZotero(), MemoryStore()
+    zotero.put(make_item("AAAA"))
+    log: list[str] = []
+    servers = Migrations([], log)
+    token = server_migrations.set(servers)
+    try:
+        assert isinstance(watch_module.project_check(Settings), StartedCheck)
+        run_watch(
+            zotero,
+            store,
+            [[CONNECTED, SUBSCRIBED]],
+            lambda sent, opened: url("AAAA") in store.nodes,
+            migrations="project",
+        )
+    finally:
+        server_migrations.reset(token)
+    # (never started for the watch: looked at before its sync)
+    assert log[0] == "same" and "noted" not in log

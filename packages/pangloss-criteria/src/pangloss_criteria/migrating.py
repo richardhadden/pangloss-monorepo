@@ -11,7 +11,9 @@ made between transactions; a migration in batches is many):
   candidates; its condition is left in place. Undoing the migration that broke it clears it (the condition is right
   again). A migration is not an edit: no `PGUpdate`, no version, no history.
 - **After `pangloss migrate`** (`hooks.after_migrate`, `after_migrate`), if the database is then where the models of
-  the code are: every description's criteria are checked as the worker checks them, what is worked out of them is
+  the code are: every description's criteria are checked as the worker checks them, and against what their place
+  takes now (`check_place`: the field that holds the description, found by its stored path; criteria of a class the
+  field no longer takes, or in a field that takes no description now, are broken), what is worked out of them is
   worked out again (a renamed class changes `depends_on`), a broken one that passes now is cleared, and the documents
   of those that changed, or whose criteria touch a class the migrations could have altered, are marked for the worker.
 
@@ -29,13 +31,13 @@ from typing import Any
 
 from pangloss_core import Transaction, backend
 from pangloss_cypher import computed, pending
-from pangloss_models import ModelRegistry, PanglossSearchError, hooks
+from pangloss_models import ModelRegistry, PanglossSearchError, hooks, stored_path
 from pangloss_models.migrations import patterns
 
 from pangloss_models.citations import CITATION
 
 from pangloss_criteria import effective
-from pangloss_criteria.effective import FIELD, cited_id, shared_of, stored
+from pangloss_criteria.effective import FIELD, cited_id, fits_place, shared_of, stored
 from pangloss_criteria.evaluate import check_criteria
 from pangloss_criteria.holders import KIND
 from pangloss_criteria.models import DESCRIPTION, NAME, WORKED_OUT, worked_out
@@ -227,15 +229,109 @@ async def rewrite(tx: Transaction, function: Rewriting) -> int:
 
 # --- after the migrations ---------------------------------------------------------------------------------------------
 
-AFTER_READ_QUERY = f"""
+
+def after_read_query(dialect: Any) -> str:
+    """Every description with criteria, or a shared description it cites: what the check after the migrations reads
+    of it, with its stored path (`Dialect.meta_property`: Neo4j keeps it as JSON text), by which its place is found"""
+    return f"""
     MATCH (d:{NAME})
     WITH d, {cited_id("d")} AS cites
     WHERE d.criteria IS NOT NULL OR cites IS NOT NULL
     RETURN d.id AS id, d.head_node_id AS head, d.head_node_type AS head_type, d.criteria AS criteria,
            cites, d.stands_for AS stands_for, d.broken AS broken, d.broken_since AS broken_since,
+           {dialect.meta_property("d", "path")} AS path,
            {", ".join(f"d.{name} AS {name}" for name in WORKED_OUT)}
     ORDER BY id
 """
+
+
+def _declared(cls: Any) -> Any:
+    """The declared class of a model an option of a field names (`InRole` of `InRole[Person]`)"""
+    meta = getattr(cls, "__pydantic_generic_metadata__", None) or {}
+    return meta.get("origin") or cls
+
+
+def _option_of(options: Any, wanted: Any) -> Any:
+    """Of the options of a field, the model of the one a node of the declared class `wanted` is held as: its own
+    class, or else one above it (a class below a wrapper a field names)"""
+    models = [
+        option.annotated_type
+        for option in options or ()
+        if isinstance(getattr(option, "annotated_type", None), type)
+    ]
+    for model in models:
+        if _declared(model) is wanted:
+            return model
+    for model in models:
+        declared = _declared(model)
+        if isinstance(wanted, type) and isinstance(declared, type):
+            if issubclass(wanted, declared):
+                return model
+    return None
+
+
+def place_takes(path: Any) -> list[str] | None:
+    """The names of the classes the place of a description takes now, by the models of the code: the description
+    option of the field that holds it (the last entry of its stored path), reached from its head through the field
+    of each entry, and what its `T` stands for there. `[]` if that field takes no description now; None if the path
+    cannot be followed in the models (then nothing is said of it)"""
+    entries = stored_path(path)
+    if not entries:
+        return None
+    classes = ModelRegistry.all_models()
+    description = classes.get(NAME)
+    model: Any = classes.get(entries[0]["type"])
+    options: Any = None
+    for at, entry in enumerate(entries):
+        if at > 0:
+            model = _option_of(options, classes.get(entry["type"]))
+        fields = getattr(getattr(model, "_meta", None), "fields", None) or {}
+        field = fields.get(entry["field"])
+        options = getattr(field, "type_options", None)
+        if options is None:
+            return None
+    found: dict[str, None] = {}
+
+    def leaves(of: Any) -> None:
+        for option in of:
+            target = getattr(option, "annotated_type", None)
+            if isinstance(target, type) and not getattr(
+                option, "parameter_type_options", None
+            ):
+                found.setdefault(target.__name__, None)
+            for parameter in (
+                getattr(option, "parameter_type_options", None) or {}
+            ).values():
+                leaves(parameter.type_options)
+
+    for option in options:
+        target = getattr(option, "annotated_type", None)
+        if (
+            isinstance(target, type)
+            and isinstance(description, type)
+            and issubclass(_declared(target), description)
+        ):
+            parameter = (getattr(option, "parameter_type_options", None) or {}).get("T")
+            if parameter is not None:
+                leaves(parameter.type_options)
+    return sorted(found)
+
+
+def check_place(pattern: Any, path: Any) -> list[str] | None:
+    """Raises `PanglossSearchError` if the description's criteria are of a class its place does not take now (a
+    migration took that class away from the field, or the field no longer takes a description). Gives the names of
+    the classes it takes (what `stands_for` is to be), or None if the place could not be found in the models"""
+    takes = place_takes(path)
+    if takes is None:
+        return None
+    entries = stored_path(path)
+    holder = f"{entries[-1]['type']}.{entries[-1]['field']}"
+    if not takes:
+        raise PanglossSearchError(f"description: {holder} takes no description now")
+    if pattern is not None:
+        fits_place(pattern, takes)
+    return takes
+
 
 SET_QUERY = """
     UNWIND $rows AS row
@@ -250,7 +346,8 @@ def database() -> Any:
 
 async def after_migrate(migrated: hooks.Migrated) -> None:
     """(`hooks.after_migrate`) once the database is where the models of the code are: every description's criteria
-    checked with the worker's check, what is worked out of them worked out again, and the documents of those that
+    checked with the worker's check and against what their place takes now (`check_place`; `stands_for` written
+    again from it), what is worked out of them worked out again, and the documents of those that
     changed, or whose criteria touch a class the migrations could have altered, left for the worker"""
     if not migrated.complete:
         logger.info(
@@ -265,7 +362,8 @@ async def after_migrate(migrated: hooks.Migrated) -> None:
 
     @db.read_transaction
     async def read(tx: Transaction) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-        rows = [dict(row) async for row in await tx.run(AFTER_READ_QUERY)]
+        query = after_read_query(backend.current().dialect)
+        rows = [dict(row) async for row in await tx.run(query)]
         return rows, await shared_of(tx, {row["cites"] for row in rows})
 
     updates: list[dict[str, Any]] = []
@@ -282,7 +380,11 @@ async def after_migrate(migrated: hooks.Migrated) -> None:
             )
             assert pattern is not None
             check_criteria(pattern)
+            # (and of a class its place still takes: a migration may have taken that class from the field)
+            takes = check_place(pattern, row["path"])
             found = worked_out(pattern)
+            if takes is not None:
+                found = {**found, "stands_for": takes}
         except (PanglossSearchError, ValueError) as reason:
             error = str(reason)
         values: dict[str, Any] = {}
@@ -371,4 +473,11 @@ async def _renew_bases(renewed: dict[str, list[str]], heads: dict[str, str]) -> 
         await write()
 
 
-__all__ = ["after_migrate", "in_migration", "rewrite", "since_of"]
+__all__ = [
+    "after_migrate",
+    "check_place",
+    "in_migration",
+    "place_takes",
+    "rewrite",
+    "since_of",
+]

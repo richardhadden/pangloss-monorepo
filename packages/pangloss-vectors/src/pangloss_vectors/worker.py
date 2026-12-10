@@ -53,6 +53,7 @@ from pangloss_cypher.worker_loop import give_back_failed, keep_working
 from pangloss_models import hooks
 
 from pangloss_vectors import KIND, pending_work_of, store
+from pangloss_vectors.items import below_query
 from pangloss_vectors.parts import Changed, Item, Part, VectorRow, parts
 from pangloss_vectors.rebuild import LEASE as REBUILD_LEASE
 from pangloss_vectors.rebuild import LOCK_KEY, WORKER
@@ -113,11 +114,7 @@ RETURN head.id AS id, head.type AS type, {fragments.deleted("head")} AS deleted,
 """
 
 # What is nested in these heads (a deleted head keeps its nodes)
-BELOW_QUERY = """
-UNWIND $ids AS id
-MATCH (n:PGIndexableNode {head_node_id: id})
-RETURN n.id AS id
-"""
+BELOW_QUERY = below_query()
 
 # Which of these ids are nodes
 THERE_QUERY = """

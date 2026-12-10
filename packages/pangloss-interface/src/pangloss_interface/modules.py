@@ -80,6 +80,8 @@ class Manifest:
     """The controls it adds to the console of a list, which narrow the list (`listFilters`)"""
     slots: tuple[str, ...] = ()
     """The parts it adds to named places (`slots`), of any place"""
+    label_formatters: tuple[str, ...] = ()
+    """The functions that make labels, which a model's `Formatter("app:name")` names (`labelFormatters`)"""
 
     @classmethod
     def from_data(cls, data: Mapping[str, Any]) -> Manifest:
@@ -101,6 +103,7 @@ class Manifest:
             list_labels=tuple(data.get("listLabels", [])),
             list_filters=tuple(data.get("listFilters", [])),
             slots=tuple(key for keys in data.get("slots", {}).values() for key in keys),
+            label_formatters=tuple(data.get("labelFormatters", [])),
         )
 
     @property
@@ -286,6 +289,7 @@ def problems(
                 found.append(
                     f"{where}: {key!r} is not in the components of {app} ({', '.join(manifest.components) or 'none'})"
                 )
+        found += _label_formatter(name, model, by_app, manifests)
         rule = meta.get("collapse")
         # (a rule named "app:name"; `Collapse(...)` conditions are a dict without a module)
         if isinstance(rule, dict) and "module" in rule:
@@ -302,6 +306,32 @@ def problems(
                     f"{where}: {key!r} is not in the collapseRules of {app} ({', '.join(manifest.collapse_rules) or 'none'})"
                 )
     return found
+
+
+def _label_formatter(
+    name: str,
+    model: Mapping[str, Any],
+    by_app: Mapping[str, InterfaceModule],
+    manifests: Mapping[str, Manifest],
+) -> list[str]:
+    """A `Formatter("app:name")` of a model whose app has no interface module, or whose module does not list the name
+    in `labelFormatters` (the form would make no label for it, said nowhere)"""
+    template = model.get("labelTemplate") or {}
+    formatter = template.get("formatter") if isinstance(template, Mapping) else None
+    if not isinstance(formatter, str) or ":" not in formatter:
+        return []
+    app, key = formatter.split(":", 1)
+    where = f"{name}.label_template Formatter('{formatter}')"
+    if app not in by_app:
+        return [
+            f"{where}: no installed app {app!r} has an interface module (pangloss interface new-module {app})"
+        ]
+    manifest = manifests.get(app)
+    if manifest is not None and key not in manifest.label_formatters:
+        return [
+            f"{where}: {key!r} is not in the labelFormatters of {app} ({', '.join(manifest.label_formatters) or 'none'})"
+        ]
+    return []
 
 
 def _peers(modules: Sequence[InterfaceModule], version: str) -> list[str]:

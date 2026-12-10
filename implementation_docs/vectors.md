@@ -563,7 +563,16 @@ node with the label `Document` or `Entity` has a vector, a nested document as we
 gives them), unless it is merged into another, deleted (a nested one: its head is, or is not there), a citation
 (`PGCitation`, `PGUnprotectedCitation`) or a cited basis (`PGCitedBasis`, which the graph part takes as a wrapper).
 A rebuild reads them by `PGIndexableNode(id)` in pages of 10,000; a refresh of a head reads its nested documents
-too. The class part reads nothing of an item's contents, so a document the graph part leaves out (a derived one, and
+too.
+
+**An item a reader could be shown** is said once, in `pangloss_vectors.items` (2026-12-10; the class part, the name
+part, the time part and the worker each had a copy): `shown(fragments, node, head)`, the node's head (the node itself
+if it is one) there, not deleted and not merged into another (whether it is published is the search's), and
+`below_query(where)`, the nodes nested in some heads that meet a condition. The copies were not the same: the class
+and name parts tested `merged_into` on the node, the time part on its head. Only an entity is merged and an entity is
+always a head, so the two differ only for what is nested in a merged entity (its dates, a document it holds), which
+the class and name parts counted; that difference was not meant, and the head's rule is the one kept. The graph part
+(`pangloss_fastrp.cypher_reader`) has queries of its own, which give the head too, and were left as they are. The class part reads nothing of an item's contents, so a document the graph part leaves out (a derived one, and
 what is in it) still has a class vector.
 
 So, with the class part alone, a `CreationOfPainting`'s similar are the other paintings, then the artworks, and a
@@ -619,7 +628,8 @@ VECTORS_PROFILES = {"when": {"graph": 1, "class": 0.1, "time": 0.5}}
 from the item's dates (`pangloss-dates`): each date's four bounds a soft bump along the years, read at
 `DATES_VECTOR_DIMENSION` (128) places `DATES_VECTOR_WIDTH` (2) years apart that the years go round. A date counts for
 the document or entity that holds it and for the head it is under. Nothing is kept with a generation, and a refresh is
-exact. A profile with time finds the other reports of an event, and tells apart the years of one that recurs. The
+exact. Its numpy work runs in a thread, a batch at a time (2026-12-10), as the graph part's does, so a refresh in the
+server's worker does not hold the event loop. A profile with time finds the other reports of an event, and tells apart the years of one that recurs. The
 maths, whose vector a date is, the settings and what was measured are on [its own page](dates-vectors.md).
 
 ## Keeping vectors current

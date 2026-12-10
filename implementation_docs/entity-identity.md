@@ -221,8 +221,12 @@ recorded and an undo puts it back). It exits with 1 if anything is left.
   subtypes is merged as any entity is, into a type of the same typology, and can be brought back. The typology's
   tree and its lists use `listed`, so a merged type is not in them.
 - **Zotero** (decision 28, and the case of two linked items): an item of the library is never the one absorbed.
-- **Review, calendar, derived, RDF**: nothing changed. Their own queries read documents, which are not merged, or
+- **Review, calendar, derived**: nothing changed. Their own queries read documents, which are not merged, or
   derived facts, which are made again.
+- **RDF** (built 2026-12-10, as "Reading a merged entity" says): B's URI stays published as the one statement
+  `B owl:sameAs A` (in B's graph; A the entity B was merged into), in `GET /api/rdf/{Class}/B` and in a dump, and
+  dereferencing B's URI is a `303` to A. An undo takes the statement away and B's URI leads to B again
+  ([rdf.md](rdf.md), "Shape of the data").
 
 **The bulk load** needed nothing: the analytical load is only for an empty database, where nothing is merged, and
 it holds the migration lock, under which a merge is refused as every write is. The ordinary upload
@@ -231,7 +235,7 @@ it holds the migration lock, under which a merge is refused as every write is. T
 **Still to do** after part B (the interface is part C, next section).
 
 - Proposals in the review queue (the general hook is not made).
-- RDF: `owl:sameAs` for a merged entity.
+- ~~RDF: `owl:sameAs` for a merged entity.~~ Built 2026-12-10 (above, "The add-ons").
 - "Search everything" finding a survivor by an absorbed label; the label worked out again after a change of class.
 - The undo's following of renamed fields after a migration (part A's coarser rule stands).
 - A migration that removes a class is not refused while a merge of that class stands (risk 2, last point).

@@ -1,7 +1,7 @@
 # The interface (`pangloss-interface`)
 
 The web interface of Pangloss. **Status (corrected 2026-11-10): 🚧 reading and writing are built** (lists, item pages, forms to make and edit any item, the search form, and the pages and panels of history, review, the calendar, typologies, users and admin: see [status](status.md#the-interface) for the page of each). The structure, the tooling, the build in the
-project and the export of the models are in place, and so are: the home page and navigation bar, a list page for every model (search, deep search, counts), an item page (fields, references, reverse relations: the first 25 of each, with "and N more" that reads the rest a hundred at a time, see [large data](large-data.md#reading-an-entity-that-thousands-of-documents-refer-to); nested documents laid out, semantic-space bands, model colours), the login dialog (cookie session), pages that need a login, server rendering with prefetching, and **interface modules** (`pangloss interface new-module`; the typology's tree and type pages are built as one). **Forms to create and edit an item** are built (see [interface-to-document.md](interface-to-document.md#forms-making-and-editing-an-item)). **Review** of documents has a button and a panel in the console, and a queue page, `/review` (the module of `pangloss_review`, [review.md#the-interface-the-review-panel-and-the-queue-plan-of-2026-11-03-built](review.md#the-interface-the-review-panel-and-the-queue-plan-of-2026-11-03-built)). What is tested, and what is not built, feature by feature, is [`e2e/COVERAGE.md`](../e2e/COVERAGE.md); how to use it is the [guide](../guide/interface/README.md). The page you are reading is the architecture, and some of its text (the "placeholder" pages, the decisions) is older than the code.
+project and the export of the models are in place, and so are: the home page and navigation bar, a list page for every model (search, deep search, counts), an item page (fields, references, reverse relations: the first 25 of each, with "and N more" that reads the rest a hundred at a time, see [large data](large-data.md#reading-an-entity-that-thousands-of-documents-refer-to); nested documents laid out, semantic-space bands, model colours), the login dialog (cookie session), pages that need a login, server rendering with prefetching, and **interface modules** (`pangloss interface new-module`; the typology's tree and type pages are built as one). **Forms to create and edit an item** are built (see [forms](#forms-making-and-editing-an-item-)). **Review** of documents has a button and a panel in the console, and a queue page, `/review` (the module of `pangloss_review`, [review.md#the-interface-the-review-panel-and-the-queue-plan-of-2026-11-03-built](review.md#the-interface-the-review-panel-and-the-queue-plan-of-2026-11-03-built)). What is tested, and what is not built, feature by feature, is [`e2e/COVERAGE.md`](../e2e/COVERAGE.md); how to use it is the [guide](../guide/interface/README.md). The page you are reading is the architecture, followed by [what is built, part by part](#what-is-built-part-by-part).
 
 It is a Python package (so that it installs and is configured like the other parts) that holds a
 JavaScript workspace:
@@ -199,9 +199,10 @@ limits of the rooms are environment variables of this server (`PANGLOSS_EDIT_MAX
 The interface uses **the API's own cookie session** (`POST /api/users/session` puts the access and refresh tokens in HTTP-only
 cookies; `DELETE` ends it; `GET /api/users/me` says who it is: see [api.md](api.md)). Because the browser only talks to the interface's
 origin, which passes `/api` on, the cookies are first-party. A server render passes the request's `Cookie` header on to the API, so the
-page is rendered for the user. See [interface-to-document.md](interface-to-document.md), "Sessions and logging in". (The opaque
-session token that `api.py` was to give, and its stubs at `/api/interface/session`, are not needed.) (The API refuses a write with the
-cookies from another site: see api.md.) Still to decide: what the interface does with a 401 in the middle of a session.
+page is rendered for the user. See [sessions and logging in](#sessions-and-logging-in-) below. (The opaque
+session token that `api.py` was to give is not needed; its stubs at `/api/interface/session`, which answer 501, are still in
+`pangloss_interface/api.py`.) (The API refuses a write with the cookies from another site: see api.md.) A 401 in the middle of a
+session renews the session unseen, or asks to log in over the page (below).
 
 ### Layers of `interface-core`
 
@@ -242,22 +243,244 @@ The JavaScript is in the Python package (`js/`); `node_modules` and `dist` are l
 sdist (`[tool.uv.build-backend]`). `package-lock.json` is committed, and copied to the project. To work on
 the interface itself, run `npm install` and `npm run dev` / `npm run check:layers` in the package's `js/`.
 
+## What is built, part by part
+
+This part was a separate running list (`interface-to-document.md`) until 2026-12-10, when it was checked against the
+code and moved here. Larger features have pages of their own and are only pointed to: [interface
+features](interface-features.md) (collapsed relations, form validation, unsaved changes and the stash, editing together,
+the modules' hooks, the colours of space bands, why an item was found, the order of a list), [the search
+form](search-form.md), [implied types](implied-types.md), [translations](translations.md). The rules of the code and
+of the look (Solid 2.0 traps, chrome text, `select-none` on icons, chips, `data-type-info`) are in the skill's
+interface reference, `.claude/skills/pangloss/references/interface.md`.
+
+### Styling ✅
+
+Tailwind 4 (`tailwindcss`, `@tailwindcss/vite`), utility classes only. `interface-app/src/styles.css`, imported by
+`Document.tsx`, points Tailwind at `interface-core/src` with `@source` (Tailwind scans only the app by itself, so a
+class used only in the library would not be made) and imports `@generated/sources.css`, the modules' `@source` lines.
+
+### The frame ✅
+
+`Frame` in `interface-app/src/App.tsx` holds the providers (session, clipboard, stash, toasts and others), the
+navigation bar, the console bar, the clipboard bar, `TypeInfoPopup`, the quick search and the login dialog. `Padded`
+gives the page its padding: `pl-12` beside the retracted bar, `pl-72` while the bar is pinned open. A page with a
+console is in `PageFrame` (`interface-core/src/context/navbar.tsx`), inset like the console bar (`px-20`, or `px-8`
+while the bar is pinned).
+
+### The navigation bar ✅
+
+`NavBar` (`interface-core/src/components/NavBar.tsx`, overridable; props `NavBarProps` in `types/components.ts`) is
+fixed down the left, 3rem wide when retracted, and lies over the page when expanded: on hover, by its button, or by
+Cmd/Ctrl+K; it closes when the focus leaves it. Expanded, its button pins it open (kept in local storage), and the
+page and the console move over. `NavExpandedProvider` / `useNavExpanded` (`context/navbar.tsx`; a context, so that
+server renders share nothing) hold whether it is expanded and pinned; `setNavExpanded(false)` closes it, except while
+it is pinned. The bar is translucent slate with a blur (`bg-slate-300/60 backdrop-blur-md`), the console one shade
+lighter (`bg-slate-200/60`).
+
+Its rows, top to bottom: the link home (the project's name, else "Home") and the pin button; the login row (a person
+with a red ✕ or a green ✓, and Log in or Log out); the language row (a flag for `en`, `de` and `fr`, the code of any
+other; the other languages named in themselves); then the sections of `navSections` (`schema/nav.ts`, from the apps'
+`InterfaceConfig`): the types of entity and of document in their hierarchy (indented 0.75rem a level, named in the
+plural; an abstract type with no concrete type below it left out), and the links, some only for someone logged in.
+
+At the top, a box filters the types: each word typed must be part of one of a type's names in *any* language,
+regardless of case and accents (the names in other languages come as `modelNames`, made by `loadTranslations`;
+`useTranslations().modelNames(model)`). Matches are listed without indents, or "No types match"; ✕ or Escape clears
+it; the arrow keys choose a type, Enter opens its list and Cmd/Ctrl+Enter makes a new one; it is emptied when a type is
+gone to.
+
+A new row is made of the primitives `NavRow` (3rem high, a hairline along its bottom), `NavIconCell` (a 3rem square
+cell; a button with `onClick`) and `NavRowButton` (a link with `href`, else a button; `inRow`, `indent`, `selected`,
+`typeInfo`, `linkRef`). A link closes the bar.
+
+### The console ✅
+
+`ConsoleBar`, `Console` and `ConsoleMountProvider`: a bar fixed along the top, 3rem high (`left-32 right-20`, or
+`left-80 right-8` while the navigation bar is pinned). A page renders `<Console>` anywhere in its markup, and a
+`Portal` puts it in the bar, so it appears after hydration. The bar is hidden (`aria-hidden`, not clickable) unless a
+page has a `Console` (each counts itself in `onSettled`), and slides in over 300 ms when one does. On the left: the
+type (plural for a list, from the translations), the semantic spaces round an item as tabs before its type, the
+item's label, and who made it and who last changed it (`HistoryRow`). On the right: the modules' `consoleActions`
+([modules](interface-modules-implementation.md), §14: views for anyone, then the JSON link, then the actions for
+someone logged in), the page's own buttons, Delete and Edit.
+
+`ConsoleButton` (primitive): as high as the bar, with a rule on its left; `label`, `tone` (`neutral`, `entity`,
+`document`, `danger`), `disabled`, `pressed` (a toggle), `href` or `onClick`, `text`, `current`, `badge`, `newTab`,
+`elementRef`; a square unless `text`. A list's console has a *new* button (to `/<Type>/new`) when the type can be
+made and someone is logged in.
+
+The colours of kinds are in `primitives/kindTint.ts`: an entity sky (`bg-sky-200`), a document green
+(`bg-green-200`), a reified relation that is a document (`ReifiedRelationDocument`) green too, and a model's own
+`colour` before either; `kindRule` for the rules, `spaceTint` and `spaceBand` for spaces ([what kind of space a band
+is](interface-features.md#what-kind-of-space-a-band-is-)).
+
+### Lists ✅
+
+- **Search** (`ConsoleSearch`): a text box in the console (at most `max-w-xl`) and a *Deep search* toggle. Typing
+  searches 250 ms after the last key, or at once on Enter; deep search, which is slow, runs only by its run button or
+  Enter. One callback, `onSearch({ query, deep })`; the list page keeps them in the address (`?q=rome&deep=1`, written
+  with `replace: true`). Beside the box, how many were found: dark red at 0, with `+` when a word had more hits than
+  the API looks at, in a `Loading` and `Errored` of its own so the page does not wait for it. The order menu, the
+  modules' filters and the search form: [the order of a list](interface-features.md#the-order-of-a-list-),
+  [modules](interface-modules-implementation.md) §14 (`listFilters`), [search form](search-form.md).
+- **Results** (`ResultButton`, overridable; a model's `view_card` replaces it): a row for each item, its type a chip
+  (`kindTint` and `kindRule`) and its label, in bands for the semantic spaces it is in. A document inside another has a
+  button with a layers icon at the right end, to its head document; what modules add (`resultMarks`) is inside the
+  link.
+- **Scrolling**: the list is as long as all its items and scrolled by the window, but only the rows on show, and 10
+  beyond each end, are rendered (`createWindowVirtualizer` in core's `primitives`, a small Solid 2.0 wrapper of
+  `@tanstack/virtual-core`). Items are asked for 50 at a time (`LIST_PAGE_SIZE`) as their rows come on show; a row not
+  yet come is a grey placeholder. The first item on show is kept in the address (`?at=740`, written with
+  `history.replaceState` when scrolling stops), so a reload or going back asks only for the pages on show. Before it
+  is measured, the list renders from `at` as for a window 1000px high.
+- **Pending**: while a new search is answered, the old results stay, dimmed (`isPending`, `opacity-50`), and the
+  console shows a `Spinner` in place of the count.
+
+### An item's page ✅
+
+- **Where it is**: a document inside another has "Contained in" and a `ReferenceChip` to its head (`?show=<id>`
+  opens the head's page at it, lit up for a moment), and it is wrapped in what its path (`meta.path`) has after the
+  head (`contextPath`, `ContextFrames`): a band for each semantic space, a frame for each document, headed by a link to
+  it and the name of its field that holds what follows. Reified relations, conjunctions and embedded objects on the
+  path are passed over, and so is a document of a class with `use_in_semantic_space_label=False`.
+- **Its contents** (`ItemContents`, overridable): the fields in their order, in a grid of a key column (10rem) and the
+  contents; an empty field is left out. An entity is a `ReferenceChip`, chips side by side; an embedded object is its
+  rows, indented; a document inside, a reified relation, an annotated value and a conjunction are blocks headed as in
+  the form (below), to any depth; a semantic space is a band. A reified relation or conjunction that holds one thing
+  can be folded into it ([collapse](interface-features.md#interface-collapsed-reified-relations-and-conjunctions-view-only)).
+- **What refers to it** (`IncomingRelations`, exported): after the fields, as chips, the first 25 of each field with
+  "and N more" ([large data](large-data.md#reading-an-entity-that-thousands-of-documents-refer-to)); read by itself
+  in a `Loading` of its own, so that the item shows first; from 200 references on, only the rows on show are rendered
+  (`VirtualRows`). Then the sections modules add (`itemSections`).
+- **Not done**: a layout of its own for a conjunction; dates and numbers formatted by language.
+
+### Toasts ✅
+
+`ToastsProvider` / `useToasts` (`context/toasts.tsx`) and `Toasts` (overridable): short messages at the bottom right,
+kept clear of the clipboard bar, above a dialog (`z-60`); each goes after 4 s (`TOAST_MS`; an error, `tone: "error"`,
+twice as long) or when clicked; the region is `role="status"`. A save says so ("Person “Alcuin” saved"), a form that
+is not saved says why. The provider is in the frame, so a toast outlives its page; without one, `useToasts()` is
+null and nothing is shown.
+
+### Sessions and logging in 🚧
+
+- **The API's cookie session as it is** (`POST`/`DELETE /api/users/session`, `POST /api/users/session/refresh`,
+  `GET /api/users/me`: [api.md](api.md)): HTTP-only cookies, `pangloss_access` (30 minutes, path `/`) and
+  `pangloss_refresh` (14 days, path `/api/users/session`), on the interface's own origin. The page cannot read them: it
+  asks `/users/me`. `logIn`, `logOut` and `getCurrentUser` are in `interface-core/src/api/fetch.ts`; `ApiClient` has
+  `postForm` (logging in is an OAuth2 form) and `delete`.
+- **On the server**, `apiClient()` (`interface-app/src/api.ts`) makes a client for the request being rendered, passing
+  on its `Cookie` header, so the page is rendered for the user; it must be called when the request is made, not at the
+  top of a module. It asks the API at `PANGLOSS_API_URL`; the browser asks `/api`.
+- **Kept going** (2026-11-13): the browser's client is `withSessionRenewal(createApiClient(...))`
+  (`api/client.ts`): a request refused with a 401 asks for a new access cookie and is sent again, unseen (requests
+  refused together share one renewal; the 401s of `/users/session…` and `/users/me` are answers). Only if that fails
+  is the person asked: the frame (`onSessionLost`) opens the login dialog over the page and the request waits; logged
+  in, it goes on; declined, it fails and the page is read again as for no one. While someone is logged in,
+  `keepSessionAlive` renews the cookie at once, at three quarters of its life, and when the tab is looked at again.
+  Each renewal gives a new refresh cookie too (the user's decision, 2026-11-13), so a session lasts 14 days from its
+  last use; the one replaced is not revoked (two tabs renewing at once would log each other out).
+- **State**: `sessionQuery` (a router `query`), read in `Frame` in a memo with `{ deferStream: true }`, so the bar is
+  not sent "not logged in" and then changed; after logging in or out the app reads everything again
+  (`revalidateAll()`). `userIsLoggedIn()` and `useCurrentUser()` (`SessionProvider`) are for what to show (the API
+  refuses what needs a login anyway); reading the user may wait, so it is read inside a `<Loading>`. `useSessionKey()`
+  changes only on logging in or out: a module's own `createMemo` that is not a router query reads it first, so it is
+  asked again.
+- **The login dialog** (no `/login` page): `useLoginDialog().openLogin(onCancel, onLoggedIn)`, from
+  `LoginDialogProvider`, opens `LoginDialog` (app) over the page. `Modal` (primitive, overridable): a `Portal`; a
+  backdrop that covers the page and does *not* close it when clicked; Escape and the close button call `onClose`; Tab
+  stays inside; the focus goes in and comes back; the page behind does not scroll; client-only, so shown after a click.
+- **`RequireLogin`**: wraps a page that needs a login (`/:type/new`, `/:type/:id/edit`). No one logged in: none of it
+  is shown, the dialog opens, and giving up goes home (`replace`, so Back does not return). The server renders none of
+  it for an anonymous visitor.
+- **Not done**: a page loaded by the server after the access cookie has run out is drawn as for no one, then changes
+  when the browser renews the cookie, because the refresh cookie is sent only to `/api/users/session` (widening its path
+  was declined by the user, 2026-11-13). The old stubs `/api/interface/session` (501) are still in
+  `pangloss_interface/api.py`.
+
+### Reading and writing ✅
+
+`interface-core/src/api/fetch.ts` has a function for each route the interface uses, each taking the client: reads
+(`listItems`, `getItem`, `getEditView`, `getIncoming`, `autocomplete`, `searchItems`, `searchEverything`,
+`getCurrentUser`, which is undefined on a 401, and others) and writes (`createItem`, `updateItem` with `If-Match`,
+`deleteItem` with `If-Match` when given the version; there is no undelete). A failure is an `ApiError` (`status`,
+`detail`, and the rest of the answer as `body`); `problemsOf` reads a 422 into lines, `serverProblems` into paths.
+The app wraps the reads in the router's `query` (`interface-app/src/queries.ts`), and a page reads them in an async
+`createMemo` inside `<Loading>` and `<Errored>` (whose fallback is given the error as an accessor). The read routes of
+abstract types exist, so the list of an abstract type holds the items of its subtypes. Tests: `api/fetch.test.ts`
+(a fake `fetch`) and `api/fetch.live.test.ts`, which runs against a real API only when `PANGLOSS_LIVE_API` is set.
+
+### Forms: making and editing an item ✅
+
+- **Routes**: `/:type/new` and `/:type/:id/edit` (`New.tsx`, `Edit.tsx`, both in `RequireLogin`), each `ItemForm`
+  (overridable); Save goes to the item's page, Cancel to the item or the list; Cancel and Save are at the far right of
+  the console. An item's console has Edit for someone logged in; a document inside another is edited in its head's
+  form, at `?show=<id>`, which scrolls to its block and lights it up. The edit form is over a room shared by everyone
+  who has the item open ([editing together](interface-features.md#editing-together-)).
+- **State**: a Solid store (`createItemFormState`, `ItemFormProvider` / `useItemForm` in `context/form.tsx`), read and
+  written by path (`schema/formValue.ts`: `getAt`, `setAt`, `removeAt`), so typing changes one leaf. It starts as the
+  edit view, or `blankItem()`; `cleanForSave` makes the body. What counts as changed, the warning on leaving and the
+  stash: [unsaved changes](interface-features.md#unsaved-changes-and-stashed-items). Checks before saving (valibot
+  schemas made from the export) and how a problem is shown: [form
+  validation](interface-features.md#form-validation-in-the-interface).
+- **Editors** (`components/form/`): `ItemFields` (the label, an entity's URIs, then the fields), `ModelFields` and
+  `FieldEditor` choose by the kind of field: `LiteralEditor` (text, numbers as `NumberInput` with joined up and down
+  buttons, checkbox, date, an enum or `Literal` as pills, `ChoicePills`, or a select past eight values, a typed dict,
+  lists of these), `AnnotatedEditor`, `EmbeddedEditor` (a menu of its types; a model may give an editor of its own
+  with `InterfaceMeta(edit_card=...)`, as `pangloss_dates` does for `Date`, [dates](dates-implementation.md)),
+  `RelationEditor`, and `JsonEditor` for anything else, so nothing is uneditable. `allowOnly(pattern)` refuses
+  characters that cannot be in a value. The label is a large box (`TitleBox`) whose text the console shows as it is
+  typed. A field's row has its name in a 10rem column while there is room (a container query: narrower, the name goes
+  above and the indents shrink), its description under it, and a `*` that turns green when a required field has
+  something in it.
+- **Nesting**: a document inside is edited in place in a `Block`, to any depth: a head bar (the type as a chip, the
+  label, fold, cut, copy and remove), and its fields indented under a rule in the colour of its type; a block five
+  deep starts folded, and what is in it is made when it is unfolded (`components/nesting.ts`). A semantic space is a
+  band; a reified relation and a conjunction are blocks of their own fields.
+- **Relations**: a relation that can hold entities has their search at once (`EntityPicker`, the API's autocomplete;
+  never the item itself), with a button for each other type it can hold (`ChoiceButton`); with `default_reified_type`
+  an entity found is put in that reified relation (`schema/relationLayout.ts`). A **+** joined to the search makes a
+  new entity in a dialog (`PickOrCreate`, `EntityCreateDialog`). A field bound to fields of what a relation holds is
+  copied there as it is typed ([field binding](relations.md#field-binding), `schema/binding.ts`).
+- **The type menu** (`TypeMenu`; `schema/typeChoices.ts`): wherever a type is chosen, the plain types and the same
+  types inside each semantic space the field takes, by the hierarchy (abstract classes shown, not chosen), in columns
+  split at the last ancestor all have in common; with one choice there is no menu. Keys as in any menu.
+- **Narrowing and widening** a document inside another (`RetypeButtons` in `form/Retype.tsx`, `schema/retype.ts`):
+  ↧ to a concrete type below, ↥ to a concrete ancestor, where the field allows one. Only in the client: the document
+  keeps its id. A field of the new type takes the value of the field of the same name or the one it stands for (the
+  export's `subclasses`). A narrowing never loses anything: a type below that has no room for what is filled in is
+  greyed in the menu with what it would lose ([implied types](implied-types.md)); a widening that would lose something
+  asks first. Not for the item a form is for, nor for reified relations, conjunctions or spaces.
+- **Not done**: reordering the items of a list.
+
+### Pages of modules
+
+The review panel and queue are in [review.md](review.md#the-interface-the-review-panel-and-the-queue-plan-of-2026-11-03-built),
+the calendar's pages in [calendar-implementation.md](calendar-implementation.md) (phase 5), the typology's in
+[typology-implementation.md](typology-implementation.md).
+
+### Working on it
+
+`pangloss dev` and `pangloss interface dev --link` in `pangloss-demo`, then `http://localhost:3000`. The demo's copy in
+`.pangloss/interface` is written over by every command. Every fixed text is a `t()` slot with its translations
+([translations](translations.md)). A component's test is a `*.test.tsx` that starts `// @vitest-environment happy-dom`
+and renders with `render` from `@solidjs/web` (Vitest; `vitest.config.ts` gives Solid its browser build).
+
 ## Decisions to make next
 
+Checked against the code 2026-12-10. Built since this list was written, and so taken off it: styling (Tailwind, above),
+forms and editing, search and autocomplete, sessions and what a 401 in a session does, views of every kind of model,
+the bindings in the export (`bindings`) and the form, and tests of components (Vitest with happy-dom, not
+`@solidjs/testing-library`). A model's own pages and cards are built as `InterfaceMeta`'s `list_page`, `item_page`,
+`view_card` and `edit_card` ([modules](interface-modules-implementation.md)).
+
 1. **Project overrides**: a folder of the project's own files (components, routes, styling) laid over the
-   copy in `.pangloss/interface` when it is prepared.
+   copy in `.pangloss/interface` when it is prepared. Not built.
 2. **`@pangloss/interface-core` stays in the wheel** for now (not published to npm).
-3. **Styling** (Tailwind in the old interface), forms and the editing views, search/autocomplete.
-4. **Sessions** (above). (The production proxy for `/api` is decided: the interface's server passes it on, see
-   Architecture.)
-5. **Using the models further**: forms from the field kinds and validators, a view for each model kind
-   (reified relations, semantic spaces and conjunctions are only listed so far), and the `bindToChildField`
-   and `Fulfils` information, which is not exported yet.
-6. **Tests** of components (`@solidjs/testing-library`, Vitest) once there is something to test.
+3. **`Fulfils`** is not in the export, and the interface knows nothing of it.
 
 ## Known issues
 
-- `npm audit` reports `braces` (a transitive dependency of the development tool dependency-cruiser; not
-  shipped).
-- Solid 2.0 and its Vite plugin are pre-release: versions are pinned to `^…-rc` / `-next` ranges and will
-  move.
+None known (2026-12-10). `braces`, which `npm audit` reported, is no longer in `package-lock.json`. Solid is released:
+`solid-js`, `@solidjs/web` and `@solidjs/signals` are pinned at 2.0.4 in `interface-app` (not 2.0.5, which hydrates
+wrongly: see the skill's interface reference), and the router, meta and Vite plugin are on `^2`/`^3` ranges.

@@ -77,6 +77,8 @@ It has to hold *what is needed to write migrations*, which is more than what the
 
 Not stored: validators that do not change data (`Ge(0)`, `MaxLen`) are kept for reporting, but are not in the hash that decides whether a migration is needed (changing them is a *check*, see 4.4). Nor is what a semantic space says of its contents (`veridical`, `fit`, `logical`, `unary`, `degree`: `SPACE_KEYS` in `snapshot.py`, left out of a `SemanticSpace` model's entry only) or a field's `attribution` (`FIELD_KEYS`): a change of them makes no migration ([semantic spaces](semantic-spaces.md#exported-and-not-data-)).
 
+**As built** (`pangloss_models.migrations.snapshot`): `build_snapshot(structure)` is `export_models()` plus each model's `labels` and each field's `storage` (`property`, `map_property`, `embedded_node`, `edge`, with the edge types and the extra pair of each parent field a relation narrows), what a model fulfils (`fulfils`), and the database's `indexes` and `constraints` when the backend says what it needs. `snapshot_hash()` is of `data_view()`, what is stored. There is **no identity apart from the name**: a model or field is matched by its name, and a rename is a change that a person confirmed (5.3).
+
 ### 3.2 Where it lives
 
 **In the repository, per app**, as migration files, like Django: the state is not a file of its own, it is the result of replaying the migrations.
@@ -110,6 +112,8 @@ Each **operation** describes a change in *both* worlds: `state_forwards(state)` 
 
 > Why not store a full snapshot per migration? It is simpler to read and to diff, but a second source of truth that can disagree with the operations. The hash gives most of its checking for none of the duplication. A tool may *also* write `0002.snapshot.json` for review.
 
+**As built** (`pangloss_models.migrations.files`): a migration is a module with no class in it. It has `dependencies` (lists of app and name, its own app's earlier one among them), `schema_hash`, and `changes = changes_from_data([...])`, the changes as plain data (`{"change": "AddField", "safety": ..., ...}`), with the answers a person gave filled in; it may also have `atomic = False`, `batch_size = N` and, when squashed, `replaces`. Its name is made from its changes (`0002_addfield_migperson_born`) unless `--name` gives one. A change is a record (`pangloss_models.migrations.changes`), not an operation with methods: `state.replay` applies it to a snapshot, and `pangloss_cypher.migrations.operations.apply_change` applies it to the data (7.1). No `.snapshot.json` is written.
+
 ### 3.3 What the database records
 
 The graph says which migrations have been applied, and guards against two running at once:
@@ -120,6 +124,8 @@ The graph says which migrations have been applied, and guards against two runnin
 | `(:PGMigrationLock)` | one; created with a uniqueness constraint, so a second `migrate` fails at once |
 
 At start-up `pangloss run`/`dev` compare, for each app, **the hash of the current models' snapshot** with the `schema_hash` of the last applied migration. If they differ the server **refuses to start** (or starts read-only, a setting): either a migration is pending or the models have changed without one. This is the safety that stops a new model reading old data.
+
+**As built**: `PGMigration` has `app`, `name`, `status` (`running`, `applied`, `failed`), `checksum`, `schema_hash`, `applied_when`, `applied_by`, `fake`, `duration`, `error` and `cursor` (`pangloss_cypher.migrations.record`); the lock is one `PGMigrationLock` (`id`, `acquired_when`, `acquired_by`). The check at start-up is in the lifespan of `pangloss-api` (`pangloss_models.migrations.startup`), so every way of starting the server has it. It looks only when the project has migrations, and finds three things: migrations not applied, one changed or lost after it was applied, and models that are not what the migrations come to. `MIGRATION_CHECK` says what to do: `"error"` (the default) does not start, `"warn"` starts and warns, `"off"` does not look. There is no read-only start.
 
 ## 4. Finding what changed
 
@@ -135,6 +141,8 @@ Nodes of the comparison are models and fields, matched by their identity (5.3). 
 
 Then the operations are **ordered** (create models and enums before fields that use them; add before wrapping; remove last) and **merged** where one change is several differences (a rename seen as a removal and an addition, 4.2; a parent field and the field that narrows it, 5.4).
 
+**As built** (`pangloss_models.migrations.diff`): `diff(old, new, confirmed, declined)` gives changes and questions (`PossibleRename`). Each change has a `phase` that orders it: renames first, then what others need, alterations, fields added, fields removed, what is gone, and last `RecomputeFulfils`. `planner.plan` shares the changes among the apps and checks that replaying them gives the models.
+
 ### 4.2 What cannot be known from the models
 
 | Ambiguity | Why | Resolved by |
@@ -148,6 +156,8 @@ Then the operations are **ordered** (create models and enums before fields that 
 
 `makemigrations` is interactive in a terminal, takes answers on the command line, and refuses to guess in a non-interactive run. Nothing is written until the person has seen the operations.
 
+**As built**: there are no hints in the models (`RenamedFrom`, `Meta(renamed_from=...)`, `Field(migration_default=...)`) and no `--rename`. A possible rename (a field removed and one of the same shape added in the same model; a model removed and one added that is like it, sharing at least half of all their fields; an enum removed and one added that share a member; a member of an enum removed and one added) is a question, `In 'Person', was the field 'born' renamed to 'birth_year'? [y/N]`. The values a change needs are asked in turn (`questions.answers_needed`) and written into the file, where they can also be filled in by hand. `--noinput` (and `--check`) never asks: a possible rename is then an error; an answer that may be left out (a value for the nodes that exist) is left out, and `makemigrations` says so (applying the migration fails only if the model has nodes); any other is an error. A type that does not convert fails unless the change's `on_failure` says `null` or `default`; a list that becomes one value keeps the first (`keep: "first"`) or fails.
+
 ### 4.3 Operations are written for the model, not for one place
 
 A field is declared once, but used wherever its model is: a field of `Statement` is on `Activity` and `Transfer` too (they are `Statement`s, and so have the label `Statement`); a field of an `Embedded` `Date` is on every node of that class, wherever it hangs. So operations address **a model and a field** (`Statement.person`) and select by **label** (`MATCH (n:Statement)`), not by path through a document. That keeps one operation for one declaration, however deep or often it is nested, and it keeps the operation independent of which classes exist now.
@@ -157,6 +167,8 @@ The current classes **are not imported by a migration.** It is run against the s
 ### 4.4 Changes that need no data change, but a check
 
 A change of **validators** (`Ge(0)`, `MaxLen(10)`, `Annotated[str, MinLen(5)]`), of `require_label`, or of a description changes no data but may make existing data invalid. These produce no operation. `pangloss check-data` (a new command; also run by `migrate`) reads every head node through its current `HeadView`, and reports each document that fails and why. It is the verification step after every migration, too.
+
+**As built**: `pangloss check-data [--type T] [--limit N] [--parallel N] [--move-merged] [--user U]` reads every Document and Entity not deleted (a nested document on its own as well as in its head). `migrate` reads afterwards only the models the migrations could have made unreadable (`affected.affected_models`; `--check-all` reads all, `--no-check` none). As a change of validators makes no migration, `migrate` reads nothing for it: run `check-data`.
 
 ## 5. The kinds of change
 
@@ -190,6 +202,8 @@ until someone changes them (`pangloss check-data` lists them too).
 | `require_label` on | meta differs | existing nodes with no label need one: **ask** (a default, or a field to copy) | A |
 | Add/remove the **text index** or an index (including the label index of each class of document and entity, and the fields named in `Meta(indexes=...)`; the app of the model makes them) | derived | DDL | S |
 
+**As built**: a renamed model is found only by asking (4.2). A change of **kind** is not allowed: `AlterModelKind` is found by the diff, and `makemigrations` refuses it with `PanglossMigrationNotSupported` (a new model, and the data moved by hand). `abstract`, `create_with_id`, `accept_url_as_id`, `require_label`, `use_in_semantic_space_label`, the type parameters and the parent are `AlterModelOption`s, which change nothing in the data: nothing is asked for `require_label`, and the `PGUrl` nodes are kept when `accept_url_as_id` goes. A parent's or trait's labels are `AlterModelLabels`.
+
 ### 5.2 Literal fields
 
 | Change | Data |
@@ -218,9 +232,11 @@ until someone changes them (`pangloss check-data` lists them too).
 | **Annotated value to plain** | `SET n.name = n.name.value` | L (the extra fields) |
 | **Add or remove a field of an annotated value** | rewrite the map property on every node that has it | A / L |
 
+**As built**: a literal that becomes a list (`str` to `list[str]`), or the other way, is a change of the kind of the field (`ChangeFieldKind`), which `makemigrations` refuses, as it refuses a literal that becomes a relation; so is a single annotated value that becomes a list of them. The changes are `AddField`, `RemoveField`, `RenameField`, `AlterNullability`, `AlterLiteralType`, `AlterListItemType`, `LiteralToAnnotatedValue`, `AnnotatedValueToLiteral` and `AlterAnnotatedValue`, and for enums `CreateEnum`, `AddEnumMember`, `RenameEnumMember`, `AlterEnumMemberValue`, `RemoveEnumMember`, `RenameEnum` and `RemoveEnum`. What a removal loses is not saved (`keep=True` will not be built: §12); going back gives the field again without its values.
+
 ### 5.3 Identity (the rename problem)
 
-Every model and field has a **stable identity**, which starts as its name and is kept in the snapshot. A rename is an operation that says "the field that was called `a` is now `b`", and from then on identity follows the name `b`. `makemigrations` resolves the ambiguity of 4.2 by **always asking on the command line** (a hint in the models is only a suggestion that is confirmed there); it never infers a rename silently.
+Every model and field has a **stable identity**, which starts as its name and is kept in the snapshot. A rename is an operation that says "the field that was called `a` is now `b`", and from then on identity follows the name `b`. `makemigrations` resolves the ambiguity of 4.2 by **always asking on the command line**; it never infers a rename silently. (As built, the identity is the name itself: nothing else is kept, and there are no hints in the models, 4.2.)
 
 The identity of a *relation* is the pair `(model, field)` and so also names its two edge types. A change of `reverse_name` alone renames the reverse edge type and nothing else.
 
@@ -248,6 +264,8 @@ The identity of a *relation* is the pair `(model, field)` and so also names its 
 | **Change what a reified relation's parameter allows** (`IdentifiedAs[Person]` to `IdentifiedAs[Person | Group]`) | as widening or narrowing, on the `target` edges | S / L |
 | **Wrap or unwrap in a semantic space** (`Statement` to `Negative[Statement]`) | insert (or remove) the space node between the parent and the contents, **and recompute** `meta.path` and `meta.semantic_spaces` for everything below it | T |
 | **Conjunction**: add, remove, or change a slot | as a reified relation: a node with one edge per slot. **Decided: not generated.** Wrapping a relation in a conjunction has several slots and nothing says which one an existing node fills, so it is always written by hand (`RunCypher` / `RunPython`, then `StateOnly`) | M |
+
+**As built**: a relation is added, removed and renamed by the same `AddField`, `RemoveField` and `RenameField` as a literal (there are no `AddRelation`, `RemoveRelation` or `RenameRelation`); the rest are `AlterRelationTarget`, `AlterCardinality`, `AlterReverseName`, `AlterParentFields`, `AlterEdgeModel`, `WrapRelation` and `UnwrapRelation` (for a reified relation and for a semantic space alike), and `ChangeWrapper` (one reified relation for another). Edge types are renamed with plain Cypher (5.8). Not built (§12): a field of an edge model added, removed or renamed changes nothing on the edges, and wrapping or unwrapping a relation drops the values on its edges.
 
 ### 5.5 Embedded objects
 
@@ -281,6 +299,8 @@ Any operation that adds, removes or moves nodes must also keep:
 - soft-deleted nodes: **they are migrated too** (they can be undeleted).
 
 A shared set of helpers (`insert_between(...)`, `copy_meta(...)`, `add_reverse(...)`, `relabel(...)`) implements these once, and operations are written with them.
+
+**As built**: there are no helpers of those names. The operations are functions of `pangloss_cypher.migrations.operations`, one for each kind of change, which keep these rules themselves; what is shared is `recompute_contexts` (the paths and semantic spaces of the documents touched, worked out again by the models' own `propagate_context`), the `meta` of an inserted node (who and when only: its path comes from the recomputation), and the backend's `MigrationDialect` for what the two databases store differently (a `meta`, an annotated value).
 
 ### 5.8 Renaming edge types
 
@@ -396,6 +416,10 @@ The same operation has to cope with:
 
 `UnwrapReified` runs the same in the other direction (`MATCH (s)-[:person]->(r:IdentifiedAs)-[:target]->(p)`), re-creates the direct edges and **deletes `r` and its `certainty`**. It is reversible as a graph but not as data: `certainty` is lost, so the migration is marked **lossy** and `migrate --backwards` asks for confirmation (`--backup` keeps what is lost; so does [history](history.md), if it is installed: the earlier versions have it).
 
+### As built
+
+The changes are `CreateModel` and `WrapRelation` (with `wrapper_kind` `reifiedRelation`; the reverse is `UnwrapRelation`), and the values for the wrapper's fields are its `defaults`, asked for each required literal of the wrapper (`IdentifiedAs.certainty for the relations of Statement.person that exist`, `questions.answers_needed`). Two points differ from the sketch above: the values on the old edges (a `ViaEdge`'s) are **not** moved to the new node, they are dropped (§12, "`RenameModel` of an edge model"); and a batch takes `N` relations at a time, those done being no longer there to wrap. There is no `migrate --backwards`: a migration is undone by `pangloss migrate <app> <target>`, going back to an earlier migration of the app (undoing what follows it, in every app), or `pangloss migrate <app> zero` to undo them all. The reversal is worked out from the snapshot (`migrations/reverse.py`); one that loses data wants `--backup` or `--no-backup`, and `--yes` or a confirmation, as going forwards does (§12, "going backwards").
+
 ## 7. How operations are run
 
 ### 7.1 Operations
@@ -423,6 +447,8 @@ class Operation:
 
 A migration is a list of operations; `RunCypher` and `RunPython` (which gets the `state`, a transaction and the helpers of 5.7, **not** the model classes) are for what the generator cannot do, such as a change of kind. Hand-written ones are reviewed like any code, and `makemigrations --empty` makes a file to put them in.
 
+**As built**: there is no `Operation` class. A change is a frozen record (`pangloss_models.migrations.changes`) with a `safety` (`safe`, `additive`, `transforming`, `lossy`, `manual`), a `phase` and `describe()`; `state.replay` is its `state_forwards`, `pangloss_cypher.migrations.operations.apply_change(tx, change, state)` its `database_forwards` (`run_ddl` for an index or constraint, outside a transaction), and going back is not a method: `migrations/reverse.reverse_changes` works out the inverse changes from the snapshot. The names differ from the table above: `AlterField` is `AlterNullability`, `AlterLiteralType` and `AlterListItemType`; a relation uses `AddField`, `RemoveField` and `RenameField`, with `AlterRelationTarget`, `AlterCardinality`, `AlterReverseName`, `AlterParentFields` and `AlterEdgeModel`; wrapping is `WrapRelation` / `UnwrapRelation` for reified relations and semantic spaces alike, and `ChangeWrapper`; there are also `AlterModelOption`, `AlterAnnotatedValue`, `AlterEmbedded`, `LiteralToAnnotatedValue`, `AnnotatedValueToLiteral`, `RecomputeFulfils`, `RecordEdgeModels` and `StateOnly`. `AlterModelKind` and `ChangeFieldKind` are found and refused. The whole list, and what each does to the data, is in §12.
+
 ### 7.2 The commands
 
 | Command | |
@@ -433,6 +459,18 @@ A migration is a list of operations; `RunCypher` and `RunPython` (which gets the
 | `pangloss showmigrations` | applied and pending, per app |
 | `pangloss check-data` | read every head node through the current models and report failures (4.4) |
 | `pangloss squashmigrations app 0001 0007` | replace a run of migrations by one that has the same effect on the snapshot, for a new database (old databases keep the history) |
+
+**As built** (`packages/pangloss-cli/src/pangloss_cli/migrations.py`; every option is in [`guide/cli.md`](../guide/cli.md)):
+
+| Command | |
+|---------|--|
+| `pangloss makemigrations [app] [--name N] [--empty] [--dry-run] [--check] [--noinput]` | as planned; `--check` exits 1 if the models have changed since the migrations; `--noinput` never asks (4.2) |
+| `pangloss migrate [app] [target] [--plan] [--dry-run] [--check] [--fake] [--yes] [--backup \| --no-backup] [--batch-size N] [--no-check] [--check-all] [--unlock]` | applies what is pending. `--plan` lists the changes of each migration (no counts); `--dry-run` tries them in a transaction that is rolled back and gives the counts; `--check` applies nothing and exits 1 if anything is to be applied; `--unlock` removes the lock of a stopped run |
+| `pangloss migrate <app> <target>` | goes to that migration of the app (name or number): forwards if it is not applied, **backwards** if it is, undoing what follows it in every app; `zero` undoes all of the app's. There is no `--backwards` |
+| `pangloss showmigrations` | `[X]` applied, `[ ]` not, `[!]` failed, `[~]` running, `(faked)` |
+| `pangloss check-data [--type T] [--limit N] [--parallel N] [--move-merged] [--user U]` | 4.4 |
+| `pangloss squashmigrations <app> <first> [last] [--name N] [--no-optimize] [--dry-run]` | `first` alone is the last of a run from the app's first migration |
+| `pangloss cleanmigrations [app] [--yes]`, `pangloss backups`, `pangloss restore PATH [--yes]` | delete the files a squashed migration replaces; list the server's snapshots; put the database back to one (§12) |
 
 ### 7.3 Running one
 
@@ -447,8 +485,10 @@ A migration is a list of operations; `RunCypher` and `RunPython` (which gets the
 
 A failed non-atomic migration is `failed`, and the next `migrate` **resumes** it. An atomic one has changed nothing.
 
+**As built**: so it runs, with two differences. Step 2 is `history.problems` (an applied migration that was edited, one that is gone, one applied before what it follows), and `migrate` refuses before taking the lock. Step 4 reads only the models the migrations could have affected (4.4). Before step 1, a migration with a change that loses data needs `--backup` or `--no-backup`, and `--yes` or a confirmation; `--backup` takes the snapshot after the lock.
+
 While it runs the database is **read-only**: the lock a running `migrate` holds is checked in the transaction of every write (`Database.write_transaction`), and a write is refused with `PanglossReadOnlyError` (a `PanglossWriteError`; the API answers `503` with `Retry-After`; a `pangloss` command that writes stops with one line and exit code 1,
-`pangloss_cli.main.CommandGroup`). The background workers of marks (search text, `pangloss-vectors`, `pangloss-criteria`, `pangloss-derived`, `pangloss-reconcile`: all on `pangloss_cypher.worker_loop.keep_working`) wait: said once at warning with no traceback, no failure counted, the batch's size kept, `idle` seconds between tries, a claim that could not be given back left to run out (2026-12-09). **After the wait** a worker may hold models the migration changed, which would write in the old shape: so it remembers which migrations were applied when it started, and looks again (one small read, `pangloss_models.migrations.startup.SameMigrations`, the same check as the server's watch below) after waiting through a migration and before each drain if it has not looked for a second (a migration may begin and end between two looks). A migration applied that its code did not have, or one it started with taken back, stops it with `PanglossModelsChanged`: a worker command says `Stopped: ...` in one line and exits with 1 (`CommandGroup`); in the server the task is stopped, said once at error and not started again (`pangloss_api/background.py`), while the server answers 503 until it is restarted. With `MIGRATION_CHECK = "off"`, or a storage with no migrations, nothing is looked at ✅ (2026-12-09). Not covered: a migration that begins and ends inside one batch, between its reads and its writes (as for a request), and a server task that is not one of these workers (Zotero's watch) is not stopped. Reads are as usual. `pangloss run` also refuses to start with pending migrations (3.3). A write already running when the lock is taken is not waited for.
+`pangloss_cli.main.CommandGroup`). The background workers of marks (search text, `pangloss-vectors`, `pangloss-criteria`, `pangloss-derived`, `pangloss-reconcile`: all on `pangloss_cypher.worker_loop.keep_working`) wait: said once at warning with no traceback, no failure counted, the batch's size kept, `idle` seconds between tries, a claim that could not be given back left to run out (2026-12-09). **After the wait** a worker may hold models the migration changed, which would write in the old shape: so it remembers which migrations were applied when it started, and looks again (one small read, `pangloss_models.migrations.startup.SameMigrations`, the same check as the server's watch below) after waiting through a migration and before each drain if it has not looked for a second (a migration may begin and end between two looks). A migration applied that its code did not have, or one it started with taken back, stops it with `PanglossModelsChanged`: a worker command says `Stopped: ...` in one line and exits with 1 (`CommandGroup`); in the server the task is stopped, said once at error and not started again (`pangloss_api/background.py`), while the server answers 503 until it is restarted. With `MIGRATION_CHECK = "off"`, or a storage with no migrations, nothing is looked at ✅ (2026-12-09). Not covered: a migration that begins and ends inside one batch, between its reads and its writes (as for a request), and Zotero's watch, which is not one of these workers, asks the same question before each sync and stops in the same way. Reads are as usual. `pangloss run` also refuses to start with pending migrations (3.3). A write already running when the lock is taken is not waited for.
 
 ### 7.3a What an installed app keeps ✅
 
@@ -478,12 +518,16 @@ with `migrate` has its stored values brought through each change when history up
 - Migrations never import the current models, so an old migration still runs when the models have changed since.
 - The checksum stops an applied migration being edited; a fix is a new migration.
 
+**As built**: a lossy change is marked `[LOSES DATA]` (and one that needs code `[NEEDS CODE]`) where `makemigrations` and `migrate` list the changes; no count is given there. The counts come from `migrate --dry-run`. One `--yes` covers the whole run. Nothing runs a dry run in CI by itself.
+
 ## 8. Other parts that depend on the models
 
 - **The interface** gets its definitions from the snapshot export, built from the current models at build time. A migration changes data only; nothing there changes except that the interface and the data have to be of the same version (the same hash check, in `pangloss interface build`).
 - **The REST API**: `ETag`/`If-Match` is the count of `PGUpdate` nodes. A migration adds none (it is not a user's edit), so a page that was loaded before a migration and sent after it would be accepted by the version check; it is rejected by validation as its shape is the old one. Stopping the API (7.3) makes this moot.
 - **Apps and the dependency graph.** Models in one app refer to another's. A migration may depend on another app's (`dependencies = [("people", "0003")]`), and an operation that changes a model used by other apps (a rename) is the one to carry the change into theirs, with the others' dependent migrations written after it. Cycles between apps' models need the models of an app to be in one initial migration with later ones split.
 - **Installed library apps** (`pangloss_users`, `pangloss_memgraph`): their data (`PGUser` and the like) is migrated by their own migrations, with the same machinery, so a Pangloss upgrade can bring migrations.
+
+**As built**: `pangloss interface build` makes no hash check: the interface is built from the models as they are, and nothing compares it with the database. The version an update is checked against is the number of `PGUpdate`s of the head plus one (`meta.version`); a migration makes none. The API does not have to be stopped: while a migration runs, writes are refused by its lock, and a server running beside it answers 503 once a migration it did not have is applied, until it is restarted (7.3, §12). `pangloss_users` has no migrations; the indexes and constraints of `PGUser` and the other records are made by the backend's own app (`pangloss_memgraph/migrations`, `pangloss_neo4j/migrations`). Library apps with models ship migrations (`pangloss_dates`, `pangloss_calendar`, `pangloss_review`, `pangloss_library` and others).
 
 ## 9. A way to build it
 
@@ -496,6 +540,8 @@ Each phase is usable by itself.
 5. **Structural operations.** `WrapInReified`/`Unwrap`, embedded to and from literals, semantic space wrapping with recomputed paths, parents/traits, on the shared helpers of 5.7. Resumable batches.
 6. **Detection polish.** Rename hints, the interactive questions, `squashmigrations`, `--backwards`, `--plan` with counts.
 
+**As built**: all six phases are built (§12), with these differences: there are no rename hints (a rename is only asked, 4.2); going back is `pangloss migrate <app> <target>` or `zero`, not `--backwards`; `--plan` lists the changes without counts, which `--dry-run` gives.
+
 ### Testing
 
 - **Operation tests** against a real Memgraph, as the backend's tests are: build a graph in the *old* shape with the old models, run the operation, then read it with the *new* models (`HeadView`) and compare with data written the new way. This "old graph, new models, same result" is the main property.
@@ -507,12 +553,12 @@ Each phase is usable by itself.
 ## 10. Open questions
 
 - ~~**Rename detection**~~ Decided: always asked on the command line, never inferred (4.2).
-- **Field identity beyond the name**: a stable id in the declaration (`Field(id="...")`) would make renames exact, at the cost of noise in the models.
-- **How lossy is allowed by default**: `--yes` per operation, or one flag per run?
+- **Field identity beyond the name**: a stable id in the declaration (`Field(id="...")`) would make renames exact, at the cost of noise in the models. (Not built: the identity is the name.)
+- ~~**How lossy is allowed by default**~~ As built: one `--yes` per run, and `--backup` or `--no-backup` (7.4).
 - ~~**Read-only mode** while migrating~~ Decided and built: every write is refused while the lock is held (7.3).
-- **Multiple databases / environments** whose migrations diverge (a branch that migrates the demo database differently): Django's merge migrations, or a linear history only?
+- **Multiple databases / environments** whose migrations diverge (a branch that migrates the demo database differently): Django's merge migrations, or a linear history only? (As it is: an app's migrations are in the order of their numbers, and there are no merge migrations.)
 - **Memgraph limits** — now tested (11): edge types are replaced (not altered), DDL is outside transactions. A snapshot (`--backup`) can be taken from a client. Still to check: the size of a transaction on large graphs.
-- **History**: `PGUpdate` records say who and when but not what. If a content history is ever kept, migrations would have to rewrite it too.
+- ~~**History**~~ As built: `pangloss-history` keeps the content of every version. Migrations do not rewrite it: a stored version is upgraded through the migrations since it was written when it is read (`pangloss_history/upgrade.py`, [history](history.md)).
 
 ## 11. What was tested
 
@@ -564,9 +610,9 @@ The property that makes it complete is tested on every case in the diff tests: *
 | `CreateEnum`, `AddEnumMember`, `RenameEnumMember`, `RenameEnum`, `RemoveEnum` | nothing to do to the data: an enum is stored as the values of its members, and the name of an enum or of a member is not stored |
 | `AlterEnumMemberValue` | every stored value of the old is set to the new, in every place the enum is kept: a field, a list, inside a `TypedDict` or an annotated value (with MAGE's `map.set_key`), and the properties of an edge. A value that is not the enum's (the text `"green"` in a `str` field) is not touched |
 | `RemoveEnumMember` | the values that have the member are moved to `replacement` (an answer; fails, saying where, if some have it and there is none) |
-| `AddField` | a required literal gets `default` on the nodes that exist (an answer that may be left out: it fails, saying so, only if the model has nodes); optional fields and relations need nothing |
-| `RemoveField` | the property, or the edges of the relation and the nodes it owned (the subtree below, not entering entities); not on the nodes of a model below it that still has the field at that point (`kept_below`: a subclass that declares it itself keeps its data; one that does not has a `RemoveField` of its own). `pangloss-history` upgrades stored versions by the same rule |
-| `RenameField` | the property moved, or the edge types (forward and reverse) replaced; for a relation, the paths of the documents it is in worked out again (the field is on the path of what it holds) |
+| `AddField` | a required literal gets `default` on the nodes that exist (an answer that may be left out: it fails, saying so, only if the model has nodes); optional fields and relations need nothing. A field of an **edge model**: on the edges that say they are of it (`pg_edge_model`), both of each pair, in batches of edges ✅ (2026-12-10) |
+| `RemoveField` | the property, or the edges of the relation and the nodes it owned (the subtree below, not entering entities); not on the nodes of a model below it that still has the field at that point (`kept_below`: a subclass that declares it itself keeps its data; one that does not has a `RemoveField` of its own). `pangloss-history` upgrades stored versions by the same rule. A field of an **edge model**: taken off the edges of it, both of each pair (an edge model below it is named on its own edges, and keeps it) ✅ (2026-12-10) |
+| `RenameField` | the property moved, or the edge types (forward and reverse) replaced; for a relation, the paths of the documents it is in worked out again (the field is on the path of what it holds). A field of an **edge model**: the property moved on its edges, both of each pair ✅ (2026-12-10) |
 | `AlterNullability` | to non-null: `default` where there is none |
 | `AlterLiteralType`, `AlterListItemType` | converted in place (`str`, `int`, `float`, `bool`, `decimal`, `date`; an enum from a string, or from another enum by the name of the member or a `mapping` of names); what does not convert fails unless `on_failure` is `null` or `default` |
 | `LiteralToAnnotatedValue`, `AnnotatedValueToLiteral` | the value wrapped in (with `defaults` for the extra fields) or taken out of the map |
@@ -663,7 +709,7 @@ A batch that is retried by the driver after a transient error runs again, so a c
 **Also done: smaller things.**
 
 - `makemigrations <app>` writes the migrations of one app and those of other apps that they need (a migration cannot be written without what it depends on); only questions about what those hold are asked. The others are named, and left for a plain `makemigrations`.
-- `migrate` says when the database has data and no record of any migration (`backend.has_data()`): a database made before migrations needs `--fake`.
+- `migrate` says when the database has data and no record of any migration (`backend.has_data()`): a database made before migrations needs `--fake`. Data is a node the models wrote (`PGIndexableNode`, which every one has) or a user (as before: a database with users and no documents counts); what the framework and its apps keep beside it (`PGLock`, marks of pending work, leases, the search text's state, vectors, fits) does not, where before every node but the record and its lock did ✅ (2026-12-10).
 - A migration file may say `batch_size = N` (batches of that many nodes; implies not atomic). `migrate --batch-size` wins over it.
 - Batches (`"edges"`) also for **renaming** a relation (edges `N` at a time, forward and reverse) and **removing** one (the nodes it owns, `N` relations' worth, with what they own; then its edges). Both go on from where they stopped; tested with a stop part way.
 - `check_data(concurrency=N)` / `check-data --parallel N`: reads `N` at once, 16 by default (`migrate` too). On a small database it was slower (1.8 times, with 8), because the time was in building small models; on 30,000 factoids with nested statements, 16 at once was four times as fast as one (410 a second against 103). See [Large data](large-data.md).
@@ -673,7 +719,7 @@ A batch that is retried by the driver after a transient error runs again, so a c
 
 **Also done: batches for every change that touches data.** What was left to make at once (wrapping in a semantic space, unwrapping, a wrapper changed for another, literals to and from an embedded object, a model renamed or deleted, a reverse name changed, a list made a single value, a relation narrowed, the parent fields a field narrows, properties on edges, the values of an enum) is now made in batches too, as `"edges"` batches (`batch_kind`, `apply_edges`): a call does `N` of what is left and returns how many, and **what is done is no longer there to be found** (the old label, the old property, the edge to the wrapper), so the next call finds the next, a stop is gone on from by calling again, and a change that is repeated is harmless. A few take several steps (a model rename: relabel, then `type`, then `head_node_type`, then the contexts): a call does the first step that has anything left and says there is more (returns `N`) until nothing is. **Tested by equivalence** (`test_migration_batch_equivalence.py`): each case is run whole, in batches of 2 (and checked to be several), and in batches with the second batch failing and the migration run again from the start; the three graphs (every node's labels, properties and context, every edge) are the same. What is still made in one transaction: hand-written changes (`RunCypher`, `RunPython`), and the recomputing of the contexts of every document that a rename or a semantic-space change touched (it is the last step, over all of them).
 
-**Also done (2026-11-20): `RenameModel` of an edge model** renames it on the edges whose values are of it (there are no nodes of an edge model; before, nothing in the data said which it was). ⏳ Not done, and so before as well: a field of an edge model added, removed or renamed changes nothing on the edges (the operations look for nodes with the model's label); wrapping and unwrapping a relation drop the values of its edges.
+**Also done (2026-11-20): `RenameModel` of an edge model** renames it on the edges whose values are of it (there are no nodes of an edge model; before, nothing in the data said which it was). A field of an edge model added, removed or renamed is made on its edges ✅ (2026-12-10: `operations.is_edge_model`, `add_edge_field`, `remove_edge_field`, `rename_edge_field`; the edges are those whose `pg_edge_model` names it, forward and reverse alike, whatever relation or wrapper they are of; in batches as `"edges"`, counted by a dry run, undone by the inverse changes; `test_migrations_edge_model_fields.py`). An edge whose value is of an edge model below the one its relation declares names the declared one, so a field of the one below alone is not found on it. ⏳ Not done: the other changes to a field (its type, nullability, an annotated value) still look for nodes, and so change nothing on the edges of an edge model; `pangloss-history` does not bring a stored version's edge values through these changes (it does not look inside a reference to an entity, where they are); the check after `migrate` (`affected_models`) names the edge model, which has no items to read, and not the classes whose relations use it; the question for a new required field says "on the nodes that exist"; wrapping and unwrapping a relation drop the values of its edges.
 
 **Also done: `Fulfils`** (`fulfils.py`, `RecomputeFulfils`). Finding that it needed writes first: `Fulfils[X]` was one shared class (so with two fulfilling classes the last one won for all), `labels_for_model` raised on it (so a class that fulfils could not be written to Memgraph), and the labels of a fulfilled class were never written, by create or by update. Now:
 

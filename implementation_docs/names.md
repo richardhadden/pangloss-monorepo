@@ -45,7 +45,7 @@ the models).
 | ✅ | Measured on the planted world at 32,137 people: by name alone, with and without the table, and with the graph (steps 8.1 and 8.2, through the maths) |
 | ✅ | Measured through the part at size, on both backends (step 8.6): below, "8.6 measured" |
 | ⏳ | A typology as a table of variants: what it would mean (a type's subtypes as its variants?) is the user's to say when it is wanted (the plan, 8.5) |
-| ⏳ | A route for a search by a name: phase 10's (`pangloss-reconcile`) is the one a client will ask |
+| ✅ | A route for a search by a name (2026-12-10): `GET /api/names/search`, below; no interface asks it |
 | ⏳ | Anything in the interface ("did you mean…?" as a person is made: phase 10 and after) |
 
 ## What the name part is for
@@ -179,7 +179,9 @@ Rarity is a count over every name, so a refresh of a few items cannot make it ag
 - **A rebuild** (`pangloss vectors rebuild`, or `--part name`) reads every item of a class with names in pages of
   10,000 by `PGIndexableNode(id)`, with the values of the name fields, and keeps those a reader could be shown (not
   merged into another, its head there and not deleted; whether it is published is the search's); makes the table of
-  rarity over them; and writes a vector for each item whose names give one, a thousand at a time.
+  rarity over them; and writes a vector for each item whose names give one, a thousand at a time. (What "a reader
+  could be shown" is, and the query of what is nested in heads, are `pangloss_vectors.items`, shared with the class
+  part, the time part and the worker; since 2026-12-10 an item nested in a merged entity is not one either.)
 - **A refresh** reads again the heads written, and the documents nested in them if a class of documents has names,
   and weighs them by the kept table. A written item whose names now give no vector (emptied, or no longer one a
   reader could be shown) loses its vector, and so does a head whose class was changed to one without names.
@@ -208,15 +210,23 @@ found.status, found.hits                                          # as pangloss_
   generation in use and the table of variants. None for a text with no letter or digit; `NotBuilt` (a `RebuildDue`)
   if the part was never built.
 - `search(text, *, types=, profile=, k=10, see_unpublished=False)` is `pangloss_vectors.nearest(vector={"name": ...})`
-  through the profile named, or else the first by name that weighs the name part; `ValueError` if none does (the
-  message says what to set), if the profile named does not weigh it or does not exist, or if the text has no letter
-  or digit. `types` are classes of documents or entities, with the classes below them. Unpublished documents only
+  through the profile named, or else the first by name that weighs the name part. What it refuses is a
+  `NameSearchRefused` (a `ValueError`; 2026-12-10): `NoNameProfile` if none weighs it (the message says what to set)
+  or the profile named does not, `UnknownProfile`, `UnknownType` (no class of documents or entities, or none that is
+  not abstract), `NoName` (no letter or digit), `KOutOfRange` (`k` below 1). `types` are classes of documents or entities, with the classes below them. Unpublished documents only
   with `see_unpublished`; what a reader may not see is never a hit.
 - On the command line, `pangloss names search TEXT [--type NAME ...] [--profile NAME] [-k 10]`: a line for each hit,
   nearest first, with its score, class, label and id. It shows unpublished documents (the command line is the
   project's owner). Exit 2 for a profile, a class or a text that is wrong; 1 if the part or the profile needs a
   rebuild. [The command line](../guide/cli.md#pangloss-names).
-- **No route** yet: phase 10's is the one a client will ask.
+- ✅ **The route** (2026-12-10, `api.py`): `GET /api/names/search?text=&type=&k=&profile=` (`type` may be given more
+  than once; `k` 1 to 100, default 10; `profile` as `search` chooses it). It answers `{status, profile, results}`:
+  `status` `ok`, `pending` (the name part never built, or the profile not built) or `rebuild_due` (as the similar
+  route says it), and `results` the reference view of each hit as a list gives it, with its `score`, nearest first.
+  What the reader may see as the similar route decides it: unpublished documents only to a reader logged in. Reading
+  needs no login. A search that cannot be made is a 422 whose `error` is the refusal's class (above), `detail` its
+  message. No interface asks it yet (what "did you mean…?" should look like is open), and the SDK has no function
+  for it: no add-on's route is in the SDK's protocol.
 
 **What a hit's score is.** The query has only the name part; the stored vectors of a profile have every part it
 weighs, each at length one times the square root of its weight, end to end (`store.Layout.combine`). So a hit's score
@@ -377,10 +387,12 @@ first, and much graph costs all of it. Among the five nearest it hardly matters 
 | `meta.py` | `NamesMeta`, `named()` (each class with names and its fields), and its checks at `initialise()` |
 | `settings.py` | `NAMES_DIMENSION`, `NAMES_VARIANTS` (`variants()`, `read_variants`, `variants_hash()`, `check_variants`) |
 | `part.py` | The part `"name"`: `rebuild`, `refresh`, `overlay`, `unknown`, `kept()`, `rarity()` (the kept table, parsed once a generation), `label_is_a_name` |
-| `by_name.py` | `vector_of`, `search`, `profile_for`, `NotBuilt` |
+| `by_name.py` | `vector_of`, `search`, `profile_for`, `NotBuilt`, the refusals (`NameSearchRefused` and its classes) |
 | `cli.py` | `pangloss names search` |
+| `api.py` | `GET /api/names/search` |
 
 Tests: the pure ones in `tests/` (the maths, `NamesMeta`, the part's signature and names, the table of variants and
 its refusals, the planted floors); the live ones in `tests/live/` on both backends (the part through
 `PartSuite`, with the kept table and its refusals; the table of variants in a rebuild and the status; a search by a
-name: variants and namesakes ranked, narrowed, unpublished and merged items, the command).
+name: variants and namesakes ranked, narrowed, unpublished and merged items, the command; the route,
+`test_names_api_live.py`). The route's refusals without a database: `tests/test_names_route.py`.

@@ -8,7 +8,7 @@ A backend (its `Storage`, named by `STORAGE`) has a `migration_backend` module w
 - `async applied() -> {(app, name): record}`: the migrations that have been applied (or began);
 - `async backups() -> [dict]`, `async backup_notice() -> str | None`, `async restore(path)` (optional): the
   snapshots there are, how long a new one lasts, and putting the database back to one;
-- `async has_data() -> bool` (optional): whether the database holds anything but the record;
+- `async has_data() -> bool` (optional): whether the database holds data (a node of the models, or a user);
 - `async lock(who)` / `async unlock()`: so that only one `migrate` runs; `lock` raises
   `PanglossMigrationError` if another has the lock;
 - `async backup() -> str`: a snapshot of the whole database, kept by the database (Memgraph's own

@@ -180,12 +180,15 @@ time, and so its vector indexes: `pangloss makemigrations` and `pangloss migrate
 - **A rebuild** (`pangloss vectors rebuild`, or `--part time`) reads every date in pages of 10,000 by the index of
   `PGIndexableNode(id)`, each with what holds it and its head, and keeps them compactly (four integers a date, and a
   pair for each item it counts for: never a matrix of every date); then makes the vectors 1,000 items at a time
-  (`maths.of_items`) and writes them.
+  (`maths.of_items`) and writes them. Each batch is made in a thread (`in_threads`, 2026-12-10, as the graph part's
+  maths): the numpy work does not hold the event loop, which the server's requests wait on while its worker refreshes.
 - **A refresh** reads the dates under the heads written (by the index of `PGIndexableNode(head_node_id)`), writes the
   vectors of the items they count for, and removes the time vector of a written head, or of a document under it, that
   has one stored and no date that counts now (a date taken away, a statement removed, a class changed in place to one
   without vectors). **Exact: nothing is ever stale**, and nothing is kept with a generation (`kept()` is the other
-  parts' business). Nothing before the first rebuild.
+  parts' business). Nothing before the first rebuild. Its vectors are made in a thread as a rebuild's are. Whether a
+  head is one a reader could be shown is `pangloss_vectors.items.shown`, and what is nested in the heads
+  `items.below_query`, as for the other parts.
 - **An overlay** of a write plan gives the vectors its head and the documents in it would have, from the planned nodes
   of its dates (a planned node with the label `Date`, its bounds the `DBField`s the date's validator worked out, held
   by the planned node whose relation it is), by the same rule; nothing is written. An entity written in the document
@@ -335,7 +338,7 @@ floor 99%) and the nearest hundredth (83% to 90%; the floor 75%).
 |---|---|
 | `maths.py` | `Ring`, `blurred`, `vectors`, `summed`, `vector`, `of_items`: no database |
 | `settings.py` | `DATES_VECTOR_DIMENSION`, `DATES_VECTOR_WIDTH` (`dimension()`, `width()`, `ring()`), and `check` at `initialise()` |
-| `part.py` | The part `"time"`: `counts_for` (whose vector a date is), `denied` (the walk over what holds a date), `Dates` (kept compactly), `rebuild`, `refresh`, `overlay`, `overlay_rows` (each date's path from the plan's `meta`), `spaces_said` (for the signature) |
+| `part.py` | The part `"time"`: `counts_for` (whose vector a date is), `denied` (the walk over what holds a date), `Dates` (kept compactly), `in_threads` (its batches made in a thread), `rebuild`, `refresh`, `overlay`, `overlay_rows` (each date's path from the plan's `meta`), `spaces_said` (for the signature) |
 
 Tests: the pure ones in `tests/` (the maths, `test_time_maths.py` and `test_time_maths_more.py`; the part's rule,
 signature and settings and their refusals, `test_time_part.py`; the planted floors, `test_time_planted.py`); the live

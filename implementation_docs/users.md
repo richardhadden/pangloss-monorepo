@@ -46,7 +46,7 @@ await Factoid.Create(...).save(created_by=["ann", "bob"], toolchain=ToolchainRun
 ```
 
 Over the API, `?created_by=ann&created_by=bob&toolchain=extractor&toolchain_version=1.2&toolchain_date=2026-11-01` on
-a `POST`, for an admin (403 otherwise); a name that is not a user, or of the wrong kind, is a 422. In a script,
+a `POST`, for an admin (403 otherwise); a name that is not a user, or of the wrong kind, is a 422. A toolchain named by a create must not be disabled, as an update's must not (422, by the same words, checked by the route before anything is read and again in the write's transaction, for `save`, `create_heads`, the with-companions route and `checked_create` alike) ✅ (2026-12-10); a disabled **person** may be named as a creator, as data imported now may be by people who have since left. In a script,
 `with pangloss_models.creators.writing_as(creators_asked([...])):` does it for what is created inside. `updated_by`
 is one name, whoever made the update: the user of the write, or a toolchain the update names
 (`Update.save(toolchain=ToolchainRun(...) | "name")`, or `writing_as` around it; over the API an admin's

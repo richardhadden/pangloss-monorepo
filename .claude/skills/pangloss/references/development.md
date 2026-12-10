@@ -171,7 +171,7 @@ checks that every feature shows.
   it (`implementation_docs/cli.md` is how the command line works, and has no list).
   `packages/pangloss-cli/tests/test_cli_guide.py` fails if a command or an option is not named there.
 - `implementation_docs/status.md` (what works), `TODO.md` (what is outstanding), `e2e/COVERAGE.md` (what the browser tests cover) and
-  `implementation_docs/interface-to-document.md` are kept current as part of the change.
+  `implementation_docs/interface.md` (what is built, part by part) are kept current as part of the change.
 - Say what was measured and what was only read from the code. Numbers come with the size of the database and the date.
 - The tutorial (`guide/tutorial/`) was checked by running every command in it; a change to what it shows means
   running it again.
@@ -197,7 +197,8 @@ checks that every feature shows.
   (`pangloss_admin.runner.run_job` ends it as `failed` in the error's words). A background worker of marks waits
   through it, said once (`pangloss_cypher.worker_loop.keep_working`: a new worker's loop is that one), and stops
   after it if the migration changed the models (`PanglossModelsChanged`: a command's `Stopped:` line; in the server
-  the task is stopped and not started again).
+  the task is stopped and not started again). Other background work that writes asks the same check
+  (`pangloss_models.migrations.running.project_check`, in the server the server's own), as Zotero's watch does.
 - No new dependency, setting, shared component or public name without a reason the user would recognise; ask when in
   doubt.
 - When a design choice is the user's (a name in the public API, what a page should show, a permission rule), give a

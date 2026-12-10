@@ -19,6 +19,12 @@ one line and fails (`pangloss_cli.main.CommandGroup`); the server stops the task
 (`pangloss_api.background`), as it answers 503 to every request until it is restarted. With `MIGRATION_CHECK = "off"`,
 or a storage with no migrations, nothing is looked at.
 
+**In the server** the check is the server's own, made when it started (`server_migrations` of
+`pangloss_models.migrations.running`, which the API sets around starting its background tasks: `pangloss_api.app`):
+a task the server starts again after a failure, or one that starts late, compares with the migrations applied, and
+the migration files there were, when the server started, not when that run began, so a run begun after a migration
+does not take the migrated database as its own. A worker run from the command line makes its own when it starts.
+
 `stops_on`: exceptions of a batch that stop the worker (said at error, no traceback), as `pangloss-reconcile`'s
 `ToolchainRefused`.
 """
@@ -31,40 +37,23 @@ from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
 
 from pangloss_models import PanglossModelsChanged, PanglossReadOnlyError
+from pangloss_models.migrations.running import (
+    MigrationsCheck,
+    StartedCheck,
+    models_changed,
+    project_check,
+)
 
 # (before a drain, the loop looks whether the database has been migrated if its last look is older than this:
 # seconds, as the server's watch before a write)
 FRESH = 1.0
 
 
-class MigrationsCheck(Protocol):
-    """What the loop asks of the migrations (`pangloss_models.migrations.startup.SameMigrations`)"""
-
-    async def start(self) -> None: ...
-
-    async def changed(self) -> str | None: ...
-
-
 def project_migrations() -> MigrationsCheck | None:
-    """The check of the project's migrations, as the server's (`MIGRATION_CHECK`, `INSTALLED_APPS`, the storage's
-    `migration_backend`): None when the check is off or the storage has no migrations"""
-    from pangloss_core import get_settings, storage_of
-    from pangloss_models.migrations.startup import SameMigrations
-
-    settings = get_settings()
-    if getattr(settings, "MIGRATION_CHECK", "error") == "off":
-        return None
-    backend = storage_of(settings).migration_backend
-    if backend is None:
-        return None
-    return SameMigrations(backend, list(settings.INSTALLED_APPS))
-
-
-def models_changed(name: str, what: str) -> PanglossModelsChanged:
-    return PanglossModelsChanged(
-        f"{name}: the database has been migrated since the worker started ({what}), so its models are not the "
-        "database's any more: start it again (in a server, restart the server)"
-    )
+    """The check of the project's migrations (`pangloss_models.migrations.running.project_check`): in a server the
+    server's own, already started (its `start` does nothing); elsewhere one made now, as the server's is. None when
+    the check is off or the storage has no migrations"""
+    return project_check()
 
 
 class LoopWorker(Protocol):
@@ -102,7 +91,9 @@ async def keep_working(
     check = (migrations or project_migrations)()
     if check is not None:
         await check.start()
-    looked = time.monotonic()
+    # (a check of its own has just read the record; the server's, started before this run, has not: it looks before
+    # the first drain, as a run the server starts again after a migration must not drain once with old models)
+    looked = -FRESH if isinstance(check, StartedCheck) else time.monotonic()
 
     async def still_the_same(now: bool) -> None:
         """Raise `PanglossModelsChanged` if the database has been migrated since the worker started: looked at `now`

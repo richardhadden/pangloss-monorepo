@@ -81,10 +81,11 @@ def manifests(**given):
     return {"withmod": Manifest(name="withmod", components=("Page", "Card"), **given)}
 
 
-def exported(**meta):
+def exported(label_template=None, **meta):
     return {
         "models": {
             "Manuscript": {
+                **({"labelTemplate": label_template} if label_template else {}),
                 "interfaceMeta": {
                     "colour": None,
                     "listPage": None,
@@ -93,7 +94,7 @@ def exported(**meta):
                     "editCard": None,
                     "collapse": None,
                     **meta,
-                }
+                },
             }
         }
     }
@@ -138,6 +139,31 @@ def test_a_named_collapse_rule_must_be_in_the_collapse_rules_of_the_module(modul
         [module], manifests(), exported(collapse={"module": "plain", "name": "x"})
     )
     assert "no installed app 'plain'" in no_app[0]
+
+
+def test_a_label_formatter_must_be_in_the_label_formatters_of_its_apps_module(module):
+    formatter = {"formatter": "withmod:seal"}
+    given = manifests(label_formatters=("seal",))
+    assert problems([module], given, exported(label_template=formatter)) == []
+    # (a template is no formatter: nothing to look up)
+    templates = {"alternatives": ["{name}"]}
+    assert problems([module], manifests(), exported(label_template=templates)) == []
+    missing = problems([module], manifests(), exported(label_template=formatter))
+    assert missing == [
+        "Manuscript.label_template Formatter('withmod:seal'): 'seal' is not in the labelFormatters of withmod (none)"
+    ]
+    no_app = problems(
+        [module], given, exported(label_template={"formatter": "plain:seal"})
+    )
+    assert len(no_app) == 1
+    assert "Formatter('plain:seal')" in no_app[0]
+    assert "no installed app 'plain' has an interface module" in no_app[0]
+
+
+def test_a_manifest_keeps_the_names_of_its_label_formatters_and_they_cannot_be_disabled():
+    read = Manifest.from_data({"name": "m", "labelFormatters": ["date"]})
+    assert read.label_formatters == ("date",)
+    assert read.contributions == ()
 
 
 def test_a_manifest_must_carry_its_apps_name_and_be_readable(module):
@@ -266,6 +292,7 @@ def test_the_manifests_are_read_through_vite_in_node(apps, tmp_path):
     assert found["withmod"].components == ("ExampleCard",)
     assert found["withmod"].collapse_rules == ()
     assert found["withmod"].console_actions == ()
+    assert found["withmod"].label_formatters == ()
 
 
 def test_a_manifest_keeps_the_names_of_its_console_actions():

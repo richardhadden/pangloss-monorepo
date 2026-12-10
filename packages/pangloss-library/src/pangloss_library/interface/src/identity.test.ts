@@ -12,6 +12,7 @@ import {
   further,
   hasCluster,
   identityFields,
+  included,
   saidDifferent,
   identityIncoming,
   stepsOf,
@@ -176,6 +177,14 @@ describe("a claim that is a document's own relation", () => {
     ]);
   });
 
+  it("keeps a label that is not there as none, of the statement, the document and the others: never an id", () => {
+    const bare = { ...read, label: "", meta: {}, entities: [ref("a"), { type: "Person", id: "c" }] };
+    const [claim] = claimDirect({ ...listed, label: undefined }, bare, "a", DEFINITIONS);
+    expect(claim!.statement.label).toBeNull();
+    expect(claim!.head).toEqual({ id: "f1", type: "Factoid", label: null });
+    expect(claim!.others).toEqual([{ type: "Person", id: "c", label: null, mergedInto: null }]);
+  });
+
   it("is its own document when it is a head, and links to its own page", () => {
     const head = { ...listed, meta: { headNodeId: "s1", headNodeType: "SameAs", semanticSpaces: [] } };
     const [claim] = claimDirect(head, read, "a", DEFINITIONS);
@@ -307,6 +316,22 @@ describe("the cluster of an entity", () => {
     // (not among the claims in spaces that neither assert nor deny)
     expect(disputes(cluster).map((dispute) => dispute.claim.id)).toEqual(["s4"]);
     expect(saidDifferent({ ...cluster, saidDifferent: [] })).toEqual([]);
+  });
+
+  it("keeps no label as none, for the chip to name by its class, never the id", () => {
+    const unlabelled: Cluster = {
+      ...cluster,
+      entity: { type: "Person", id: "a", label: null },
+      members: [{ ...member("b", 1), label: null }, member("c", 2, ["b"])],
+      saidDifferent: [claimOf("s5", "a", "x")],
+    };
+    expect(further(unlabelled)[0]!.through).toEqual([{ id: "b", type: "Person", label: null }]);
+    expect(saidDifferent(unlabelled)[0]!.between).toEqual([
+      { id: "a", type: "Person", label: null },
+      // (one not in the cluster as read: no type and no label, and not its id)
+      { id: "x", type: "", label: null },
+    ]);
+    expect(included(unlabelled, "one")).toEqual([{ type: "Person", id: "b", label: null }]);
   });
 
   it("links a claim to its place in its document, or to its own page", () => {

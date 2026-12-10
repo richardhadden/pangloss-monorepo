@@ -513,3 +513,25 @@ def test_the_signature_is_as_before_with_no_space_and_changes_with_what_the_walk
         )
         == spaced
     )
+
+
+def test_the_vectors_are_made_in_a_thread_a_batch_at_a_time():
+    """`in_threads`: the event loop goes on while numpy works, and the batches come in their order"""
+    import asyncio
+    import threading
+
+    from pangloss_dates_vectors.part import in_threads
+
+    loop_thread = threading.get_ident()
+    made_in: list[int] = []
+
+    def batches():
+        for n in range(3):
+            made_in.append(threading.get_ident())
+            yield [n]
+
+    async def collect():
+        return [rows async for rows in in_threads(batches())]
+
+    assert asyncio.run(collect()) == [[0], [1], [2]]
+    assert made_in and loop_thread not in made_in

@@ -36,7 +36,7 @@ import {
 } from "@pangloss/interface-core";
 import type { AlignedRow, ModelDefinitions } from "@pangloss/interface-core";
 import type { RouteProps } from "@solidjs/router";
-import { action, createMemo, createSignal, Errored, For, Loading, Show, untrack } from "solid-js";
+import { action, createMemo, createSignal, Errored, For, isPending, Loading, Show, untrack } from "solid-js";
 import { getComparison, getPair, recordJudgement } from "../api";
 import type { Comparison, Judgement, PairEntry, StatementChip, Verdict } from "../api";
 import type { JudgementClass, NoVerdict } from "../compared";
@@ -731,6 +731,9 @@ function Loaded(props: { type: string; a: string; b: string }) {
     return both.every((item) => item) ? both : null;
   };
   const byId = (id: string) => (items()?.find((item) => item?.id === id) ?? {}) as Data;
+  // (true while the pair is read again, after a judgement is recorded or deleted, or a login or logout, the page before
+  // still on show: greyed, and said)
+  const pending = () => isPending(loaded) || isPending(near) || isPending(other);
   const changed = () => {
     const found = pair()?.entry?.found;
     if (found === "near") setNearVersion((n) => n + 1);
@@ -751,13 +754,19 @@ function Loaded(props: { type: string; a: string; b: string }) {
           <h1 class="mb-6 border-b-[0.5px] border-slate-400/70 pt-1 pb-2 text-2xl font-semibold" data-testid="compare-page">
             {t("compare_page_heading", "Two statements compared")}
           </h1>
-          <Shown
-            type={props.type}
-            pair={shown()}
-            first={byId(shown().first.id)}
-            second={byId(shown().second.id)}
-            onChanged={changed}
-          />
+          <div
+            class={["transition-opacity", { "opacity-50": pending() }]}
+            aria-busy={pending() ? "true" : undefined}
+            data-testid="compare-pair"
+          >
+            <Shown
+              type={props.type}
+              pair={shown()}
+              first={byId(shown().first.id)}
+              second={byId(shown().second.id)}
+              onChanged={changed}
+            />
+          </div>
         </PageFrame>
       )}
     </Show>

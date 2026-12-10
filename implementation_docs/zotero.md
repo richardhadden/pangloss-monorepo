@@ -194,6 +194,13 @@ went through all of them again, and the item was not tried until Zotero reported
 (`PanglossReadOnlyError`). That is not a fault of an item: the sync stops with `SyncPostponed` (a `ZoteroError`), the
 watcher tries again after its delay, and what was already written and stored stays.
 
+✅ **A database migrated under the watcher stops it** (2026-12-10). Its models are those of its code when it
+started; a migration applied by newer code changes the data under them. Before each sync the watcher asks the check
+the background workers of marks ask (`pangloss_models.migrations.running.project_check`: in the server the server's
+own, made when the server started; with `pangloss zotero watch` one made when the command starts), and if a migration
+its code did not have has been applied, or one taken back, it stops with `PanglossModelsChanged`: the server stops
+the task and does not start it again (it answers 503 until restarted), the command says so in one `Stopped:` line.
+
 A failure to reach Zotero is recorded in `last_error` and raised.
 
 Zotero asks for: `Zotero-API-Key` and `Zotero-API-Version: 3`; waiting for `Retry-After` (on 429 and 503) and
@@ -257,7 +264,8 @@ long-running loop. CPU-heavy work, if it turns up, goes to `asyncio.to_thread`.
 disconnects it cancels them and waits (5 s, then a warning for one that will not stop). A task that raises is logged
 with the traceback and started again after a delay that doubles from 1 s to 60 s (back to 1 s after a run that lasted a
 minute); one that returns or is cancelled is not restarted. A write refused during a migration is an error like any
-other, so it is tried again after the delay. `app.state.supervisor.status()` says each task's state, restarts and
+other, so it is tried again after the delay; one that finds the database migrated since the server started
+(`PanglossModelsChanged`) is stopped and not started again. `app.state.supervisor.status()` says each task's state, restarts and
 last error (`GET /api/zotero/status` includes the watcher's). `pangloss dev` restarting the server cancels and
 starts the task; the sync catches up from the stored version. (Tested: restart with growing delay, a long run resets
 it, a task that returns, cancel leaves none running, a task that will not stop, duplicate names, and a whole app
@@ -288,10 +296,10 @@ by hand beside the server's is safe, as writes are against the version read (the
 
 ## Not built
 
-- **The read-only flag in the exported models**, so that the interface shows the fields read-only
-  ([meta slots](meta-slots.md)): the form of a `Book` shows the Zotero fields as inputs (what is typed in them is not
-  saved). The interface has *From Zotero*, *Link to Zotero* and *Unlink* ([below](#turning-an-item-into-a-book-by-hand));
-  a search of the library in a source field is not built.
+- **The Zotero fields shown read-only in a form**: the flag is exported ([meta slots](meta-slots.md)) and the form
+  of a `Book` leaves the Zotero fields out; showing them, greyed, is not built. The interface has *From Zotero*,
+  *Link to Zotero* and *Unlink* ([below](#turning-an-item-into-a-book-by-hand)); a search of the library in a source
+  field is not built.
 - **`check` for the database**: duplicates (two nodes for one work), a node whose class is not the one the table now gives,
   a node whose item is not in the library any more. It needs reading every item.
 - A **lease** for several workers (above); a general **merge of two entities** that are both referred to (re-point

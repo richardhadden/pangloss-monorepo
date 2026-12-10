@@ -985,6 +985,47 @@ both("Delete asks first, then deletes, based on the version the form has; a new 
   expect(button("Delete")).toBeUndefined();
 });
 
+both("an item with no label is named in the delete dialog by the start of its text, or, with none, as this one of its type", async () => {
+  const { client } = fakeClient(() => ({}));
+  let refuse = false;
+  const asking = {
+    ...client,
+    get: async (path: string) =>
+      path.endsWith("/deletable")
+        ? refuse
+          ? { deletable: false, reason: "Something refers to it.", referencedBy: [], referenceCount: 1 }
+          : { deletable: true, reason: null, referencedBy: [], referenceCount: 0 }
+        : client.get(path),
+    delete: async () => undefined,
+  } as unknown as ApiClient;
+  const open = async (initial: Record<string, unknown>) => {
+    dispose?.();
+    document.body.innerHTML = "";
+    show(asking, { initial: { id: "f1", type: "Factoid", year: 476, meta: { version: 3 }, ...initial }, version: 3, onDeleted: () => {} });
+    await settle();
+    click(button("Delete"));
+    await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).toBeTruthy());
+    await settle();
+    return document.body.querySelector('[role="dialog"]')!;
+  };
+  // (a text of its class: its start is what it is called)
+  expect((await open({ label: "", date_text: "In the year 476" })).textContent).toContain(
+    "Are you sure you want to delete the Factoid “In the year 476”?",
+  );
+  // (neither: no quoted name, and never its id)
+  const dialog = await open({ label: "" });
+  expect(dialog.textContent).toContain("Are you sure you want to delete this Factoid?");
+  expect(dialog.textContent).not.toContain("“");
+  expect(dialog.textContent).not.toContain("f1");
+  click([...dialog.querySelectorAll("button")].find((b) => b.textContent === "Delete"));
+  await settle();
+  expect(toastText()).toContain("Factoid deleted");
+  expect(toastText()).not.toContain("“");
+  refuse = true;
+  const refused = await open({ label: "" });
+  expect(refused.textContent).toContain("This Factoid cannot be deleted. Something refers to it.");
+});
+
 both("a Delete refused as the item was saved since (a 412) says so, deletes nothing, and leaves only Close", async () => {
   const { client } = fakeClient(() => ({}));
   let gone = 0;

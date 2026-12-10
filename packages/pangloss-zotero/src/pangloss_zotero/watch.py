@@ -6,7 +6,13 @@ own (for a deployment with several server workers, where only one should listen)
 
 The stream is told nothing that is not also in the library's version, so an event is only a reason to sync
 now: events missed while disconnected are caught up by the sync that follows every reconnect, and events that
-arrive during a sync make one more sync, not one each."""
+arrive during a sync make one more sync, not one each.
+
+After a migration the watch's models may not be the database's, as a background worker's may not
+(`pangloss_cypher.worker_loop`): before each sync it asks the same check (`pangloss_models.migrations.running`: in
+the server the server's own, made when the server started; on its own one made when it starts) and stops with
+`PanglossModelsChanged` if a migration its code did not have has been applied, or one taken back. The server then
+does not start it again (`pangloss_api.background`); the command says so in one line."""
 
 import asyncio
 import contextlib
@@ -14,6 +20,12 @@ import json
 import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
+
+from pangloss_models.migrations.running import (
+    MigrationsCheck,
+    models_changed,
+    project_check,
+)
 
 from pangloss_zotero import config
 from pangloss_zotero.client import ZoteroAuthError, ZoteroClient, ZoteroError
@@ -175,13 +187,19 @@ async def watch(
     connect: Callable[[str], Any] = default_connect,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     auth_timeout: float = AUTH_TIMEOUT,
+    migrations: Callable[[], MigrationsCheck | None] | None = None,
 ) -> None:
-    """Sync every library, and again whenever one changes. Runs until cancelled."""
+    """Sync every library, and again whenever one changes. Runs until cancelled, or until the database is migrated
+    under it (`PanglossModelsChanged`, raised). `migrations`: what makes the check of the migrations (by default
+    `project_check` of these settings)"""
     libraries = config.libraries(settings)
     if not libraries:
         logger.warning("Zotero: no ZOTERO_LIBRARIES, so nothing to watch")
         return
     build_table()  # (a wrong declaration should stop it now, with its message)
+    check = migrations() if migrations is not None else project_check(settings)
+    if check is not None:
+        await check.start()
     own_client = client is None
     client = client or ZoteroClient(config.api_key(settings), config.api_url(settings))
     pending: set[str] = set()
@@ -219,6 +237,9 @@ async def watch(
         while True:
             await wake.wait()
             wake.clear()
+            # (one read of the record of migrations before each sync, which writes: syncs are few)
+            if check is not None and (what := await check.changed()) is not None:
+                raise models_changed("Zotero", what)
             batch, pending_now = sorted(pending), set(pending)
             pending.clear()
             try:

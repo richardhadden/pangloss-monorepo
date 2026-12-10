@@ -419,3 +419,72 @@ def test_the_project_check_follows_the_settings(monkeypatch):
     storage.migration_backend = backend
     settings.MIGRATION_CHECK = "off"
     assert PROJECT_MIGRATIONS() is None
+
+
+def test_in_a_server_the_check_is_the_server_s_own_and_is_not_started_again(
+    monkeypatch,
+):
+    from pangloss_models.migrations.running import server_migrations
+
+    log: list[str] = []
+    servers = Migrations([None, "app.0002_more applied"], log)
+    token = server_migrations.set(servers)
+    try:
+        made = PROJECT_MIGRATIONS()
+        assert isinstance(made, worker_loop.StartedCheck) and made.check is servers
+        asyncio.run(made.start())
+        assert asyncio.run(made.changed()) is None
+        assert asyncio.run(made.changed()) == "app.0002_more applied"
+    finally:
+        server_migrations.reset(token)
+    # (what the server noted when it started is kept: nothing started it again)
+    assert log == ["migrations same", "migrations changed"]
+    # (outside a server, as before: one made of the settings)
+    import types
+
+    import pangloss_core
+
+    settings = types.SimpleNamespace(MIGRATION_CHECK="off", INSTALLED_APPS=[])
+    monkeypatch.setattr(pangloss_core, "get_settings", lambda: settings)
+    assert PROJECT_MIGRATIONS() is None
+
+
+def test_a_run_started_again_after_a_migration_stops_before_its_first_drain():
+    """(the server starts a task again after a failure: that run compares with the server's start, and looks before
+    it drains anything, not a second later)"""
+    log: list[str] = []
+    servers = Migrations(["app.0002_more applied"], log)
+
+    def server_check():
+        return worker_loop.StartedCheck(servers)
+
+    worker = Worker([], [None], log)
+    with pytest.raises(PanglossModelsChanged, match="app.0002_more applied"):
+        asyncio.run(
+            keep_working(
+                worker,
+                asyncio.Event(),
+                name="Test",
+                logger=logging.getLogger("pangloss.test.loop"),
+                migrations=server_check,
+            )
+        )
+    assert log == ["lease done", "migrations changed"]
+
+
+def test_a_check_of_its_own_still_looks_a_second_after_it_started():
+    """(a worker from the command line makes its own check, which has just read the record: no second read before
+    the first drain)"""
+    log: list[str] = []
+    worker = Worker([], [None, asyncio.CancelledError()], log)
+    migrations = Migrations([], log)
+    run(
+        keep_working(
+            worker,
+            asyncio.Event(),
+            name="Test",
+            logger=logging.getLogger("pangloss.test.loop"),
+            migrations=lambda: migrations,
+        )
+    )
+    assert log[:3] == ["migrations noted", "lease done", "drain done"]
