@@ -56,11 +56,7 @@ COMES_WITH = {
 
 # Not declared, and should be: found when this test was written (2026-12-10) in packages outside that change. Take
 # each out when its package declares it (the test below fails while one is listed that is declared or not imported)
-NOT_YET_DECLARED = {
-    ("pangloss-memgraph", "pangloss_core"),
-    ("pangloss-neo4j", "pangloss_core"),
-    ("pangloss-review", "pangloss_cypher"),
-}
+NOT_YET_DECLARED: set[tuple[str, str]] = set()
 
 
 def normalised(name: str) -> str:

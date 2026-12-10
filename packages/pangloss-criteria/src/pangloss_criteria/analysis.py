@@ -19,9 +19,16 @@ documents that refer to it. Two things are asked of a pattern:
 
 Criteria that follow a relation the server computes (`Computed()`) are `far` and have no anchor.
 
+An `is` on a `Cites` field names the document cited (or the citation's own node): the citation is a node of the
+citing head, with the id of what it cites, and nothing of the cited document is read (neither its fields nor
+whether it is still there). So it is `local`, and a write of the cited document changes no match; its id is an
+anchor (the heads that cite it are found by the citations' index on `target_id`: `evaluate.referring_heads`), and the
+pattern is never complete (`cited`, below).
+
 A pattern is **complete** if it is local and all of it is one condition that holds an anchor ("secretary of
 Maximilian": one `$incoming`, and everything asked is inside that document). Then every head that bears on a match
-names an id of each group, and a write that names none of some group cannot change the result.
+names an id of each group, and a write that names none of some group cannot change the result. Not where an anchor
+is cited: what a head named before an update is known by its edges, and the citation an update took away is gone.
 """
 
 import dataclasses
@@ -61,6 +68,9 @@ class Analysis:
     reach: str
     anchors: tuple[Anchor, ...]
     complete: bool
+    cited: bool = False
+    """An anchor is named through a `Cites` field: of a document cited (a citation names it by its `target_id`, not
+    by an edge). Such a pattern is not complete (below)"""
 
     @property
     def stored_anchors(self) -> list[str]:
@@ -115,9 +125,10 @@ def analyse(root: type, items: list[Any]) -> Analysis:
     anchors: list[Anchor] = []
     far = False
     computed = False
+    cited = False
 
     def walk(model: type, exprs: list[Any], hops: int, anchoring: bool) -> None:
-        nonlocal far, computed
+        nonlocal far, computed, cited
         for expr in exprs:
             if isinstance(expr, AnyOf):
                 for branch in expr.branches:
@@ -152,6 +163,7 @@ def analyse(root: type, items: list[Any]) -> Analysis:
                     and names_heads(model, expr.field)
                 ):
                     anchors.append(Anchor(tuple(str(id) for id in ids), hops))
+                    cited = cited or cites(model, expr.field)
             elif isinstance(value, CheckedPattern):
                 target = value.model
                 if expr.kind == "somewhere":
@@ -178,8 +190,12 @@ def analyse(root: type, items: list[Any]) -> Analysis:
         # "names", and it changes with no write of a document: such criteria are evaluated in full, root first)
         return Analysis(FAR, (), False)
     one = len(items) == 1 and isinstance(items[0], CheckedCondition)
+    # (not with a cited anchor: what an update takes away is known by what the head's tree had an edge to (the mark's
+    # `before_refs`), and a citation it took away names its document by an id on a node that is gone. A write could
+    # then unmake a match without naming the anchor, now or before; evaluated among the seeds, it is exact)
     complete = (
         not far
+        and not cited
         and bool(anchors)
         and one
         and (
@@ -187,7 +203,7 @@ def analyse(root: type, items: list[Any]) -> Analysis:
             or (items[0].kind == "relation" and items[0].operator in ("is", "is_any"))
         )
     )
-    return Analysis(FAR if far else LOCAL, tuple(anchors), complete)
+    return Analysis(FAR if far else LOCAL, tuple(anchors), complete, cited)
 
 
 # (the keys whose lists name classes, which `shape_of` keeps)

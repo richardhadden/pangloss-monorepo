@@ -39,7 +39,7 @@ class Neo4jCompiler(Compiler):
         edges of the ids were read again for each: 1.2 million hits for 6,000 factoids.)"""
         wanted = self.param(c.value if c.operator == "is_any" else [c.value])
         m, t, e = self.name("m"), self.name("t"), self.name("e")
-        where = [f"{t}.id IN {wanted}", fragments.forward(e)]
+        where = [fragments.forward(e)]
         branches: list[str] = []
         if not c.through and not self.never_direct(c):
             direct = [
@@ -51,10 +51,11 @@ class Neo4jCompiler(Compiler):
             ]
             if c.wrapped:
                 direct.append(f"NOT {wrapper(t)}")
-            branches.append(
-                f"MATCH ({t}:PGIndexableNode)<-[{e}]-({m}:PGIndexableNode) WHERE {' AND '.join(direct)} "
+            branches += [
+                f"MATCH ({t}:{label})<-[{e}]-({m}:PGIndexableNode) WHERE {' AND '.join([found, *direct])} "
                 f"RETURN coalesce({m}.head_node_id, {m}.id) AS head_id"
-            )
+                for label, found in self.starts(t, wanted)
+            ]
         if c.wrapped or c.through or self.never_direct(c):
             w, x, r, p, q = (self.name(n) for n in ("w", "x", "r", "p", "q"))
             via = [
@@ -68,10 +69,11 @@ class Neo4jCompiler(Compiler):
             via += self.node_allowed(m)
             via += self.edge_tests(c.edge, r)
             via += self.edge_seen(r)
-            branches.append(
-                f"MATCH {p} = ({t}:PGIndexableNode)<-[{r}]-({x}) {through(q, backwards=True)} ({w})<-[{e}]-({m}:PGIndexableNode) "
-                f"WHERE {' AND '.join(via)} RETURN coalesce({m}.head_node_id, {m}.id) AS head_id"
-            )
+            branches += [
+                f"MATCH {p} = ({t}:{label})<-[{r}]-({x}) {through(q, backwards=True)} ({w})<-[{e}]-({m}:PGIndexableNode) "
+                f"WHERE {' AND '.join([found, *via])} RETURN coalesce({m}.head_node_id, {m}.id) AS head_id"
+                for label, found in self.starts(t, wanted)
+            ]
         heads = self.name("heads")
         self.preludes.append(
             (
@@ -95,18 +97,17 @@ class Neo4jCompiler(Compiler):
         if c.operator == "match":
             pattern: CheckedPattern = c.value
             # (with `PGIndexableNode`, so that a test of the id, if the pattern has one, is an index seek)
-            label = f"PGIndexableNode:`{pattern.model.__name__}`"
-            found = self.target(c, t)
+            starts = [
+                (f"PGIndexableNode:`{pattern.model.__name__}`", self.target(c, t))
+            ]
         else:
-            label = "PGIndexableNode"
             wanted = self.param(c.value if c.operator == "is_any" else [c.value])
-            found = f"{t}.id IN {wanted}"
+            starts = self.starts(t, wanted)
         # (what the pattern's own tests need is made first, inside this subquery: they are not seen from outside it)
         needed = self.preludes[before:]
         del self.preludes[before:]
         if not through_wrappers:
             where = [
-                found,
                 *self.edge_tests(c.edge, e),
                 *self.way_of_one_edge(c, e),
                 *self.edge_seen(e),
@@ -115,29 +116,51 @@ class Neo4jCompiler(Compiler):
                 c.wrapped
             ):  # (a wrapper is not what the relation is to: what is in it is)
                 where.append(f"NOT {wrapper(t)}")
-            body = (
-                f"MATCH ({t}:{label})<-[{e}:{field}]-({y}) WHERE {' AND '.join(where)}"
-            )
+            bodies = [
+                f"MATCH ({t}:{label})<-[{e}:{field}]-({y}) WHERE {' AND '.join([found, *where])}"
+                for label, found in starts
+            ]
         else:
             # (a path of wrappers from the first, and then one edge to what is in the last: walked from the end)
             w, x, r, p, q = (self.name(n) for n in ("w", "x", "r", "p", "q"))
-            where = [found, wrapper(w), wrapper(x), f"NOT coalesce({r}.reverse, false)"]
+            where = [wrapper(w), wrapper(x), f"NOT coalesce({r}.reverse, false)"]
             where += self.path_tests(c, p, backwards=True)
             where += self.path_allowed(p)
             where += self.edge_tests(c.edge, r)
             where += self.edge_seen(r)
-            body = (
+            bodies = [
                 f"MATCH {p} = ({t}:{label})<-[{r}]-({x}) {through(q, backwards=True)} ({w})<-[{e}:{field}]-({y}) "
-                f"WHERE {' AND '.join(where)}"
-            )
+                f"WHERE {' AND '.join([found, *where])}"
+                for label, found in starts
+            ]
         related = self.name("related")
+        if len(bodies) == 1:
+            found_all = f"{bodies[0]} RETURN collect(DISTINCT {y}.id) AS {related}"
+        else:
+            # (an id given may be of what a citation names: each way in by an index of its own, then together)
+            one = self.name("id")
+            union = " UNION ".join(f"{body} RETURN {y}.id AS {one}" for body in bodies)
+            found_all = (
+                f"CALL {{ {union} }} RETURN collect(DISTINCT {one}) AS {related}"
+            )
         self.preludes.append(
             (
-                f"CALL {{ {' '.join(text for text, _ in needed)} {body} RETURN collect(DISTINCT {y}.id) AS {related} }}",
+                f"CALL {{ {' '.join(text for text, _ in needed)} {found_all} }}",
                 related,
             )
         )
         return f"{var}.id IN {related}"
+
+    def starts(self, t: str, wanted: str) -> list[tuple[str, str]]:
+        """Where a search for what is related to the ids `wanted` starts, each found by an index: the nodes of those
+        ids, and the citations of them (`PGCitation.target_id`), of each class of citation the models have"""
+        return [
+            ("PGIndexableNode", f"{t}.id IN {wanted}"),
+            *(
+                (f"`{name}`", f"{t}.target_id IN {wanted}")
+                for name in self.citation_types()
+            ),
+        ]
 
     def reaching(self, c: CheckedCondition, var: str, through_wrappers: bool) -> str:
         # (not of a wrapper named inside another test: what is found beforehand is of the nodes of the search)

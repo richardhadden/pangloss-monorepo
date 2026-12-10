@@ -28,7 +28,7 @@ head is processed after its last write, reading the data as it then is.
 | Names a written entity (one merged, or merged into) | Always | In full |
 | `far` | Always | In full |
 | `local`, with more candidates than are linked | Always | In full: its list is not all of them |
-| `local` and complete ("secretary of X") | If a written head names (or named) an id of each of its anchors, or is an entity that is another than it was (its class changed, another merged into it), or a candidate of its was written | Among what those heads name, and its candidates |
+| `local` and complete ("secretary of X"; never one with an anchor a citation names: `analysis`) | If a written head names (or named) an id of each of its anchors, or is an entity that is another than it was (its class changed, another merged into it), or a candidate of its was written | Among what those heads name, and its candidates |
 | `local` otherwise | Always | Among everything the batch names, and its candidates |
 
 **The places of one description** (`same_one`: a mark several places of one document share) are one: of a mark,

@@ -1566,8 +1566,33 @@ that.
 - `shape_of` left out the classes named in `through` (and `$spaces`) and whether `exists` is true or false; it
   keeps them since 2026-12-09. A description's stored `shape` is that of its last save. Nothing is evaluated by it.
 - `search_ids_among` runs every group of a call in one transaction under `SEARCH_TIMEOUT_SECONDS`.
-- An `is` on a `Cites` field that names the cited document finds nothing, root first or from an anchor: the search
-  compares the citation node's own id. The analysis takes it as an anchor all the same.
+- ~~An `is` on a `Cites` field that names the cited document finds nothing, root first or from an anchor: the
+  search compares the citation node's own id. The analysis takes it as an anchor all the same.~~ **Put right
+  2026-12-10.** The search now takes such an `is`/`is_any` to name the cited document (`Compiler.target` matches a
+  citation whose `target_id` is wanted; [structured-search.md](structured-search.md)), and criteria agree with it:
+  - **From the anchor** (`evaluate.referring_heads`): the heads that refer to an id by an edge, and those whose
+    citations (`PGCitation`, `PGUnprotectedCitation`, those the models have) have it as `target_id`, one query each
+    by the index on `target_id` (planned on the test Memgraph as `ScanAllByLabelProperties (:PGCitation
+    {target_id})`, and on the test Neo4j as `NodeIndexSeek` on the range index of `target_id`). `around` (the later hops, from entities) does not ask: an entity is never cited.
+  - **The analysis** (`Analysis.cited`): such an anchor is kept, the pattern stays `local`, and it is **never
+    complete**. What a write of the citing document changes is of the entities it names, now or before, so
+    evaluating it among the seeds is exact; but skipping by anchors is not: a citation an update takes away names
+    its document on a node that is gone, and the mark's `before_refs` (`pangloss_cypher.pending.tree_before`) keeps
+    only what the old tree had an edge to. With `complete` kept, the worker missed both the new citing document
+    and the one whose citation was taken away (tried). Such a description is now chosen on every write of a class
+    it depends on, and evaluated among what the batch names.
+  - **A write of the cited document changes nothing**: nothing of it is read, neither its fields nor whether it is
+    still there (a citation of a deleted document still names it, as an `is` of a deleted entity does). Its class
+    is still in `holders.reached()` (which errs on the side of more), and a write of a cited *head* still chooses
+    the description in full because `names` holds its id: work for no change, left as it is.
+  - `explain` says so (`chosen_for`: why it is not complete, and that a write of what it cites changes nothing);
+    `check` reports a cited document that is deleted or not there, as it does an entity.
+
+  Tests: `test_criteria_analysis.py` (three cases and `test_cited_says_an_anchor_is_named_through_a_citation`),
+  `test_criteria_anchor_live.py::test_an_anchor_that_is_cited` (now found, both ways), and
+  `tests/live/test_criteria_citations_live.py` (6: a protected citation, one in a semantic space, a nested one that
+  does not protect, the cited document deleted, the worker after a citing document is written, has its citation
+  taken away and is deleted, and after the cited document is changed; `explain`).
 
 Tests: `tests/test_criteria_analysis.py` (30), `tests/live/test_criteria_anchor_live.py` (18),
 `test_criteria_choosing_live.py` (20), `test_criteria_commands_live.py`, `test_criteria_cli_live.py`, the conformance

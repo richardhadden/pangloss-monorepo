@@ -512,8 +512,21 @@ class Compiler:
             if issubclass(pattern.model, Entity):  # (a deleted entity is not found)
                 tests = f"{fragments.not_deleted(t)} AND {tests}"
             return f"{t}:{fragments.label(pattern.model.__name__)} AND {tests}"
-        wanted = c.value if c.operator == "is_any" else [c.value]
-        return f"{t}.id IN {self.param(wanted)}"
+        wanted = self.param(c.value if c.operator == "is_any" else [c.value])
+        found = f"{t}.id IN {wanted}"
+        citations = self.citation_types()
+        if not citations:
+            return found
+        # (a citation is a node of the citing document: what it names is its `target_id`, and an id given is of that
+        # document, not of the node; by its `type`, not an OR of labels, which Memgraph may plan as two label scans)
+        return f"({found} OR ({t}.type IN {self.param(citations)} AND {t}.target_id IN {wanted}))"
+
+    def citation_types(self) -> list[str]:
+        """The classes of citation the models have (none in a project without `Cites`: its searches are as they were)"""
+        from pangloss_models.citations import CITATION_TYPES
+        from pangloss_models.model_registry import ModelRegistry
+
+        return [name for name in CITATION_TYPES if name in ModelRegistry._model_dict]
 
 
 def has_relation(exprs: list[Expr]) -> bool:

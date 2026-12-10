@@ -279,9 +279,18 @@ CASES = {
         ),
         (FAR, (Anchor((X,), 1),), False, []),
     ),
-    "an id of a citation: an anchor": (
+    "an id of a citation: an anchor, never complete": (
+        # (the document cited, or the citation's own node: a citation an update takes away is not on the mark)
         incoming({"evidence": {"is": S}}),
-        (LOCAL, (Anchor((S,), 1),), True, [S]),
+        (LOCAL, (Anchor((S,), 1),), False, []),
+    ),
+    "a cited anchor beside another: not complete": (
+        incoming({"employer": {"is": X}, "evidence": {"is": S}}),
+        (LOCAL, (Anchor((X,), 1), Anchor((S,), 1)), False, []),
+    ),
+    "a cited id inside $not is no anchor: complete by the other": (
+        incoming({"employer": {"is": X}, "$not": {"evidence": {"is": S}}}),
+        (LOCAL, (Anchor((X,), 1),), True, [X]),
     ),
     "a relation that takes a stand-in too: an anchor all the same": (
         incoming({"employer": {"is": X}, "year": {"gt": 1500}}),
@@ -302,6 +311,16 @@ def test_what_a_pattern_is(name):
     where, expected = CASES[name]
 
     assert table(analysed(where)) == expected
+
+
+@pytest.mark.kept_models
+def test_cited_says_an_anchor_is_named_through_a_citation():
+    kept(models)
+
+    assert analysed(incoming({"evidence": {"is": S}})).cited
+    assert not analysed(SECRETARY).cited
+    # (an id of a citation inside `$not` is no anchor)
+    assert not analysed(incoming({"$not": {"evidence": {"is": S}}})).cited
 
 
 @pytest.mark.kept_models

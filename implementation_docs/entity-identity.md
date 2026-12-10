@@ -447,7 +447,8 @@ evidence").
 ↧/↥ and cut refused beforehand (the save refuses them); a link from "changed since cited" to history's compare page;
 a refusal of a migration that removes a cited class (it is warned of, and reported: "Measured after building"); an
 RDF triple between the two documents (a citation is exported as the nested document it is); a search operator or a
-derived rule that follows citations (`evidence={"target_id": …}` works, as for any nested document); stubs give a
+derived rule that follows citations to what is cited (`evidence={"target_id": …}` works, as for any nested document;
+and since 2026-12-10 an `is`/`is_any` on a `Cites` field names the cited document, [structured-search.md](structured-search.md)); stubs give a
 `Cites` field of a generated model as `Any`. The costs are in "Measured after building".
 
 **Tests.** `pangloss-models/tests/test_citations.py` (7), `conformance/test_citations.py` (15, both backends: written

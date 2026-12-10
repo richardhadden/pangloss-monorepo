@@ -389,12 +389,12 @@ async def test_an_anchor_that_is_a_stand_in(clear_database, db_driver):
 async def test_an_anchor_that_is_cited(clear_database):
     court = await a_court()
 
-    # (a relation to a citation is to the citation's node: the id of what is cited is no target of it. Found by
-    # neither way)
+    # (an `is` on a `Cites` field names the document cited: from the anchor, the heads that cite it are found by the
+    # citations' `target_id`, as root first finds them. More in `test_criteria_citations_live.py`)
     cited, counts = await the_same(
         holders_of({"evidence": {"is": str(court.letters.id)}})
     )
-    assert cited.count == 0
+    assert labels(cited) == [("Waldauf", "everyone")]
     assert way(counts) == ANCHORED
     # (what is cited, asked of the citation: far, from the other anchor)
     by_target, counts = await the_same(

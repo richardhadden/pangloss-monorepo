@@ -22,7 +22,7 @@ import re
 import uuid
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
-from typing import Any
+from typing import Any, NoReturn
 
 import neo4j
 from pangloss_models import literals
@@ -670,6 +670,8 @@ async def apply_edges(
             return await add_edge_field(tx, change, state, limit)
         case c.RemoveField() if is_edge_model(state, change.model):
             return await remove_edge_field(tx, change, state, limit)
+        case c.AlterNullability() if is_edge_model(state, change.model):
+            return await alter_edge_nullability(tx, change, state, limit)
         case c.RenameField():
             return await rename_relation_edges(tx, change, state, limit)
         case c.AddField():
@@ -840,6 +842,9 @@ async def alter_nullability(
 ) -> list[str] | None:
     if change.nullable:
         return None if window is None else []
+    if is_edge_model(state, change.model):
+        await alter_edge_nullability(tx, change, state)
+        return None if window is None else []
     field = field_of(state, change.model, change.name)
     if field["kind"] in ("relation", "embedded"):
         # (`Person | None` -> `list[Person]` is no longer null, but a list may be empty)
@@ -918,6 +923,8 @@ async def convert_property(
     """Convert the values of a field to another type. What does not convert is dealt with as
     `on_failure` says; by default that is to fail, and **before anything is changed** (a count of
     what would fail, once, before the first batch)."""
+    if is_edge_model(state, change.model):
+        return await convert_edge_property(tx, change, state, old, new, is_list, window)
     label, prop = ident(change.model), f"n.{ident(change.name)}"
     ref = "x" if is_list else prop
     expression, params = convert_expression(
@@ -983,6 +990,8 @@ async def literal_to_annotated(
     state: dict,
     window: Window | None = None,
 ) -> list[str] | None:
+    if is_edge_model(state, change.model):
+        no_annotated_value_on_edges(change)
     annotated = (
         model_of(state, change.annotated_model)
         if change.annotated_model in state["models"]
@@ -1031,6 +1040,8 @@ async def annotated_to_literal(
     state: dict,
     window: Window | None = None,
 ) -> list[str] | None:
+    if is_edge_model(state, change.model):
+        no_annotated_value_on_edges(change)
     ident(change.name)
     field = field_of(state, change.model, change.name)
     annotated = state["models"].get(field.get("model"), {"fields": []})
@@ -1043,6 +1054,144 @@ async def annotated_to_literal(
         + " "
         + migration_dialect().unwrap_map("n", change.name, "value", keys),
     )
+
+
+def no_annotated_value_on_edges(
+    change: c.LiteralToAnnotatedValue | c.AnnotatedValueToLiteral,
+) -> NoReturn:
+    """(An edge model cannot have an annotated value: `initialise()` refuses one. A snapshot that says it has one was
+    not made from models, and its edges are not changed by a guess)"""
+    raise PanglossMigrationNotSupported(
+        f"{change.describe()}: {change.model} is an edge model, which cannot have an annotated value "
+        "(`initialise()` refuses one): write it by hand"
+    )
+
+
+# --- the same, for a field of an edge model: on the edges whose values are of it (`pg_edge_model`) --------------------
+
+
+async def alter_edge_nullability(
+    tx: Transaction,
+    change: c.AlterNullability,
+    state: dict,
+    limit: int | None = None,
+) -> int:
+    """A field of an edge model that may no longer be null (`alter_nullability`): `default` on the edges of the edge
+    model that have none, both of each pair; with a `limit`, that many at most (those given it no longer have none).
+    Returns how many"""
+    if change.nullable:
+        return 0
+    field = field_of(state, change.model, change.name)
+    needs(change, change.default, "a value where there is none (`default`)")
+    params: dict[str, Any] = {}
+    if field["kind"] in ("literal", "list"):
+        expression = literal_expression(
+            change.default, field_descriptor(field), params, "default", state["enums"]
+        )
+    else:
+        params["default"] = change.default
+        expression = "$default"
+    prop = f"e.{ident(change.name)}"
+    return await run_on_edges(
+        tx,
+        change.model,
+        select_edges(f"{prop} IS NULL", limit) + f"SET {prop} = {expression}",
+        **params,
+    )
+
+
+async def convert_edge_property(
+    tx: Transaction,
+    change: c.AlterLiteralType | c.AlterListItemType,
+    state: dict,
+    old: dict,
+    new: dict,
+    is_list: bool,
+    window: Window | None = None,
+) -> list[str] | None:
+    """A field of an edge model whose values are converted to another type (`convert_property`), on both edges of each
+    pair. What does not convert is counted (once for each pair) and dealt with as `on_failure` says, as for nodes:
+    refused, before anything is changed, unless it says otherwise.
+
+    With a `window`, the edges of the nodes that hold the relations: those of the window by their ids, each node's
+    forward edges and the reverse edges back to it (a value converted may still look like one to convert, so what is
+    done is told by the place of its node, as for the nodes of a model). Returns the ids of those nodes"""
+    prop = f"e.{ident(change.name)}"
+    ref = "x" if is_list else prop
+    expression, params = convert_expression(
+        old, new, ref, state["enums"], change.mapping
+    )
+    if is_list:
+        converted = f"[x IN {prop} | {expression}]"
+        failing = f"any(x IN {prop} WHERE {expression} IS NULL)"
+    else:
+        converted = expression
+        failing = f"{expression} IS NULL"
+    policy = change.on_failure or "fail"
+    params = {**params, "_edge_model": change.model}
+
+    if window is None or window.first:
+        failures = (
+            await run_with(
+                tx,
+                f"MATCH ()-[e]->() WHERE e.{EDGE_MODEL} = $_edge_model AND NOT coalesce(e.reverse, false) "
+                f"AND {prop} IS NOT NULL AND {failing} RETURN count(e) AS failed",
+                params,
+            )
+        )[0]["failed"]
+        if failures and policy == "fail":
+            raise PanglossMigrationAnswerNeeded(
+                f"{failures} values of {change.model}.{change.name} cannot be converted "
+                f"({change.describe()}): say what to do with them (`on_failure`: 'null' or 'default')"
+            )
+        if failures and policy == "default":
+            needs(
+                change,
+                change.default,
+                "the value to give what does not convert (`default`)",
+            )
+
+    if policy == "default" and change.default is not None:
+        default_params: dict[str, Any] = {}
+        default = literal_expression(
+            change.default,
+            new if not is_list else {"type": "list", "item": new},
+            default_params,
+            "fallback",
+            state["enums"],
+        )
+        params = {**params, **default_params}
+        result = f"CASE WHEN {failing} THEN {default} ELSE {converted} END"
+    elif policy == "null":
+        if is_list:
+            result = f"[y IN [x IN {prop} | {expression}] WHERE y IS NOT NULL]"
+        else:
+            result = f"CASE WHEN {failing} THEN null ELSE {converted} END"
+    else:
+        result = converted
+    if window is None:
+        await run_with(
+            tx,
+            select_edges(f"{prop} IS NOT NULL", None) + f"SET {prop} = {result}",
+            params,
+        )
+        return None
+    # (a node's forward edges of the edge model, and the reverse edges to it: each edge once, whichever way it goes)
+    rows = await run_with(
+        tx,
+        f"""
+        MATCH (n)-[f]->() WHERE f.{EDGE_MODEL} = $_edge_model AND NOT coalesce(f.reverse, false) AND n.id > $_after
+        WITH DISTINCT n ORDER BY n.id LIMIT $_size
+        WITH collect(n) AS held
+        UNWIND held AS n
+        OPTIONAL MATCH (n)-[e]-() WHERE e.{EDGE_MODEL} = $_edge_model AND {prop} IS NOT NULL
+          AND ((startNode(e) = n AND NOT coalesce(e.reverse, false)) OR (endNode(e) = n AND coalesce(e.reverse, false)))
+        FOREACH (x IN CASE WHEN e IS NULL THEN [] ELSE [1] END | SET {prop} = {result})
+        RETURN DISTINCT n.id AS id
+        """,
+        {**params, **window.params},
+    )
+    return [row["id"] for row in rows]
 
 
 # ---------------------------------------------------------------------------
@@ -1150,13 +1299,21 @@ async def alter_relation_target(
     limit: int | None = None,
 ) -> int:
     """Edges to what a relation can no longer be to: it fails if there are any (and says how many),
-    or they are removed (`on_narrowing`); with a `limit`, that many at a time. Then the edges that stay say the edge
-    model the relation has for them now (one inside a wrapper it holds may have changed)"""
+    or they are removed (`on_narrowing`); with a `limit`, that many at a time. Then the edges that stay lose the values
+    of an edge model they no longer have, and say the edge model the relation has for them now (one inside a wrapper it
+    holds may have changed)"""
     done = await narrow_relation_target(tx, change, state, limit)
     if limit and done:
         return done
-    return await record_edge_models(
-        tx, state_after(state, change), change.model, change.name, limit
+    after = state_after(state, change)
+    # (the values of an edge model it no longer has there: through a wrapper the planner gives no `AlterEdgeModel`)
+    done = await clear_changed_edge_values(
+        tx, state, after, change.model, change.name, limit
+    )
+    if limit and done >= limit:
+        return done
+    return max(
+        done, await record_edge_models(tx, after, change.model, change.name, limit)
     )
 
 
@@ -1286,9 +1443,14 @@ async def alter_parent_fields(
 def edge_model_properties(state: dict, options: list[dict]) -> dict[str, dict]:
     """The fields of the edge model of the options, by name"""
     names = sorted({o["edgeModel"] for o in options if o.get("edgeModel")})
+    return edge_model_fields(state, names)
+
+
+def edge_model_fields(state: dict, names: list[str]) -> dict[str, dict]:
+    """The fields of the edge models named, by name (none for one the snapshot does not have)"""
     properties: dict[str, dict] = {}
-    for name in names:
-        for entry in model_of(state, name)["fields"]:
+    for name in sorted(names):
+        for entry in state["models"].get(name, {}).get("fields", []):
             properties[entry["name"]] = entry
     return properties
 
@@ -1297,17 +1459,22 @@ async def alter_edge_model(
     tx: Transaction, change: c.AlterEdgeModel, state: dict, limit: int | None = None
 ) -> int:
     """Properties taken off, or given a value on, the edges of a relation (both edges of each pair):
-    on all, or `limit` at a time (those done no longer have the property, or now do)"""
+    on all, or `limit` at a time (those done no longer have the property, or now do).
+
+    What the edge models were and are is the change's (`old`, `new`): the snapshot's options of the field may be new
+    already, by a change made before this one in the same migration (a relation wrapped, or what it may be to). A value
+    is given on the edges whose edge model is one of `new` (`edge_model_places`), and asked for only if one of them has
+    none (a relation unwrapped has brought its values)"""
     field = field_of(state, change.model, change.name)
-    old = edge_model_properties(state, field["options"])
-    new = edge_model_properties(state, change.options)
+    old = edge_model_fields(state, change.old)
+    new = edge_model_fields(state, change.new)
     pairs = edge_pairs(field)
     label = ident(change.model)
     done = 0
 
-    async def on_edges(forward_query: str, reverse_query: str, **params: Any) -> None:
+    async def on_edges(queries: tuple[str, ...], **params: Any) -> None:
         nonlocal done
-        for query in (forward_query, reverse_query):
+        for query in queries:
             rows = await run(tx, query, **params)
             done = max(done, rows[0]["done"] if rows else 0)
 
@@ -1316,17 +1483,39 @@ async def alter_edge_model(
     for name in gone:
         for forward, reverse in pairs:
             await on_edges(
-                f"MATCH (n:{label})-[e:{ident(forward)}]->() WHERE e.{ident(name)} IS NOT NULL "
-                f"{window}SET e.{ident(name)} = null RETURN count(e) AS done",
-                f"MATCH ()-[e:{ident(reverse)}]->(n:{label}) WHERE e.{ident(name)} IS NOT NULL "
-                f"{window}SET e.{ident(name)} = null RETURN count(e) AS done",
+                (
+                    f"MATCH (n:{label})-[e:{ident(forward)}]->() WHERE e.{ident(name)} IS NOT NULL "
+                    f"{window}SET e.{ident(name)} = null RETURN count(e) AS done",
+                    f"MATCH ()-[e:{ident(reverse)}]->(n:{label}) WHERE e.{ident(name)} IS NOT NULL "
+                    f"{window}SET e.{ident(name)} = null RETURN count(e) AS done",
+                )
             )
 
+    after = state_after(state, change)
+    places = [
+        (forward, reverse)
+        for forward, reverse, edge_model in edge_model_places(
+            after,
+            change.model,
+            field_of(after, change.model, change.name),
+            declared=True,
+            wrappers=False,
+        )
+        if edge_model in change.new
+    ]
     added = {name: entry for name, entry in new.items() if name not in old}
     defaults = change.defaults or {}
-    missing = [
-        n for n, e in added.items() if not e.get("nullable") and n not in defaults
-    ]
+    missing = []
+    for name, entry in added.items():
+        if entry.get("nullable") or name in defaults:
+            continue
+        for forward, _ in places:
+            if await run(
+                tx,
+                f"MATCH {forward} WHERE e.{ident(name)} IS NULL RETURN 1 AS found LIMIT 1",
+            ):
+                missing.append(name)
+                break
     if missing:
         raise PanglossMigrationAnswerNeeded(
             f"{change.describe()}: values for {', '.join(missing)} on the edges that exist (`defaults`)"
@@ -1338,21 +1527,63 @@ async def alter_edge_model(
         expression = literal_expression(
             value, field_descriptor(added[name]), params, "edge_value", state["enums"]
         )
-        for forward, reverse in pairs:
+        for forward, reverse in places:
             await on_edges(
-                f"MATCH (n:{label})-[e:{ident(forward)}]->() "
-                f"WHERE NOT coalesce(e.reverse, false) AND e.{ident(name)} IS NULL "
-                f"{window}SET e.{ident(name)} = {expression} RETURN count(e) AS done",
-                f"MATCH ()-[e:{ident(reverse)}]->(n:{label}) "
-                f"WHERE coalesce(e.reverse, false) AND e.{ident(name)} IS NULL "
-                f"{window}SET e.{ident(name)} = {expression} RETURN count(e) AS done",
+                tuple(
+                    f"MATCH {pattern} WHERE e.{ident(name)} IS NULL "
+                    f"{window}SET e.{ident(name)} = {expression} RETURN count(e) AS done"
+                    for pattern in dict.fromkeys((forward, reverse))
+                ),
                 **params,
             )
     # (and which edge model the edges are of now: its name, or none)
     recorded = await record_edge_models(
-        tx, state_after(state, change), change.model, change.name, limit, declared=True
+        tx, after, change.model, change.name, limit, declared=True
     )
     return max(done, recorded)
+
+
+async def clear_changed_edge_values(
+    tx: Transaction,
+    before: dict,
+    after: dict,
+    model: str,
+    name: str,
+    limit: int | None = None,
+) -> int:
+    """The values taken off the edges of a relation whose edge model is another now, or none, in each place
+    (`edge_model_places`: through the wrappers it holds too, where the planner gives no `AlterEdgeModel`,
+    `InRole[ViaEdge[Person, Certainty]]` to `InRole[Person]`): those of fields the edge model there now has not. On
+    all, or `limit` at a time (those done no longer have the value). Returns the most any step did"""
+    was = {
+        (forward, reverse): edge_model
+        for forward, reverse, edge_model in edge_model_places(
+            before, model, field_of(before, model, name)
+        )
+    }
+    window = f"WITH e LIMIT {int(limit)} " if limit else ""
+    done = 0
+    for forward, reverse, edge_model in edge_model_places(
+        after, model, field_of(after, model, name)
+    ):
+        old = was.get((forward, reverse))
+        if old is None or old == edge_model:
+            continue
+        now = edge_model_fields(after, [edge_model] if edge_model else [])
+        for gone in edge_model_fields(before, [old]):
+            if gone in now:
+                continue
+            prop = f"e.{ident(gone)}"
+            for pattern in dict.fromkeys((forward, reverse)):
+                rows = await run(
+                    tx,
+                    f"MATCH {pattern} WHERE {prop} IS NOT NULL {window}"
+                    f"SET {prop} = null RETURN count(e) AS done",
+                )
+                done = max(done, rows[0]["done"] if rows else 0)
+                if limit and done >= limit:
+                    return done
+    return done
 
 
 # ---------------------------------------------------------------------------
@@ -1361,7 +1592,11 @@ async def alter_edge_model(
 
 
 def edge_model_places(
-    state: dict, model: str, field: dict, declared: bool = False
+    state: dict,
+    model: str,
+    field: dict,
+    declared: bool = False,
+    wrappers: bool = True,
 ) -> list[tuple[str, str, str | None]]:
     """Where the edges of a relation of a model are, with the edge model each is of (or None): a pattern for the
     forward edges and one for the reverse ones, the edge named `e`. The field's own edges by what each is to, and,
@@ -1370,7 +1605,7 @@ def edge_model_places(
 
     An edge of a wrapper's own relation to what its parameter stands for (`either: list[ViaEdge[T, Share]]`) has the
     edge model the wrapper declares, whatever it is to; one that declares none is left to the uses of the wrapper,
-    unless `declared` (the declaration itself has changed)."""
+    unless `declared` (the declaration itself has changed). Without `wrappers`, the field's own edges alone."""
     places: list[tuple[str, str, str | None]] = []
 
     def walk(
@@ -1403,7 +1638,7 @@ def edge_model_places(
                 )
                 parameters = option.get("params") or {}
                 wrapper = state["models"].get(target)
-                if not parameters or wrapper is None:
+                if not parameters or wrapper is None or not wrappers:
                     continue
                 for held in wrapper.get("fields", []):
                     if held.get("kind") != "relation":
@@ -1491,6 +1726,96 @@ def narrowers_of(state: dict, forward: str) -> list[str]:
     return sorted(names)
 
 
+def values_held_at(
+    options: list[dict], state: dict, wrapper: str, held: str
+) -> tuple[bool, bool]:
+    """Where a relation through `wrapper` keeps the values of an edge model, as the write puts them: on the edges into
+    the wrapper, when its use has one (`ViaEdge[Identification[Person], Certainty]`), and on the wrapper's edges to what
+    it holds (its field `held`), when what is held has one (`Identification[ViaEdge[Person, Certainty]]`) or the
+    wrapper's field declares one"""
+    option = next((o for o in options if o.get("type") == wrapper), None)
+    if option is None:
+        return False, False
+    outer = bool(option.get("edgeModel"))
+    parameters = option.get("params") or {}
+    inner = False
+    for entry in state["models"].get(wrapper, {}).get("fields", []):
+        if entry["name"] != held:
+            continue
+        for of in entry.get("options", []):
+            if of.get("kind") != "typeVar":
+                continue
+            given = (parameters.get(of.get("name")) or {}).get("options") or []
+            inner = (
+                inner
+                or bool(of.get("edgeModel"))
+                or any(o.get("edgeModel") for o in given)
+            )
+    return outer, inner
+
+
+def carried_edges(
+    pairs: list[tuple[str, str]], held: tuple[str, str], outer: bool, inner: bool
+) -> str:
+    """The edges made when a relation is wrapped (`s` to the new wrapper `r` to `p`, what it was to): each pair of
+    the field into the wrapper, in the place in its list that the relation had (`position`), and the pair of the
+    wrapper's field `held` to `p`; the values of the old edge (`values`, but its place) on those that keep them now
+    (`values_held_at`)"""
+    clauses = []
+    for index, (forward, reverse) in enumerate(pairs):
+        if outer:
+            clauses += [
+                f"CREATE (s)-[f{index}:{ident(forward)}]->(r) SET f{index} = values, f{index}.{POSITION} = position",
+                f"CREATE (r)-[g{index}:{ident(reverse)}]->(s) SET g{index} = values, g{index}.reverse = true "
+                f"REMOVE g{index}.{POSITION}",
+            ]
+        else:
+            clauses += [
+                f"CREATE (s)-[:{ident(forward)} {{{POSITION}: position}}]->(r)",
+                f"CREATE (r)-[:{ident(reverse)} {{reverse: true}}]->(s)",
+            ]
+    held_forward, held_reverse = held
+    if inner:
+        clauses += [
+            f"CREATE (r)-[hf:{ident(held_forward)}]->(p) SET hf = values, hf.{POSITION} = 0",
+            f"CREATE (p)-[hr:{ident(held_reverse)}]->(r) SET hr = values, hr.reverse = true REMOVE hr.{POSITION}",
+        ]
+    else:
+        clauses += [
+            f"CREATE (r)-[:{ident(held_forward)} {{{POSITION}: 0}}]->(p)",
+            f"CREATE (p)-[:{ident(held_reverse)} {{reverse: true}}]->(r)",
+        ]
+    return " ".join(clauses)
+
+
+def unwrapped_values(
+    change: c.UnwrapRelation, field: dict, state: dict, held: str
+) -> str:
+    """What the edges of a relation unwrapped are given of the edges it went by: the values of the edge that kept
+    them (`e` into the wrapper, `te` from it: `values_held_at`), if the relation has an edge model now; otherwise none"""
+    if not any(o.get("edgeModel") for o in change.options):
+        return "{}"
+    outer, inner = values_held_at(field["options"], state, change.wrapper, held)
+    if outer:
+        return "properties(e)"
+    if inner:
+        return "properties(te)"
+    return "{}"
+
+
+def unwrapped_edges(pairs: list[tuple[str, str]]) -> str:
+    """The edges a relation unwrapped has again, from `s` to `p`, each pair in the place the edge to the wrapper had,
+    with `values`"""
+    clauses = []
+    for index, (forward, reverse) in enumerate(pairs):
+        clauses += [
+            f"MERGE (s)-[f{index}:{ident(forward)}]->(p) SET f{index} += values, f{index}.{POSITION} = e.{POSITION}",
+            f"MERGE (p)-[g{index}:{ident(reverse)} {{reverse: true}}]->(s) SET g{index} += values "
+            f"REMOVE g{index}.{POSITION}",
+        ]
+    return " ".join(clauses)
+
+
 def wrapper_properties(
     change: c.WrapRelation, state: dict
 ) -> tuple[str, dict[str, Any]]:
@@ -1574,20 +1899,17 @@ async def wrap_reified(
         return 0
     ids = [str(uuid.uuid7()) for _ in range(count)]
 
-    new_edges = []
-    for forward, reverse in pairs:
-        # (in the place in its list that the relation had)
-        new_edges.append(
-            f"CREATE (s)-[:{ident(forward)} {{{POSITION}: position}}]->(r)"
-        )
-        new_edges.append(f"CREATE (r)-[:{ident(reverse)} {{reverse: true}}]->(s)")
+    # (the values of the edge go to the edges that keep them now: into the wrapper, or from it to the target)
+    outer, inner = values_held_at(change.options, state, change.wrapper, "target")
+    new_edges = carried_edges(pairs, ("target", "target_reverse"), outer, inner)
     heads = await run(
         tx,
         f"""
         {pairs_to_wrap}
-        WITH collect({{s: s, p: p, position: e.{POSITION}}}) AS pairs
+        WITH collect({{s: s, p: p, position: e.{POSITION}, values: properties(e)}}) AS pairs
         UNWIND range(0, size(pairs) - 1) AS i
-        WITH pairs[i].s AS s, pairs[i].p AS p, pairs[i].position AS position, $ids[i] AS new_id
+        WITH pairs[i].s AS s, pairs[i].p AS p, pairs[i].position AS position, pairs[i].values AS values,
+             $ids[i] AS new_id
         {migration_dialect().inserted_node_meta}
         CREATE (r{wrapper_labels} {{
             id: new_id,
@@ -1596,9 +1918,7 @@ async def wrap_reified(
             head_node_type: coalesce(s.head_node_type, s.type),
             {migration_dialect().new_meta_properties()}{", " + assignments if assignments else ""}
         }})
-        {" ".join(new_edges)}
-        CREATE (r)-[:target {{{POSITION}: 0}}]->(p)
-        CREATE (p)-[:target_reverse {{reverse: true}}]->(r)
+        {new_edges}
         RETURN DISTINCT coalesce(s.head_node_id, s.id) AS head
         """,
         primary=primary,
@@ -1662,19 +1982,14 @@ async def unwrap_relation(
         "MATCH (r) WHERE r.id IN $ids RETURN DISTINCT r.head_node_id AS head",
         ids=ids,
     )
-    creates = []
-    for index, (forward, reverse) in enumerate(pairs):
-        # (in the place in its list that the edge to the wrapper had)
-        creates.append(
-            f"MERGE (s)-[f{index}:{ident(forward)}]->(p) SET f{index}.{POSITION} = e.{POSITION}"
-        )
-        creates.append(f"MERGE (p)-[:{ident(reverse)} {{reverse: true}}]->(s)")
+    values = unwrapped_values(change, field, state, "target")
     await run(
         tx,
         f"""
-        MATCH (s:{model})-[e]->(r:{wrapper_label})-[:target]->(p)
+        MATCH (s:{model})-[e]->(r:{wrapper_label})-[te:target]->(p)
         WHERE type(e) = $primary AND NOT coalesce(e.reverse, false){not_narrowed} AND r.id IN $ids
-        {" ".join(creates)}
+        WITH s, e, p, te, {values} AS values
+        {unwrapped_edges(pairs)}
         """,
         primary=primary,
         ids=ids,
@@ -1902,20 +2217,17 @@ async def wrap_in_semantic_space(
     if not count:
         return 0
     ids = [str(uuid.uuid7()) for _ in range(count)]
-    new_edges = []
-    for forward, reverse in pairs:
-        # (in the place in its list that the relation had)
-        new_edges.append(
-            f"CREATE (s)-[:{ident(forward)} {{{POSITION}: position}}]->(r)"
-        )
-        new_edges.append(f"CREATE (r)-[:{ident(reverse)} {{reverse: true}}]->(s)")
+    # (the values of the edge go to the edges that keep them now: into the space, or from it to what it holds)
+    outer, inner = values_held_at(change.options, state, change.wrapper, "contents")
+    new_edges = carried_edges(pairs, (contents_forward, contents_reverse), outer, inner)
     heads = await run(
         tx,
         f"""
         {match}
-        WITH collect({{s: s, p: p, position: e.{POSITION}}}) AS pairs
+        WITH collect({{s: s, p: p, position: e.{POSITION}, values: properties(e)}}) AS pairs
         UNWIND range(0, size(pairs) - 1) AS i
-        WITH pairs[i].s AS s, pairs[i].p AS p, pairs[i].position AS position, $ids[i] AS new_id
+        WITH pairs[i].s AS s, pairs[i].p AS p, pairs[i].position AS position, pairs[i].values AS values,
+             $ids[i] AS new_id
         {migration_dialect().inserted_node_meta}
         CREATE (r{labels} {{
             id: new_id,
@@ -1924,9 +2236,7 @@ async def wrap_in_semantic_space(
             head_node_type: coalesce(s.head_node_type, s.type),
             {migration_dialect().new_meta_properties()}
         }})
-        {" ".join(new_edges)}
-        CREATE (r)-[:{ident(contents_forward)} {{{POSITION}: 0}}]->(p)
-        CREATE (p)-[:{ident(contents_reverse)} {{reverse: true}}]->(r)
+        {new_edges}
         RETURN DISTINCT coalesce(s.head_node_id, s.id) AS head
         """,
         primary=primary,
@@ -1970,19 +2280,14 @@ async def unwrap_semantic_space(
     ids = await wrapper_ids(tx, model, space_label, primary, not_narrowed, limit)
     if not ids:
         return 0
-    creates = []
-    for index, (forward, reverse) in enumerate(pairs):
-        # (in the place in its list that the edge to the wrapper had)
-        creates.append(
-            f"MERGE (s)-[f{index}:{ident(forward)}]->(p) SET f{index}.{POSITION} = e.{POSITION}"
-        )
-        creates.append(f"MERGE (p)-[:{ident(reverse)} {{reverse: true}}]->(s)")
+    values = unwrapped_values(change, field, state, "contents")
     heads = await run(
         tx,
         f"""
-        MATCH (s:{model})-[e]->(r:{space_label})-[:{ident(contents_forward)}]->(p)
+        MATCH (s:{model})-[e]->(r:{space_label})-[te:{ident(contents_forward)}]->(p)
         WHERE type(e) = $primary AND NOT coalesce(e.reverse, false){not_narrowed} AND r.id IN $ids
-        {" ".join(creates)}
+        WITH s, e, p, te, {values} AS values
+        {unwrapped_edges(pairs)}
         RETURN DISTINCT coalesce(s.head_node_id, s.id) AS head
         """,
         primary=primary,
@@ -2654,6 +2959,13 @@ def batch_kind(change: c.Change, state: dict) -> str | None:
             needed = field["kind"] in SCALAR_PROPERTY_KINDS and change.needs_value
             return "edges" if needed else None
         return "edges"
+    if isinstance(change, c.AlterNullability) and is_edge_model(state, change.model):
+        # (a value given where there is none: those done no longer match)
+        return None if change.nullable else "edges"
+    if isinstance(
+        change, (c.LiteralToAnnotatedValue, c.AnnotatedValueToLiteral)
+    ) and is_edge_model(state, change.model):
+        return None  # (refused: an edge model has no annotated value)
     if isinstance(change, c.RenameField):
         field = field_of(state, change.model, change.old)
         return "window" if field["kind"] in SCALAR_PROPERTY_KINDS else "edges"

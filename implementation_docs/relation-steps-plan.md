@@ -357,6 +357,16 @@ A report from an agent is a claim: each is checked against the diff and a run.
   holds. With it, the two faults found in step 2 (below "Found, not fixed") are fixed, a wrapper named in a search
   is that class or one below it, and a type among a field's types twice is refused with a message.
   [models.md](models.md), "EdgeModel" and "ReifiedRelation"; [structured-search.md](structured-search.md).
+
+  **As built (2026-12-10): the migrations and the values of edges through wrappers.** ✅ Wrapping and unwrapping a
+  relation (in a reified relation or a semantic space) carry the values of its edges to the edge that keeps them as
+  the write puts them: the edge into the wrapper (`ViaEdge[Identification[Person], Certainty]`) or the wrapper's edge
+  to what it holds (`Identification[ViaEdge[Person, Certainty]]`), and back; before, they were dropped. An edge model
+  taken off what a wrapper holds (an `AlterRelationTarget`, not an `AlterEdgeModel`, in the planner) takes its values
+  off those edges, and `AlterEdgeModel` goes by its own `old` and `new` names, so a wrap before it in the same
+  migration does not hide the old edge model. ⏳ An edge model put on what a wrapper holds asks for no value of a
+  required field (the planner's `AlterRelationTarget` has no `defaults`). [migrations.md](migrations.md) §12;
+  `conformance/test_migrations_wrapped_edge_values.py`.
 - **The search form offers `via`** (and so `whereToForm` reads it back).
 - The reverse read of a direct `ViaEdge` gives a reference to the document without the edge's values, where a
   wrapped one gives them: left as it is.

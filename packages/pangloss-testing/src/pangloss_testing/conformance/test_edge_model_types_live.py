@@ -666,9 +666,8 @@ async def test_a_relation_given_another_edge_model_or_none_says_so_on_its_edges(
     # (and none at all)
     _, none = declare(models(None, None))
     await migrate(new, none)
-    # (the values of the field's own edges are taken off with their edge model; those of an edge inside a wrapper
-    # are left, as before, and say no edge model)
-    assert edges(db_driver) == both_ways([("InRole", "target", "Person", None, 4)])
+    # (the values are taken off with their edge model, of the field's own edges and of an edge inside a wrapper)
+    assert edges(db_driver) == []
     assert run(db_driver, "MATCH (:Doc)-[e:who]->() RETURN count(e) AS n") == [{"n": 1}]
 
     # (and given one again: the edges that exist are of it)
@@ -677,6 +676,6 @@ async def test_a_relation_given_another_edge_model_or_none_says_so_on_its_edges(
     assert edges(db_driver) == both_ways(
         [
             ("Doc", "who", "Person", "Certainty", None),
-            ("InRole", "target", "Person", "Certainty", 4),
+            ("InRole", "target", "Person", "Certainty", None),
         ]
     )

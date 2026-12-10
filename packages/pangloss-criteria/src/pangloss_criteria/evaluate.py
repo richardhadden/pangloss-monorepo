@@ -15,7 +15,8 @@ from typing import Any, LiteralString, cast
 from pangloss_core import Transaction, backend, storage_of
 from pangloss_core import settings as core_settings
 from pangloss_cypher import fragments
-from pangloss_models import ComputedTarget, PanglossSearchError
+from pangloss_models import ComputedTarget, ModelRegistry, PanglossSearchError
+from pangloss_models.citations import CITATION_TYPES
 from pangloss_models.computed import EVERYONE, LOGGED_IN
 from pangloss_models.search import resolve_search_type
 
@@ -99,9 +100,9 @@ async def evaluate(
 #
 # - **Seeded**: among the ids its caller gives (the entities a batch of writes names, with the candidates it has).
 # - **From an anchor**: in full, among what is joined to an entity the criteria name (`analysis`): the heads that
-#   refer to the anchor, and what those heads name. Every match is among them, and the criteria are then tested of
-#   each as any search tests them, so this is exact whatever the pattern holds (wrappers, `through`, conditions on
-#   an edge).
+#   refer to the anchor (or cite it: a document a `Cites` field names), and what those heads name. Every match is
+#   among them, and the criteria are then tested of each as any search tests them, so this is exact whatever the
+#   pattern holds (wrappers, `through`, conditions on an edge).
 # - **Root first**: in full, every entity of the class tested (`evaluate`), where the criteria name no entity, or
 #   the anchor's neighbourhood is larger than `MAX_AMONG`.
 
@@ -175,6 +176,23 @@ REFERRING_HEADS_QUERY = f"""
 """
 
 
+def _citing_heads_query(label: str) -> str:
+    """The heads that cite a document: a citation is a node of the citing document that names what it cites by its
+    `target_id`, not by an edge, and the search takes an `is` on a `Cites` field to name the cited document. Found by
+    the index on `target_id` of the class of citation"""
+    return f"""
+    UNWIND $ids AS id
+    MATCH (citation:{label} {{target_id: id}})
+    RETURN id, collect(DISTINCT citation.head_node_id) AS heads
+    """
+
+
+def citation_labels() -> list[str]:
+    """The classes of citation the models have (none in a project without `Cites`), as the search takes them"""
+    models = ModelRegistry.all_models()
+    return [name for name in CITATION_TYPES if name in models]
+
+
 async def named_by(
     tx: Transaction, heads: Iterable[str], entities_only: bool = False
 ) -> dict[str, set[str]]:
@@ -188,19 +206,28 @@ async def named_by(
     return found
 
 
-async def referring_heads(tx: Transaction, ids: Iterable[str]) -> dict[str, list[str]]:
+async def referring_heads(
+    tx: Transaction, ids: Iterable[str], cited: bool = True
+) -> dict[str, list[str]]:
+    """The heads that refer to each id by an edge, and (`cited`) those that cite it: a citation is the citing
+    document's own node, with the id of what it cites (`citation_labels`)"""
     asked = list(dict.fromkeys(ids))
     found: dict[str, list[str]] = {id: [] for id in asked}
-    if asked:
-        async for row in await tx.run(REFERRING_HEADS_QUERY, ids=asked):
-            found[row["id"]] = list(row["heads"])
+    if not asked:
+        return found
+    queries = [REFERRING_HEADS_QUERY]
+    if cited:
+        queries += [_citing_heads_query(label) for label in citation_labels()]
+    for query in queries:
+        async for row in await tx.run(cast(LiteralString, query), ids=asked):
+            found[row["id"]] = list(dict.fromkeys([*found[row["id"]], *row["heads"]]))
     return found
 
 
 async def around(tx: Transaction, ids: Iterable[str]) -> set[str] | None:
     """What is one head away from the entities: the heads that refer to them, and everything those heads name.
-    None if that is too much to be worth it"""
-    referring = await referring_heads(tx, ids)
+    None if that is too much to be worth it (an entity is never cited: only a document is)"""
+    referring = await referring_heads(tx, ids, cited=False)
     heads = {head for found in referring.values() for head in found}
     if len(heads) > MAX_HEADS:
         return None

@@ -541,6 +541,17 @@ def _chosen_for(written: analysis.Analysis, row: dict[str, Any]) -> list[str]:
         said.append(
             f"every write of a head with a node of a class it depends on ({depends}), now or before the write: "
             "evaluated among what the batch names and its candidates"
+            + (
+                " (not complete: an anchor is a document a citation names, and a citation an update takes away "
+                "is not kept on the mark)"
+                if written.cited
+                else ""
+            )
+        )
+    if written.cited:
+        said.append(
+            "a write of a document it names through a citation changes nothing: the citation, in the citing "
+            "document, holds the id, and nothing of what it cites is read"
         )
     return said
 
