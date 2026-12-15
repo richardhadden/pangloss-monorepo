@@ -317,7 +317,8 @@ def test_a_mistake_far_down_is_found_and_said_where_it_is():
 @no_type_check
 def test_a_reference_as_a_read_gives_it_is_a_reference_and_not_a_new_entity():
     """A reference to an entity that a document may also make (`create_inline`), sent back as a read gave it: with
-    the fields its `ReferenceView` shows, which the new entity has too, and `merged_into`, which it has not"""
+    the fields its `ReferenceView` shows, which the new entity has too, and `merged_into` and `meta`, which it has
+    not"""
 
     class Source(Entity):
         _meta = Entity.Meta(
@@ -340,6 +341,7 @@ def test_a_reference_as_a_read_gives_it_is_a_reference_and_not_a_new_entity():
         ).model_dump()
 
     assert "merged_into" in as_read()
+    assert "meta" in as_read()
     for kind in (Statement.Create, Statement.Update):
         given = {"label": "S", "one": as_read(), "many": [as_read()]}
         if kind is Statement.Update:

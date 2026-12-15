@@ -304,6 +304,11 @@ A new row is made of the primitives `NavRow` (3rem high, a hairline along its bo
 cell; a button with `onClick`) and `NavRowButton` (a link with `href`, else a button; `inRow`, `indent`, `selected`,
 `typeInfo`, `linkRef`). A link closes the bar.
 
+After the types and links, and only while the bar is expanded, the bar draws what the interface modules give for the
+place `nav` (`slots: { nav: { Name: loader } }`), each in a boundary of its own: a part decides for itself what it
+shows and to whom (criteria's link to the descriptions out of date, for an admin while any are). Its code and its
+reads wait until the bar is opened. What a part draws is not filtered by the box at the top.
+
 ### The console ✅
 
 `ConsoleBar`, `Console` and `ConsoleMountProvider`: a bar fixed along the top, 3rem high (`left-32 right-20`, or
@@ -401,6 +406,12 @@ null and nothing is shown.
   `LoginDialogProvider`, opens `LoginDialog` (app) over the page. `Modal` (primitive, overridable): a `Portal`; a
   backdrop that covers the page and does *not* close it when clicked; Escape and the close button call `onClose`; Tab
   stays inside; the focus goes in and comes back; the page behind does not scroll; client-only, so shown after a click.
+  Logged in with it, **the dialog goes at once** (its close is committed, `flush()`, before anything is read again),
+  and while the session and the page are read again the page's `main` is greyed and `aria-busy`:
+  `useSessionPending()` (`context/session.tsx`, `isPending` of the session) read by `PageFrame`, the homepage, the
+  404 page and a page made by `new-page` (a project's page with its own `main` should read it too). The same shows
+  after a logout or a save, which read the session again. Without it the wait is a silent hold, which the development
+  build reports as `[SILENT_HOLD]` (2026-12-15).
 - **`RequireLogin`**: wraps a page that needs a login (`/:type/new`, `/:type/:id/edit`). No one logged in: none of it
   is shown, the dialog opens, and giving up goes home (`replace`, so Back does not return). The server renders none of
   it for an anonymous visitor.

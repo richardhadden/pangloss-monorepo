@@ -13,6 +13,12 @@ with these names:
 It is Python, to read and to edit: the answers a change needs (a default, what to do with what
 does not convert) are filled in by editing it, and a change that cannot be generated is added by
 hand. `checksum` is of the changes as written, so that editing one that was applied is noticed.
+
+Two dependencies are not written, as they are always there: a migration follows the one before it in its app, and
+the first migration of an app follows the first migration of the database backend's app (`pangloss_memgraph`,
+`pangloss_neo4j`: an app whose `migrations` package says `BACKEND = True`), so that the indexes and constraints the
+backend makes are there before any app's migration runs. A file cannot name the backend's app itself, as a project
+may run on either.
 """
 
 import copy
@@ -261,6 +267,18 @@ def discover(app: str) -> list[Migration]:
     return [load(app, name) for name in names]
 
 
+def is_backend_app(app: str) -> bool:
+    """Whether the app is a database backend's (its `migrations` package says `BACKEND = True`): its first migration
+    comes before the first of every other app"""
+    try:
+        package = importlib.import_module(f"{app}.migrations")
+    except ModuleNotFoundError as error:
+        if error.name and f"{app}.migrations".startswith(error.name):
+            return False
+        raise
+    return getattr(package, "BACKEND", False) is True
+
+
 # --- the migrations together ------------------------------------------------------------------------
 
 
@@ -275,22 +293,27 @@ class MigrationGraph:
     squashed: dict[tuple[str, str], tuple[tuple[str, str], ...]] = field(
         default_factory=dict
     )
+    # The apps of database backends (`is_backend_app`): the first migration of every other app follows the first of
+    # each of these
+    backends: tuple[str, ...] = ()
 
     @classmethod
     def of(
         cls,
         migrations: Iterable[Migration],
         applied: dict[tuple[str, str], dict[str, Any]] | None = None,
+        backends: Iterable[str] = (),
     ) -> MigrationGraph:
         """The graph of the migrations. Where a squashed migration and the migrations it replaces
         are both there, one set is used: the squashed migration, unless the database (`applied`)
-        has begun on the originals and not finished them"""
+        has begun on the originals and not finished them. `backends`: the apps of database backends"""
         migrations = list(migrations)
         chosen, stands_for = choose(migrations, applied)
         graph = cls(
             {m.key: m for m in chosen},
             stands_for,
             {m.key: m.replaces for m in migrations if m.replaces},
+            tuple(backends),
         )
         graph.check()
         return graph
@@ -320,8 +343,12 @@ class MigrationGraph:
                 )
         return view
 
-    def parents(self, migration: Migration) -> list[tuple[str, str]]:
-        """What comes before it: its dependencies, and the migration before it in its app"""
+    def parents(
+        self, migration: Migration, declared: bool = False
+    ) -> list[tuple[str, str]]:
+        """What comes before it: its dependencies, and the migration before it in its app; for the first of an app
+        that is not a backend's, the first migration of each backend's app too (unless `declared`: only what the
+        files say, the migration before in the app among it)"""
         earlier = [
             m.key
             for m in self.migrations.values()
@@ -332,7 +359,19 @@ class MigrationGraph:
             if earlier
             else []
         )
-        return [*previous, *migration.dependencies]
+        found = [*previous, *migration.dependencies]
+        if declared or earlier or migration.app in self.backends:
+            return found
+        for backend in self.backends:
+            first = self.first(backend)
+            if first is not None and first.key not in found:
+                found.append(first.key)
+        return found
+
+    def first(self, app: str) -> Migration | None:
+        """The first migration of the app (a squashed one that is used is numbered from the first it replaces)"""
+        own = [m for m in self.migrations.values() if m.app == app]
+        return min(own, key=lambda m: (m.first_number, m.number)) if own else None
 
     def check(self) -> None:
         for migration in self.migrations.values():
@@ -512,7 +551,12 @@ def graph_of(
 ) -> MigrationGraph:
     """The migrations of the apps (`applied` is the record of a database, which says which of a
     squashed migration and its originals are used)"""
-    return MigrationGraph.of((m for app in apps for m in discover(app)), applied)
+    apps = list(apps)
+    return MigrationGraph.of(
+        (m for app in apps for m in discover(app)),
+        applied,
+        [app for app in apps if is_backend_app(app)],
+    )
 
 
 # --- squashing -------------------------------------------------------------------------------------
@@ -550,7 +594,10 @@ def squash(
     if len(run) < 2:
         raise PanglossMigrationError("There is nothing to squash in one migration")
     inside = {m.key for m in run}
-    outside = [p for m in run for p in graph.parents(m) if p not in inside]
+    # (what the files say: the backend's first migration, which an app's first follows, is not named in one)
+    outside = [
+        p for m in run for p in graph.parents(m, declared=True) if p not in inside
+    ]
     # (the models as they are when the run begins, with everything it depends on)
     before = graph.state(outside) if outside else data_view(EMPTY_SNAPSHOT)
     changes: list[c.Change] = [change for m in run for change in m.changes]

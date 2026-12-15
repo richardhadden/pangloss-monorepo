@@ -238,3 +238,123 @@ def test_reference_view_on_reified_relation_document_via_edge_model():
         in_place_with_edge_model.model_fields["edge_properties"].annotation is Certainty
     )
     assert in_place_with_edge_model.model_fields["label"].annotation is str
+
+
+@no_type_check
+def test_an_entity_reference_view_has_the_meta_a_document_reference_view_has():
+    """One shape for clients: an entity's `ReferenceView` has `meta`, of the same model as a document's"""
+
+    class Person(Entity):
+        pass
+
+    class Statement(Document):
+        about: Person
+
+    initialise()
+
+    assert (
+        Person.ReferenceView.model_fields["meta"].annotation
+        is Statement.ReferenceView.model_fields["meta"].annotation
+    )
+    in_json = Person.ReferenceView(id=uuid7(), label="Ann").model_dump(
+        mode="json", by_alias=True
+    )
+    assert set(in_json["meta"]) == set(
+        Statement.ReferenceView(id=uuid7(), label="S").model_dump(
+            mode="json", by_alias=True
+        )["meta"]
+    )
+
+
+@no_type_check
+def test_an_entity_reference_read_with_no_meta_is_a_head_with_no_times():
+    """A reference in a document is read from the entity's node alone: its `meta` says it is a head node, and does
+    not say it was made or changed now (as the default of a document's does)"""
+
+    class Person(Entity):
+        pass
+
+    initialise()
+
+    meta = Person.ReferenceView(id=uuid7(), label="Ann").meta
+    assert meta.is_head_node is True
+    assert meta.created_when is None
+    assert meta.updated_when is None
+    assert meta.created_by == []
+    assert meta.head_node_id is None
+    assert meta.path == []
+    assert meta.semantic_spaces == []
+    assert meta.published is True
+
+
+@no_type_check
+def test_an_entity_reference_meta_as_a_list_reads_it():
+    """The `meta` a list gives (`list_query`: the record of creation, `is_head_node` from the node's labels) is kept,
+    and an entity is a head node whatever made the meta said (`save()` gives one without it)"""
+    from pangloss_models.model_bases.document import _DocumentReferenceViewAPIMeta
+
+    class Person(Entity):
+        pass
+
+    initialise()
+
+    listed = Person.ReferenceView.model_validate(
+        {
+            "id": str(uuid7()),
+            "type": "Person",
+            "label": "Ann",
+            "meta": {
+                "created_by": ["ann"],
+                "uploaded_by": None,
+                "created_when": "2026-12-01T10:00:00+00:00",
+                "updated_by": None,
+                "updated_when": None,
+                "semantic_spaces": [],
+                "path": None,
+                "head_node_id": None,
+                "head_node_type": None,
+                "is_head_node": True,
+                "published": None,
+                "review_status": None,
+            },
+        }
+    )
+    assert [creator.username for creator in listed.meta.created_by] == ["ann"]
+    assert listed.meta.created_when.year == 2026
+    assert listed.meta.path == []
+    assert listed.meta.published is True
+
+    saved = Person.ReferenceView(
+        id=uuid7(),
+        label="Ann",
+        meta=_DocumentReferenceViewAPIMeta(created_by="ann"),
+    )
+    assert saved.meta.is_head_node is True
+    assert [creator.username for creator in saved.meta.created_by] == ["ann"]
+
+
+@no_type_check
+def test_an_entity_reference_with_meta_sent_back_is_a_reference():
+    """A reference as a read gives it, `meta` and all, is taken as the reference (the meta left out), in Python and
+    in the API's JSON"""
+
+    class Person(Entity):
+        pass
+
+    class Statement(Document):
+        about: Person
+        others: list[Person]
+
+    initialise()
+
+    read = Person.ReferenceView(id=uuid7(), label="Ann")
+    for given in (read.model_dump(), read.model_dump(mode="json", by_alias=True)):
+        assert "meta" in given
+        for kind, extra in (
+            (Statement.Create, {}),
+            (Statement.Update, {"id": uuid7()}),
+        ):
+            made = kind(label="S", about=given, others=[given], **extra)
+            assert type(made.about) is Person.ReferenceSet
+            assert type(made.others[0]) is Person.ReferenceSet
+            assert "meta" not in made.about.model_dump()

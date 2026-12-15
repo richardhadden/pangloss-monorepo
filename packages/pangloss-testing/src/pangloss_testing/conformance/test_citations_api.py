@@ -97,6 +97,47 @@ def ref_json(entity) -> dict:
 
 @pytest.mark.asyncio(loop_scope="session")
 @no_type_check
+async def test_a_new_citation_sent_as_a_reference_in_an_update_is_a_422_that_says_what_to_send(
+    db_driver,
+    api,  # noqa: F811
+):
+    m = models()
+    client, users = await api()
+    w = await world(m)
+    made = await same_as(m, w, w.birth)
+    body = {k: v for k, v in body_of(made).items()}
+    naming = {"type": "Naming", "id": str(w.naming.id)}
+
+    refused = await client.put(
+        f"/api/SameAs/{made.id}",
+        json={**body, "evidence": [*body["evidence"], naming]},
+        headers={**users["ann"], "If-Match": '"1"'},
+    )
+    assert refused.status_code == 422, refused.text
+    said = refused.json()
+    assert said["error"] == "PanglossReferenceError"
+    assert f'{{"type": "Naming", "id": "{w.naming.id}"}} was sent' in said["detail"]
+    assert f"{w.naming.id} is not a citation of this document" in said["detail"]
+    assert (
+        f'{{"type": "PGCitation", "targetId": "{w.naming.id}", "targetType": "Naming"}}'
+        in said["detail"]
+    )
+
+    # (as it says: the citation it has, sent back as read, and the new one in its create form)
+    new = {"type": "PGCitation", "targetId": str(w.naming.id), "targetType": "Naming"}
+    saved = await client.put(
+        f"/api/SameAs/{made.id}?detail=true",
+        json={**body, "evidence": [*body["evidence"], new]},
+        headers={**users["ann"], "If-Match": '"1"'},
+    )
+    assert saved.status_code == 200, saved.text
+    evidence = saved.json()["evidence"]
+    assert [c["targetId"] for c in evidence] == [str(w.birth.id), str(w.naming.id)]
+    assert evidence[0]["id"] == str(made.evidence[0].id)
+
+
+@pytest.mark.asyncio(loop_scope="session")
+@no_type_check
 async def test_a_change_to_what_is_cited_is_a_409_until_acknowledged(db_driver, api):  # noqa: F811
     m = models()
     client, users = await api()

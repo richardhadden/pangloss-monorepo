@@ -6,7 +6,16 @@ This guide uses the Julian calendar, as the sources of 1450 to 1530 do. For the 
 
 ## Install and choose a calendar
 
-Add the package (and `pangloss-dates[edtf]` if you want to type EDTF text) and give your models the family for your calendar:
+Add the package (and `pangloss-dates[edtf]` if you want to type EDTF text), turn on the family for your calendar in
+the settings, after `pangloss_dates`, and give your models its types:
+
+```python
+INSTALLED_APPS: list[str] = [
+    # ...
+    "pangloss_dates",
+    "pangloss_dates.julian",            # the Julian family (or "pangloss_dates.gregorian", or both)
+]
+```
 
 ```python
 from typing import Annotated
@@ -24,6 +33,7 @@ class Person(Entity):
 ```
 
 - There is a family for each calendar (all imported from `pangloss_dates`): `JulianDate` (take any kind), `JulianExactDate`, `JulianEDTFDate`, `JulianDateRange`, `JulianOngoingDate`, `JulianPeriod`, `JulianRecurrence`. A Julian date cannot be given another calendar.
+- A family is an app of its own (`pangloss_dates.julian`, `pangloss_dates.gregorian`), whose migrations make its classes. Without it in `INSTALLED_APPS` the project has none of them, and its date fields offer only the plain kinds; using one without turning it on is refused by `pangloss makemigrations`, which says what to add. Turning one on writes nothing into `pangloss_dates` or `pangloss_calendar`: their fields take the family's kinds as subclasses of their own (see [migrations](../../implementation_docs/migrations.md), "Embedded subtypes").
 - `Date`, `ExactDate` and the rest are the same types with no calendar fixed: the date says, or the setting `DATES_DEFAULT_CALENDAR` (Gregorian) does.
 - A project uses one family. Day numbers are the same in every calendar, so dates of both can be ordered together if you do mix them.
 

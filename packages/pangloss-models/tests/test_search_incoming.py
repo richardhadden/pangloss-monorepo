@@ -110,7 +110,12 @@ def test_a_wrapper_on_the_way_may_be_named():
 @pytest.mark.parametrize(
     "searched, incoming, message",
     [
-        ("Letter", {"type": "Letter"}, r"^\$incoming: only an entity is referred to$"),
+        # (a document is referred to only by a citation: a class with no `Cites` field of it cannot)
+        (
+            "Letter",
+            {"type": "Letter"},
+            r"^\$incoming: Letter has no relation that cites a Letter$",
+        ),
         ("Person", {"type": "Nothing"}, r"^\$incoming: "),
         (
             "Person",

@@ -49,7 +49,9 @@ def problems(
     for migration in graph.order():
         if applied.get(migration.key, {}).get("status") != "applied":
             continue
-        for parent in graph.parents(migration):
+        # (what the files say it follows: an app's first migration applied before the backend's app was installed, or
+        # before its first migration was put first, is not a fault; `migrate` applies the backend's now)
+        for parent in graph.parents(migration, declared=True):
             if applied.get(parent, {}).get("status") != "applied":
                 found.append(
                     f"{migration} was applied, but {parent[0]}.{parent[1]}, which it follows, was not"

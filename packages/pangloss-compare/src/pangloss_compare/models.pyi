@@ -89,6 +89,9 @@ CLASSES_QUERY = '\n    UNWIND $ids AS nid\n    MATCH (n:PGIndexableNode {id: nid
 async def _stored_classes(ids: list[str]) -> dict[str, type]:
     ...
 
+def _named_classes(citations: list[Any]) -> dict[str, type]:
+    ...
+
 async def _check_judged(judgement: Any) -> None:
     ...
 

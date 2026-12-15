@@ -319,6 +319,69 @@ def test_a_judgement_refuses_any_update_and_checks_what_it_judges_before_it_is_m
 
 
 @no_type_check
+def test_fields_are_checked_against_the_class_a_citation_names_when_the_statement_is_not_stored_yet(
+    monkeypatch,
+):
+    """In `create_heads`, every `@before_create` runs before anything is written, so a statement made in the same
+    batch is not stored when its judgement is checked: the class its citation names is read instead, and a field of
+    neither class is refused as a single create refuses it, by the same check (`_check_judged`, through the write's
+    `check_before_create`); a stored class, where there is one, decides. Nothing stored here (`_stored_classes`
+    replaced); the live case is `tests/live/test_compare_route_live.py`"""
+    import asyncio
+
+    import pangloss_compare.models as models
+    from pangloss_models import PanglossWriteRefused
+    from pangloss_models.write_checks import check_before_create
+
+    EventJudgement = base()
+    Person, Statement, Birth = statements()
+
+    class Transfer(Statement):
+        given_to: Person
+
+    class StatementJudgement(EventJudgement):
+        statement: Cites[Statement]
+        other: Cites[Statement]
+
+    initialise()
+    stored: dict = {}
+
+    async def stored_classes(ids):
+        return {id: stored[id] for id in ids if id in stored}
+
+    monkeypatch.setattr(models, "_stored_classes", stored_classes)
+    first, other = (
+        "00000000-0000-0000-0000-000000000001",
+        "00000000-0000-0000-0000-000000000002",
+    )
+
+    def judgement(fields, other_type="Transfer"):
+        return StatementJudgement.Create(
+            label="j",
+            verdict="disagree",
+            statement={"type": "Birth", "id": first},
+            other={"type": other_type, "id": other},
+            fields=fields,
+        )
+
+    with pytest.raises(PanglossWriteRefused) as refused:
+        asyncio.run(check_before_create(judgement(["person", "colourOfEyes"])._to_db_model()))  # fmt: skip
+    assert refused.value.field == "fields"
+    assert str(refused.value).startswith(
+        "'colourOfEyes' is not a field of Birth or Transfer:"
+    )
+
+    made = judgement(["givenTo", "person"])
+    asyncio.run(models._check_judged(made))
+    assert made.fields == ["given_to", "person"]
+
+    # (stored, the class the database has decides, not the one the citation names)
+    stored[other] = Birth
+    with pytest.raises(PanglossWriteRefused, match="'givenTo' is not a field of Birth:"):  # fmt: skip
+        asyncio.run(models._check_judged(judgement(["givenTo"])))
+
+
+@no_type_check
 def test_a_field_name_is_python_s_in_python_and_camel_case_in_json():
     """`FieldName`: Python's name held and dumped in Python (and so stored), `to_camel` of it in JSON (the API's
     answers); JSON given back is held as it comes (what a client of the API, the SDK's models, holds); exported as

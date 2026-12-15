@@ -13,7 +13,16 @@ const pageOf = (item: { type: string; id: string }) =>
   `/${encodeURIComponent(item.type)}/${encodeURIComponent(item.id)}`;
 
 /** The buttons of one item, which is of a class an item can be made into */
-function Linker(props: { type: string; id: string; page: "item" | "edit"; fallback: string }) {
+function Linker(props: {
+  type: string;
+  id: string;
+  page: "item" | "edit";
+  fallback: string;
+  /** The item as it is stored (read with the classes, `ZoteroLinkAction`) */
+  item: Record<string, unknown>;
+  /** Read the item again, after it was linked or unlinked */
+  onChanged: () => void;
+}) {
   const api = useApi();
   const toasts = useToasts();
   const navigate = useNavigate();
@@ -21,8 +30,7 @@ function Linker(props: { type: string; id: string; page: "item" | "edit"; fallba
   const ReferenceChip = useComponent("ReferenceChip");
   const type = untrack(() => props.type);
   const id = untrack(() => props.id);
-  const item = createMemo(() => getItem(api, type, id) as Promise<Record<string, unknown>>);
-  const linked = () => item().zoteroUrl as string | null | undefined;
+  const linked = () => props.item.zoteroUrl as string | null | undefined;
   const [picking, setPicking] = createSignal(false);
   const [unlinking, setUnlinking] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
@@ -32,7 +40,7 @@ function Linker(props: { type: string; id: string; page: "item" | "edit"; fallba
 
   const done = (kept: { type: string; id: string }) => {
     void revalidate();
-    refresh(item);
+    props.onChanged();
     // (the node that is the item may be another one, after a merge; and a form is read again)
     if (kept.id !== id || untrack(() => props.page) === "edit") navigate(pageOf(kept));
   };
@@ -115,7 +123,7 @@ function Linker(props: { type: string; id: string; page: "item" | "edit"; fallba
         <Modal title={t("zotero_unlink_title", "Unlink from the Zotero item?")} onClose={() => setUnlinking(false)}>
           <div class="flex flex-col gap-4 p-4 text-sm" data-testid="zotero-unlink-dialog">
             <div class="flex items-center gap-2">
-              <ReferenceChip type={type} label={String(item().label ?? "")} href={pageOf({ type, id })} />
+              <ReferenceChip type={type} label={String(props.item.label ?? "")} href={pageOf({ type, id })} />
             </div>
             <p class="text-slate-600">
               {t(
@@ -146,10 +154,34 @@ function Linker(props: { type: string; id: string; page: "item" | "edit"; fallba
  */
 export default function ZoteroLinkAction(props: ConsoleActionProps) {
   const api = useApi();
-  const classes = createMemo(() => getClasses(api));
+  const loggedIn = createMemo(() => userIsLoggedIn());
+  const type = untrack(() => props.type);
+  const id = untrack(() => props.id);
+  // (the classes and the item, asked together, not the item once the classes have come: one wait, not two after each
+  // other (`[ASYNC_WATERFALL]`). The item is read for a class that is no target too, and then not used; one that
+  // cannot be read, as a part of another, has no buttons)
+  const read = createMemo(() =>
+    loggedIn()
+      ? Promise.all([
+          getClasses(api),
+          (getItem(api, type, id) as Promise<Record<string, unknown>>).catch(() => undefined),
+        ])
+      : undefined,
+  );
+  const classes = () => read()?.[0];
+  const item = () => read()?.[1];
   return (
-    <Show when={userIsLoggedIn() && classes().targets.includes(props.type)}>
-      <Linker type={props.type} id={props.id} page={props.page} fallback={classes().fallback} />
+    <Show when={classes()?.targets.includes(type) && item()}>
+      {(found) => (
+        <Linker
+          type={type}
+          id={id}
+          page={props.page}
+          fallback={classes()!.fallback}
+          item={found()}
+          onChanged={() => refresh(read)}
+        />
+      )}
     </Show>
   );
 }

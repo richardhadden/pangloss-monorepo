@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { render } from "@solidjs/web";
 import { afterEach, expect, test } from "vitest";
-import { ModelsProvider, NavExpandedProvider, useNavExpanded } from "../context";
-import type { ModelDefinitions } from "../types";
+import { ModelsProvider, ModulesProvider, NavExpandedProvider, useNavExpanded } from "../context";
+import type { ModelDefinitions, ModuleManifest } from "../types";
 import { isNavShortcut } from "./keys";
 import { NavBar, readableName } from "./NavBar";
 
@@ -38,7 +38,9 @@ const person = () =>
     incoming: [],
   }) as never;
 
-async function bar(given: { definitions?: ModelDefinitions; user?: string; onNavigate?: (href: string) => void } = {}) {
+async function bar(
+  given: { definitions?: ModelDefinitions; user?: string; onNavigate?: (href: string) => void; modules?: ModuleManifest[] } = {},
+) {
   const outside = document.createElement("input");
   const host = document.createElement("div");
   document.body.append(outside, host);
@@ -50,10 +52,12 @@ async function bar(given: { definitions?: ModelDefinitions; user?: string; onNav
   dispose = render(
     () => (
       <ModelsProvider definitions={given.definitions ?? definitions}>
-        <NavExpandedProvider>
-          <Pin />
-          <NavBar user={given.user} onNavigate={given.onNavigate} />
-        </NavExpandedProvider>
+        <ModulesProvider modules={given.modules ?? []}>
+          <NavExpandedProvider>
+            <Pin />
+            <NavBar user={given.user} onNavigate={given.onNavigate} />
+          </NavExpandedProvider>
+        </ModulesProvider>
       </ModelsProvider>
     ),
     host,
@@ -262,4 +266,21 @@ test("the name of a project loses its hyphens, underscores and camel case", () =
   expect(readableName("my-big__project")).toBe("my big project");
   expect(readableName("myBigProject")).toBe("my Big Project");
   expect(readableName("Prosopography")).toBe("Prosopography");
+});
+
+test("what the modules add to the bar (`slots.nav`) is drawn after the types while it is open, and not while it is retracted", async () => {
+  let loaded = 0;
+  const part = () => {
+    loaded += 1;
+    return Promise.resolve({ default: () => <a href="/somewhere" data-testid="module-nav">Somewhere</a> });
+  };
+  const { pin } = await bar({ modules: [{ name: "an_app", slots: { nav: { Somewhere: part } } } as unknown as ModuleManifest] });
+  // (retracted: neither drawn nor its code fetched)
+  expect(document.querySelector('[data-testid="module-nav"]')).toBeNull();
+  expect(loaded).toBe(0);
+  pin(true);
+  await settle();
+  await settle();
+  const link = document.querySelector('nav [data-testid="module-nav"]');
+  expect(link?.getAttribute("href")).toBe("/somewhere");
 });

@@ -1,5 +1,5 @@
-import { createSignal, For, onCleanup, onSettled, Show } from "solid-js";
-import { useModels, useNavExpanded, useTranslations } from "../context";
+import { createSignal, Errored, For, Loading, onCleanup, onSettled, Show } from "solid-js";
+import { useModels, useModules, useNavExpanded, useTranslations } from "../context";
 import { CloseIcon, NavIconCell, NavRow, NavRowButton } from "../primitives";
 import { dialogIsOpen, isMac, isNavShortcut, isNewItemShortcut, isPlainEnter } from "./keys";
 import { NavModelList } from "./NavModelList";
@@ -47,6 +47,10 @@ export function NavBar(props: NavBarProps) {
   const { navExpanded, setNavExpanded, navPinned, setNavPinned } = useNavExpanded();
   const { t, language, languages, setLanguage } = useTranslations();
   const definitions = useModels();
+  // (what the modules add to the bar, after the types and links: `slots.nav`, each deciding for itself whether it has
+  // anything to show and to whom, such as criteria's link for an admin when a description is out of date. Drawn only
+  // while the bar is expanded, so their code and reads wait until it is opened)
+  const navParts = useModules().slot("nav");
   const flag = (code: string) => FLAGS[code] ?? code.toUpperCase();
   const [filter, setFilter] = createSignal("");
   // The scrollbar of the list floats over it, so the rows go to the edge of the bar (a native one takes room from them, and
@@ -278,6 +282,21 @@ export function NavBar(props: NavBarProps) {
                 setNavExpanded(false);
               }}
             />
+            <For each={navParts}>
+              {(Part) => (
+                <Errored
+                  fallback={(error) => {
+                    // (said in the browser's console, as a section of a module that failed is)
+                    console.error("A part of the navigation bar of an interface module failed:", error());
+                    return null;
+                  }}
+                >
+                  <Loading fallback={null}>
+                    <Part />
+                  </Loading>
+                </Errored>
+              )}
+            </For>
             {props.children}
           </div>
           {/* (wider than what is drawn, to be easier to take hold of) */}

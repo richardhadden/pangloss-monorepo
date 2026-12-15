@@ -49,6 +49,8 @@ Move the class to another app's `models.py` (and fix imports). Because *which ap
 
 `pangloss_memgraph` ships migrations of its own (see [chapter 9](09-memgraph.md)). They appear in `showmigrations` and are applied by `migrate` like yours. You never write or change them. When you upgrade Pangloss and it needs something new, the upgrade brings a new migration, and `pangloss migrate` applies it.
 
+The database backend's app (`pangloss_memgraph` or `pangloss_neo4j`) comes first: the first migration of every other app, yours and the packages', follows the backend's `0001_initial`, so that its indexes and constraints are there before anything relies on them. This dependency is not written in your files (it is always there, as the one on the migration before in the app is), so the same migrations run on either backend.
+
 ## A database that already exists
 
 If your database was made **before** the project had migrations (with `pangloss setup-database`, say), it already has the structure and the data. The first migration would try to create what is there.

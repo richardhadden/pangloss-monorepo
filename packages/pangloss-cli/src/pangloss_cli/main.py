@@ -24,6 +24,7 @@ from pangloss_cli.migrations import (
     cleanmigrations,
     makemigrations,
     migrate,
+    record_edge_models_command,
     restore,
     showmigrations,
     squashmigrations,
@@ -383,6 +384,7 @@ def build_app(
     app.command("backups")(backups)
     app.command("restore")(restore)
     app.command("check-data")(check_data_command)
+    app.command("record-edge-models")(record_edge_models_command)
     app.command("merge")(merge_command)
     app.command("unmerge")(unmerge_command)
     app.command("merges")(merges_command)

@@ -503,6 +503,52 @@ async def test_a_judgement_of_one_statement_twice_or_of_fields_neither_has_is_re
 
 @pytest.mark.kept_models
 @no_type_check
+async def test_a_judgement_made_with_its_statements_in_one_create_heads_has_its_fields_checked(
+    clear_database, db_driver
+):
+    """The statements made in the same `create_heads`, before the judgement, are not stored when its check runs:
+    the class each citation names is read, a field of neither refused as a single create refuses it (nothing
+    written), and the fields of a judgement that passes stored as Python's"""
+    from pangloss_models import PanglossWriteRefused, create_heads
+
+    from pangloss_testing.similar_models import declare
+
+    m = kept(declare, compared=True)
+    ids = await entities(m)
+
+    def made_with_judgement(fields: list[str]):
+        born = m.Factoid.Create(label="a birth", statements=[birth("Ada is born", ids["ada"], ids["mill"])])._to_db_model()  # fmt: skip
+        gave = m.Factoid.Create(label="a giving", statements=[giving("gave", ids["doer"], ids["receiver"])])._to_db_model()  # fmt: skip
+        judgement = m.StatementJudgement.Create(
+            label="j",
+            verdict="disagree",
+            statement={"type": "Birth", "id": born.statements[0].id},
+            other={"type": "Transfer", "id": gave.statements[0].id},
+            fields=fields,
+        )
+        return born, gave, judgement
+
+    before = await settled(db_driver)
+    with pytest.raises(PanglossWriteRefused) as refused:
+        await create_heads(*made_with_judgement(["givenTo", "colourOfEyes"]))
+    assert refused.value.field == "fields"
+    assert refused.value.item_index == 2
+    assert str(refused.value).startswith(
+        "'colourOfEyes' is not a field of Birth or Transfer:"
+    )
+    assert counts(db_driver) == before
+
+    *_, made = await create_heads(*made_with_judgement(["givenTo", "person"]))
+    (row,) = run(
+        db_driver,
+        "MATCH (j:StatementJudgement {id: $id}) RETURN j.fields AS fields",
+        id=str(made.id),
+    )
+    assert list(row["fields"]) == ["given_to", "person"]
+
+
+@pytest.mark.kept_models
+@no_type_check
 async def test_a_judgement_s_fields_are_taken_in_camel_case_stored_as_python_s_and_given_back_in_camel_case(
     clear_database, db_driver
 ):

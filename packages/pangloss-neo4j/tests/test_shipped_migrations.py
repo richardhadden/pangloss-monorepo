@@ -20,6 +20,9 @@ SHIPPED = {
         "0010",
     ],
     "pangloss_dates": ["0001_initial", "0002"],
+    # (the calendar families, apps of their own that a project turns on)
+    "pangloss_dates.julian": ["0001_initial"],
+    "pangloss_dates.gregorian": ["0001_initial"],
     "pangloss_calendar": ["0001_initial", "0002", "0003", "0004"],
     "pangloss_zotero": ["0001_initial"],
     "pangloss_derived": ["0001_initial", "0002"],
@@ -43,6 +46,7 @@ CHECK = textwrap.dedent(
     from pangloss_models.migrations.planner import plan
     from pangloss_models.migrations.startup import structure_of
     from pangloss_neo4j.databases.neo4j import migration_backend
+    import pangloss_dates.julian.models, pangloss_dates.gregorian.models
     import pangloss_calendar.models, pangloss_zotero.models
     import pangloss_compare.models
 

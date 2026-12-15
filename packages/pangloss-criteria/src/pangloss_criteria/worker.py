@@ -25,7 +25,7 @@ head is processed after its last write, reading the data as it then is.
 | The description | Chosen | Evaluated |
 |---|---|---|
 | Inside a written head | Always | In full |
-| Names a written entity (one merged, or merged into) | Always | In full |
+| Names a written entity (one merged, or merged into), or a written head or a part of one that something cites (`cited_parts`) | Always | In full |
 | `far` | Always | In full |
 | `local`, with more candidates than are linked | Always | In full: its list is not all of them |
 | `local` and complete ("secretary of X"; never one with an anchor a citation names: `analysis`) | If a written head names (or named) an id of each of its anchors, or is an entity that is another than it was (its class changed, another merged into it), or a candidate of its was written | Among what those heads name, and its candidates |
@@ -250,7 +250,7 @@ HOLDS = "(d.criteria IS NOT NULL OR d.criteria_hash IS NOT NULL)"
 CHOOSE_QUERY = f"""
     MATCH (d:{NAME})
     WHERE {HOLDS} AND NOT d.head_node_id IN $heads
-    WITH d, any(id IN coalesce(d.names, []) WHERE id IN $written) AS named
+    WITH d, any(id IN coalesce(d.names, []) WHERE id IN $written OR id IN $cited) AS named
     WHERE named
        OR (any(label IN coalesce(d.depends_on, []) WHERE label IN $labels)
            AND (coalesce(d.reach, 'far') <> 'local'
@@ -260,6 +260,30 @@ CHOOSE_QUERY = f"""
                 OR any(id IN d.anchors WHERE id IN $seeds)))
     RETURN d.id AS id, d.head_node_id AS head, named
 """
+
+
+# The parts of the written heads that something cites (by the index on `target_head_id`): criteria that name one
+# through a `Cites` field are evaluated in full when its head is written (deleted, undeleted, published), as for a
+# head they name, since the search reads whether the reader may see what is cited
+def _cited_parts_query(label: str) -> str:
+    return f"""
+    UNWIND $heads AS head_id
+    MATCH (citation:{label} {{target_head_id: head_id}})
+    RETURN collect(DISTINCT citation.target_id) AS cited
+    """
+
+
+async def cited_parts(tx: Transaction, heads: list[str]) -> list[str]:
+    """The ids of the nodes of these heads that a citation names"""
+    from pangloss_models.citations import CITATION_TYPES, naming_nodes
+
+    found: set[str] = set()
+    for label, _ in naming_nodes():
+        if label in CITATION_TYPES:
+            async for row in await tx.run(_cited_parts_query(label), heads=heads):
+                found.update(str(id) for id in row["cited"])
+    return sorted(found)
+
 
 # The descriptions a written entity is a candidate of (its class may have changed)
 CANDIDATE_OF_QUERY = f"""
@@ -406,6 +430,7 @@ async def read_batch(tx: Transaction, ids: list[str]) -> Batch:
         labels=sorted(labels),
         heads=ids,
         written=written_ids,
+        cited=await cited_parts(tx, ids),
         seeds=sorted(batch.seeds),
         anew=any(head.anew for head in written),
     )

@@ -122,7 +122,8 @@ production build lets through.
 - A module-level memo that depends on who is logged in reads `useSessionKey()`, so it is fetched again on login and
   logout. **A read that is made again while the old answer stays on show** (a login, a version counter bumped after
   a write) shows that it is: `isPending(memo)` greys what it drew and sets `aria-busy` (`MonthPage`, `List`,
-  comparison's section and page of two). Without it the writes of that tick are held silently, and past 200 ms the
+  comparison's section and page of two; the whole page after a login, logout or save: `useSessionPending()`, which
+  `PageFrame` reads, so a page with a `main` of its own reads it too). Without it the writes of that tick are held silently, and past 200 ms the
   development build reports `[SILENT_HOLD]` (the browser tests fail on it): never mend that by committing a write
   earlier.
 - **A link from one item's page to another's gives the item page's sections new props, not a new instance**: what a
@@ -193,7 +194,9 @@ read its output after clicking through what you changed. The browser tests fail 
   everything round it lets it: a flex or grid item that holds a chip has `min-w-0` (and `max-w-full` where it is
   sized by its content, a row of an `items-start` list), and a grid column beside a chip's that must not be
   squeezed to nothing has a least width that is not its content's (`minmax(min(12rem,30%),1fr)`, the labels of
-  Similar: a least width of `max-content` moves the chips when the labels come), not `minmax(0,…)`. Try a label of 300 characters, with the navigation bar
+  Similar: a least width of `max-content` moves the chips when the labels come), not `minmax(0,…)`. Where a row is
+  too narrow for a chip beside the rest, stack it (a container query: Similar below `@lg` puts each chip on a line
+  of its own), rather than cut the chip to nothing. Try a label of 300 characters, with the navigation bar
   pinned open.
 - **A search in a form looks as the search for an entity does** (`EntityPicker`: as tall as a field, the results
   rows in a list that drops under the box, a button joined on to its right end). The homepage's search is reused
@@ -303,7 +306,7 @@ export default defineModule({
 | Entities the search of a relation does not offer on the form of an item that exists (`pangloss_typology`: the types above and below a type, as its type) | `notOffered` (a function of the item and the path of the field: a promise of ids, or nothing at once where it has nothing to say) |
 | Labels on the items another module lists (each statement "Similar" lists labelled with its relation, by `pangloss_compare`) | `listLabels: { Name: { lists: ["similar"], applies(model), component } }` (`ListLabeller`): drawn by the list in the browser after itself, a boundary per labeller and item, it tells the list `{of, label(id)}` by `onRead` (`of` the id it was given); the list keeps their place from the start where one `applies`, and shows a read only while `of` is its own item |
 | A control in the console of every list that narrows the list (review's status button, users' "by me" and menu of people) | `listFilters: { Name: { params: ["by"], loggedIn: true, component: loader } }` (`ListFilterControl`): the list page keeps each parameter in the address and sends it with every read, to the list's route and to `POST /api/search`, so the API must take it in both. The component gets `values` and `set` (`ListFilterProps`) and draws `ConsoleButton`s; a menu there is `MenuSelect` with `over` (the bar clips what is inside it). Read who is logged in in the component's body, never in a click |
-| A part of a page that another module draws (`/admin`; review's reconcile dialog, `reconcileCandidates`, which `pangloss_reconcile` fills; the panel of a selected line of a network graph, `networkEdge`, which `pangloss_derived` fills) | `slots: { place: { Name: loader } }`, read with `useModules().slot("place")`; no change to core for a new place. A module cannot import the module that offers the place: it declares the props it is given itself |
+| A part of a page that another module draws (`/admin`; review's reconcile dialog, `reconcileCandidates`, which `pangloss_reconcile` fills; the panel of a selected line of a network graph, `networkEdge`, which `pangloss_derived` fills; the navigation bar, `nav`, drawn while it is open, each part deciding whom it shows to: criteria's link for an admin) | `slots: { place: { Name: loader } }`, read with `useModules().slot("place")`; no change to core for a new place. A module cannot import the module that offers the place: it declares the props it is given itself |
 | A rule for folding a wrapper into the one thing it holds | `collapseRules`, named from `InterfaceMeta(collapse="app:rule")` |
 
 Other `InterfaceMeta` options: `list_used_only` (an Entity's list shows what something refers to until *Show all*, each with a count; `True`, `False`, or a function of the class; unset, the class's `Usage`), `colour`, `nav_section`, `collapse=True | Collapse(...)`, `headless=True` (a reified

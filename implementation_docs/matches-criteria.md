@@ -1581,18 +1581,30 @@ that.
     only what the old tree had an edge to. With `complete` kept, the worker missed both the new citing document
     and the one whose citation was taken away (tried). Such a description is now chosen on every write of a class
     it depends on, and evaluated among what the batch names.
-  - **A write of the cited document changes nothing**: nothing of it is read, neither its fields nor whether it is
-    still there (a citation of a deleted document still names it, as an `is` of a deleted entity does). Its class
-    is still in `holders.reached()` (which errs on the side of more), and a write of a cited *head* still chooses
-    the description in full because `names` holds its id: work for no change, left as it is.
-  - `explain` says so (`chosen_for`: why it is not complete, and that a write of what it cites changes nothing);
+  - ~~**A write of the cited document changes nothing**: nothing of it is read, neither its fields nor whether it is
+    still there (a citation of a deleted document still names it, as an `is` of a deleted entity does).~~ **Changed
+    2026-12-15**, with the search: a citation names its document only if that document can be seen. One of a deleted
+    document never names it (undeleted, it does again); one of a document that is not published, or of a part of
+    one, names it only in the evaluation of a logged-in reader (the two evaluations that give a target its
+    `seen_by`), as for anything else not published. A node pattern whose `type` is a class the `Cites` field cites
+    is of the cited document, and `$incoming` of a document is what cites it: both are far (the cited document is
+    another head). So a write of the cited document (a change, a delete, an undelete, publishing it) has to choose
+    the description: the cited classes are in `holders.reached()`, and the worker chooses by `names` the
+    descriptions that name a written head **or a part of one that something cites** (`worker.cited_parts`: the
+    `target_id` of the citations whose `target_head_id` is a written head), and evaluates them in full. A cited
+    basis is named by its `via_id`, as a citation by its `target_id` (`citation_labels` is
+    `citations.naming_nodes()`).
+  - `explain` says so (`chosen_for`: why it is not complete, and, since 2026-12-15, that a write of what it cites, or
+    of the head it is part of, evaluates it in full);
     `check` reports a cited document that is deleted or not there, as it does an entity.
 
   Tests: `test_criteria_analysis.py` (three cases and `test_cited_says_an_anchor_is_named_through_a_citation`),
   `test_criteria_anchor_live.py::test_an_anchor_that_is_cited` (now found, both ways), and
   `tests/live/test_criteria_citations_live.py` (6: a protected citation, one in a semantic space, a nested one that
   does not protect, the cited document deleted, the worker after a citing document is written, has its citation
-  taken away and is deleted, and after the cited document is changed; `explain`).
+  taken away and is deleted, and after the cited document is changed; `explain`; since 2026-12-15 the cited
+  document deleted and undeleted, not published then published, a cited part named as its head is, and a pattern
+  of the cited document and its `$incoming`).
 
 Tests: `tests/test_criteria_analysis.py` (30), `tests/live/test_criteria_anchor_live.py` (18),
 `test_criteria_choosing_live.py` (20), `test_criteria_commands_live.py`, `test_criteria_cli_live.py`, the conformance
@@ -1610,7 +1622,7 @@ the SDK by `access.py`, as `pangloss_derived.access` does it: `pangloss_criteria
 
 | Route | |
 |---|---|
-| `POST /api/criteria/preview` | `{criteria: {type, where}, named?: [id]}` gives `{count, candidates (≤5, by label), tooBroad}` (login). A 422 with the path for criteria a description could not store |
+| `POST /api/criteria/preview` | `{criteria: {type, where}, named?: [id]}` gives `{count, candidates (≤5, by label), tooBroad, maxCandidates, reach, anchored}` (login): `maxCandidates` the cap `tooBroad` is of (`CRITERIA_MAX_CANDIDATES`); `reach` (`local` or `far`) and `anchored` what `analysis.of` makes of the criteria a description would store, so the form can warn of a `far` one with no anchor (2026-12-15). A 422 with the path for criteria a description could not store |
 | `GET /api/criteria/{id}/candidates?page=&page_size=` | The **linked** candidates the reader may see, by label: `{count, tooBroad, pending, evaluatedWhen, broken, page, pageSize, candidates}` |
 | `POST /api/criteria/{id}/resolve` | `{entity: {type, id}, version?}`: the entity in the description's place, as an update of its document (login) |
 | `GET /api/criteria/settled/{head_id}` | `{settled}` (login): what the SDK's `settled()` asks |
@@ -1679,9 +1691,11 @@ Where it differs from "The interface":
 
 - The field offers **"+ Matches criteria"** in its row of buttons, not "+ Describe instead…": that wording would
   need a hook in the core.
-- **No "from this document", no "Start from", no warning of a `far` description** (steps 12 and 11; the last needs
-  the analysis in the preview's answer).
-- Too broad in the dialog says "more than are linked": the cap is not in the answer.
+- **No "from this document", no "Start from", no warning of a `far` description** (steps 12 and 11). The
+  preview's answer has had what the warning needs since 2026-12-15 (`reach`, `anchored`); the dialog does not show
+  it yet.
+- Too broad in the dialog says "more than are linked": the cap is in the answer since 2026-12-15
+  (`maxCandidates`), and the dialog does not use it yet.
 - **The card in a form has no copy and cut buttons** (the core gives an edit card none), so a description cannot be
   put on the clipboard in the browser. Dropping computed fields on paste is tested in Vitest only.
 - "Not saved yet" lasts while the editor lives: leaving the form and coming back, or a stash, loses the preview.
@@ -1877,7 +1891,7 @@ notice and the row of the failed field in red (`SearchFields` gained `invalid`, 
 path marks the root row it is in); a pattern the form can no longer show is given as JSON, read only, with "Start
 afresh". Done is off until the criteria are changed. The page `/criteria/broken` (logged in) lists them: the
 document as a chip, the wording, the summary, since when and why, and a link to the form. A section of `/admin`
-says how many there are and links to it; there is no link in the navigation.
+says how many there are and links to it. For an admin, while any are out of date, the navigation bar has "Descriptions out of date" with how many, under "Admin", linking to the page (`slots.nav`, `BrokenNavLink.tsx`, read with the same route, `page_size=1`, when the bar is opened; 2026-12-15).
 
 **Differs from the plan, or was not said there:**
 
@@ -2012,8 +2026,11 @@ the module's Vitest (100); `e2e/test_criteria.py` (+4) and the dev-mode test. Th
 
 **Open:**
 
-- In an `Update`, a new citation sent as a reference `{type, id}` is taken for a citation node that exists and
-  refused (any document, not only here): `share` and the dialog write it in full.
+- ~~In an `Update`, a new citation sent as a reference `{type, id}` is taken for a citation node that exists and
+  refused (any document, not only here): `share` and the dialog write it in full.~~ Since 2026-12-15 it is refused
+  by validation with a `PanglossReferenceError` (a 422) that says what was sent, that the id is not a citation of
+  this document, and shows the create form to send (`citations.refuse_reference_in_update`; conformance
+  `test_citations_api.py`).
 - `GET /api/criteria/shared` filters by class and pages in its query since 2026-12-09 (it filtered in Python):
   a class by how the stored criteria's text starts, `{"type":NAME,` for each class asked and each below it
   (`reading._type_prefixes`). It still reads every `Description` the reader may see: no index helps the test.

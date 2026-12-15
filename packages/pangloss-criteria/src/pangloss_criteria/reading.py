@@ -16,6 +16,7 @@ from pangloss_models.citations import CITATION
 from pangloss_models.exceptions import PanglossUnknownTypeError
 from pangloss_models.search import resolve_search_type
 
+from pangloss_criteria import analysis
 from pangloss_criteria.access import (
     BrokenDescription,
     BrokenPage,
@@ -100,19 +101,25 @@ async def preview(
 ) -> Preview:
     """What criteria would find if a description with them were saved now, under the rules of an evaluation (not
     through other descriptions; never one of `named`, the entities the document being edited names; merged ids
-    resolved): the count, the first `PREVIEWED` by label, and whether they are too many to link. As a logged-in
-    reader. `description`: the id of a shared description the mention cites, whose criteria are evaluated with
-    these (which may then have no conditions, or be none). Raises `PanglossSearchError` for criteria a description
-    could not store"""
+    resolved): the count, the first `PREVIEWED` by label, and whether they are too many to link, with the cap; and
+    what the worker would make of them (`analysis.of`: `reach`, and whether they are anchored), so that the form
+    can warn of a `far` description with no anchor. As a logged-in reader. `description`: the id of a shared
+    description the mention cites, whose criteria are evaluated with these (which may then have no conditions, or
+    be none). Raises `PanglossSearchError` for criteria a description could not store"""
     pattern = await effective_of(criteria, description)
     found = await evaluate(pattern, without=[str(id) for id in named], limit=PREVIEWED)
+    cap = max_candidates()
+    what = analysis.of(pattern)
     return Preview(
         count=found.count,
         candidates=[
             Candidate(type=item["type"], id=item["id"], label=item["label"])
             for item in found.candidates[:PREVIEWED]
         ],
-        too_broad=found.count > max_candidates(),
+        too_broad=found.count > cap,
+        max_candidates=cap,
+        reach=None if what is None else what.reach,
+        anchored=what is not None and bool(what.anchors),
     )
 
 

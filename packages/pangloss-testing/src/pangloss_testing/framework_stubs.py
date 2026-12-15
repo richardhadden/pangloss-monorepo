@@ -19,8 +19,8 @@ from pathlib import Path
 # The modules of the packages that declare models (a new one goes here)
 MODULES = (
     "pangloss_dates.models",
-    "pangloss_dates.julian",
-    "pangloss_dates.gregorian",
+    "pangloss_dates.julian.models",
+    "pangloss_dates.gregorian.models",
     "pangloss_dates.dateable",
     "pangloss_calendar.models",
     "pangloss_compare.models",

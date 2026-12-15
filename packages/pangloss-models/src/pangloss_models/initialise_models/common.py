@@ -8,6 +8,7 @@ from pydantic import field_validator, model_validator
 from pydantic.alias_generators import to_camel
 from pydantic_core import PydanticCustomError
 
+from pangloss_models.citations import CITATION_TYPES, refuse_reference_in_update
 from pangloss_models.field_definitions import (
     EmbeddedFieldDefinition,
     ParameterTypeOptions,
@@ -118,6 +119,12 @@ def get_model_validators(
 
         if written in ("Create", "Update"):
             validators |= declared_pydantic_validators(model)
+        if written == "Update" and model.__name__ in CITATION_TYPES:
+            # (added after the class's own, so run before them: before its `from_reference` makes a citation of
+            # a reference, which in an update would be taken for one the document has)
+            validators["refuse_a_reference"] = model_validator(mode="before")(
+                classmethod(_refusing_a_reference(model.__name__))
+            )
         what = {"CreateDB": "create_validator", "UpdateDB": "update_validator"}.get(
             written
         )
@@ -261,6 +268,24 @@ def declared_pydantic_validators(model) -> dict[str, Any]:
             _snake_case_keys(model)
         )
     return validators
+
+
+def _refusing_a_reference(citation: str):
+    """(The `Update` of a citation) a document named as a reference, with its id, is refused, saying what to send
+    (`citations.refuse_reference_in_update`)"""
+
+    def refuse_a_reference(cls, data: Any) -> Any:
+        if (
+            isinstance(data, dict)
+            and "id" in data
+            and data.get("type") not in (None, citation)
+            and "target_id" not in data
+            and "targetId" not in data
+        ):
+            refuse_reference_in_update(data, citation)
+        return data
+
+    return refuse_a_reference
 
 
 def _snake_case_keys(model):

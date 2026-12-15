@@ -12508,6 +12508,17 @@
      "required": false,
      "validation_alias": "'mergedInto'"
     },
+    "meta": {
+     "alias": "meta",
+     "annotation": "_DocumentReferenceViewAPIMeta",
+     "default": null,
+     "default_factory": "_entity_reference_meta",
+     "description": null,
+     "discriminator": null,
+     "metadata": [],
+     "required": false,
+     "validation_alias": "'meta'"
+    },
     "type": {
      "alias": "type",
      "annotation": "Literal['Group']",
@@ -12521,7 +12532,9 @@
     }
    },
    "json_schema": "ok",
-   "model_validators": [],
+   "model_validators": [
+    "an_entity_is_a_head_node"
+   ],
    "owner": "Group"
   },
   "Group.Update": {
@@ -12868,6 +12881,17 @@
      "required": false,
      "validation_alias": "'mergedInto'"
     },
+    "meta": {
+     "alias": "meta",
+     "annotation": "_DocumentReferenceViewAPIMeta",
+     "default": null,
+     "default_factory": "_entity_reference_meta",
+     "description": null,
+     "discriminator": null,
+     "metadata": [],
+     "required": false,
+     "validation_alias": "'meta'"
+    },
     "type": {
      "alias": "type",
      "annotation": "Literal['Group']",
@@ -12881,7 +12905,9 @@
     }
    },
    "json_schema": "ok",
-   "model_validators": [],
+   "model_validators": [
+    "an_entity_is_a_head_node"
+   ],
    "owner": "Group"
   },
   "Hypothetical.Create": {
@@ -21981,6 +22007,17 @@
      "required": false,
      "validation_alias": "'mergedInto'"
     },
+    "meta": {
+     "alias": "meta",
+     "annotation": "_DocumentReferenceViewAPIMeta",
+     "default": null,
+     "default_factory": "_entity_reference_meta",
+     "description": null,
+     "discriminator": null,
+     "metadata": [],
+     "required": false,
+     "validation_alias": "'meta'"
+    },
     "type": {
      "alias": "type",
      "annotation": "Literal['Office']",
@@ -21994,7 +22031,9 @@
     }
    },
    "json_schema": "ok",
-   "model_validators": [],
+   "model_validators": [
+    "an_entity_is_a_head_node"
+   ],
    "owner": "Office"
   },
   "Office.Update": {
@@ -22991,6 +23030,17 @@
      "required": false,
      "validation_alias": "'mergedInto'"
     },
+    "meta": {
+     "alias": "meta",
+     "annotation": "_DocumentReferenceViewAPIMeta",
+     "default": null,
+     "default_factory": "_entity_reference_meta",
+     "description": null,
+     "discriminator": null,
+     "metadata": [],
+     "required": false,
+     "validation_alias": "'meta'"
+    },
     "type": {
      "alias": "type",
      "annotation": "Literal['Person']",
@@ -23004,7 +23054,9 @@
     }
    },
    "json_schema": "ok",
-   "model_validators": [],
+   "model_validators": [
+    "an_entity_is_a_head_node"
+   ],
    "owner": "Person"
   },
   "Person.Update": {
@@ -23810,6 +23862,17 @@
      "required": false,
      "validation_alias": "'mergedInto'"
     },
+    "meta": {
+     "alias": "meta",
+     "annotation": "_DocumentReferenceViewAPIMeta",
+     "default": null,
+     "default_factory": "_entity_reference_meta",
+     "description": null,
+     "discriminator": null,
+     "metadata": [],
+     "required": false,
+     "validation_alias": "'meta'"
+    },
     "type": {
      "alias": "type",
      "annotation": "Literal['Person']",
@@ -23823,7 +23886,9 @@
     }
    },
    "json_schema": "ok",
-   "model_validators": [],
+   "model_validators": [
+    "an_entity_is_a_head_node"
+   ],
    "owner": "Person"
   },
   "Place.Create": {
@@ -24278,6 +24343,17 @@
      "required": false,
      "validation_alias": "'mergedInto'"
     },
+    "meta": {
+     "alias": "meta",
+     "annotation": "_DocumentReferenceViewAPIMeta",
+     "default": null,
+     "default_factory": "_entity_reference_meta",
+     "description": null,
+     "discriminator": null,
+     "metadata": [],
+     "required": false,
+     "validation_alias": "'meta'"
+    },
     "type": {
      "alias": "type",
      "annotation": "Literal['Place']",
@@ -24291,7 +24367,9 @@
     }
    },
    "json_schema": "ok",
-   "model_validators": [],
+   "model_validators": [
+    "an_entity_is_a_head_node"
+   ],
    "owner": "Place"
   },
   "Place.Update": {
@@ -26544,6 +26622,17 @@
      "required": false,
      "validation_alias": "'mergedInto'"
     },
+    "meta": {
+     "alias": "meta",
+     "annotation": "_DocumentReferenceViewAPIMeta",
+     "default": null,
+     "default_factory": "_entity_reference_meta",
+     "description": null,
+     "discriminator": null,
+     "metadata": [],
+     "required": false,
+     "validation_alias": "'meta'"
+    },
     "type": {
      "alias": "type",
      "annotation": "Literal['Source']",
@@ -26557,7 +26646,9 @@
     }
    },
    "json_schema": "ok",
-   "model_validators": [],
+   "model_validators": [
+    "an_entity_is_a_head_node"
+   ],
    "owner": "Source"
   },
   "Source.Update": {

@@ -446,9 +446,11 @@ evidence").
 **Not built**: the lock in the form (above); "Cite…" from the cited document's own page, through the clipboard;
 ↧/↥ and cut refused beforehand (the save refuses them); a link from "changed since cited" to history's compare page;
 a refusal of a migration that removes a cited class (it is warned of, and reported: "Measured after building"); an
-RDF triple between the two documents (a citation is exported as the nested document it is); a search operator or a
-derived rule that follows citations to what is cited (`evidence={"target_id": …}` works, as for any nested document;
-and since 2026-12-10 an `is`/`is_any` on a `Cites` field names the cited document, [structured-search.md](structured-search.md)); stubs give a
+RDF triple between the two documents (a citation is exported as the nested document it is); a
+derived rule that follows citations to what is cited (`evidence={"target_id": …}` works, as for any nested document).
+A search follows them: since 2026-12-10 an `is`/`is_any` on a `Cites` field names the cited document, and since
+2026-12-15 a node pattern of a cited class is of the cited document and `$incoming` of a document is what cites it,
+only what the reader can see ([structured-search.md](structured-search.md)); stubs give a
 `Cites` field of a generated model as `Any`. The costs are in "Measured after building".
 
 **Tests.** `pangloss-models/tests/test_citations.py` (7), `conformance/test_citations.py` (15, both backends: written

@@ -162,6 +162,9 @@ def data_view(snapshot: Any) -> Any:
             view["labels"] = sorted(view["labels"])
         if "models" in view:  # (the snapshot as a whole)
             for model in view["models"].values():
+                for field in model.get("fields", ()):
+                    if field.get("kind") == "embedded" and "types" in field:
+                        field["types"] = named_types(field["types"], view["models"])
                 if model.get("kind") == "SemanticSpace":
                     for key in SPACE_KEYS:
                         model.pop(key, None)
@@ -182,6 +185,22 @@ def data_view(snapshot: Any) -> Any:
     if isinstance(snapshot, list):
         return [data_view(item) for item in snapshot]
     return copy.deepcopy(snapshot)
+
+
+def named_types(types: list[str], models: dict[str, Any]) -> list[str]:
+    """Of the classes an embedded field can hold, those that are not a subclass of another among them: what the field
+    names. A subclass that another app declares (`JulianExactDate` of `ExactDate`) is held by the fields that name its
+    parent without their being changed, and nothing is stored for it, so it is no change of those fields: which classes
+    exist is in the snapshot as models of their own"""
+    present = set(types)
+    return [
+        name
+        for name in types
+        if not any(
+            parent != name and parent in present
+            for parent in models.get(name, {}).get("labels", ())
+        )
+    ]
 
 
 def snapshot_hash(snapshot: dict[str, Any]) -> str:

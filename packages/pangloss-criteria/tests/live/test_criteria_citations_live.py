@@ -1,8 +1,11 @@
 """Criteria that name a document through a `Cites` field: an `is` on such a field names the document cited (the
 search compares the citation's `target_id`). Evaluated from that anchor (the heads that cite it, by the citations'
 index), the result is what root first gives; such a pattern is local and never complete, so the worker evaluates it
-among what a write names, and a citation an update takes away is not missed; a write of the cited document changes
-nothing (implementation_docs/matches-criteria.md, "As built", step 7)."""
+among what a write names, and a citation an update takes away is not missed. A citation of a document that is deleted
+(or whose head is) never matches, and one of a document not published matches only for a logged-in reader (the
+candidate is `seen_by: logged_in`): a write of the cited document, or of its head, evaluates the description again.
+A pattern of the document cited, and `$incoming` of it, are followed too (implementation_docs/matches-criteria.md,
+"As built", step 7)."""
 
 import importlib
 from typing import no_type_check
@@ -16,7 +19,9 @@ from pangloss_criteria.evaluate import Counts, Job, evaluate, evaluate_many
 from pangloss_criteria.maintenance import explain
 from pangloss_criteria.pattern import SearchPattern
 from pangloss_criteria.worker import out_of_date, worker
+from pangloss_core import storage_of
 from pangloss_models import Cites, Document, Entity, SemanticSpace, initialise
+from pangloss_testing.conformance.helpers import run
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -49,11 +54,16 @@ def models():
         doubted: list[Doubted[Cites[Source]]]  # ty: ignore[invalid-type-form]
         passages: list[Passage]
 
+    class Archive(Document):
+        """(a head with sources as its parts)"""
+
+        sources: list[Source]
+
     class Activity(Document):
         carried_out_by: list[Person | MatchesCriteria[Person]]
 
     initialise()
-    return Person, Source, HoldsOffice, Activity
+    return Person, Source, HoldsOffice, Activity, Archive
 
 
 def cite(document) -> dict:
@@ -65,7 +75,9 @@ class Sources:
 
     @no_type_check
     async def make(self):
-        self.Person, self.Source, self.HoldsOffice, self.Activity = models()
+        self.Person, self.Source, self.HoldsOffice, self.Activity, self.Archive = (
+            models()
+        )
         self.people = {}
         self.letters = await self.Source.Create(label="Letters").save()
         self.annals = await self.Source.Create(label="Annals").save()
@@ -189,9 +201,9 @@ async def test_a_nested_citation_that_does_not_protect_is_found_from_the_documen
 
 
 @no_type_check
-async def test_the_document_cited_deleted_is_still_named(clear_database):
-    """What is cited is not read: a citation of a document that was deleted (one that does not protect, so the delete
-    is not refused) still names it, root first and from the anchor"""
+async def test_the_document_cited_deleted_is_not_named(clear_database):
+    """A citation of a document that was deleted (one that does not protect, so the delete is not refused) does not
+    name it, root first and from the anchor; the worker evaluates the description again, and again when it is back"""
     court = await sources()
     nested = {
         "type": "Person",
@@ -212,12 +224,151 @@ async def test_the_document_cited_deleted_is_still_named(clear_database):
     }
     activity = await court.described(nested)
     await run_pending()
+    assert candidates(await court.Activity.get(activity.id)) == ["Kurz"]
 
     await court.Source.delete(court.chronicle.id)
 
-    assert await the_same(nested) == (["Kurz"], ANCHORED)
+    assert await the_same(nested) == ([], ANCHORED)
+    await run_pending()
+    assert candidates(await court.Activity.get(activity.id)) == []
+    assert await out_of_date() == []
+
+    await court.Source.undelete(court.chronicle.id)
     await run_pending()
     assert candidates(await court.Activity.get(activity.id)) == ["Kurz"]
+    assert await out_of_date() == []
+
+
+def seen_by(db_driver) -> list[tuple[str, str]]:
+    """The candidates of every description, with who may see each"""
+    rows = run(
+        db_driver,
+        "MATCH (:MatchesCriteria)-[e:target]->(p:Person) WHERE NOT coalesce(e.reverse, false) "
+        "RETURN p.label AS label, coalesce(e.seen_by, 'everyone') AS seen_by",
+    )
+    return sorted((row["label"], row["seen_by"]) for row in rows)
+
+
+@no_type_check
+async def test_the_document_cited_not_published_is_named_for_a_logged_in_reader(
+    clear_database, db_driver
+):
+    court = await sources()
+    await court.described(holders_citing("evidence", court.letters))
+    await run_pending()
+    assert seen_by(db_driver) == [("Waldauf", "everyone")]
+
+    operations = storage_of().operations
+    await operations.set_published_in_db(court.Source, court.letters.id, False)
+    await run_pending()
+    assert seen_by(db_driver) == [("Waldauf", "logged_in")]
+    assert await out_of_date() == []
+
+    await operations.set_published_in_db(court.Source, court.letters.id, True)
+    await run_pending()
+    assert seen_by(db_driver) == [("Waldauf", "everyone")]
+
+
+@no_type_check
+async def test_a_part_cited_is_named_as_its_head_is(clear_database):
+    """A source that is a part of an archive: the archive deleted, the citation names nothing, and the worker,
+    told of a write of the archive, evaluates the description again"""
+    court = await sources()
+    archive = await court.Archive.Create(
+        label="Archive", sources=[{"type": "Source", "label": "Register"}]
+    ).save(detail=True)
+    register = archive.sources[0]
+    await court.holds(
+        "Fugger",
+        passages=[{"type": "Passage", "label": "B", "rests_on": [cite(register)]}],
+    )
+    nested = {
+        "type": "Person",
+        "where": {
+            "$incoming": [
+                {
+                    "type": "HoldsOffice",
+                    "field": "holder",
+                    "where": {
+                        "passages": {
+                            "type": "Passage",
+                            "where": {"rests_on": {"is": str(register.id)}},
+                        }
+                    },
+                }
+            ]
+        },
+    }
+    activity = await court.described(nested)
+    await run_pending()
+    assert candidates(await court.Activity.get(activity.id)) == ["Fugger"]
+
+    await court.Archive.delete(archive.id)
+    assert await the_same(nested) == ([], ANCHORED)
+    await run_pending()
+    assert candidates(await court.Activity.get(activity.id)) == []
+    assert await out_of_date() == []
+
+
+@no_type_check
+async def test_a_pattern_of_the_document_cited_and_its_incoming(clear_database):
+    """Of the document cited: its fields (far: evaluated in full on every write of a class it depends on), and what
+    cites it (`$incoming` of a document)"""
+    court = await sources()
+    by_title = {
+        "type": "Person",
+        "where": {
+            "$incoming": [
+                {
+                    "type": "HoldsOffice",
+                    "field": "holder",
+                    "where": {
+                        "evidence": {
+                            "type": "Source",
+                            "where": {"title": {"eq": "To Maximilian"}},
+                        }
+                    },
+                }
+            ]
+        },
+    }
+    cited_elsewhere = {
+        "type": "Person",
+        "where": {
+            "$incoming": [
+                {
+                    "type": "HoldsOffice",
+                    "field": "holder",
+                    "where": {
+                        "evidence": {
+                            "type": "Source",
+                            "where": {
+                                "$incoming": {"type": "Passage", "field": "rests_on"}
+                            },
+                        }
+                    },
+                }
+            ]
+        },
+    }
+    titled = await court.described(by_title)
+    elsewhere = await court.described(cited_elsewhere)
+    await run_pending()
+    assert candidates(await court.Activity.get(titled.id)) == []
+    assert candidates(await court.Activity.get(elsewhere.id)) == []
+    assert (await the_same(by_title))[1] == ROOT_FIRST
+
+    # (the source cited is given the title; and a passage cites it)
+    await court.Source.Update(
+        id=court.letters.id, label="Letters", title="To Maximilian"
+    ).save(acknowledge_citations=True)
+    await court.holds(
+        "Lang",
+        passages=[{"type": "Passage", "label": "C", "rests_on": [cite(court.letters)]}],
+    )
+    await run_pending()
+    assert candidates(await court.Activity.get(titled.id)) == ["Waldauf"]
+    assert candidates(await court.Activity.get(elsewhere.id)) == ["Waldauf"]
     assert await out_of_date() == []
 
 
@@ -296,7 +447,10 @@ async def test_explain_a_description_with_a_cited_anchor(clear_database):
     assert told.anchors == [{"ids": [str(court.letters.id)], "hops": 1, "merged": {}}]
     assert told.stored["anchors"] == []
     assert any("not complete: an anchor is a document" in s for s in told.chosen_for)
-    assert any("through a citation changes nothing" in s for s in told.chosen_for)
+    assert any(
+        "through a citation (or of the head it is part of)" in s
+        for s in told.chosen_for
+    )
     # (from the letters: the one head that cites them)
     assert told.in_full.startswith(
         f"from the anchor {court.letters.id} (1 hops): 1 heads"

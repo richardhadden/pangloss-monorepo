@@ -46,7 +46,7 @@ An authenticated request sets `current_request_username`, so what the user write
 | `AUTH_COOKIE_SAMESITE` | `"lax"` | `"lax"`, `"strict"` or `"none"` (which also sets `Secure`) |
 | `AUTH_COOKIE_SECURE` | `False` | Set it when serving over HTTPS |
 
-A cookie session is used only from the API's own site, or from one of `BACKEND_CORS_ORIGINS`: a write (anything but `GET`, `HEAD`, `OPTIONS`) that is logged in by the cookie, and a login, refresh or logout of a session, is refused (403) when the browser says it came from another site (`Sec-Fetch-Site: cross-site`, or an `Origin` that is neither the request's host nor an allowed origin). That is what protects the cookies from a request forged by a page on another site, beyond `SameSite`; there is no CSRF token. A request with neither header (a script, the SDK) is not a browser carrying someone else's cookies, and is let through. A token in the `Authorization` header is never refused for this: another site cannot add that header.
+A cookie session is used only from the API's own site, or from one of `BACKEND_CORS_ORIGINS`: a write (anything but `GET`, `HEAD`, `OPTIONS`) that is logged in by the cookie, and a login, refresh or logout of a session, is refused (403) when the browser says it came from another site (`Sec-Fetch-Site: cross-site`, or an `Origin` that is neither the request's host nor an allowed origin). That is what protects the cookies from a request forged by a page on another site, beyond `SameSite`; there is no CSRF token, and none is to be added (decided 2026-12-15: the header check covers every current browser, and a token would be work for every client). A request with neither header (a script, the SDK) is not a browser carrying someone else's cookies, and is let through. A token in the `Authorization` header is never refused for this: another site cannot add that header.
 
 ## Sessions ending, and personal access tokens
 
@@ -140,6 +140,13 @@ The version belongs to the thing itself: a change in what refers to an entity do
 Everything can be looked at by anyone; creating, loading for edit, updating, deleting and undeleting need a logged-in user, whose name is recorded as the creator or updater. (Finer permissions are not written yet ⏳.) A disabled user is refused with 401.
 
 The JSON is `camelCase` throughout (`bornIn`, `meta.createdBy`, `aboutPersonReverse`), though the models declare their fields in `snake_case`. Requests accept either. (The models do this with an `alias_generator`, and a pass at the end of `initialise()` that gives the same aliases to the fields added to the generated models afterwards.)
+
+A summary (a `ReferenceView`: the items of a list or a search, what a create or update returns, what refers to an
+entity, and a reference in a document) has `id`, `type`, `label` and `meta`, of one shape for a document and an
+entity (`isHeadNode`, `headNodeId`, `headNodeType`, `semanticSpaces`, `path`, `createdBy`, `uploadedBy`,
+`createdWhen`, `updatedBy`, `updatedWith`, `updatedWhen`, `published`, `reviewStatus`); an entity's also has
+`mergedInto`. A reference in a document is read without the referred entity's records, so its `meta` has no creator
+and no times ([models](models.md#an-entitys-referenceview-)).
 
 **Query parameters** ✅ are read in either case too (`?pageSize=100` is `?page_size=100`; the docs write `snake_case`), on every route of the API and of the installed apps: a middleware (`pangloss_api.query.QueryNames`) puts the names in `snake_case` before the request is routed, and never changes a value. A parameter a route does not have is a 422 that names it and lists those the route has (`Unknown query parameter 'pagesize'. This route has: deep, page, page_size, published, q, review_status`): ignored, a misspelt name gave the default with no word of why. The one exception is an entity read at one of its URLs (below): the query string is then the URL's, so nothing in it is renamed or refused. A route of an app that reads parameters it does not declare (`/api/derived/{Class}?family=<id>`: any field of the class) is marked `@checks_own_parameters` and calls `refuse_unknown_parameters(request, also=...)` with what it reads (both from `pangloss_api`).
 

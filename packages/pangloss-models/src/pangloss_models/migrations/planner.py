@@ -11,6 +11,7 @@ it mentions.
 """
 
 import dataclasses
+import importlib.util
 import json
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -56,6 +57,22 @@ def app_of_module(module: str, apps: Iterable[str]) -> str | None:
     return max(matches, key=len) if matches else None
 
 
+def app_not_installed(module: str, app: str) -> str | None:
+    """A package between an installed app and a module in it that has `migrations` of its own, and so is an app that
+    is not installed (`pangloss_dates.julian` in `pangloss_dates`): what its models are is its own migrations' to say,
+    not the outer app's"""
+    parts = module.split(".")
+    for end in range(len(app.split(".")) + 1, len(parts)):
+        package = ".".join(parts[:end])
+        try:
+            found = importlib.util.find_spec(f"{package}.migrations")
+        except ModuleNotFoundError, ValueError:
+            continue
+        if found is not None:
+            return package
+    return None
+
+
 def subject_of(change: c.Change) -> str | None:
     """The model or enum a change is about (by the name it has after the change)"""
     if isinstance(change, (c.RenameModel, c.RenameEnum)):
@@ -76,6 +93,12 @@ def owner_of(
     if model is not None and model.get("module"):
         app = app_of_module(model["module"], apps)
         if app:
+            not_installed = app_not_installed(model["module"], app)
+            if not_installed:
+                raise PanglossMigrationError(
+                    f"{name} is in {not_installed}, an app with migrations of its own that is not in INSTALLED_APPS: "
+                    f'add "{not_installed}" to INSTALLED_APPS (after "{app}"), and its migrations make it'
+                )
             return app
     if name in owners:
         return owners[name]

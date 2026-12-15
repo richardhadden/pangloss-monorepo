@@ -30,6 +30,7 @@ from pangloss_models.migrations.files import (
     MigrationGraph,
     discover,
     graph_of,
+    is_backend_app,
     migrations_directory,
     next_name,
     squash,
@@ -513,7 +514,9 @@ def cleanmigrations(
     applied = run_with_database(project, read)
     try:
         everything = [m for name in apps for m in discover(name)]
-        graph = MigrationGraph.of(everything, applied)
+        graph = MigrationGraph.of(
+            everything, applied, [name for name in apps if is_backend_app(name)]
+        )
     except PanglossMigrationError as error:
         fail(str(error))
         raise
@@ -1243,6 +1246,107 @@ def check_data_command(
     report_citations_check(project)
     if unreadable or left:
         raise typer.Exit(1)
+
+
+# ---------------------------------------------------------------------------
+# record-edge-models
+# ---------------------------------------------------------------------------
+
+
+def say_edge_models(tally: dict[str | None, int], would: bool) -> None:
+    """How many edges were (or would be) given each edge model, or had theirs taken off"""
+    if not tally:
+        typer.echo(
+            "Every edge already has the edge model the models say: there is nothing to do"
+        )
+        return
+    verb = "Would give" if would else "Gave"
+    for edge_model in sorted(name for name in tally if name is not None):
+        typer.echo(f"{verb} {tally[edge_model]} edges the edge model {edge_model}")
+    if None in tally:
+        taken = "Would take" if would else "Took"
+        typer.echo(
+            f"{taken} the edge model off {tally[None]} edges whose relation has none"
+        )
+    typer.echo("(the forward and the reverse edge of a relation are counted apart)")
+
+
+def record_edge_models_command(
+    ctx: typer.Context,
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Count what would be changed, in a transaction that is rolled back: nothing is changed",
+    ),
+    batch_size: int | None = typer.Option(
+        None,
+        "--batch-size",
+        min=1,
+        help="Change this many edges at a time, each batch its own transaction (without it, all in one)",
+    ),
+) -> None:
+    """Give every edge of a relation the edge model the models of the code say it is of
+
+    Edges say which edge model their values are of (`pg_edge_model`). The migration the backends ship for the edges
+    written before they did (`RecordEdgeModels`) goes by the models the migrations make, so it leaves the edges of a
+    project with no migrations of its own as they were: this goes by the models as they are now. Only the edges that
+    are not so already are changed, so it is safe to run again; it is not recorded as a migration. Refused while
+    migrations are to be applied: `pangloss migrate` first."""
+    project: Project = ctx.obj
+    snapshot = load_models(project)
+    apps = installed_apps(project)
+    backend = migration_backend(project)
+    record = getattr(backend, "record_edge_models_of", None)
+    if record is None:
+        fail(
+            f"The storage backend '{storage_of(project.require_settings()).name}' keeps no edge models"
+        )
+
+    async def state_of_database():
+        await backend.ensure_ready()
+        return await backend.applied()
+
+    applied = run_with_database(project, state_of_database)
+    graph = load_graph(apps, applied)
+    applied = graph.reconcile(applied)
+    found = problems(graph, applied)
+    if found:
+        for line in found:
+            typer.secho(line, fg="red", err=True)
+        fail("The migrations and the record of them in the database do not agree")
+    todo = pending(graph, applied)
+    if todo:
+        names = ", ".join(str(m) for m in todo[:5]) + (", ..." if len(todo) > 5 else "")
+        fail(
+            f"{len(todo)} migrations have not been applied ({names}): run `pangloss migrate` first (the edges of what "
+            "they change are given their edge models by them), then this"
+        )
+    if graph.state() != data_view(snapshot):
+        typer.echo(
+            "The migrations do not make the models as they are now: the edges are given the edge models the code says"
+        )
+
+    if dry_run:
+        tally = run_with_database(project, lambda: record(snapshot, dry_run=True))
+        say_edge_models(tally, would=True)
+        typer.echo("Nothing was changed")
+        return
+
+    async def record_locked():
+        # (the lock of `migrate`: the models cannot change under it while it runs)
+        await backend.lock()
+        try:
+            return await record(snapshot, batch_size=batch_size)
+        finally:
+            await backend.unlock()
+
+    try:
+        tally = run_with_database(project, record_locked)
+    except PanglossMigrationError as error:
+        fail(str(error))
+        raise
+    say_edge_models(tally, would=False)
+    typer.secho("Done", fg="green")
 
 
 def _citation_operation(project: Project, name: str, *args: typing.Any) -> list | None:

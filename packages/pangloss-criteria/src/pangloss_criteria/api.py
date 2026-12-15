@@ -3,7 +3,8 @@
 
     POST /api/criteria/preview            {"criteria": {"type": "Person", "where": {...}}, "named": [id, ...]}
                                           what the criteria would find if saved now: {count, candidates (the first
-                                          five by label), tooBroad} (login)
+                                          five by label), tooBroad, maxCandidates (the cap tooBroad is of), reach
+                                          ("local" or "far", as a description would store it), anchored} (login)
     GET  /api/criteria/{id}/candidates?page=1&page_size=25
                                           the linked candidates of a saved description (the id of its
                                           `MatchesCriteria`), by label, as the reader sees them: {count, tooBroad,

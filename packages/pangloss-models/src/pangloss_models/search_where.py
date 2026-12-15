@@ -520,7 +520,12 @@ def operators_for(kind: str, base: Any, made: dict[type, type[Where]]) -> Any:
         return Items[base]
     # (a relation, or an embedded field: what it points at, each with its own `Where`)
     reach: Reach = base
-    targets = [made[option] for option in reach.options if option in made]
+    # (and what a citation it holds may name: a pattern of one of those is of the document cited)
+    targets = [
+        made[option]
+        for option in dict.fromkeys([*reach.options, *reach.cited])
+        if option in made
+    ]
     return reduce(operator.or_, [Rel, *(targets or [Where])])
 
 

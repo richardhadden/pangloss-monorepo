@@ -120,6 +120,25 @@ to the document without the edge's values, where a wrapped one gives them.
 
 A relation that a subclass narrows is shown only under the narrower name. If `Action` is a `Statement`, and its `carried_out_by` subclasses `Statement.concerns_person`, then an `Action` appears under `carried_out_by_reverse` and not under `concerns_person_reverse`, although both are stored in the graph. (This follows the incoming relations that the models define for the entity, so a document type that is not a possible source of a relation is left out of that field.)
 
+### An entity's `ReferenceView` ✅
+
+`id`, `type`, `label`, the `reference_view_extra_fields`, `merged_into`, and `meta`: the same model as the `meta` of a
+document's `ReferenceView` (`is_head_node`, `head_node_id`, `head_node_type`, `semantic_spaces`, `path`, `created_by`,
+`uploaded_by`, `created_when`, `updated_by`, `updated_with`, `updated_when`, `published`, `review_status`), so that a
+client has one shape for both (decided 2026-12-15). An entity's `is_head_node` is always true. What is in it is what the
+read has of the entity:
+
+| Where | `meta` |
+|---|---|
+| `save()` (create, update) | as for a document: who made it, and of an update who changed it and when |
+| a list, a list searched by words (deep too), a structured search, the similar items (`pangloss-vectors`) | its record of creation (`created_by`, `uploaded_by`, `created_when`); `updated_*` null, as for a document there |
+| an entity that refers to an entity (`Place.lives_in_reverse`) | its record of creation and of its latest update, as for a document there (`head_node_id` there is its own id) |
+| a reference in a document's or an entity's read (`Statement.about`) | nothing read: `is_head_node` true, no creator, `created_when` and `updated_when` null. Reading the records would read more nodes for each reference |
+
+A reference sent back as it was read, `meta` and all, is taken as the reference (`meta` is left out, as every key a
+`ReferenceView` shows beyond the `ReferenceSet`). Autocomplete, `search-everything` and `/api/references` give no
+reference views (`AutocompleteItem`: `id`, `type`, `label`), so no `meta`.
+
 ## Text a search reads besides the label (`Searchable`) ✅
 
 A field marker, not data (no migration), checked at `initialise()`
@@ -238,6 +257,12 @@ by the one above it.
   no null property, so the reader (`build_tree.edge_model_values`) gives every field of the edge model the edge names
   (`pg_edge_model`) that it does not keep as `None`; before, such a relation could not be read
   (`test_edge_values_all_null.py`).
+- **A value of an edge model below the declared one is refused** (✅ 2026-12-15): a `Strong(Certainty)` instance
+  where the relation declares `Certainty` raises `PanglossWriteRefused` before anything is written, naming the model,
+  the field, the edge model given and the one declared (`base_models.refuse_edge_models_below`, at `_to_db_model` and
+  before every `save`); before, it was stored as a `Certainty` and its own fields were lost. A dict with the fields of
+  the one below is refused by validation, and the message says which class below has them. A relation that declares
+  `Strong` takes it (`test_edge_models_below.py`, `conformance/test_edge_model_types_live.py`).
 - **A value given for an edge that is no field of its edge model is refused** on a `Create`, an `Update` and a
   `ReferenceSet` (it was dropped quietly), as a key of the document itself is.
 

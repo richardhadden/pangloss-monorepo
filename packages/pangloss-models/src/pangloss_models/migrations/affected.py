@@ -238,11 +238,13 @@ def affected_models(changes: Iterable[c.Change], snapshot: dict[str, Any]) -> se
     pending = list(touched)
     while pending:
         inner = pending.pop()
+        # (a field holds a subclass of what it names: an embedded field's types are those it names, `data_view`)
+        kinds = {inner, *models.get(inner, {}).get("labels", [])}
         for name, model in models.items():
             if name in affected:
                 continue
             for entry in model["fields"]:
-                if inner in owned_by(entry):
+                if kinds & owned_by(entry):
                     affected.add(name)
                     pending.append(name)
                     entity_roots |= entity_targets(entry.get("options", []), snapshot)

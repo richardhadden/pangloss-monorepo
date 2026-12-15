@@ -15,8 +15,8 @@ from typing import Any, LiteralString, cast
 from pangloss_core import Transaction, backend, storage_of
 from pangloss_core import settings as core_settings
 from pangloss_cypher import fragments
-from pangloss_models import ComputedTarget, ModelRegistry, PanglossSearchError
-from pangloss_models.citations import CITATION_TYPES
+from pangloss_models import ComputedTarget, PanglossSearchError
+from pangloss_models.citations import naming_nodes
 from pangloss_models.computed import EVERYONE, LOGGED_IN
 from pangloss_models.search import resolve_search_type
 
@@ -176,21 +176,22 @@ REFERRING_HEADS_QUERY = f"""
 """
 
 
-def _citing_heads_query(label: str) -> str:
+def _citing_heads_query(label: str, key: str) -> str:
     """The heads that cite a document: a citation is a node of the citing document that names what it cites by its
-    `target_id`, not by an edge, and the search takes an `is` on a `Cites` field to name the cited document. Found by
-    the index on `target_id` of the class of citation"""
+    `target_id` (a cited basis what was chosen, by its `via_id`), not by an edge, and the search takes an `is` on a
+    `Cites` field to name the cited document. Found by the index on that property of the class. (Whether the reader
+    may see what is cited is the search's to test, of each of these)"""
     return f"""
     UNWIND $ids AS id
-    MATCH (citation:{label} {{target_id: id}})
+    MATCH (citation:{label} {{{key}: id}})
     RETURN id, collect(DISTINCT citation.head_node_id) AS heads
     """
 
 
-def citation_labels() -> list[str]:
-    """The classes of citation the models have (none in a project without `Cites`), as the search takes them"""
-    models = ModelRegistry.all_models()
-    return [name for name in CITATION_TYPES if name in models]
+def citation_labels() -> list[tuple[str, str]]:
+    """The classes of node that name a document by its id, with the property (none in a project without `Cites`),
+    as the search takes them (`pangloss_models.citations.naming_nodes`)"""
+    return naming_nodes()
 
 
 async def named_by(
@@ -217,7 +218,7 @@ async def referring_heads(
         return found
     queries = [REFERRING_HEADS_QUERY]
     if cited:
-        queries += [_citing_heads_query(label) for label in citation_labels()]
+        queries += [_citing_heads_query(label, key) for label, key in citation_labels()]
     for query in queries:
         async for row in await tx.run(cast(LiteralString, query), ids=asked):
             found[row["id"]] = list(dict.fromkeys([*found[row["id"]], *row["heads"]]))

@@ -438,7 +438,26 @@ class Compiler:
         wrappers (which is what it does if its relation is to one, and what it must if `through` is given, or a `via`
         that one edge cannot meet). `via` is of the way from that node to this one, as it is of a relation's.
         The patterns start from this node and go back along its edges: written from the referring node,
-        Memgraph scans every node of the class, for each node."""
+        Memgraph scans every node of the class, for each node. Of a document (`cited`), what points at it is a
+        citation (or a cited basis) of the referring node's document that names it: found by its index"""
+        incoming: CheckedIncoming = c.value
+        if not incoming.cited:
+            return self.incoming_to(c, f"({var})")
+        tests = [
+            self.incoming_to(
+                c,
+                f"({self.name('c')}:{fragments.label(name)} {{{key}: {var}.id}})",
+                cited=True,
+            )
+            for name, key in self.naming_nodes()
+        ]
+        if not tests:
+            return "false"
+        return f"({' OR '.join(tests)})" if len(tests) > 1 else tests[0]
+
+    def incoming_to(self, c: CheckedCondition, end: str, cited: bool = False) -> str:
+        """`incoming`, of the node `end` (a pattern of one node): what points at it. `cited`: `end` is a citation,
+        found by the id of the document it names"""
         incoming: CheckedIncoming = c.value
         pattern = incoming.pattern
         types = "|".join(fragments.field_edge(name) for name in incoming.fields)
@@ -446,15 +465,18 @@ class Compiler:
         def source_tests(s: str) -> str:
             tests = [fragments.not_deleted(s), self.all_of(pattern.items, s)]
             if not issubclass(pattern.model, Entity):
-                # (nor does a document inside a deleted head document)
-                tests.append(self.not_in_hidden_document(s))
+                # (nor does a document inside a deleted head document; from a citation, its head looked up by its
+                # id: going up, Memgraph planned a scan of every head node, `head_shown`)
+                tests.append(
+                    self.head_shown(s) if cited else self.not_in_hidden_document(s)
+                )
             return " AND ".join(tests)
 
         s, e = self.name("s"), self.name("e")
         label = pattern.model.__name__
         only_through = bool(c.through) or self.never_direct(c)
         direct = (
-            f"EXISTS {{ MATCH ({var})<-[{e}:{types}]-({s}:{fragments.label(label)}) "
+            f"EXISTS {{ MATCH {end}<-[{e}:{types}]-({s}:{fragments.label(label)}) "
             f"WHERE {' AND '.join([source_tests(s), *self.way_of_one_edge(c, e), *self.edge_seen(e)])} }}"
         )
         if not c.wrapped:
@@ -471,7 +493,7 @@ class Compiler:
         where += self.edge_seen(r)
         where.append(source_tests(s))
         via = (
-            f"EXISTS {{ MATCH {p} = ({var})<-[{r}]-({x}){dialect().through_wrappers(q, backwards=True)}({w})"
+            f"EXISTS {{ MATCH {p} = {end}<-[{r}]-({x}){dialect().through_wrappers(q, backwards=True)}({w})"
             f"<-[{e}:{types}]-({s}:{fragments.label(label)}) WHERE {' AND '.join(where)} }}"
         )
         return via if only_through else f"({direct} OR {via})"
@@ -505,28 +527,81 @@ class Compiler:
         )
 
     def target(self, c: CheckedCondition, t: str) -> str:
-        """The test of what a relation points at"""
+        """The test of what a relation points at. Where it may be a citation (a `Cites` field, `$any`), an id given
+        is of the document cited, and a pattern of a class a citation may name is of that document: a citation (or a
+        cited basis, by what was chosen) names it, and it is there for the reader (`cited_document`)"""
         if c.operator == "match":
             pattern: CheckedPattern = c.value
-            tests = self.all_of(pattern.items, t)
-            if issubclass(pattern.model, Entity):  # (a deleted entity is not found)
-                tests = f"{fragments.not_deleted(t)} AND {tests}"
-            return f"{t}:{fragments.label(pattern.model.__name__)} AND {tests}"
+            if not pattern.cited:
+                return self.pattern_test(pattern, t)
+            tests = [f"({self.pattern_test(pattern, t)})"] if pattern.direct else []
+            tests += [
+                f"({t}.type = {self.param(name)} AND {self.cited_document(t, key, pattern)})"
+                for name, key in self.naming_nodes()
+            ]
+            return f"({' OR '.join(tests)})" if tests else "false"
         wanted = self.param(c.value if c.operator == "is_any" else [c.value])
-        found = f"{t}.id IN {wanted}"
-        citations = self.citation_types()
-        if not citations:
-            return found
-        # (a citation is a node of the citing document: what it names is its `target_id`, and an id given is of that
-        # document, not of the node; by its `type`, not an OR of labels, which Memgraph may plan as two label scans)
-        return f"({found} OR ({t}.type IN {self.param(citations)} AND {t}.target_id IN {wanted}))"
+        tests = [f"{t}.id IN {wanted}"]
+        # (by its `type`, not a test of labels, which Memgraph may plan as label scans)
+        tests += [
+            f"({t}.type = {self.param(name)} AND {t}.{key} IN {wanted} AND {self.cited_document(t, key)})"
+            for name, key in self.naming_nodes()
+        ]
+        return f"({' OR '.join(tests)})" if len(tests) > 1 else tests[0]
+
+    def pattern_test(self, pattern: CheckedPattern, t: str) -> str:
+        """Whether the node `t` is of the pattern's class and fits it"""
+        tests = self.all_of(pattern.items, t)
+        if issubclass(pattern.model, Entity):  # (a deleted entity is not found)
+            tests = f"{fragments.not_deleted(t)} AND {tests}"
+        return f"{t}:{fragments.label(pattern.model.__name__)} AND {tests}"
+
+    def cited_document(
+        self, t: str, key: str, pattern: CheckedPattern | None = None
+    ) -> str:
+        """Whether the document the node `t` names by its id (`key`: a citation's `target_id`, a cited basis's
+        `via_id`) is there for the reader: not deleted, nor in a deleted head, nor in one the reader may not see
+        (unpublished), by the rule of any head the search reads (`hidden_head`); and, given a pattern, of its class
+        and fitting it. It is found by its id, inside the test: what it is asked is of it alone, nothing found before
+        the search (`own_tests`)"""
+        d = self.name("d")
+        tests = []
+        if pattern is not None:
+            tests.append(f"{d}:{fragments.label(pattern.model.__name__)}")
+            if pattern.items:
+                tests.append(self.own_tests(pattern.items, d))
+        tests.append(self.head_shown(d))
+        return (
+            f"EXISTS {{ MATCH ({d}:PGIndexableNode {{id: {t}.{key}}}) "
+            f"WHERE {' AND '.join(tests)} }}"
+        )
+
+    def head_shown(self, d: str) -> str:
+        """Whether the head of the document node `d` (itself, if it is one) is one the search reads. Its head is
+        looked up by the id it records, through the index on `id`: on Memgraph `not_in_hidden_document`, which goes
+        up the reverse edges, was planned here as a scan of every head node (seen by `EXPLAIN`, 2026-12-15)"""
+        h = self.name("h")
+
+        def shown(head: str) -> str:
+            return f"NOT coalesce(({self.hidden_head(head)}), false)"
+
+        return (
+            f"(({d}:HeadNode AND {shown(d)}) OR EXISTS {{ MATCH ({h}:PGIndexableNode {{id: {d}.head_node_id}}) "
+            f"WHERE {h}:HeadNode AND {shown(h)} }})"
+        )
+
+    def naming_nodes(self) -> list[tuple[str, str]]:
+        """The classes of node that name a document by its id, and the property (none in a project without `Cites`:
+        its searches are as they were)"""
+        from pangloss_models.citations import naming_nodes
+
+        return naming_nodes()
 
     def citation_types(self) -> list[str]:
-        """The classes of citation the models have (none in a project without `Cites`: its searches are as they were)"""
+        """The classes of citation the models have"""
         from pangloss_models.citations import CITATION_TYPES
-        from pangloss_models.model_registry import ModelRegistry
 
-        return [name for name in CITATION_TYPES if name in ModelRegistry._model_dict]
+        return [name for name, _ in self.naming_nodes() if name in CITATION_TYPES]
 
 
 def has_relation(exprs: list[Expr]) -> bool:

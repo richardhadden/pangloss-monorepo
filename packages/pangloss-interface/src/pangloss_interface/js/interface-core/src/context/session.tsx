@@ -1,4 +1,4 @@
-import { createContext, createMemo, useContext } from "solid-js";
+import { createContext, createMemo, isPending, useContext } from "solid-js";
 import type { Accessor, ParentProps } from "solid-js";
 import type { User } from "../api";
 
@@ -51,4 +51,20 @@ export function useSessionKey(): Accessor<string | undefined> {
  */
 export function userIsLoggedIn(): boolean {
   return useCurrentUser() !== undefined;
+}
+
+/**
+ * Whether who is logged in is being asked again while the page before stays on show (after a login, a logout or a
+ * save, the application reads the session and the page again): what is on show then greys itself and says it is busy
+ * (`aria-busy`), as `PageFrame` does. Without a reader of this the wait is a silent hold (`[SILENT_HOLD]` in the
+ * development build). False with no `<SessionProvider>` above, and before the session was first known.
+ */
+export function useSessionPending(): Accessor<boolean> {
+  let user: Accessor<User | undefined> | undefined;
+  try {
+    user = useContext(SessionContext);
+  } catch {
+    // (no provider: a page drawn by itself, in a test; Solid 2.0 throws for a context with no default)
+  }
+  return () => (user ? isPending(user) : false);
 }

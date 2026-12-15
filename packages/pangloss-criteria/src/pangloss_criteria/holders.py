@@ -129,6 +129,10 @@ def reached() -> set[type]:
                 found.add(target)
                 if described:
                     roots.add(target)
+            # (what a citation names: whether it is there for a reader, and its fields, are read by a search)
+            for cited in getattr(option, "cited", ()):
+                if cited in declared:
+                    found.add(cited)
             if isinstance(base, type):
                 inside = described or (
                     bool(descriptions) and issubclass(base, descriptions)

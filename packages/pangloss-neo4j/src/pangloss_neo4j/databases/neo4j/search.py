@@ -97,9 +97,21 @@ class Neo4jCompiler(Compiler):
         if c.operator == "match":
             pattern: CheckedPattern = c.value
             # (with `PGIndexableNode`, so that a test of the id, if the pattern has one, is an index seek)
-            starts = [
-                (f"PGIndexableNode:`{pattern.model.__name__}`", self.target(c, t))
-            ]
+            starts = []
+            if pattern.direct or not pattern.cited:
+                starts.append(
+                    (
+                        f"PGIndexableNode:`{pattern.model.__name__}`",
+                        self.pattern_test(pattern, t),
+                    )
+                )
+            if pattern.cited:
+                # (the citations of each class, and what each names tested by its id: a scan of the class of
+                # citation, once, as a pattern is a scan of its class)
+                starts += [
+                    (f"`{name}`", self.cited_document(t, key, pattern))
+                    for name, key in self.naming_nodes()
+                ]
         else:
             wanted = self.param(c.value if c.operator == "is_any" else [c.value])
             starts = self.starts(t, wanted)
@@ -140,8 +152,10 @@ class Neo4jCompiler(Compiler):
             # (an id given may be of what a citation names: each way in by an index of its own, then together)
             one = self.name("id")
             union = " UNION ".join(f"{body} RETURN {y}.id AS {one}" for body in bodies)
+            # (what the pattern's tests need, found before, is brought into the union by name)
+            scope = f"({', '.join(name for _, name in needed)}) " if needed else ""
             found_all = (
-                f"CALL {{ {union} }} RETURN collect(DISTINCT {one}) AS {related}"
+                f"CALL {scope}{{ {union} }} RETURN collect(DISTINCT {one}) AS {related}"
             )
         self.preludes.append(
             (
@@ -153,12 +167,17 @@ class Neo4jCompiler(Compiler):
 
     def starts(self, t: str, wanted: str) -> list[tuple[str, str]]:
         """Where a search for what is related to the ids `wanted` starts, each found by an index: the nodes of those
-        ids, and the citations of them (`PGCitation.target_id`), of each class of citation the models have"""
+        ids, and the citations of them (`PGCitation.target_id`), of each class of citation the models have, and the
+        cited bases of them (`PGCitedBasis.via_id`), each only if the reader may see what it names
+        (`cited_document`)"""
         return [
             ("PGIndexableNode", f"{t}.id IN {wanted}"),
             *(
-                (f"`{name}`", f"{t}.target_id IN {wanted}")
-                for name in self.citation_types()
+                (
+                    f"`{name}`",
+                    f"{t}.{key} IN {wanted} AND {self.cited_document(t, key)}",
+                )
+                for name, key in self.naming_nodes()
             ),
         ]
 

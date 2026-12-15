@@ -93,6 +93,7 @@
 
   // --- the page of the descriptions that are out of date (/criteria/broken), and on /admin ---
   "criteria_broken_title": { "en": "Descriptions out of date", "de": "Veraltete Beschreibungen", "fr": "Descriptions périmées" },
+  "criteria_nav_section": { "en": "Admin", "de": "Verwaltung", "fr": "Administration" },
   "criteria_broken_count": { "en": "Out of date: {count}", "de": "Veraltet: {count}", "fr": "Périmées : {count}" },
   "criteria_broken_none": {
     "en": "No description is out of date.",

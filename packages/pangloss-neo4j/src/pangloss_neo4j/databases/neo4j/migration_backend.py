@@ -20,6 +20,8 @@ A backend (its `Storage`, named by `STORAGE`) has a `migration_backend` module w
   transaction that is rolled back (changes to the database's indexes and constraints are not tried);
 - `async apply(migrations, state, fake=False, progress=None) -> state`: apply migrations in
   order, recording each, starting from the snapshot `state`; returns the snapshot after them.
+- `async record_edge_models_of(state, dry_run=False, batch_size=None) -> {edge model: count}` (optional): the
+  edge model of every edge by the models of `state`, not as a migration (`pangloss record-edge-models`).
 
 What is the same for every Cypher database (the record itself, the lock, applying and undoing) is
 `pangloss_cypher.migrations.record`, named here; what is Neo4j's own is written here.
@@ -40,6 +42,7 @@ from pangloss_cypher.migrations.record import (
     open_session as open_session,
     progress_saver as progress_saver,
     record as record,
+    record_edge_models_of as record_edge_models_of,
     stored_progress as stored_progress,
     unapply as unapply,
     unlock as unlock,

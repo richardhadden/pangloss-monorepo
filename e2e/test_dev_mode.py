@@ -1489,18 +1489,13 @@ def test_similar_labelled_by_relation(page: Page, accounts, dev_url: str, errors
     assert reported == [], reported
 
 
-@pytest.mark.skip(
-    reason="fails by design until the page's reads after a login are acknowledged on screen: a choice of the user's "
-    "(TODO.md, the flaky development-build test); run it, without this mark, to see the hold reported. It cannot be "
-    "an xfail: the development server's log is checked once for the whole session, and the hold it reports would "
-    "fail every test of the file"
-)
 def test_the_login_dialog_closes_at_once_while_the_page_is_read_again_slowly(
     page: Page, data, dev_url: str, errors: list[str], console_messages: list[str]
 ):
-    """Logging in through the dialog closes it, then reads the session and the page again (`revalidateAll`). Those
-    reads are made slower than Solid's 200 ms for a held write: the close must not be held with them, which the
-    development build reports as `[SILENT_HOLD]` (how `test_similar_labelled_by_relation` once failed under load)"""
+    """Logging in through the dialog closes it at once (its close is committed first), then reads the session and the
+    page again (`revalidateAll`). Those reads are made slower than Solid's 200 ms for a held write: meanwhile the
+    page's `main` is greyed and `aria-busy`, so the wait is shown and the development build reports no
+    `[SILENT_HOLD]` (how `test_similar_labelled_by_relation` once failed under load)"""
     import time
 
     from conftest import PASSWORD, USERNAME
@@ -1526,8 +1521,12 @@ def test_the_login_dialog_closes_at_once_while_the_page_is_read_again_slowly(
     page.route(reads, slowly)
     dialog.get_by_role("button", name="Log in").click()
     expect(dialog).to_have_count(0)
-    # (the reads made again, slowly)
-    page.wait_for_timeout(2_500)
+    # (the reads made again, slowly: the page says it is busy, greyed, until they are in)
+    main = page.locator("main")
+    expect(main).to_have_attribute("aria-busy", "true")
+    expect(main).to_have_class(re.compile(r"\bopacity-50\b"))
+    expect(main).not_to_have_attribute("aria-busy", "true", timeout=10_000)
+    expect(main).not_to_have_class(re.compile(r"\bopacity-50\b"))
     page.unroute(reads)
     expand_nav(page)
     expect(page.get_by_role("button", name=re.compile(r"^Log out"))).to_be_visible()

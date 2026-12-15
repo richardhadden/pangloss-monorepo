@@ -1729,10 +1729,12 @@ async def record_edge_models(
     name: str | None = None,
     limit: int | None = None,
     declared: bool = False,
+    tally: dict[str | None, int] | None = None,
 ) -> int:
     """Give the edges of a relation (of every relation of every model, if none is named) the name of the edge model
     the models of `state` say each is of, and take it off those that have none: both edges of each pair. Only where
-    it is not so already, so that with a `limit` a call again finds the next. Returns the most that any step did."""
+    it is not so already, so that with a `limit` a call again finds the next. Returns the most that any step did.
+    `tally`, if given, is added to: how many edges were given each edge model (None: had theirs taken off)."""
     fields = [
         (owner, entry)
         for owner, described in sorted(state["models"].items())
@@ -1762,7 +1764,10 @@ async def record_edge_models(
                         f"SET e.{EDGE_MODEL} = $edge_model RETURN count(e) AS done"
                     )
                 rows = await run(tx, query, edge_model=edge_model)
-                done = max(done, rows[0]["done"] if rows else 0)
+                count = rows[0]["done"] if rows else 0
+                if tally is not None and count:
+                    tally[edge_model] = tally.get(edge_model, 0) + count
+                done = max(done, count)
                 if limit and done >= limit:
                     return done
     return done

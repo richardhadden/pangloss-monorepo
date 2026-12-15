@@ -156,6 +156,20 @@ def refusing_unless_created_directly(create: Callable) -> Callable:
         refuse_unless_created_directly(instance._owner)
         return create(instance, *args, **kwargs)
 
+    return refusing_edge_models_below(save)
+
+
+def refusing_edge_models_below(write: Callable) -> Callable:
+    """`write` (sync or async, of a `Create` or `Update`), refusing first an edge value of a class below the one its
+    relation declares (`base_models.refuse_edge_models_below`): checked here as well as where what is written is
+    made, so that the SDK refuses it before it is sent (and dropped by the serialising)"""
+    from pangloss_models.model_bases.base_models import refuse_edge_models_below
+
+    @functools.wraps(write)
+    def save(instance, *args, **kwargs):
+        refuse_edge_models_below(instance)
+        return write(instance, *args, **kwargs)
+
     return save
 
 
@@ -682,17 +696,27 @@ class ModelRegistry:
         _DocumentCreateBase.save = refusing_unless_created_directly(  # ty: ignore[invalid-assignment]
             exposed_functions.create_head_node
         )
-        _EntityCreateBase.save = exposed_functions.create_head_node
+        _EntityCreateBase.save = refusing_edge_models_below(  # ty: ignore[invalid-assignment]
+            exposed_functions.create_head_node
+        )
         from pangloss_models import companions, together
 
         # (the storage's own, if it has one: the SDK's sends the companions to the API)
-        _EntityCreateBase.save_with_companions = getattr(
-            exposed_functions, "save_with_companions", companions.save_with_companions
+        _EntityCreateBase.save_with_companions = refusing_edge_models_below(  # ty: ignore[invalid-assignment]
+            getattr(
+                exposed_functions,
+                "save_with_companions",
+                companions.save_with_companions,
+            )
         )
         together.bound = getattr(exposed_functions, "create_heads", None)
         together.storage_name = storage.name
-        _DocumentUpdateBase.save = exposed_functions.update_head_node
-        _EntityUpdateBase.save = exposed_functions.update_head_node
+        _DocumentUpdateBase.save = refusing_edge_models_below(  # ty: ignore[invalid-assignment]
+            exposed_functions.update_head_node
+        )
+        _EntityUpdateBase.save = refusing_edge_models_below(  # ty: ignore[invalid-assignment]
+            exposed_functions.update_head_node
+        )
 
 
 def _clear_caches_of_others() -> None:

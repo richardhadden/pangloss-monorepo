@@ -788,8 +788,8 @@ def test_similar_says_how_each_listed_statement_stands_to_this_one(page: Page, a
 
 def test_a_long_label_on_a_narrow_page_moves_no_cell(page: Page, accounts):
     """The command's page 400 pixels wide: what was done late, judged so ("Carried out otherwise (When)", "Judged"),
-    and the report of it ("Carried out", "Reported"): the chips, bars and figures where they were before the labels
-    came; the label is cut where the room ends, and no row is taller"""
+    and the report of it ("Carried out", "Reported"): each row stacked, its chip on a line of its own; the chips, bars
+    and figures where they were before the labels came; the label is cut where the room ends, and no row is taller"""
     api = accounts.api
     api.ok(
         "POST",
@@ -823,6 +823,9 @@ def test_a_long_label_on_a_narrow_page_moves_no_cell(page: Page, accounts):
     expect(similar_row(page, accounts.rumoured).locator('[data-assertion="reported"]')).to_have_count(1)
     assert cells(page) == before
     assert [row.bounding_box()["height"] for row in similar_rows(page).all()] == heights  # type: ignore[index]
+    # (so narrow, each chip is on a line of its own, the bar and the label under it: no chip squeezed beside them)
+    for chip, bar, _ in cells(page):
+        assert bar["y"] >= chip["y"] + chip["height"] - 1, (chip, bar)
 
 
 def test_the_labels_of_the_page_before_coming_late_are_not_shown(page: Page, accounts):

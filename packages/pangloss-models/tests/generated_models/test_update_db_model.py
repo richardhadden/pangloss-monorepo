@@ -1,5 +1,5 @@
 import datetime
-from inspect import isclass
+from inspect import isclass, unwrap
 from types import UnionType
 from typing import Annotated, Literal, get_args, get_origin, no_type_check
 from uuid import UUID, uuid7
@@ -1231,10 +1231,11 @@ def test_save_is_bound_on_update_models():
     # Bound to the database module's function (here, the SDK's stand-in)
     from pangloss_sdk.databases.api import exposed_functions
 
-    assert Statement.Update.save is exposed_functions.update_head_node
-    assert Person.Update.save is exposed_functions.update_head_node
-    # (a document's, through the refusal of a class that cannot be made on its own)
-    assert Statement.Create.save.__wrapped__ is exposed_functions.create_head_node
+    # (each through the refusal of an edge value of a class below the one declared, and a document's create
+    # through the refusal of a class that cannot be made on its own)
+    assert unwrap(Statement.Update.save) is exposed_functions.update_head_node
+    assert unwrap(Person.Update.save) is exposed_functions.update_head_node
+    assert unwrap(Statement.Create.save) is exposed_functions.create_head_node
 
 
 @no_type_check

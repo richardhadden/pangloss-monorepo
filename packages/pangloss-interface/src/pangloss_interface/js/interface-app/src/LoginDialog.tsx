@@ -1,5 +1,5 @@
 import { logIn, useComponent, useLoginDialog, useTranslations } from "@pangloss/interface-core";
-import { action, createOptimistic, createSignal, Show } from "solid-js";
+import { action, createOptimistic, createSignal, flush, Show } from "solid-js";
 import { apiClient } from "./api";
 import { revalidateAll } from "./queries";
 
@@ -25,10 +25,13 @@ export function LoginDialog() {
       setError(failure);
       return;
     }
-    // (the session is in a cookie now: ask again for who it is, and for what is on show, which
-    // may be more than it was; then close. Unless it was opened because a session ran out, whose
-    // page stays as it is: what opened it takes it from there)
-    if (!closeLoggedIn()) revalidateAll();
+    // (the session is in a cookie now. The dialog goes at once: its close is committed before anything is read
+    // again, so that it is not held with the reads. Then ask again for who it is, and for what is on show, which may
+    // be more than it was; meanwhile the page is greyed and busy (`useSessionPending`, `PageFrame`). Unless it was
+    // opened because a session ran out, whose page stays as it is: what opened it takes it from there)
+    const handled = closeLoggedIn();
+    flush();
+    if (!handled) revalidateAll();
   }
 
   // (Escape or the close button: giving up, which whatever opened the dialog may want to know)

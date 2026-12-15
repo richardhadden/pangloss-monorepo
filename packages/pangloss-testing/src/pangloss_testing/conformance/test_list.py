@@ -1015,8 +1015,9 @@ async def test_what_has_no_record_of_its_creation_is_listed_all_the_same(
     ):
         assert listed.count == 1
         [item] = listed.results
-        if isinstance(item, Letter.ReferenceView):  # (an entity's has no `meta`)
-            assert item.meta.created_by == []
+        # (a document's `meta`, and an entity's, which has the same shape)
+        assert item.meta.created_by == []
+        assert item.meta.created_when is None
 
 
 @no_type_check

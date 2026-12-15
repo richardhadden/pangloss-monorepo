@@ -38,6 +38,7 @@ from pangloss_models.field_definitions import (
     ListFieldDefinition,
     LiteralFieldDefinition,
     RelationFieldDefinition,
+    RelationToCitation,
     RelationToConjunction,
     RelationToDocument,
     RelationToEntity,
@@ -617,18 +618,24 @@ class CheckedStep:
 
 @dataclass(frozen=True)
 class CheckedPattern:
-    """What a relation has to point at: a node of this class (or a subclass) fitting all of `items`"""
+    """What a relation has to point at: a node of this class (or a subclass) fitting all of `items`. `cited`: or a
+    citation (or a cited basis) whose document is such a node, which the reader may see (a `Cites` field, `$any`);
+    `direct`: whether the relation can also point at such a node itself (not a `Cites` field)"""
 
     model: type
     items: list[Expr]
+    cited: bool = False
+    direct: bool = True
 
 
 @dataclass(frozen=True)
 class CheckedIncoming:
-    """A node of the pattern's class that points at an entity with one of the fields (of its class)"""
+    """A node of the pattern's class that points at an entity with one of the fields (of its class); `cited`: that
+    cites a document with one of them (a `Cites` field: the citation, or a cited basis, names this node)"""
 
     pattern: CheckedPattern
     fields: tuple[str, ...]
+    cited: bool = False
 
 
 @dataclass(frozen=True)
@@ -1240,6 +1247,9 @@ class Reach:
     relations of the wrappers on the way"""
     wrappers: tuple[type, ...] = ()
     """The classes of the wrappers its type names on the way (`EdgeA[EdgeB[Person]]`: `EdgeA`, `EdgeB`)"""
+    cited: tuple[type, ...] = ()
+    """The classes of document a citation it holds may name (`Cites[Statement]`: `Statement`), through wrappers: a
+    pattern of one of them is of the document cited"""
 
 
 def check_relation(
@@ -1284,8 +1294,13 @@ def check_relation(
             )
         )
     if condition.is_pattern:
-        pattern = check_pattern(
-            field, None if reach is None else reach.options, condition, budget
+        options = None if reach is None else reach.options
+        if reach is not None and reach.cited and condition.type is not None:
+            # (a pattern of a class a citation may name is of the document cited: with no `type`, it is of what the
+            # relation holds, the citation node, as it was)
+            options = [*reach.options, *reach.cited]
+        pattern = through_citations(
+            check_pattern(field, options, condition, budget), reach
         )
         checked.append(
             CheckedCondition(
@@ -1324,6 +1339,31 @@ def check_relation(
             )
         )
     return checked
+
+
+def through_citations(pattern: CheckedPattern, reach: Reach | None) -> CheckedPattern:
+    """The pattern as a relation finds it: of the node it points at, and (`cited`) of the document a citation it
+    points at names, where the relation can hold such a citation (a `Cites` field of a class of the pattern, or any
+    relation, `$any`, where the models have citations and the pattern is of a document)"""
+    from pangloss_models.citations import BASIS, CITATION_TYPES, naming_nodes
+
+    model = pattern.model
+    if model.__name__ in (*CITATION_TYPES, BASIS) or not issubclass(model, Document):
+        return pattern
+    if reach is None:
+        cited = bool(naming_nodes())
+        direct = True
+    else:
+        cited = related_to_any(model, reach.cited)
+        direct = related_to_any(model, reach.options)
+    if not cited:
+        return pattern
+    return CheckedPattern(model, pattern.items, cited=True, direct=direct)
+
+
+def related_to_any(model: type, classes: Any) -> bool:
+    """Whether the class is one of them, or above or below one"""
+    return any(issubclass(model, c) or issubclass(c, model) for c in classes)
 
 
 LITERAL_KINDS = ("text", "number", "decimal", "temporal", "simple", "list")
@@ -1673,8 +1713,12 @@ def check_incoming(
 ) -> CheckedCondition:
     """`$incoming`: the entity is pointed at by a node of a class (and pattern), by one of its relations"""
     field = f"{path}{SearchKey.INCOMING}"
-    if not issubclass(model, Entity):
-        raise PanglossSearchError(f"{field}: only an entity is referred to")
+    # (an entity is referred to; a document only cited: by a citation, or a cited basis, that names it)
+    cited = issubclass(model, Document)
+    if not (issubclass(model, Entity) or cited):
+        raise PanglossSearchError(
+            f"{field}: only an entity is referred to, or a document cited"
+        )
     budget[0] += 1
     if budget[0] > MAX_PATTERNS:
         raise PanglossSearchError(
@@ -1697,22 +1741,35 @@ def check_incoming(
             wrapped = [False]
             try:
                 for option in definition.type_options:
-                    leaf_classes(name, option, found, wrapped)
+                    if cited:
+                        cited_classes(name, option, found, wrapped)
+                    else:
+                        leaf_classes(name, option, found, wrapped)
             except PanglossSearchError:
                 continue
-            if any(issubclass(model, o) or issubclass(o, model) for o in found):
+            if related_to_any(model, found):
                 reaching[name] = reaching.get(name, False) or wrapped[0]
                 ways.setdefault(name, []).extend(definition.type_options)
     if item.field is not None:
         if item.field not in reaching:
             raise PanglossSearchError(
-                f"{field}: {item.type} has no relation '{item.field}' that can point at a {model.__name__}"
+                f"{field}: {item.type} has no relation '{item.field}' that "
+                + (
+                    f"cites a {model.__name__}"
+                    if cited
+                    else f"can point at a {model.__name__}"
+                )
                 + (f" (it has {', '.join(sorted(reaching))})" if reaching else "")
             )
         reaching = {item.field: reaching[item.field]}
     elif not reaching:
         raise PanglossSearchError(
-            f"{field}: {item.type} has no relation that can point at a {model.__name__}"
+            f"{field}: {item.type} has no relation that "
+            + (
+                f"cites a {model.__name__}"
+                if cited
+                else f"can point at a {model.__name__}"
+            )
         )
     through, _ = check_through(field, item.through, any(reaching.values()))
     # (the way of any of the relations: an item is refused if none of them can have such an edge, or such a wrapper)
@@ -1735,7 +1792,7 @@ def check_incoming(
         SearchKey.INCOMING,
         "incoming",
         "match",
-        CheckedIncoming(pattern, tuple(sorted(reaching))),
+        CheckedIncoming(pattern, tuple(sorted(reaching)), cited),
         any(reaching.values()),
         through,
         via=via,
@@ -1879,11 +1936,15 @@ def field_kind(definition: Any) -> tuple[Kind, Any] | str:
             found = []
         if not found:
             return "this relation cannot be searched yet"
+        cited: list[type] = []
+        for option in definition.type_options:
+            cited_classes("", option, cited, [False])
         return "relation", Reach(
             list(dict.fromkeys(found)),
             wrapped[0],
             tuple(edge_models_of(definition.type_options)),
             tuple(wrappers_of(definition.type_options)),
+            tuple(dict.fromkeys(cited)),
         )
     return "this kind of field cannot be searched yet"
 
@@ -1909,6 +1970,30 @@ def leaf_classes(
                 leaf_classes(field, inner, found, wrapped)
     else:
         raise PanglossSearchError(f"{field}: this relation cannot be searched yet")
+
+
+def cited_classes(
+    field: str, option: Any, found: list[type], wrapped: list[bool]
+) -> None:
+    """The classes of document the citations of a relation may name, through the wrappers on the way
+    (`Doubted[Cites[Statement]]` cites a `Statement`)"""
+    if isinstance(option, RelationToCitation):
+        found.extend(c for c in option.cited if isinstance(c, type))
+    elif isinstance(
+        option,
+        (
+            RelationToSemanticSpace,
+            RelationToConjunction,
+            RelationToReifiedRelation,
+            RelationToReifiedRelationDocument,
+        ),
+    ):
+        for parameter in option.parameter_type_options.values():
+            for inner in parameter.type_options:
+                before = len(found)
+                cited_classes(field, inner, found, wrapped)
+                if len(found) > before:
+                    wrapped[0] = True
 
 
 def check_operand(kind: str, base: Any, operator: str, value: Any, where: str) -> Any:

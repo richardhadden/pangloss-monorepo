@@ -17,6 +17,7 @@ from pangloss_models import (
     Entity,
     IncomingFrom,
     Match,
+    PanglossWriteRefused,
     ReifiedRelation,
     Rel,
     RelationConfig,
@@ -271,19 +272,30 @@ async def test_what_is_read_does_not_show_it(db_driver, clear_database):
 
 
 @no_type_check
-async def test_a_value_of_an_edge_model_below_the_one_declared_is_an_edge_of_the_one_declared(
+async def test_a_value_of_an_edge_model_below_the_one_declared_is_refused(
     db_driver, clear_database
 ):
+    """(Its own fields would be dropped: what is written is made by the declared type.) Where the relation declares
+    the one below, it is written with them"""
     m, _ = declare(court)
     john = await m.Person.Create(label="John").save()
     # (an instance of `Strong` given where the field declares `Certainty`)
     given = doc(m.Doc.Create, "x", who=[ref(john, value=5)])
     given.who[0].edge_properties = m.Strong(value=5, reason="said so")
-    await given.save()
+    with pytest.raises(
+        PanglossWriteRefused,
+        match=r"^Doc.who: an edge value of Strong .* declares Certainty",
+    ):
+        await given.save()
+    assert run(db_driver, "MATCH (d:Doc) RETURN count(d) AS n") == [{"n": 0}]
 
-    assert run(db_driver, f"MATCH (:Doc)-[e:who]->() RETURN e.{KEY} AS model") == [
-        {"model": "Certainty"}
-    ]
+    given = doc(m.Doc.Create, "y", strongly=[ref(john, value=5)])
+    given.strongly[0].edge_properties = m.Strong(value=5, reason="said so")
+    await given.save()
+    assert run(
+        db_driver,
+        f"MATCH (:Doc)-[e:strongly]->() RETURN e.{KEY} AS model, e.reason AS reason",
+    ) == [{"model": "Strong", "reason": "said so"}]
 
 
 # --- searched ----------------------------------------------------------------------------------------------------------

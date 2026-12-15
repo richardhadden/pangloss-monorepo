@@ -63,7 +63,10 @@ export interface Summary {
   foundBy?: string[] | null;
   /** (an item of autocomplete found by the label of an entity merged into it, not by its own) that label */
   mergedLabel?: string | null;
-  /** (the list has only these parts of the meta of an item) */
+  /**
+   * (the list has only these parts of the meta of an item; a document's and an entity's are of one shape, an entity
+   * always a head node. Absent from autocomplete and search-everything)
+   */
   meta?: {
     /** The types of the semantic spaces it is in, outermost first (those of its path) */
     semanticSpaces?: string[];

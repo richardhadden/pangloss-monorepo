@@ -23,6 +23,12 @@ export interface Preview {
   candidates: Candidate[];
   /** They find more than a description links */
   tooBroad: boolean;
+  /** How many a description links (`CRITERIA_MAX_CANDIDATES`): the cap `tooBroad` is of */
+  maxCandidates?: number;
+  /** As a description with these criteria would store it: `far`, a write may change a match of an entity it does not name */
+  reach?: "local" | "far" | null;
+  /** Every match is joined to an entity the criteria name. A `far` description that is not is evaluated in full after every write of a class it depends on */
+  anchored?: boolean;
 }
 
 /** A page of the linked candidates of a saved description (`GET /api/criteria/{id}/candidates`) */

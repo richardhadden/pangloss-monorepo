@@ -1,5 +1,6 @@
 """The blocking database module does the same, with the blocking client"""
 
+import inspect
 from uuid import uuid7
 
 import pangloss_sdk
@@ -29,7 +30,7 @@ def test_the_functions_are_bound_and_block():
     person = Person.get(id)  # (no await)
 
     assert isinstance(person, Person.HeadView)
-    assert Person.Create.save is sync_api.create_head_node
+    assert inspect.unwrap(Person.Create.save) is sync_api.create_head_node
 
 
 def test_a_write_logs_in_and_saves():

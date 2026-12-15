@@ -11,8 +11,8 @@ from contextlib import contextmanager
 
 import neo4j
 import pytest
-from conftest import MEMGRAPH_AUTH, MEMGRAPH_URI, forget
-from helpers import add_filter, hydrated, outside_similar, room_saved
+from conftest import MEMGRAPH_AUTH, MEMGRAPH_URI, OTHER_PASSWORD, OTHER_USERNAME, forget
+from helpers import add_filter, expand_nav, hydrated, outside_similar, room_saved
 from playwright.sync_api import Page, expect
 
 
@@ -340,6 +340,44 @@ def test_a_description_out_of_date_keeps_its_last_candidates_and_is_listed_and_o
     criteria = dialog(page).get_by_role("region", name="Criteria")
     expect(criteria.locator("[data-invalid] dt")).to_have_text([re.compile("has role", re.I)])
     expect(dialog(page).get_by_role("button", name="Done")).to_be_disabled()
+
+
+def test_the_navigation_links_an_admin_to_the_descriptions_out_of_date_only_while_there_are_some(
+    logged_in: Page, people
+):
+    """An admin sees "Descriptions out of date" in the navigation bar, with how many, only while one is; someone who
+    is not an admin never does"""
+    page = logged_in
+    nav = page.locator("nav[aria-label='Main']")
+    # (nothing out of date: no link)
+    page.goto("/Person")
+    expand_nav(page)
+    expect(nav.locator("[data-type-info=Person]")).not_to_have_count(0)
+    expect(nav.get_by_test_id("nav-criteria-broken")).to_have_count(0)
+
+    id, description = sighting(
+        people.api, "Seen at Lille", {"type": "Person", "where": {"has_role": {"is": people.advisor_role}}}, wording="N. N."
+    )
+    evaluated(people.api, id)
+    out_of_date(description)
+    page.goto("/Person")
+    expand_nav(page)
+    link = nav.get_by_test_id("nav-criteria-broken").get_by_role("link")
+    expect(link).to_have_text(re.compile(r"Descriptions out of date\s*1"))
+    expect(link).to_have_attribute("href", "/criteria/broken")
+    link.click()
+    page.wait_for_url(re.compile(r"/criteria/broken$"))
+    expect(page.get_by_test_id("criteria-broken-row")).to_have_count(1)
+
+    # (someone who is not an admin: none, though one is out of date)
+    page.context.clear_cookies()
+    response = page.request.post("/api/users/session", form={"username": OTHER_USERNAME, "password": OTHER_PASSWORD})
+    assert response.ok, response.text()
+    page.goto("/Person")
+    expand_nav(page)
+    expect(nav.locator("[data-type-info=Person]")).not_to_have_count(0)
+    page.wait_for_timeout(300)
+    expect(nav.get_by_test_id("nav-criteria-broken")).to_have_count(0)
 
 
 def test_the_page_of_descriptions_out_of_date_says_when_there_are_none(logged_in: Page, people):

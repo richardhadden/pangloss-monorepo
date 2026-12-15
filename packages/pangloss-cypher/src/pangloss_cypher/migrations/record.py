@@ -4,7 +4,8 @@ but for what is the database's own (the constraints of the record, the indexes, 
 - `applied()`, `has_data()`: what the record says, and whether the database holds data (model nodes, users);
 - `lock()` / `unlock()`: a `PGMigrationLock` node, which a uniqueness constraint lets only one `migrate` make;
 - `apply()` / `unapply()`: the migrations in order, each recorded as `running`, then `applied` or `failed`;
-- `dry_run()`: what each change would do to the data, changing nothing.
+- `dry_run()`: what each change would do to the data, changing nothing;
+- `record_edge_models_of()`: the edge model of every edge, by the models given (not a migration).
 
 A backend names these in its own `migration_backend` (`from pangloss_cypher.migrations.record import ...`), where the
 CLI and the API find them. What is logged goes to the backend's own logger (`pangloss.memgraph.migrations`), as it
@@ -24,6 +25,7 @@ from pangloss_models.migrations import apply_change as apply_to_snapshot
 from pangloss_models.migrations.reports import MigrationReport
 from pangloss_users import current_request_username
 
+from pangloss_cypher.migrations.operations import record_edge_models
 from pangloss_cypher.migrations.runner import (
     Of,
     Progress,
@@ -31,7 +33,7 @@ from pangloss_cypher.migrations.runner import (
     apply_changes_in_batches,
 )
 from pangloss_cypher.migrations.runner import dry_run as try_changes
-from pangloss_cypher.transactions import Database, current
+from pangloss_cypher.transactions import Database, Transaction, current, using
 
 LOCK_ID = "migrate"
 
@@ -369,3 +371,46 @@ async def dry_run(
         )
         reports.append(MigrationReport(migration.app, migration.name, change_reports))
     return reports
+
+
+async def record_edge_models_of(
+    state: dict[str, Any],
+    dry_run: bool = False,
+    batch_size: int | None = None,
+    database: Database | None = None,
+) -> dict[str | None, int]:
+    """Give every edge of a relation the edge model that the models of `state` say it is of (`pg_edge_model`), and
+    take it off an edge that should have none: what the shipped migration `RecordEdgeModels` does, by the snapshot
+    given (`pangloss record-edge-models`: the models of the code, for a project whose own migrations do not make
+    them). Only the edges that are not so already are changed, so a second run changes nothing; it is not recorded
+    as a migration. Returns how many edges were given each edge model (None: had theirs taken off). With `dry_run`,
+    in a transaction that is rolled back; with a `batch_size`, that many edges at a time, each its own transaction."""
+    database = database or current()
+    driver = await database.ensure_driver()
+    name = database.settings.DATABASE.DATABASE_NAME
+    tally: dict[str | None, int] = {}
+    with using(database):
+        if dry_run:
+            async with driver.session(database=name) as session:
+                tx = await session.begin_transaction()
+                try:
+                    await record_edge_models(tx, state, tally=tally)  # ty: ignore[invalid-argument-type]
+                finally:
+                    await tx.rollback()
+            return tally
+
+        async def step(tx: Transaction) -> tuple[int, dict[str | None, int]]:
+            # (its own tally: a transaction the driver tries again is not counted twice)
+            counted: dict[str | None, int] = {}
+            done = await record_edge_models(tx, state, limit=batch_size, tally=counted)
+            return done, counted
+
+        while True:
+            async with driver.session(database=name) as session:
+                done, counted = await session.execute_write(step)
+            for edge_model, count in counted.items():
+                tally[edge_model] = tally.get(edge_model, 0) + count
+            if not batch_size or done < batch_size:
+                break
+    logger_of(database).info("Edge models recorded from the models: %s", tally)
+    return tally

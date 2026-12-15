@@ -61,6 +61,20 @@ WORKED_OUT = (
 )
 
 
+def naming_nodes() -> list[tuple[str, str]]:
+    """The classes of node by which a document names another by its id, with the property that holds the id: a
+    citation (`target_id`) of each kind, and a cited basis (`via_id`, what was chosen), of those the models have
+    (none in a project without `Cites`). A search, and criteria, take an id given for a `Cites` field to be of what
+    these name"""
+    from pangloss_models.model_registry import ModelRegistry
+
+    models = ModelRegistry._model_dict
+    named = [(name, "target_id") for name in CITATION_TYPES if name in models]
+    if BASIS in models:
+        named.append((BASIS, "via_id"))
+    return named
+
+
 def citation_class() -> type:
     """The class of a citation node: declared the first time a `Cites[...]` is written (so a project without
     citations has no such model), and again after the registry is reset"""
@@ -186,6 +200,25 @@ def unprotected_citation_class() -> type:
             }
 
     return PGUnprotectedCitation
+
+
+def refuse_reference_in_update(data: dict, citation: str) -> None:
+    """(A citation's `Update`, `initialise_models.common`) in an `Update`, an item with an `id` is a node the
+    document has already: a document named as a reference (`{"type": "Statement", "id": …}`) is not one of its
+    citations. Refused, saying what to send instead (a citation's create form, which has no `id`). In a `Create` it
+    is a new citation"""
+    import json
+
+    from pangloss_models.exceptions import PanglossReferenceError
+
+    sent = {"type": data.get("type"), "id": str(data["id"])}
+    shape = {"type": citation, "targetId": sent["id"], "targetType": sent["type"]}
+    raise PanglossReferenceError(
+        f"{json.dumps(sent)} was sent for a citation in an update: there, an item with an id is a node the document "
+        f"has already, and {sent['id']} is not a citation of this document (a citation it has is sent back as it "
+        f"was read, of type {citation!r}). To cite the {sent['type']} {sent['id']}, send the citation's create "
+        f"form, with no id: {json.dumps(shape)}"
+    )
 
 
 _basis_enabled = False

@@ -502,7 +502,7 @@ chosen) itself, in a memo under the boundary `ItemSections` gives each section, 
 | `excluded` | Nothing |
 | `pending` | The bar and "Not worked out yet" |
 | `ok` or `rebuild_due`, no results | The bar and "Nothing similar found" |
-| Results | One row each, nearest first: a `ReferenceChip` (to the item's own page, as the lists link a nested document), a slate bar as long as the similarity (the route gives none at 0 or below; a `meter` named "Similarity 0.97") and the figure to two decimals. A grid: the chips are one column and the bars another |
+| Results | One row each, nearest first: a `ReferenceChip` (to the item's own page, as the lists link a nested document), a slate bar as long as the similarity (the route gives none at 0 or below; a `meter` named "Similarity 0.97") and the figure to two decimals. A grid: the chips are one column and the bars another; in a section narrower than `@lg` (a container query, 32rem), each row is stacked, its chip on a line of its own and the bar, figure and labels under it, so that no chip is squeezed to nothing |
 | `rebuild_due` | Also, to someone logged in, "The similarity data is due for a rebuild" |
 
 Under the bar, on the right, a `MenuSelect` of the profile (only with more than one) and one of the type, "All types"

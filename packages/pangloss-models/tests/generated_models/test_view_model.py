@@ -267,6 +267,7 @@ def test_add_simple_relation_from_document_to_entity_via_edge():
         "id",
         "label",
         "merged_into",
+        "meta",
         "type",
     }
 

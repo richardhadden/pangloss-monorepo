@@ -4,6 +4,7 @@
 import datetime
 import pangloss_derived.views
 import pangloss_models.model_bases.base_models
+import pangloss_models.model_bases.document
 import pangloss_models.model_bases.entity
 import pangloss_models.search
 import pangloss_models.search_where

@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { render } from "@solidjs/web";
-import { createMemo, createSignal, Show } from "solid-js";
+import { createMemo, createSignal, Loading, Show } from "solid-js";
 import { afterEach, expect, test } from "vitest";
 import type { User } from "../api";
-import { SessionProvider, useCurrentUser, userIsLoggedIn, useSessionKey } from "./session";
+import { NavExpandedProvider, PageFrame } from "./navbar";
+import { SessionProvider, useCurrentUser, userIsLoggedIn, useSessionKey, useSessionPending } from "./session";
 
 const demo = { username: "demo", email: "d@example.org", fullName: null, admin: false } as User;
 
@@ -94,4 +95,56 @@ test("what reads the session key is read again on logging in and out, not when t
 
 test("it is an error to ask without a SessionProvider (Solid 2.0 says so itself)", () => {
   expect(() => mount(() => <Shown />)).toThrow(/no provider/);
+});
+
+test("a page is greyed and busy while the session is read again, the page before still on show, and not before", async () => {
+  const [asked, setAsked] = createSignal(0);
+  let answer!: (user: User | undefined) => void;
+  // (who is logged in, asked of the server again each time `asked` changes, as after a login)
+  const user = createMemo(() => {
+    asked();
+    return new Promise<User | undefined>((resolve) => (answer = resolve));
+  });
+  const container = mount(() => (
+    <SessionProvider user={user}>
+      <NavExpandedProvider>
+        <Loading fallback={<p>loading</p>}>
+          <PageFrame>
+            <Shown />
+          </PageFrame>
+        </Loading>
+      </NavExpandedProvider>
+    </SessionProvider>
+  ));
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+  const main = () => container.querySelector("main");
+  await settle();
+  // (the first answer is a load, not a wait over what is on show: nothing greyed)
+  answer(undefined);
+  await settle();
+  expect(main()?.textContent).toBe("out");
+  expect(main()?.getAttribute("aria-busy")).toBeNull();
+  expect(main()?.className).not.toContain("opacity-50");
+  // (logged in: read again, the page before on show meanwhile, greyed and said to be busy)
+  setAsked(1);
+  await settle();
+  expect(main()?.textContent).toBe("out");
+  expect(main()?.getAttribute("aria-busy")).toBe("true");
+  expect(main()?.className).toContain("opacity-50");
+  answer(demo);
+  await settle();
+  expect(main()?.textContent).toBe("in demo");
+  expect(main()?.getAttribute("aria-busy")).toBeNull();
+  expect(main()?.className).not.toContain("opacity-50");
+});
+
+test("with no SessionProvider nothing is pending", () => {
+  let pending: boolean | undefined;
+  function Reader() {
+    const reading = useSessionPending();
+    pending = reading();
+    return null;
+  }
+  mount(() => <Reader />);
+  expect(pending).toBe(false);
 });

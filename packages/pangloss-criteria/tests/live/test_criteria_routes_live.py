@@ -149,7 +149,9 @@ async def test_a_preview_gives_the_count_the_first_five_by_label_and_whether_too
     response = await client.post("/api/criteria/preview", json=asked, headers=admin)
     assert response.status_code == 200, response.text
     found = response.json()
-    assert set(found) == {"count", "candidates", "tooBroad"}
+    assert set(found) == {"count", "candidates", "tooBroad", "maxCandidates", "reach", "anchored"}  # fmt: skip
+    assert found["maxCandidates"] == 50
+    assert (found["reach"], found["anchored"]) == ("local", True)
     assert found["count"] == 7
     first = sorted(SECRETARIES)[:5]
     assert [c["label"] for c in found["candidates"]] == first
@@ -163,6 +165,7 @@ async def test_a_preview_gives_the_count_the_first_five_by_label_and_whether_too
         await client.post("/api/criteria/preview", json=asked, headers=admin)
     ).json()
     assert found["tooBroad"] is True and found["count"] == 7
+    assert found["maxCandidates"] == 6
     lower_the_cap(monkeypatch, 7)
     found = (
         await client.post("/api/criteria/preview", json=asked, headers=admin)
@@ -178,6 +181,40 @@ async def test_a_preview_gives_the_count_the_first_five_by_label_and_whether_too
         await client.post("/api/criteria/preview", json=asked, headers=admin)
     ).json()
     assert found["count"] == 7 and found["candidates"][0]["label"] == "Dorn"
+
+
+@no_type_check
+async def test_a_preview_says_when_the_criteria_are_far_and_not_anchored(
+    client, clear_database
+):
+    """What the form warns of: a condition on a second entity (Maximilian by his label, not by his id) is `far`,
+    and names no entity every match is joined to. The answer is the same count all the same"""
+    admin = await bearer(client)
+    await court(client, admin)
+    by_label = {
+        "type": "Person",
+        "where": {
+            "$incoming": [
+                {
+                    "type": "HoldsOffice",
+                    "field": "holder",
+                    "where": {
+                        "employer": {
+                            "type": "Person",
+                            "where": {"label": {"eq": "Maximilian"}},
+                        }
+                    },
+                }
+            ]
+        },
+    }
+    response = await client.post(
+        "/api/criteria/preview", json={"criteria": by_label}, headers=admin
+    )
+    assert response.status_code == 200, response.text
+    found = response.json()
+    assert (found["reach"], found["anchored"]) == ("far", False)
+    assert found["count"] == 7 and found["tooBroad"] is False
 
 
 @no_type_check

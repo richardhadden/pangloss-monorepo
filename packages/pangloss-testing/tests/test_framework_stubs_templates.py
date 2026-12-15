@@ -29,7 +29,7 @@ def nested_classes(module: str) -> dict[str, set[str]]:
     [
         ("pangloss_dates.models", "DateRange"),
         ("pangloss_dates.models", "ExactDate"),
-        ("pangloss_dates.julian", "JulianExactDate"),
+        ("pangloss_dates.julian.models", "JulianExactDate"),
         ("pangloss_library.models", "Identification"),
         ("pangloss_library.models", "IdentificationByToolchainFromText"),
         ("pangloss_library.models", "Likelihood"),

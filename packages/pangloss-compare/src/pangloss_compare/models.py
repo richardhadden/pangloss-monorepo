@@ -149,15 +149,29 @@ async def _stored_classes(ids: list[str]) -> dict[str, type]:
     }
 
 
+def _named_classes(citations: list[Any]) -> dict[str, type]:
+    """The class each citation says its statement is (`target_type`), by the id it cites: for a statement not
+    stored yet, made in the same `create_heads` before the judgement (whose `@before_create`s all run before
+    anything is written). The citation's own check, in the write, refuses an id that is not there by then"""
+    models = ModelRegistry._model_dict
+    named: dict[str, type] = {}
+    for citation in citations:
+        id = getattr(citation, "target_id", None)
+        model = models.get(str(getattr(citation, "target_type", None)))
+        if id is not None and isinstance(model, type):
+            named.setdefault(str(id), model)
+    return named
+
+
 async def _check_judged(judgement: Any) -> None:
     """(`EventJudgement.check_what_is_judged`) A judgement cites two statements, not one twice; each of its `fields`
-    is a field of the class of one of the two, as they are stored, and is written as `resolved` names it (the
-    write's own `fields` replaced: what is stored is what the check gives). What a citation does not name (a cited
-    basis, an app's), or names that is not there, is left to the citation's own check, which refuses what cannot be
-    cited; with no class to read, the names are only made Python's (`python_name`)"""
-    cited = [
-        getattr(getattr(judgement, field, None), "target_id", None) for field in CITING
-    ]
+    is a field of the class of one of the two, as they are stored (or, for one not stored yet, made in the same
+    `create_heads`, as its citation names it: `_named_classes`), and is written as `resolved` names it (the write's
+    own `fields` replaced: what is stored is what the check gives). What a citation does not name (a cited basis, an
+    app's), or names that is not there, is left to the citation's own check, which refuses what cannot be cited;
+    with no class to read, the names are only made Python's (`python_name`)"""
+    citations = [getattr(judgement, field, None) for field in CITING]
+    cited = [getattr(citation, "target_id", None) for citation in citations]
     if cited[0] is not None and cited[0] == cited[1]:
         raise PanglossWriteRefused(
             f"A judgement is of two statements: `statement` and `other` both cite {cited[0]}",
@@ -167,7 +181,7 @@ async def _check_judged(judgement: Any) -> None:
     ids = sorted({str(id) for id in cited if id is not None})
     if not fields or not ids:
         return
-    classes = await _stored_classes(ids)
+    classes = {**_named_classes(citations), **await _stored_classes(ids)}
     if not classes:
         judgement.fields = [FieldName(python_name(name)) for name in fields]
         return

@@ -83,6 +83,7 @@ See the [migrations guide](migrations/README.md).
 | `pangloss cleanmigrations [APP] [--yes]` | Deletes the files of migrations that a squashed one replaces. Only this database is looked at |
 | `pangloss check-data [--type T]… [--limit N] [--parallel N]` | Reads all the data with the models as they are, and reports what cannot be read. Also reports references that are on an entity that was merged into another, and merges that stopped part of the way |
 | … `--move-merged --user U` | Moves the references found on merged entities to the entities they were merged into |
+| `pangloss record-edge-models [--dry-run] [--batch-size N]` | Gives every edge of a relation the edge model the models of the code say it is of (`pg_edge_model`), for a project with no migrations of its own (the backends' migration `RecordEdgeModels` goes by the models the migrations make). Changes only what is not so already, so it can be run again; not recorded as a migration. Refused while migrations are to be applied. `--dry-run` counts what it would change and changes nothing |
 | `pangloss backups` | Lists the snapshots the database server has, newest first |
 | `pangloss restore PATH [--yes]` | Puts the database back to a snapshot. **Everything in it now is replaced**; run `migrate` after |
 

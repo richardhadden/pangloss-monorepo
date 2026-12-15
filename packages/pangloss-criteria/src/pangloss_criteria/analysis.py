@@ -19,11 +19,14 @@ documents that refer to it. Two things are asked of a pattern:
 
 Criteria that follow a relation the server computes (`Computed()`) are `far` and have no anchor.
 
-An `is` on a `Cites` field names the document cited (or the citation's own node): the citation is a node of the
-citing head, with the id of what it cites, and nothing of the cited document is read (neither its fields nor
-whether it is still there). So it is `local`, and a write of the cited document changes no match; its id is an
-anchor (the heads that cite it are found by the citations' index on `target_id`: `evaluate.referring_heads`), and the
-pattern is never complete (`cited`, below).
+An `is` on a `Cites` field names the document cited (or the citation's own node, or what a cited basis was made
+of, its `via_id`): the citation is a node of the citing head, with the id of what it cites. Of the cited document
+the search reads only whether the reader may see it (a citation of a deleted document never matches, of an
+unpublished one only for a reader who may see it). So it is `local`; a write of the cited document, or of the head
+it is part of, chooses the description by its `names` (the worker's `cited_parts`) and evaluates it in full. Its id
+is an anchor (the heads that cite it are found by the index on `target_id` or `via_id`:
+`evaluate.referring_heads`), and the pattern is never complete (`cited`, below). A pattern of the cited document
+itself (`{"evidence": {"type": "Statement", "where": ...}}`), and `$incoming` of a document, are `far`.
 
 A pattern is **complete** if it is local and all of it is one condition that holds an anchor ("secretary of
 Maximilian": one `$incoming`, and everything asked is inside that document). Then every head that bears on a match

@@ -550,8 +550,9 @@ def _chosen_for(written: analysis.Analysis, row: dict[str, Any]) -> list[str]:
         )
     if written.cited:
         said.append(
-            "a write of a document it names through a citation changes nothing: the citation, in the citing "
-            "document, holds the id, and nothing of what it cites is read"
+            "a write of a document it names through a citation (or of the head it is part of): evaluated in full, "
+            "since a citation of what is deleted never matches, and of what is not published only for a reader "
+            "who may see it"
         )
     return said
 

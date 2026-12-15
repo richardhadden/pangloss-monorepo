@@ -28,6 +28,7 @@ from pangloss_models.model_bases.base_models import (
     _UpdateDBBase,
     _ViewBase,
 )
+from pangloss_models.model_bases.document import _DocumentReferenceViewAPIMeta
 from pangloss_models.model_bases.ground import Ground
 from pangloss_models.model_bases.model_tools import make_id
 
@@ -125,11 +126,30 @@ class _EntityReferenceSetBase(_ReferenceSetBase):
     pass
 
 
+def _entity_reference_meta() -> _DocumentReferenceViewAPIMeta:
+    """The `meta` of an entity's reference read where nothing of it was read (a reference in a document): an entity
+    is a head node, and when it was made is not known (not "now", as the document's default has it)"""
+    return _DocumentReferenceViewAPIMeta(
+        is_head_node=True, created_when=None, updated_when=None
+    )
+
+
 class _EntityReferenceViewBase(_ReferenceViewBase):
     label: str
     # The id of the entity this one was merged into, if it was (`Entity.merge`): only a relation that a merge
     # leaves where it is (`KeepOnMerge()`) still shows such an entity
     merged_into: UUID | None = None
+    # The same `meta` as a document's reference has, so that a client has one shape. Filled from what the read has:
+    # a list, a search and what refers to an entity read its record of creation; a reference in a document reads
+    # only the entity's node, and has the defaults
+    meta: _DocumentReferenceViewAPIMeta = Field(default_factory=_entity_reference_meta)
+
+    @model_validator(mode="after")
+    def an_entity_is_a_head_node(self) -> Self:
+        # (always: what made the meta may not have said so, `save()`'s)
+        if not self.meta.is_head_node:
+            self.meta = self.meta.model_copy(update={"is_head_node": True})
+        return self
 
 
 class _EntityUpdateBase(_UpdateBase):

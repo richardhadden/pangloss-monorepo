@@ -211,12 +211,88 @@ def known_edge_properties(edge_model: type[EdgeModel]) -> Any:
         if isinstance(value, dict):
             unknown = sorted(str(key) for key in value if key not in known)
             if unknown:
+                below = [
+                    model.__name__
+                    for model in classes_below(edge_model)
+                    if all(
+                        key in model.model_fields
+                        or key in {to_camel(n) for n in model.model_fields}
+                        for key in unknown
+                    )
+                ]
                 raise ValueError(
                     f"{edge_model.__name__} has no field {', '.join(repr(key) for key in unknown)}"
+                    + (
+                        f" ({' and '.join(below)}, below {edge_model.__name__}, has: the relation declares "
+                        f"{edge_model.__name__}, and its edges hold only its fields)"
+                        if below
+                        else ""
+                    )
                 )
         return value
 
     return check
+
+
+def classes_below(model: type) -> list[type]:
+    """The classes declared below a class, at any depth"""
+    found: list[type] = []
+    for below in model.__subclasses__():
+        found.append(below)
+        found.extend(classes_below(below))
+    return found
+
+
+def refuse_edge_models_below(instance: Any) -> None:
+    """(Before a `Create` or `Update` is written, and before the SDK sends one) refuse a value of an edge model below
+    the one its relation declares (`Strong(Certainty)` where the field is `ViaEdge[Person, Certainty]`): what is
+    written is made by the declared type, so its own fields would be dropped without a word. A payload with them is
+    refused when it is read (`known_edge_properties`); an instance of the class below is not, by pydantic. Raises
+    `PanglossWriteRefused`, at the field"""
+    from pangloss_models.exceptions import PanglossWriteRefused
+
+    def visit(value: Any, path: tuple[str | int, ...]) -> None:
+        if not isinstance(value, BaseModel):
+            return
+        fields = type(value).model_fields
+        for name in fields:
+            held = getattr(value, name, None)
+            items = list(enumerate(held)) if isinstance(held, list) else [(None, held)]
+            for index, item in items:
+                if not isinstance(item, _ActionClass):
+                    continue
+                where = (*path, name) if index is None else (*path, name, index)
+                edge = getattr(item, "edge_properties", None)
+                declared = type(item).model_fields.get("edge_properties")
+                if (
+                    edge is not None
+                    and declared is not None
+                    and isinstance(declared.annotation, type)
+                    and type(edge) is not declared.annotation
+                ):
+                    owner = getattr(type(value), "_owner", type(value))
+                    given = type(edge)
+                    own = sorted(
+                        set(given.model_fields) - set(declared.annotation.model_fields)
+                    )
+                    error = PanglossWriteRefused(
+                        f"{owner.__name__}.{name}: an edge value of {given.__name__} was given where the relation "
+                        f"declares {declared.annotation.__name__}. Its edges hold only {declared.annotation.__name__}'s "
+                        "fields"
+                        + (
+                            f", so {', '.join(repr(f) for f in own)} would be lost"
+                            if own
+                            else ""
+                        )
+                        + f": give a {declared.annotation.__name__}, or declare the relation with "
+                        f"{given.__name__}",
+                        field=name,
+                    )
+                    error.path = (*where, "edge_properties")
+                    raise error
+                visit(item, where)
+
+    visit(instance, ())
 
 
 class _ReferenceViewBase(_ActionClass):
@@ -346,7 +422,7 @@ class _CreateBase(_ActionClass):
         return without_server_keys(cls, data)
 
     def _to_db_model(self):
-
+        refuse_edge_models_below(self)
         db_model_instance: _CreateDBBase = self._owner.CreateDB(**self.model_dump())
         propagate_instance_context(db_model_instance)
 
@@ -394,7 +470,7 @@ class _UpdateBase(_ActionClass):
         return without_server_keys(cls, data)
 
     def _to_db_model(self):
-
+        refuse_edge_models_below(self)
         db_model_instance = self._owner.UpdateDB(**self.model_dump())
         propagate_instance_context(db_model_instance)
         return db_model_instance

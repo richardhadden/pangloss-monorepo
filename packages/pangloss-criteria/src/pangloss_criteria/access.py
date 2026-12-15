@@ -42,6 +42,14 @@ class Preview(_Camel):
     """The first of them by label (five: `reading.PREVIEWED`)"""
     too_broad: bool
     """They find more than a description links (`CRITERIA_MAX_CANDIDATES`)"""
+    max_candidates: int
+    """How many a description links (`CRITERIA_MAX_CANDIDATES`): the cap `too_broad` is of"""
+    reach: str | None
+    """`local` or `far`, as a description with these criteria would store it (`analysis`): `far`, a write may change
+    a match of an entity it does not name"""
+    anchored: bool
+    """Every match is joined to an entity the criteria name (`analysis.Analysis.anchors`). A `far` description that
+    is not anchored is evaluated in full after every write of a class it depends on: the expensive case, warned of"""
 
 
 class SharedDescription(_Camel):
@@ -633,7 +641,7 @@ def preview(
     description: UUID | str | None = None,
 ) -> Any:
     """What criteria would find if a description with them were saved now: `Preview` (`count`, the first five
-    `candidates` by label, `too_broad`). `named`: the ids of the entities the document being edited names, which
+    `candidates` by label, `too_broad`, `max_candidates`, `reach`, `anchored`). `named`: the ids of the entities the document being edited names, which
     are never candidates. `description`: the id of a shared description it cites, whose criteria are evaluated with
     these (which may then be none). A coroutine, or with the blocking SDK the answer. Raises `PanglossSearchError`
     for criteria a description could not store. Over the API it needs a login"""

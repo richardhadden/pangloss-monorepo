@@ -23,6 +23,17 @@ is meant to be general: nothing about it belongs in `pangloss-models`, except th
 Both are added to `INSTALLED_APPS` like `pangloss_interface`. They ship their own migrations (structure, and the
 seed of calendar nodes) in the way `pangloss_memgraph` does.
 
+**The calendar families are opt-in apps** (2026-12-15). The types fixed to a calendar (`JulianDate`, `JulianExactDate`,
+... and the `Gregorian` ones) are the apps `pangloss_dates.julian` and `pangloss_dates.gregorian` (packages: the
+classes in `models.py`, re-exported by the package and lazily by `pangloss_dates`), each with its own
+`migrations/0001_initial.py` that makes its eight classes and depends on `pangloss_dates`' last. A project turns one on in
+`INSTALLED_APPS` after `pangloss_dates`; without it the classes are not registered, so its date fields, the API and the
+interface have only the plain kinds. A family used without being installed is refused by the planner (a package with
+`migrations` of its own inside an installed app is an app of its own: `planner.app_not_installed`). The fields of
+`pangloss_dates` and `pangloss_calendar` that the family's classes widen (`DateRange.not_before`, `Period.start`,
+`DateCharacterisation.when`, ...) need no migration: an embedded field's `types` are compared as the classes it names, a
+subclass of one of them left out (`snapshot.named_types`), so nothing is written into either package.
+
 ## The day number
 
 Dates are kept as an integer **day number**: the Julian Day Number of a day, taken in a *normalised Julian*

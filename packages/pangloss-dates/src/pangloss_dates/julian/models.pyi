@@ -3,7 +3,7 @@
 # mypy: ignore-errors
 import pangloss_dates.bounds
 import pangloss_dates.calendar
-import pangloss_dates.gregorian
+import pangloss_dates.gregorian.models
 import pangloss_dates.models
 import pangloss_dates.recurrence
 import pangloss_models.model_bases.embedded

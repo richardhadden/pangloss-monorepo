@@ -29,7 +29,7 @@ All are in `pangloss_models.model_bases.<module>`. Subclassing registers the cla
 | `Embedded` | Structured data with no identity of its own: a date | A node, written and read with what holds it. One per field (no list, no optional) |
 | `Trait`, `NonHeritableTrait` | A mixin, so a relation can say "any of these": `Agent` is a `Person` or a `Group` | Can carry fields and `after` validators. A heritable trait's name becomes a node label |
 | `SemanticTrait`, `SemanticNonHeritableTrait` | A trait that means something as a class (`Agent`: "a person or a group"), not only a mixin (`Dateable`) | Stored exactly as `Trait`/`NonHeritableTrait` (same labels: changing one to the other is no migration). `model_is_semantic_trait`; a trait below one is semantic; the export lists them in `semanticTraits` beside `traits`. The core gives them no meaning; `pangloss-vectors`' class part makes each a class above those that have it |
-| `EdgeModel` | Properties of a relation itself: certainty | Literal fields only. Used through `ViaEdge[Target, EdgeModel]` |
+| `EdgeModel` | Properties of a relation itself: certainty | Literal fields only. Used through `ViaEdge[Target, EdgeModel]`; a value of one below the declared one is refused at the write (`PanglossWriteRefused`) |
 | `AnnotatedValue[T]` | A literal with extra literals bound to it: a name with its certainty | Stored as a map property, not a node. One per field |
 | `ReifiedRelation[T]` | A relation that has fields: a person *in a role*, a source *at a page* | Generic over its `target`. No label. Written with what holds it. A field that names one takes the generic classes below it too (a generic `Finer` declared below `InRole`, in a field of `InRole[Person]`), as do a space and a conjunction |
 | `ReifiedRelationDocument[T]` | The same with the life of a document (label, views, can be a head) | 🚧 |
@@ -125,7 +125,10 @@ its degree). The guard's "impossible" wins over a rule, a rule over the guard's 
 **A citation** is the one relation to a document that does not contain it: `evidence: list[Cites[Statement]]`
 (`Cites[Note] | None`, `Cites[Note | Factoid]`). The payload is a reference, `{"type": "Birth", "id": "…"}`; what is
 read is a `PGCitation` (`target_id`, `target_label`, `target_head_id`, `target_spaces`, `target_state`,
-`changed_since_cited`), to be sent back as it is. The target must exist and be of an allowed class (422). A write
+`changed_since_cited`), to be sent back as it is. In an `Update` a new citation is sent in its create form
+(`{"type": "PGCitation", "targetId": …, "targetType": …}`): a plain reference there is refused (422) with that form
+in the message. A search reads a `Cites` field as naming the cited document (`is`, a pattern of a cited class,
+`$incoming` of a document), only what the reader can see. The target must exist and be of an allowed class (422). A write
 that changes a cited part raises `PanglossCitedError` (409) unless it says `acknowledge_citations` (`save(...)`, the
 query parameter, or `with pangloss_models.citations.acknowledging("changes")`); one that removes it, or deletes its
 document, is refused unless an admin says `"removals"`. `Document.Meta(cited_with=["source"])` names fields of the
@@ -246,7 +249,7 @@ A slot is inherited; a subclass's value replaces its parent's. A value of the wr
 | `HeadView` | A top-level read: fields, `meta`, and for an entity its reverse relations |
 | `EditView` (entities) | A `HeadView` without reverse relations: what is sent back as an `Update` |
 | `ReferenceSet` (entities) | `{type, id}`: how a payload points at one |
-| `ReferenceView` | `{type, id, label, …}`: a summary, in lists and nested reads |
+| `ReferenceView` | `{type, id, label, …}`: a summary, in lists and nested reads; a document's and an entity's have `meta`, of one shape (a reference in a document reads none of the entity's records: `implementation_docs/models.md`) |
 | `Where` | A typed search pattern |
 
 After `initialise()`, on a `Document` or `Entity`, all async: `Create(...).save(detail=False)`,

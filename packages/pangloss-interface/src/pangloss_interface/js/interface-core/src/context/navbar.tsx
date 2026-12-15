@@ -1,5 +1,6 @@
 import { createContext, createSignal, onSettled, useContext } from "solid-js";
 import type { Accessor, ParentProps } from "solid-js";
+import { useSessionPending } from "./session";
 
 interface NavExpanded {
   /** Whether the navigation bar is expanded */
@@ -70,5 +71,14 @@ export function useNavExpanded(): NavExpanded {
  */
 export function PageFrame(props: ParentProps) {
   const { navPinned } = useNavExpanded();
-  return <main class={["w-full py-8", { "px-8": navPinned(), "px-20": !navPinned() }]}>{props.children}</main>;
+  // (greyed, and busy to a screen reader, while the page is read again as a new session: `useSessionPending`)
+  const reading = useSessionPending();
+  return (
+    <main
+      aria-busy={reading() ? "true" : undefined}
+      class={["w-full py-8 transition-opacity", { "px-8": navPinned(), "px-20": !navPinned(), "opacity-50": reading() }]}
+    >
+      {props.children}
+    </main>
+  );
 }

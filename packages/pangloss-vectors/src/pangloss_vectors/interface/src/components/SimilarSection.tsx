@@ -41,12 +41,17 @@ function Row(props: { result: SimilarResult; labelled: boolean; label: () => JSX
   const { t, language } = useTranslations();
   const figure = () => similarityText(props.result.similarity, language());
   return (
+    // (in a narrow section, below `@lg`, each row is the chip on a line of its own and the rest under it, so that no
+    // chip is squeezed to nothing beside the bar and the labels; wider, the cells of the list's grid)
     <li
-      class={["grid grid-cols-subgrid items-center", { "col-span-3": !props.labelled, "col-span-4": props.labelled }]}
+      class={[
+        "flex flex-wrap items-center gap-x-3 gap-y-1 @lg:grid @lg:grid-cols-subgrid",
+        { "@lg:col-span-3": !props.labelled, "@lg:col-span-4": props.labelled },
+      ]}
       data-testid="similar-row"
       data-similarity={String(props.result.similarity)}
     >
-      <span class="min-w-0">
+      <span class="min-w-0 basis-full">
         {/* (a document inside another: in the bands of the spaces it is in, and marked by what its path says of it,
             as a list shows it. A statement that is denied is not read as one that is asserted) */}
         <ReferenceChip
@@ -72,8 +77,9 @@ function Row(props: { result: SimilarResult; labelled: boolean; label: () => JSX
         {figure()}
       </span>
       <Show when={props.labelled}>
-        {/* (one line, cut where the room ends: a label never makes its row taller) */}
-        <span class="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap" data-testid="similar-labels">
+        {/* (one line, cut where the room ends: a label never makes its row taller; stacked, its line is as tall as a
+            chip from the start, so that nothing moves when the labels come) */}
+        <span class="flex min-h-7.5 min-w-0 flex-1 items-center gap-1.5 overflow-hidden whitespace-nowrap" data-testid="similar-labels">
           {props.label()}
         </span>
       </Show>
@@ -194,7 +200,7 @@ export default function SimilarSection(props: ItemSectionProps) {
   const labelOf = (id: string) => () => reads().map((each) => each.read?.label(id));
   return (
     <Show when={sectionShown(answer(), results().length, chosen())}>
-      <section data-testid="similar-section">
+      <section class="@container" data-testid="similar-section">
         <SectionBar
           controls={
             (answer().profiles.length > 1 || answer().groups.length > 0) && (
@@ -209,16 +215,18 @@ export default function SimilarSection(props: ItemSectionProps) {
           fallback={<p class={quiet}>{t("vectors_pending", "Not worked out yet")}</p>}
         >
           <Show when={results().length > 0} fallback={<p class={quiet}>{t("vectors_none", "Nothing similar found")}</p>}>
-              {/* (a grid: the chips are one column, the bars another; and the labels, where a module gives them) */}
+              {/* (a grid: the chips are one column, the bars another; and the labels, where a module gives them. In a
+                  narrow section, one column, each row stacked: `Row`) */}
               <ul
                 class={[
                   GRID,
+                  "grid-cols-[minmax(0,1fr)]",
                   {
-                    "grid-cols-[minmax(0,max-content)_auto_auto]": !labelled(),
+                    "@lg:grid-cols-[minmax(0,max-content)_auto_auto]": !labelled(),
                     // (the labels take what room is left, so that their arrival squeezes no chip; and are never squeezed
                     // out by a long chip: their column has a least width that is not theirs (so nothing moves when
                     // they come), in which a longer label is cut short, and the chip gives way to it)
-                    "grid-cols-[minmax(0,max-content)_auto_auto_minmax(min(12rem,30%),1fr)]": labelled(),
+                    "@lg:grid-cols-[minmax(0,max-content)_auto_auto_minmax(min(12rem,30%),1fr)]": labelled(),
                   },
                 ]}
               >

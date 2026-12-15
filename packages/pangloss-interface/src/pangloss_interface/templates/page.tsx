@@ -1,8 +1,13 @@
-import { PageTitle } from "@pangloss/interface-core";
+import { PageTitle, useSessionPending } from "@pangloss/interface-core";
 
 export default function {{component}}() {
+  // (greyed and busy while the page is read again after a login or logout)
+  const reading = useSessionPending();
   return (
-    <main class="mx-auto max-w-3xl px-6 py-12">
+    <main
+      aria-busy={reading() ? "true" : undefined}
+      class={["mx-auto max-w-3xl px-6 py-12 transition-opacity", { "opacity-50": reading() }]}
+    >
       <PageTitle section="{{title}}" />
       <h1 class="text-4xl font-semibold tracking-tight text-slate-800">{{title}}</h1>
     </main>
