@@ -58,7 +58,9 @@ at the class or field that changed:
 /…/people/models.py:8:7: warning: Not in a migration yet: Create the Entity Person (`pangloss makemigrations`)
 ```
 
-A warning does not make it exit with 1. Run it in CI, or before `makemigrations`; it needs no database and reads none.
+Until a project's first `makemigrations`, each of its models is such a warning (the backend's app, `pangloss_memgraph`
+or `pangloss_neo4j`, has migrations of its own, so the project's models are counted as new). A warning does not make it
+exit with 1. Run it in CI, or before `makemigrations`; it needs no database and reads none.
 
 ## The language server
 

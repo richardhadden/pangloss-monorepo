@@ -163,10 +163,29 @@ def forget_models() -> None:
             module.forget()
 
 
+def check_no_other_description() -> None:
+    """(`ModelRegistry.before_finalise`) a project's class named `Description` beside the app's shared descriptions
+    would take its place by name (in the registry, the labels of the database, the API's routes and the interface),
+    and the app reads and writes its descriptions by that name: refused, naming both"""
+    from pangloss_models import PanglossModelError
+
+    ours = "pangloss_criteria.models"
+    named = [m for m in ModelRegistry._models if m.__name__ == "Description"]
+    others = [m for m in named if m.__module__ != ours]
+    if not others or len(others) == len(named):
+        return
+    raise PanglossModelError(
+        f"{others[0].__module__}.{others[0].__qualname__} has the name of pangloss_criteria's shared descriptions "
+        f"({ours}.Description): two classes cannot share a name, and the app finds its own by it. Rename the "
+        "project's class (to `SourceDescription`, say)"
+    )
+
+
 def _install() -> None:
     # (nothing of the database is imported here: a client of the SDK imports this package with the models)
     if pending_work_of in hooks.pending_work:
         return
+    ModelRegistry.before_finalise.append(check_no_other_description)
     hooks.pending_work.append(pending_work_of)
     # (the mark of an update keeps what the document named and was before it: `pangloss_cypher.pending`)
     hooks.pending_keeps_before.add("criteria")

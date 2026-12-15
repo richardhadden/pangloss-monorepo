@@ -70,8 +70,10 @@ When the models have changed since the last migration, each change `makemigratio
 field (an added field, a changed type) or at the class (a removed field, a changed option): "Not in a migration yet:
 Add the field Person.born ... (`pangloss makemigrations`)". A model that is gone from the code has no place, so its
 warning has none. It is `diff` of the migrations' state and the snapshot of the models, as `makemigrations --check`
-does, and needs no database. A project with no migrations at all is told nothing (every model would be new), and a
-warning does not make `pangloss check` exit with 1.
+does, and needs no database. The migrations are those of every installed app: only where none of them has any is
+nothing said. A new project has its backend's app (`pangloss_memgraph`, `pangloss_neo4j`), which has migrations of its
+own, so until its first `makemigrations` each of its models is a warning ("Create the Entity Person"), as is each of
+their indexes, with no place. A warning does not make `pangloss check` exit with 1.
 
 ## Quick fixes
 
@@ -91,6 +93,7 @@ was made from the saved file).
 | a name in a string that is not one (`indexes=["nmae"]`) | change to the closest names (up to three) |
 | a semantic space's `veridical`, `unary` or `degree` against its `logical` (`SemanticSpace.Meta(logical="not", veridical=0)`) | `space_veridical`, `space_unary`, `space_degree`: leave the keyword out, change it, or add it where it is inherited, in the class's own `_meta`; `logical` is never changed ([semantic spaces](semantic-spaces.md#refused-at-initialise-)) |
 | a name shaped like a meta slot that no slot is registered for (`_vectrs_meta = VectorsMeta()`; warning, at the name) | `meta_slot_name`: change to the nearest registered slot, if there is one ([meta slots](meta-slots.md#an-unregistered-slot-is-a-warning)) |
+| a `Ground(degree=...)` on a class whose ground asserts what it holds (`veridical=1`) | `ground_degree`: leave `degree` out of the `Ground(...)` of the class's own `_meta` |
 | `pangloss-library`: a suggestion's `confirmed_as` that names no model (`confirmed_as = "Readng"`) | change to the closest identifications (a name in a string, below: the string may be a class attribute as well as a keyword) |
 | `pangloss-library`: the class a suggestion becomes has a required field the suggestion lacks, or types a field the two have differently | `FieldAs(the class it becomes)`: add the field to the suggestion, or change its annotation, as that class declares it (with the imports it needs; none where a name it uses cannot be imported by its name) |
 | `pangloss-library`: a field that takes a suggestion and not the class it becomes (warning) | `AlsoTake`: add the class it becomes beside the suggestion, with the same arguments (`IdentificationByToolchain[Person] \| Identification[Person]`), and its import |
@@ -178,14 +181,17 @@ without an error, and finds the field by indentation, so it works in a buffer th
 ## Installing
 
 Add `pangloss-lsp` to the project's development dependencies; in this repository it is already installed by `uv sync
---all-packages --all-groups --all-extras`. The extensions look for `.venv/bin/pangloss-lsp` in the folder that is open,
-then on the `PATH`. They are in `packages/pangloss-lsp/editors/`.
+--all-packages --all-groups --all-extras`. Each extension takes a server named in its settings first; then VS Code's
+looks for `.venv/bin/pangloss-lsp` in the folders that are open, and then on the `PATH`, and Zed's the other way round
+(below). They are in `packages/pangloss-lsp/editors/`.
 
 **Zed.** Needs Rust from `rustup`, with `rustup target add wasm32-wasip2`. If you have just installed it, quit Zed and open it again: Zed reads the `PATH`
 when it starts. In the command palette, *zed: install dev
-extension*, and choose `packages/pangloss-lsp/editors/zed`. The extension runs `.venv/bin/pangloss-lsp` of the folder that is open (Zed does not list what git ignores, so it
-cannot look for it first), or a `pangloss-lsp` on the `PATH`; `"lsp": {"pangloss": {"binary": {"path": "..."}}}` in
-Zed's settings names another. If Homebrew's `rust` is installed, remove it: its `cargo` comes before rustup's on Zed's
+extension*, and choose `packages/pangloss-lsp/editors/zed`. The extension runs the server that
+`"lsp": {"pangloss": {"binary": {"path": "..."}}}` in Zed's settings names; else a `pangloss-lsp` on the `PATH` of the
+folder's shell (an activated environment's); else `.venv/bin/pangloss-lsp` of the folder that is open, without looking
+whether it is there (Zed does not list what git ignores, so it cannot look: if it is not there, Zed says so when it
+starts it). If Homebrew's `rust` is installed, remove it: its `cargo` comes before rustup's on Zed's
 `PATH` and has no wasm target. If the `language_servers` of `Python` in your settings do
 not contain `"..."`, add `"pangloss"`.
 

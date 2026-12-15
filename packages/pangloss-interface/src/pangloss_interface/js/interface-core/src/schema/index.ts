@@ -75,6 +75,7 @@ export function relatedModelNames(field: RelationField): string[] {
   ].sort();
 }
 export * from "./modules";
+export * from "./moduleShape";
 export * from "./nav";
 export * from "./hierarchy";
 export * from "./typeChoices";

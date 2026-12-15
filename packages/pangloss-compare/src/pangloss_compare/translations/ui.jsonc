@@ -89,5 +89,24 @@
   "compare_judgements": { "en": "Judgements", "de": "Beurteilungen", "fr": "Jugements" },
   "compare_no_judgement_two_prescriptions": { "en": "Two prescriptions are not judged as one event: no judgement is offered.", "de": "Zwei Vorschriften werden nicht als ein Ereignis beurteilt: keine Beurteilung möglich.", "fr": "Deux prescriptions ne sont pas jugées comme un seul événement : aucun jugement n’est proposé." },
   "compare_no_judgement_says_nothing": { "en": "One of the two says nothing either way of what it holds: no judgement is offered.", "de": "Eine der beiden sagt über ihren Inhalt weder das eine noch das andere: keine Beurteilung möglich.", "fr": "L’un des deux ne dit rien, ni dans un sens ni dans l’autre, de ce qu’il contient : aucun jugement n’est proposé." },
-  "compare_no_judgement_class": { "en": "The project declares no judgement for these statements.", "de": "Das Projekt deklariert keine Beurteilung für diese Aussagen.", "fr": "Le projet ne déclare aucun jugement pour ces énoncés." }
+  "compare_no_judgement_class": { "en": "The project declares no judgement for these statements.", "de": "Das Projekt deklariert keine Beurteilung für diese Aussagen.", "fr": "Le projet ne déclare aucun jugement pour ces énoncés." },
+  // (the admin job, as the Jobs section of /admin names it, its option and its counts: `fits.Learnt.counts`)
+  "compare_learn_title": { "en": "Learn from judgements of compared statements", "de": "Aus Beurteilungen verglichener Aussagen lernen", "fr": "Apprendre des jugements d’énoncés comparés" },
+  "compare_learn_option_dry_run": { "en": "Dry run", "de": "Probelauf", "fr": "Essai à blanc" },
+  "compare_learn_dry_run_no": { "en": "No", "de": "Nein", "fr": "Non" },
+  "compare_learn_dry_run_yes": { "en": "Yes", "de": "Ja", "fr": "Oui" },
+  "compare_learn_count_judgements": { "en": "judgements read", "de": "Beurteilungen gelesen", "fr": "jugements lus" },
+  "compare_learn_count_one_event": { "en": "of “One event or two”", "de": "zu „Ein Ereignis oder zwei“", "fr": "pour « Un événement ou deux »" },
+  "compare_learn_count_answers": { "en": "of “Does this answer that”", "de": "zu „Beantwortet dies jenes“", "fr": "pour « Ceci répond-il à cela »" },
+  "compare_learn_count_left_out_older": { "en": "left out: a newer judgement of the same pair counts", "de": "ausgelassen: eine neuere Beurteilung desselben Paars zählt", "fr": "laissés de côté : un jugement plus récent de la même paire compte" },
+  "compare_learn_count_left_out_changed": { "en": "left out: a statement cited has changed since", "de": "ausgelassen: eine zitierte Aussage hat sich seitdem geändert", "fr": "laissés de côté : un énoncé cité a changé depuis" },
+  "compare_learn_count_left_out_unread": { "en": "left out: a statement cited is not there to be compared", "de": "ausgelassen: eine zitierte Aussage ist nicht zum Vergleich da", "fr": "laissés de côté : un énoncé cité n’est pas là pour être comparé" },
+  "compare_learn_count_left_out_itself": { "en": "left out: one statement cited twice", "de": "ausgelassen: eine Aussage zweimal zitiert", "fr": "laissés de côté : un énoncé cité deux fois" },
+  "compare_learn_count_left_out_not_compared": { "en": "left out: no compared class in common", "de": "ausgelassen: keine gemeinsame verglichene Klasse", "fr": "laissés de côté : aucune classe comparée en commun" },
+  "compare_learn_count_left_out_says_nothing": { "en": "left out: one says nothing of its contents", "de": "ausgelassen: eine sagt nichts über ihren Inhalt", "fr": "laissés de côté : l’un ne dit rien de son contenu" },
+  "compare_learn_count_left_out_two_prescriptions": { "en": "left out: both prescribe", "de": "ausgelassen: beide schreiben vor", "fr": "laissés de côté : les deux prescrivent" },
+  "compare_learn_count_left_out_by_rule": { "en": "left out: settled by the rules", "de": "ausgelassen: durch die Regeln entschieden", "fr": "laissés de côté : tranchés par les règles" },
+  "compare_learn_count_left_out_not_the_thing": { "en": "left out: not of the thing prescribed", "de": "ausgelassen: nicht von der vorgeschriebenen Sache", "fr": "laissés de côté : pas de la chose prescrite" },
+  "compare_learn_count_left_out_not_learnt": { "en": "left out: a verdict no model learns", "de": "ausgelassen: ein Urteil, das kein Modell lernt", "fr": "laissés de côté : un verdict qu’aucun modèle n’apprend" },
+  "compare_learn_count_left_out_other_verdict": { "en": "left out: a verdict of the other kind of pair", "de": "ausgelassen: ein Urteil der anderen Art von Paar", "fr": "laissés de côté : un verdict de l’autre sorte de paire" }
 }

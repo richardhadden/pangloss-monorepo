@@ -428,8 +428,10 @@ class CypherReader:
 class RememberingReader(CypherReader):
     """A `CypherReader` that asks the database for an id at most once for each of its five reads (`nodes`,
     `out_edges`, `in_edges`, `citing`, `below`), so that the groups of a refresh (`part.refresh_ids`), which overlap
-    and are tried again in halves, read nothing twice. Before each read, if it holds more than `most` ids and answers (nodes, edges, citations, of all five reads) it forgets
-    everything it holds and reads again (`seen` is kept)"""
+    and are tried again in halves, read nothing twice. Before each read, if it holds more than `most` ids and answers
+    (nodes, edges, citations, of all five reads) it forgets everything it holds and reads again. `seen` has every node
+    it has given, held or read, since its user last cleared it (`part.refreshed_in_groups`, at each group: it is not
+    within the bound)"""
 
     def __init__(
         self,
@@ -477,13 +479,17 @@ class RememberingReader(CypherReader):
     def nodes(self, ids: Iterable[str] | None = None) -> list[Node]:
         if ids is None:
             return super().nodes(None)
-        return self._remembered(
+        given = self._remembered(
             "nodes",
             ids,
             lambda missing: (
                 (node.id, node) for node in CypherReader.nodes(self, missing)
             ),
         )
+        # (a node held is given again: in `seen` too, which may have been cleared since it was read)
+        for node in given:
+            self.seen[node.id] = node
+        return given
 
     def out_edges(self, ids: Iterable[str]) -> list[Edge]:
         return self._remembered(

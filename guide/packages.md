@@ -8,7 +8,7 @@ routes, commands or interface pages. Python 3.15 is required throughout.
 
 | Package | What it is for | Guide |
 |---|---|---|
-| `pangloss-core` | Settings and logging shared by everything | [Settings](../implementation_docs/settings.md), [Logging](../implementation_docs/logging.md) |
+| `pangloss-core` | Settings and logging shared by everything | [Settings](settings/README.md), [Logging](logging/README.md) |
 | `pangloss-models` | The base classes (`Document`, `Entity`, …), the generated models, export, type stubs, the migration planner | [Getting started](getting-started/README.md), [Checking data and methods](validation/README.md), [Migrations](migrations/README.md) |
 | `pangloss-memgraph` **or** `pangloss-neo4j` | The database | [Choosing and running a database](backends/README.md) |
 | `pangloss-cypher` | What the two database packages share. Installed with either; nothing to set | [The database abstraction](../implementation_docs/database-abstraction.md) |
@@ -38,7 +38,7 @@ routes, commands or interface pages. Python 3.15 is required throughout.
 | `pangloss-compare` | `pangloss_compare` | Comparison of statements: for a statement, the others that tell of the same event and how each stands to it (agrees, contradicts, carried out, breached...), read through their semantic spaces; `CompareMeta` on a class says which fields say which event; `GET /api/compare/{type}/{id}`; the section "Compared" on a statement's page, the page of two side by side, "Similar" labelled by relation; people's judgements (your class below `EventJudgement`), and learning from them (`pangloss compare learn`). Pairs through near entities with `pangloss-vectors` and `pangloss-names`. Needs a Cypher database. Four migrations (`pangloss migrate`). Being built: not yet measured at size | [Where sources agree and where they do not](compare/README.md), [reference](../implementation_docs/compare.md) |
 | `pangloss-library` | `pangloss_library` | Ready-made models: `WeightedAlternative`, `Likelihood` (alternatives whose shares add up to 100); `Identification` and a toolchain's suggestion, `IdentificationByToolchain`, which review lists until a person confirms it; `IdentificationFromText` and `IdentificationByToolchainFromText`, which keep the name as the source wrote it (`text`); `SameEntity` (two entities said to be one). Five migrations (`pangloss migrate`); a field that takes `Identification[...]` takes the classes below it, so adding or upgrading the library gives your own app a migration too | [Shares](../implementation_docs/shares-plan.md), [duplicate entities](../implementation_docs/entity-identity.md) (reference) |
 | `pangloss-interface` | `pangloss_interface` | The web interface | [The interface](interface/README.md) |
-| `pangloss-admin` | `pangloss_admin` | The page `/admin`, for admins: users, and long-running jobs such as an RDF dump | [The admin page](../implementation_docs/admin.md) (reference) |
+| `pangloss-admin` | `pangloss_admin` | The page `/admin`, for admins: users, and long-running jobs such as an RDF dump | [The admin page and its jobs](admin/README.md), [reference](../implementation_docs/admin.md) |
 
 ## Libraries other packages use
 
@@ -56,7 +56,7 @@ routes, commands or interface pages. Python 3.15 is required throughout.
 
 | Package | What it is for | Guide |
 |---|---|---|
-| `pangloss-lsp` | The language server: a mistake in a model shown at its line, quick fixes, completion of the `Meta` options, hover. Extensions for Zed and VS Code | [Language server](../implementation_docs/language-server.md) (reference) |
+| `pangloss-lsp` | The language server: a mistake in a model shown at its line, quick fixes, completion of the `Meta` options, hover. Extensions for Zed and VS Code | [Finding mistakes in your models](language-server/README.md), [reference](../implementation_docs/language-server.md) |
 
 ## For people building packages
 

@@ -15,7 +15,16 @@ from pangloss_fastrp.cypher_reader import RememberingReader
 from pangloss_fastrp.maps import graph_maps
 from pangloss_fastrp.maths import Edge, Node
 from pangloss_fastrp.memory import MemoryReader
-from pangloss_fastrp.part import PART, _AsIfIn, in_groups, laid_out, stop_class
+from pangloss_fastrp.part import (
+    PART,
+    WRITTEN,
+    Unit,
+    _AsIfIn,
+    in_groups,
+    laid_out,
+    refreshed_in_groups,
+    stop_class,
+)
 from pangloss_fastrp.settings import refresh_cap
 from pangloss_fastrp.testing import WORLD_MAPS
 from pangloss_models.exceptions import PanglossInitialisationError
@@ -461,6 +470,66 @@ def test_past_its_bound_a_remembering_reader_forgets_and_still_answers_rightly()
     assert reader.forgotten >= 1
     assert reader.asked[("nodes", "f")] == 2
     assert set(reader.seen) == {"f", "s", "ann"}
+
+
+def test_seen_has_every_node_a_remembering_reader_gives_since_it_was_cleared():
+    graph, heads = small_graph()
+    reader = CountingReader(graph, heads, most=100)
+    reader.nodes(["f", "s"])
+    reader.seen.clear()
+    # (a node held is given again without asking, and is in `seen` again)
+    assert sorted(n.id for n in reader.nodes(["s", "ann"])) == ["ann", "s"]
+    assert set(reader.seen) == {"s", "ann"}
+    assert reader.asked[("nodes", "s")] == 1
+
+
+def two_apart() -> tuple[MemoryReader, dict[str, str]]:
+    """Two factoids that share nothing, each of four nodes: a factoid, its event and two people"""
+    nodes, edges = [], []
+    for n in ("1", "2"):
+        nodes += [
+            Node(f"f{n}", "Factoid"),
+            Node(f"s{n}", "Event"),
+            Node(f"a{n}", "Person"),
+            Node(f"b{n}", "Person"),
+        ]
+        edges += [
+            Edge(f"f{n}", f"s{n}", "statements"),
+            Edge(f"s{n}", f"a{n}", "by"),
+            Edge(f"s{n}", f"b{n}", "to"),
+        ]
+    return MemoryReader(nodes, edges), {"s1": "f1", "s2": "f2"}
+
+
+def test_a_batch_in_groups_holds_the_nodes_it_has_given_for_one_group_at_a_time():
+    """(`seen` was kept for the whole batch, a node for each id read: TODO.md, phase 7a's review, point 6.) Past the
+    cap together and not apart: the classes of both groups' vectors are given, those of the second from what the
+    reader held from the first attempt, and nothing is left in `seen` when the batch ends"""
+    graph, heads = two_apart()
+    reader = CountingReader(graph, heads, most=1000)
+    units = [Unit("f1", WRITTEN), Unit("f2", WRITTEN)]
+    held: list[int] = []
+    give = reader.nodes
+
+    def nodes(ids=None):
+        given = give(ids)
+        held.append(len(reader.seen))
+        return given
+
+    reader.nodes = nodes
+    vectors, gone, types, alone = refreshed_in_groups(reader, WORLD_MAPS, units, 5)
+    assert alone == [] and gone == set()
+    assert types == {
+        **{f"f{n}": "Factoid" for n in "12"},
+        **{f"s{n}": "Event" for n in "12"},
+        **{f"{p}{n}": "Person" for p in "ab" for n in "12"},
+    }
+    assert set(vectors) == set(types)
+    # (the first attempt, of both, read all eight; each group after it held its own four)
+    first = next(n for n in range(1, len(held)) if held[n] < held[n - 1])
+    assert max(held[:first]) == 8 and max(held[first:]) == 4
+    assert reader.seen == {}
+    assert reader.asked[("nodes", "f2")] == 1
 
 
 class MemoryAsReader:

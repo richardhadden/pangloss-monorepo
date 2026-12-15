@@ -1,10 +1,20 @@
 import json
 import re
 import typing
+import warnings
+from pathlib import Path
 
+import pydantic
+import pydantic_settings
 from pydantic import AnyHttpUrl, field_validator, model_validator
 from pydantic_settings import BaseSettings as PydanticBaseSettings
-from pydantic_settings import NoDecode, SettingsConfigDict
+from pydantic_settings import (
+    DotEnvSettingsSource,
+    EnvSettingsSource,
+    NoDecode,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 
 # An origin is a scheme, host and (maybe) port, and no more
 CORS_ORIGIN = re.compile(r"^https?://[^/\s?#]+$")
@@ -32,6 +42,54 @@ def normalise_cors_origins(value: typing.Any) -> list[str]:
             )
         origins.append(origin)
     return origins
+
+
+class PanglossSettingsWarning(UserWarning):
+    """A setting is given where nothing reads it: in `.env`, a name the project's settings class does not declare
+    (an add-on's setting is read only once the class declares it). It names the setting, never its value"""
+
+
+def undeclared_setting(name: str, settings_class: type, where: str) -> str:
+    """What is said of a setting given in `where` that `settings_class` does not declare"""
+    return (
+        f"{name} is set in {where}, and {settings_class.__name__} does not declare it, so nothing reads it. "
+        f"If it is a setting of an installed app, declare it on {settings_class.__name__} "
+        f"(as `{name}: str | None = None`, with its own type); otherwise take it out of {where}"
+    )
+
+
+_NOT_THE_CALLER = (
+    str(Path(pydantic.__file__).parent),
+    str(Path(pydantic_settings.__file__).parent),
+    __file__,
+)
+
+
+class _DotEnvLeavingOutUndeclared(DotEnvSettingsSource):
+    """`.env` as pydantic-settings reads it, but a name the class does not declare is left out with a
+    `PanglossSettingsWarning` (pydantic would refuse it, `extra_forbidden`, where the same name in the environment is
+    not read at all)"""
+
+    def __call__(self) -> dict[str, typing.Any]:
+        data = super().__call__()
+        # (the file's variables read field by field, as the environment's are: what `super()` gives beyond that is
+        # what no field takes)
+        declared = EnvSettingsSource.__call__(self)
+        files = (
+            self.env_file
+            if isinstance(self.env_file, list | tuple)
+            else [self.env_file]
+        )
+        where = ", ".join(str(file) for file in files if file is not None) or ".env"
+        for name in [name for name in data if name not in declared]:
+            del data[name]
+            warnings.warn(
+                undeclared_setting(name, self.settings_cls, where),
+                PanglossSettingsWarning,
+                # (said of the line that made the settings, not of pydantic's)
+                skip_file_prefixes=_NOT_THE_CALLER,
+            )
+        return data
 
 
 class DatabaseSettings(PydanticBaseSettings):
@@ -66,6 +124,22 @@ class ClientSettings(PydanticBaseSettings):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         configure(self)
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[PydanticBaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        # A name in `.env` the class does not declare is a warning, not an error (`PanglossSettingsWarning`). The
+        # source pydantic-settings made is kept, with all it was given, and only its class changed: making another
+        # would mean copying each of its options. What is given to the class directly is still checked as before
+        if type(dotenv_settings) is DotEnvSettingsSource:
+            dotenv_settings.__class__ = _DotEnvLeavingOutUndeclared
+        return init_settings, env_settings, dotenv_settings, file_secret_settings
 
     @model_validator(mode="after")
     def storage_is_named(self) -> typing.Self:

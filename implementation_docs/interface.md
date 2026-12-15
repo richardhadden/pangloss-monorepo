@@ -236,8 +236,17 @@ whose `src/index.ts` is `defineModule({ name, requires, components, routes })`. 
 (`InterfaceConfig`, `NavModel`, `NavLink`) places links in the navigation bar. `prepare` copies the modules to
 `.pangloss/interface/modules/<app>/`, adds them to the npm workspaces, and writes `generated/modules.ts` (the manifests; the
 components are lazy) and `generated/sources.css` (for Tailwind). `pangloss interface check` type-checks the modules, checks the
-layers (a module may not import the application or another module's files; the library may not import a module) and checks that
-every component a model names is in the module's `components`. Spec and what is built: [interface-modules-implementation.md](interface-modules-implementation.md).
+layers (a module may not import the application or another module's files; the library may not import a module), checks that
+every component a model names is in the module's `components`, and checks the **shape** of each manifest: every part of it
+(`consoleActions`, `listFilters`, `slots`, …) against `MODULE_SHAPE`, which `interface-core` exports beside `checkManifest`
+(`schema/moduleShape.ts`). A part or a key the shape does not know, a key an entry needs and lacks, and a value of the wrong
+kind (a string where a loader goes) are each reported with the module, the place and what is wrong
+(`pangloss_review: listFilters.Status.params: is missing: it should be a list of strings`), and fail the command. The shape
+is a value held to the type `ModuleManifest` by `ShapeOf<ModuleManifest>`: a key of the type with no shape, a shape with no
+key, an optional key said to be required or the reverse, or a kind that does not fit the key's type does not type-check, so
+the two cannot drift apart. At run time a component, a loader and any other function are all functions: the check tells
+them apart by name only. The names of the places in `slots` (`admin`, `networkEdge`) are any names: a place no module reads
+is not reported. Spec and what is built: [interface-modules-implementation.md](interface-modules-implementation.md).
 
 ## Packaging
 

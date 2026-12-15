@@ -82,6 +82,8 @@ class Manifest:
     """The parts it adds to named places (`slots`), of any place"""
     label_formatters: tuple[str, ...] = ()
     """The functions that make labels, which a model's `Formatter("app:name")` names (`labelFormatters`)"""
+    shape_problems: tuple[str, ...] = ()
+    """What does not fit the shape of a manifest (interface-core's `MODULE_SHAPE`), each as `where: what`"""
 
     @classmethod
     def from_data(cls, data: Mapping[str, Any]) -> Manifest:
@@ -104,6 +106,12 @@ class Manifest:
             list_filters=tuple(data.get("listFilters", [])),
             slots=tuple(key for keys in data.get("slots", {}).values() for key in keys),
             label_formatters=tuple(data.get("labelFormatters", [])),
+            shape_problems=tuple(
+                f"{'.'.join(found['path'])}: {found['problem']}"
+                if found["path"]
+                else found["problem"]
+                for found in data.get("shapeProblems", [])
+            ),
         )
 
     @property
@@ -234,7 +242,8 @@ def problems(
     interface_version: str | None = None,
 ) -> list[str]:
     """What is wrong, as sentences: a model that names a component no module has, a manifest
-    that is not its app's, a route that would be read as a type, requirements that are not met"""
+    that is not its app's or does not fit the shape of a manifest, a route that would be read as a type,
+    requirements that are not met"""
     found: list[str] = []
     by_app = {m.app: m for m in modules}
     for module in modules:
@@ -243,7 +252,11 @@ def problems(
             found.append(
                 f"{module.app}: the manifest of its interface module could not be read"
             )
-        elif manifest.name != module.app:
+            continue
+        found += [f"{module.app}: {problem}" for problem in manifest.shape_problems]
+        # (a name that is missing or not a string is said once, as a problem of shape)
+        name_said = any(p.startswith("name: ") for p in manifest.shape_problems)
+        if manifest.name != module.app and not name_said:
             found.append(
                 f"{module.app}: its manifest says name {manifest.name!r}, which has to be the app's"
             )

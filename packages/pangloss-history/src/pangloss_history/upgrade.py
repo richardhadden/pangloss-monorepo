@@ -243,6 +243,74 @@ class Upgrader:
             ]
         return [(path, node, node["type"]) for path, node in self.nodes_of(model)]
 
+    def value_holders(self) -> list[tuple[str, dict[str, Any], str]]:
+        """What has literal values, with its path and the class whose fields they are: every node of the document,
+        and every value of an edge (`edge_values`, of the edge model its relation declares)"""
+        return [(path, node, node["type"]) for path, node in self.nodes()] + [
+            (path, values, edge_model)
+            for path, edge_model, values in self.edge_values()
+        ]
+
+    def edges_of(
+        self, change: c.AlterEdgeModel
+    ) -> list[tuple[str, dict[str, Any], str | None]]:
+        """What the edges an `AlterEdgeModel` is of lead to (the reference or node that keeps the edge's values, as
+        `edge_properties`), with its path and the edge model the edge is of after the change: the relation's own
+        edges, or with `held` those of the wrappers' fields it names, step by step (`Identification.target`). The edge
+        model is the change's `options`' (through a wrapper, the use's, else the one its field declares)"""
+        found: list[tuple[str, dict[str, Any], str | None]] = []
+
+        def held_in(
+            node: dict[str, Any], name: str, path: str
+        ) -> list[tuple[str, Any]]:
+            value = node.get(name)
+            here = self.at(path, name)
+            if isinstance(value, list):
+                return [(f"{here}[{index}]", item) for index, item in enumerate(value)]
+            return [] if value is None else [(here, value)]
+
+        def walk(
+            items: list[tuple[str, Any]],
+            options: list[dict[str, Any]],
+            params: dict[str, Any],
+            held: list[str],
+        ) -> None:
+            for at, item in items:
+                if not is_node(item, self.state):
+                    continue
+                option, edge_model = self.option_of(item["type"], options, params)
+                if not held:
+                    found.append((at, item, edge_model))
+                    continue
+                wrapper, name = held[0].split(".", 1)
+                if option is None or option.get("type") != wrapper:
+                    continue
+                entry = self.field_of(item["type"], name)
+                if entry is None:
+                    continue
+                walk(
+                    held_in(item, name, at),
+                    entry.get("options") or [],
+                    option.get("params") or {},
+                    held[1:],
+                )
+
+        for path, node in self.nodes_of(change.model):
+            walk(
+                held_in(node, change.name, path), change.options, {}, list(change.held)
+            )
+        return found
+
+    def edge_model_fields(
+        self, names: Iterable[str]
+    ) -> dict[str, tuple[str, dict[str, Any]]]:
+        """The fields of the edge models named, by name, with the edge model each is of"""
+        return {
+            entry["name"]: (name, entry)
+            for name in names
+            for entry in self.state["models"].get(name, {}).get("fields", [])
+        }
+
     def field_of(self, type_name: str, name: str) -> dict[str, Any] | None:
         for entry in self.state["models"][type_name]["fields"]:
             if entry["name"] == name:
@@ -278,10 +346,10 @@ class Upgrader:
 
     def migrate_values(self, change: c.Change) -> None:
         """The literal values whose type says how a change alters them (a codec with `migrate`, found by the format
-        the snapshot gives the field: a stored search pattern names classes and fields). One the change makes wrong
-        is a problem, and is kept as far as it was brought"""
-        for path, node in self.nodes():
-            for entry in self.state["models"][node["type"]]["fields"]:
+        the snapshot gives the field: a stored search pattern names classes and fields), of nodes and of edges. One
+        the change makes wrong is a problem, and is kept as far as it was brought"""
+        for path, node, type_name in self.value_holders():
+            for entry in self.state["models"][type_name]["fields"]:
                 name = entry["name"]
                 if node.get(name) is None or entry.get("kind") not in (
                     "literal",
@@ -298,25 +366,31 @@ class Upgrader:
                 if entry["kind"] == "list" and isinstance(value, list):
                     node[name] = [
                         self.migrate_value(
-                            codec, change, item, node, name, f"{here}[{index}]"
+                            codec, change, item, type_name, name, f"{here}[{index}]"
                         )
                         for index, item in enumerate(value)
                     ]
                 else:
                     node[name] = self.migrate_value(
-                        codec, change, value, node, name, here
+                        codec, change, value, type_name, name, here
                     )
 
     def migrate_value(
-        self, codec: Any, change: c.Change, value: Any, node: dict, name: str, path: str
+        self,
+        codec: Any,
+        change: c.Change,
+        value: Any,
+        type_name: str,
+        name: str,
+        path: str,
     ) -> Any:
         try:
             return codec.migrate(value, change, self.state)
         except literals.ValueNotMigrated as error:
             self.problem(
                 error.kind,
-                f"{node['type']}.{name}: {change.describe()} makes it wrong ({error})",
-                model=node["type"],
+                f"{type_name}.{name}: {change.describe()} makes it wrong ({error})",
+                model=type_name,
                 field=name,
                 path=path,
                 old_value=value,
@@ -451,8 +525,9 @@ class Upgrader:
     def enum_fields(
         self, enum: str
     ) -> Iterable[tuple[str, dict[str, Any], dict[str, Any]]]:
-        for path, node in self.nodes():
-            for entry in self.state["models"][node["type"]]["fields"]:
+        """The fields of the enum, of nodes and of edges, with what holds each and its path"""
+        for path, node, type_name in self.value_holders():
+            for entry in self.state["models"][type_name]["fields"]:
                 if entry["name"] not in node:
                     continue
                 kind = (
@@ -589,6 +664,60 @@ class Upgrader:
                             path=self.at(path, change.name),
                         )
 
+    def alter_edge_model(self, change: c.AlterEdgeModel) -> None:
+        """As the database's migration: the fields of the edge models the edges no longer have are taken off their
+        values (said, not blocking), those of the new are given the default (`defaults`), none if they may be empty,
+        or are a problem; an edge of no edge model now has no values. A value the edge has already (a wrap or unwrap
+        brought it) is kept"""
+        old = self.edge_model_fields(change.old)
+        new = self.edge_model_fields(change.new)
+        gone = [name for name in old if name not in new]
+        added = {name: held for name, held in new.items() if name not in old}
+        defaults = change.defaults or {}
+
+        def removed(at: str, name: str, value: Any) -> None:
+            if value is None:
+                return
+            self.problem(
+                "removed-field",
+                f"{change.where}: the edges no longer have {name} (the value is in history)",
+                model=old[name][0] if name in old else None,
+                field=name,
+                path=f"{at}.{name}",
+                old_value=value,
+                blocking=False,
+            )
+
+        for at, item, edge_model in self.edges_of(change):
+            here = f"{at}.edge_properties"
+            values = item.get("edge_properties")
+            if edge_model is None:
+                if isinstance(values, dict):
+                    del item["edge_properties"]
+                    for name, value in values.items():
+                        removed(here, name, value)
+                continue
+            if not isinstance(values, dict):
+                values = item["edge_properties"] = {}
+            for name in gone:
+                if name in values:
+                    removed(here, name, values.pop(name))
+            for name, (model, entry) in added.items():
+                if values.get(name) is not None:
+                    continue
+                if name in defaults:
+                    values[name] = copy.deepcopy(defaults[name])
+                elif entry.get("nullable"):
+                    values[name] = None
+                else:
+                    self.problem(
+                        "missing-required",
+                        f"{change.where}: the edges have {model}.{name} now, and this version has no value",
+                        model=model,
+                        field=name,
+                        path=f"{here}.{name}",
+                    )
+
     def hand_written(self, change: c.Change) -> None:
         self.problem(
             "hand-written-migration",
@@ -613,6 +742,7 @@ HANDLERS: dict[type, Any] = {
     c.AlterEnumMemberValue: Upgrader.alter_enum_member_value,
     c.RemoveEnumMember: Upgrader.remove_enum_member,
     c.AlterRelationTarget: Upgrader.alter_relation_target,
+    c.AlterEdgeModel: Upgrader.alter_edge_model,
     c.AlterCardinality: Upgrader.alter_cardinality,
     c.RunCypher: Upgrader.hand_written,
     c.RunPython: Upgrader.hand_written,

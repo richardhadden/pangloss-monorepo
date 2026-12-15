@@ -326,8 +326,13 @@ graphology), pinned: a project's interface installs them with the rest, as a mod
 only a browser can run** (WebGL) is imported in one file of the module, fetched by a plain `import()` from
 `onSettled` in a component drawn inside `<Show when={inBrowser()}>`, which returns the cleanup that kills it; what
 Solid draws is beside the element the library owns, never in it (`pangloss_network`'s `NetworkGraph.tsx` and
-`sigma.ts`; its tests give the component a stand-in for that file, as happy-dom has no WebGL). `pangloss interface check` type-checks the modules, checks the layers, and reports a model
-that names a component, collapse rule or label formatter (`Formatter("app:name")`, the manifest's `labelFormatters`) no manifest has. `pangloss interface modules` lists what is installed.
+`sigma.ts`; its tests give the component a stand-in for that file, as happy-dom has no WebGL). `pangloss interface check` type-checks the modules, checks the layers, reports a model
+that names a component, collapse rule or label formatter (`Formatter("app:name")`, the manifest's `labelFormatters`) no manifest has,
+and checks each manifest at run time against the shape core exports (`MODULE_SHAPE`, `checkManifest` in
+`schema/moduleShape.ts`): an unknown part or key, a missing required key or a value of the wrong kind is reported as
+`app: listFilters.Status.params: …` and fails it. **A new key of `ModuleManifest` (or of an entry's type) needs its
+shape in `MODULE_SHAPE`**: `ShapeOf<ModuleManifest>` makes the two fail to type-check until they agree; add the key to
+`read-manifests.mjs` and `Manifest` in `modules.py` too if Python is to know its names. The places of `slots` are not checked. `pangloss interface modules` lists what is installed.
 
 ## Running it
 

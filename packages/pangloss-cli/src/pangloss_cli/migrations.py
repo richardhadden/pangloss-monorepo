@@ -83,8 +83,9 @@ def load_models(project: Project) -> dict:
 
 def unmigrated_diagnostics(project: Project) -> list:
     """What `makemigrations` would write, as warnings at the field or class that changed (for `pangloss check` and the
-    language server). Nothing, for a project that has no migrations yet: every model would be new. The models are
-    initialised already; this does not need the database"""
+    language server). Nothing where no installed app has a migration; a project of its own has none yet, but its
+    backend's app has, so each of its models is a warning until its first. The models are initialised already; this
+    does not need the database"""
     from pangloss_models.diagnostics import Diagnostic, diagnose_model
     from pangloss_models.migrations.diff import diff
     from pangloss_models.migrations.planner import subject_of

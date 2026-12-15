@@ -1211,15 +1211,75 @@ def check_model_fields_are_allowed(model: type[_DeclaredClass]) -> None:
                 f"in ({model.__name__}): the models made from it have a field of that name"
             )
 
-    for kind, name in ((EdgeModel, "EdgeModel"), (AnnotatedValue, "AnnotatedValue")):
-        if issubclass(model, kind):
-            for field_name, field_info in model.model_fields.items():
-                if is_relatable(field_info.annotation) or is_list_relatable(
-                    field_info.annotation
-                ):
-                    raise PanglossModelError(
-                        f"{name} {model.__name__} does not support relations ({model.__name__}.{field_name})"
-                    )
+    if issubclass(model, EdgeModel):
+        for field_name, field_info in model.model_fields.items():
+            check_edge_model_field(model, field_name, field_info.annotation)
+    elif issubclass(model, AnnotatedValue):
+        for field_name, field_info in model.model_fields.items():
+            check_annotated_value_field(model, field_name, field_info.annotation)
+
+
+def node_held(annotation: Any) -> tuple[str, Any] | None:
+    """What a field holds that is not a literal, as `(what, the class)`: an annotated value (one or a list), an
+    embedded object, or a relation; None for a literal"""
+    item = get_list_item_type(annotation)
+    for held in (annotation, item):
+        if isclass(held) and issubclass(held, AnnotatedValue):
+            return "annotated value", held
+    for held in (annotation, item):
+        if isclass(held) and issubclass(held, Embedded):
+            return "embedded", held
+    if is_relatable(annotation) or is_list_relatable(annotation):
+        return "relation", item if item is not None else annotation
+    return None
+
+
+def check_edge_model_field(model: type, field_name: str, annotation: Any) -> None:
+    """The values of an edge are literals, stored on the edge: no node can hang from one"""
+    held = node_held(annotation)
+    if held is None:
+        return
+    what, of = held
+    where = f"EdgeModel {model.__name__}.{field_name}"
+    if what == "annotated value":
+        raise PanglossModelError(
+            f"{where}: an edge model cannot hold an annotated value (`{short_name(of)}`): the values of an edge are "
+            f"literals, kept on the edge. Give the edge model what the annotation says as literal fields of its own"
+        )
+    if what == "embedded":
+        raise PanglossModelError(
+            f"{where}: an edge model cannot hold an embedded object (`{short_name(of)}`): the values of an edge are "
+            f"literals, kept on the edge. Give the edge model the fields of {short_name(of)} as literal fields of "
+            f"its own"
+        )
+    raise PanglossModelError(
+        f"{where}: an edge model does not support relations (`{short_name(of)}`): an edge cannot be the start of "
+        f"another. Put the values and this relation on a reified relation (`ReifiedRelation`) in the edge's place: its node "
+        f"can have relations"
+    )
+
+
+def check_annotated_value_field(model: type, field_name: str, annotation: Any) -> None:
+    """An annotated value is a map of literals, the value and what is said of it: no node can hang from one"""
+    held = node_held(annotation)
+    if held is None:
+        return
+    what, of = held
+    where = f"AnnotatedValue {model.__name__}.{field_name}"
+    if what == "annotated value":
+        raise PanglossModelError(
+            f"{where}: an annotated value cannot hold another (`{short_name(of)}`): it is one map of literals. "
+            f"Declare the field as the literal it annotates, or give {model.__name__} the other's fields as its own"
+        )
+    if what == "embedded":
+        raise PanglossModelError(
+            f"{where}: an annotated value cannot hold an embedded object (`{short_name(of)}`): it is one map of "
+            f"literals. Give {model.__name__} the fields of {short_name(of)} as literal fields of its own"
+        )
+    raise PanglossModelError(
+        f"{where}: an annotated value does not support relations (`{short_name(of)}`): it is a map of literals, not "
+        f"a node. Declare an embedded object (`Embedded`) in its place: it is a node, and can have relations"
+    )
 
 
 def is_generic_wrapper(model: type[_DeclaredClass]) -> bool:

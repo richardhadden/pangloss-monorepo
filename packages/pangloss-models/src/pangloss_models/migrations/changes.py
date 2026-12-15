@@ -530,11 +530,22 @@ class AlterReverseName(Change):
 
 @dataclass(frozen=True, kw_only=True)
 class AlterEdgeModel(Change):
+    """The edge models of a relation's edges have changed: the fields of those that are no longer there are taken
+    off the edges, and those of the new given a value (`defaults`).
+
+    Without `held`, the relation's own edges. With it, the edges of what a wrapper the relation holds holds, where
+    this use of the wrapper gives them their edge model (`Identification[ViaEdge[Person, Certainty]]`:
+    `held=["Identification.target"]`, the edges of an `Identification`'s `target` reached by this relation), a step
+    for each wrapper's field from the relation inwards (`["Identification.target", "Sure.target"]` for
+    `Identification[Sure[ViaEdge[Person, Certainty]]]`). `old` and `new` are then the edge models of the edges
+    there (the use's, else the one the wrapper's field declares)."""
+
     model: str
     name: str
     old: list[str] = field(default_factory=list)
     new: list[str] = field(default_factory=list)
     options: list[dict[str, Any]] = field(default_factory=list)
+    held: list[str] = field(default_factory=list)
     # Answer, for an edge model that is added: the values of its fields for the edges that exist
     defaults: dict[str, Any] | None = None
 
@@ -542,10 +553,20 @@ class AlterEdgeModel(Change):
     def safety(self) -> Safety:  # ty: ignore[invalid-property-type-override]
         return "additive" if self.new else "lossy"
 
+    def to_dict(self) -> dict[str, Any]:
+        data = super().to_dict()
+        if not data["held"]:
+            # (so that the checksum of a file written before it is the same)
+            del data["held"]
+        return data
+
+    @property
+    def where(self) -> str:
+        """The edges it is of, for a person: `Statement.about`, or `Identification.target in Statement.about`"""
+        return " in ".join([*reversed(self.held), f"{self.model}.{self.name}"])
+
     def describe(self) -> str:
-        return (
-            f"{self.model}.{self.name}: properties on the edge {self.old} -> {self.new}"
-        )
+        return f"{self.where}: properties on the edge {self.old} -> {self.new}"
 
 
 @dataclass(frozen=True, kw_only=True)

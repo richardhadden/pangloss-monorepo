@@ -19,6 +19,8 @@ what a backend of another kind would give as well.
 import dataclasses
 import typing
 
+from pangloss_models import EdgeModel, ModelRegistry
+
 # The edge property of a value's place in the list of its field, from 0: written on the forward edges (`render_write`,
 # and by the migrations that make edges), and read here to put each list in its order
 POSITION = "pg_position"
@@ -31,6 +33,28 @@ EDGE_MODEL = "pg_edge_model"
 # Properties of an edge that are not those of an `EdgeModel` (`computed`, `seen_by`: of a relation the server
 # computes, `pangloss_models.computed`)
 INTERNAL_EDGE_PROPERTIES = {"reverse", POSITION, EDGE_MODEL, "computed", "seen_by"}
+
+
+def edge_model_values(
+    properties: dict[str, typing.Any],
+) -> dict[str, typing.Any] | None:
+    """The values of an edge's edge model (a `ViaEdge`), as its `edge_properties` is read: None for an edge with
+    none. A database keeps no null property, and every field of the edge model is written, so a field of the edge
+    model the edge says (`pg_edge_model`) that it does not keep was null: it is given as `None`. (Without this, an
+    edge whose values were all null was read as having no edge model, and a field `level: int | None` with no
+    default as missing)"""
+    values = {
+        key: value
+        for key, value in properties.items()
+        if key not in INTERNAL_EDGE_PROPERTIES
+    }
+    name = properties.get(EDGE_MODEL)
+    if name is None:
+        return values or None
+    model = ModelRegistry._model_dict.get(name)
+    if isinstance(model, type) and issubclass(model, EdgeModel):
+        return {**dict.fromkeys(model.model_fields), **values}
+    return values
 
 
 def _list_order(edge: dict[str, typing.Any]) -> tuple[bool, int, str]:
@@ -66,12 +90,8 @@ def build_tree(
             child = build(edge["target"], edge["target_labels"])
 
             # The properties of an edge (ViaEdge) are those of the model
-            edge_properties = {
-                key: value
-                for key, value in edge["properties"].items()
-                if key not in INTERNAL_EDGE_PROPERTIES
-            }
-            if edge_properties:
+            edge_properties = edge_model_values(edge["properties"])
+            if edge_properties is not None:
                 child["edge_properties"] = edge_properties
 
             node.setdefault(edge["type"], []).append(child)

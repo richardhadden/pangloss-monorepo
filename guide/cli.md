@@ -163,7 +163,7 @@ See [users, logins and the API](accounts/README.md).
 | `pangloss interface dev [--port 3000] [--api-url URL] [--link]` | The development server; it passes `/api` on to the API. Start it again after changing models. `--link` runs from the source of the package, for working on the interface itself |
 | `pangloss interface build` | Builds the interface for production |
 | `pangloss interface serve [--host H] [--port 3000] [--api-url URL] [--no-api-proxy] [--api-path P]…` | Runs the built interface. `--no-api-proxy` where a reverse proxy in front passes `/api` on; `--api-path /entity` passes another path on to the API (the URIs of an RDF export) |
-| `pangloss interface check` | Type-checks the interface with the project's models, and checks the layers |
+| `pangloss interface check` | Type-checks the interface with the project's models, checks the layers, what the models name of the modules, and the shape of each module's manifest |
 | `pangloss interface info` | Where the interface is built, and what will run it |
 | `pangloss interface export-models [--format ts \| json] [-o, --output FILE]` | The definitions of the models, as the interface reads them |
 | `pangloss interface new-module APP [--force] [--no-example]` | Makes `APP/interface/`: a Solid library for the pages and cards of an app's models |

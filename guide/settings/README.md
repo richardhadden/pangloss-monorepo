@@ -10,14 +10,17 @@ models, every installed app. This page is how to set them; every setting of the 
 `pyproject.toml`, which is how every command finds it. Shortened:
 
 ```python
+from typing import Annotated
+
 from pangloss_core import BaseSettings
 from pangloss_memgraph import MemgraphDatabaseSettings
 from pydantic import AnyHttpUrl
+from pydantic_settings import NoDecode
 
 
 class Settings(BaseSettings[MemgraphDatabaseSettings]):
     PROJECT_NAME: str = "my_site"
-    BACKEND_CORS_ORIGINS: list = ["http://localhost:5173"]
+    BACKEND_CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     INSTALLED_APPS: list[str] = [
         "pangloss_memgraph",
         "pangloss_users",
@@ -70,11 +73,12 @@ LOG_FORMAT=json
 
 - **Names are case sensitive**: `LOG_LEVEL`, not `log_level` (which is ignored).
 - **A list, or the whole database setting, is JSON**: `INSTALLED_APPS='["pangloss_memgraph", "pangloss_users"]'`.
-  `BACKEND_CORS_ORIGINS` too, as the settings file of a new project declares it as a plain `list`:
-  `BACKEND_CORS_ORIGINS='["https://edition.example.org"]'` (a comma-separated string is taken only in the settings
-  file itself).
-- **A name the class does not declare** is an error in `.env` (`Extra inputs are not permitted`), and is ignored, with
-  no word, in the environment. Declare it first.
+  `BACKEND_CORS_ORIGINS` may also be separated by commas,
+  `BACKEND_CORS_ORIGINS=https://edition.example.org,http://localhost:5173`, as long as the class declares it with
+  `NoDecode`, as a new project's does (declared as a plain `list`, only the JSON form is read).
+- **A name the class does not declare** is not read. In `.env` it is left out with a `PanglossSettingsWarning` that
+  names it (never its value); in the environment it is ignored with no word, as nothing tells it from any other
+  variable there. Declare an app's setting on the class first.
 - Commands and the server read `.env` from the project's directory, wherever they are started from.
 
 ## When a setting is wrong

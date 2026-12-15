@@ -363,7 +363,9 @@ def diff_model(
                 )
             )
         else:
-            diff_field(name, old_fields[field_name], entry, result)
+            diff_field(
+                name, old_fields[field_name], entry, result, old_snapshot, new_snapshot
+            )
     for field_name, entry in old_fields.items():
         if field_name not in new_fields:
             result.changes.append(
@@ -499,7 +501,14 @@ def declared_defaults(snapshot: dict) -> dict[tuple[str, str], Any]:
     return found
 
 
-def diff_field(model: str, old: dict, new: dict, result: DiffResult) -> None:
+def diff_field(
+    model: str,
+    old: dict,
+    new: dict,
+    result: DiffResult,
+    old_snapshot: dict,
+    new_snapshot: dict,
+) -> None:
     name = new["name"]
     old_kind, new_kind = old["kind"], new["kind"]
 
@@ -590,7 +599,7 @@ def diff_field(model: str, old: dict, new: dict, result: DiffResult) -> None:
                 )
             )
     elif old_kind == "relation":
-        diff_relation(model, old, new, result)
+        diff_relation(model, old, new, result, old_snapshot, new_snapshot)
 
     if old_kind in (
         "literal",
@@ -690,8 +699,9 @@ def options_difference(
 
 def option_key_with_edges(option: dict) -> str:
     """`option_key`, with the edge models of what is in its parameters (`Alternative[ViaEdge[Person,
-    Probability]]`): the edges of those are another field's (the wrapper's), so a change to them
-    is nothing to the edges of this field"""
+    Probability]]`): the edges of those are the wrapper's field's, reached by this one. A change to them alone is an
+    `AlterRelationTarget` with nothing added or removed (the edges say their edge model anew), and an
+    `AlterEdgeModel` with `held` for each place (`held_edge_models`: the values asked for and given)"""
     if option["kind"] == "typeVar" or option["kind"] in DIRECT_OPTION_KINDS:
         return option_key(option)
     params = ", ".join(
@@ -711,7 +721,50 @@ def edge_models(entry: dict) -> list[str]:
     return sorted({o["edgeModel"] for o in entry["options"] if o.get("edgeModel")})
 
 
-def diff_relation(model: str, old: dict, new: dict, result: DiffResult) -> None:
+def held_edge_models(
+    options: list[dict], snapshot: dict, held: tuple[str, ...] = ()
+) -> dict[tuple[str, ...], tuple[list[str], list[str]]]:
+    """The edge models of the edges of what the wrappers a relation holds hold, by where (`AlterEdgeModel.held`, a
+    step for each wrapper's field, from the relation inwards): those this use gives (`Identification[ViaEdge[Person,
+    Certainty]]`), and those the edges are of, which are the use's or else the one the wrapper's field declares
+    (`alternatives: list[ViaEdge[T, Share]]`). `Identification[ViaEdge[Person, Certainty]]` gives
+    `{("Identification.target",): (["Certainty"], ["Certainty"])}`; a field of a wrapper with none is there, with none"""
+    found: dict[tuple[str, ...], tuple[list[str], list[str]]] = {}
+    for option in options:
+        params = option.get("params") or {}
+        if option["kind"] not in WRAPPER_OPTION_KINDS or not params:
+            continue
+        wrapper = snapshot["models"].get(option["type"], {})
+        for entry in wrapper.get("fields", []):
+            if entry.get("kind") != "relation":
+                continue
+            here = (*held, f"{option['type']}.{entry['name']}")
+            given: set[str] = set()
+            effective: set[str] = set()
+            inner: list[dict] = []
+            for of in entry.get("options", []):
+                if of.get("kind") != "typeVar" or of.get("name") not in params:
+                    continue
+                for o in params[of["name"]].get("options", []):
+                    inner.append(o)
+                    given |= {o["edgeModel"]} if o.get("edgeModel") else set()
+                    edge_model = o.get("edgeModel") or of.get("edgeModel")
+                    effective |= {edge_model} if edge_model else set()
+            if not inner:
+                continue
+            found[here] = (sorted(given), sorted(effective))
+            found.update(held_edge_models(inner, snapshot, here))
+    return found
+
+
+def diff_relation(
+    model: str,
+    old: dict,
+    new: dict,
+    result: DiffResult,
+    old_snapshot: dict,
+    new_snapshot: dict,
+) -> None:
     name = new["name"]
     old_options, new_options = old["options"], new["options"]
 
@@ -791,6 +844,26 @@ def diff_relation(model: str, old: dict, new: dict, result: DiffResult) -> None:
                 options=new_options,
             )
         )
+    if not wrapped:
+        # (the edges of what a wrapper holds, where the wrapper is there before and after, and this use gives them
+        # another edge model: a relation wrapped or unwrapped makes or removes those edges, and carries the values
+        # itself; one the wrapper declares is a change of the wrapper's field; one that moves from the use to the
+        # wrapper's declaration, or back, changes nothing on the edges)
+        old_held = held_edge_models(old_options, old_snapshot)
+        new_held = held_edge_models(new_options, new_snapshot)
+        for held in sorted(old_held.keys() & new_held.keys()):
+            (old_given, was), (new_given, now) = old_held[held], new_held[held]
+            if old_given != new_given and was != now:
+                result.changes.append(
+                    AlterEdgeModel(
+                        model=model,
+                        name=name,
+                        old=was,
+                        new=now,
+                        options=new_options,
+                        held=list(held),
+                    )
+                )
 
     old_parents = parent_fields(old)
     new_parents = parent_fields(new)

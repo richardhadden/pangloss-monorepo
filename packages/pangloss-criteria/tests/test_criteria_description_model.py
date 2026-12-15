@@ -7,7 +7,13 @@ from typing import no_type_check
 import pangloss_criteria.models
 import pytest
 from pangloss_criteria import CriteriaMeta, SearchPattern
-from pangloss_models import Document, Entity, PanglossWriteRefused, initialise
+from pangloss_models import (
+    Document,
+    Entity,
+    PanglossModelError,
+    PanglossWriteRefused,
+    initialise,
+)
 from pydantic import ValidationError
 
 SHARED_ID = "01a1c564-7def-70f0-bd21-410a35c82ab9"
@@ -161,3 +167,26 @@ def test_the_list_of_shared_descriptions_knows_a_class_by_how_its_criteria_are_s
     assert not listed({"type": "Group", "where": {}}, ["Person"])
     assert not listed({"type": "PersonGroup", "where": {}}, ["Person"])
     assert listed({"type": "Group", "where": {}}, ["Monk", "Group"])
+
+
+@no_type_check
+def test_a_class_of_the_project_named_description_is_refused_naming_both():
+    importlib.reload(pangloss_criteria.models)
+
+    class Description(Document):
+        text: str
+
+    with pytest.raises(PanglossModelError) as refused:
+        initialise()
+    message = str(refused.value)
+    assert f"{__name__}.test_a_class_of_the_project_named_description_is_refused_naming_both.<locals>.Description" in message  # fmt: skip
+    assert "pangloss_criteria.models.Description" in message
+    assert "Rename the project's class" in message
+
+
+@no_type_check
+def test_a_class_named_description_is_the_projects_own_without_the_apps_models():
+    class Description(Document):
+        text: str
+
+    initialise()

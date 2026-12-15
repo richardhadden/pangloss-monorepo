@@ -5,16 +5,19 @@ Values can also be set in the environment, or in the `.env` file next to
 login tokens, is set there.
 """
 
+from typing import Annotated
+
 from pangloss_core import BaseSettings
 from pangloss_memgraph import MemgraphDatabaseSettings
 from pydantic import AnyHttpUrl
+from pydantic_settings import NoDecode
 
 
 class Settings(BaseSettings[MemgraphDatabaseSettings]):
     PROJECT_NAME: str = "pangloss_demo"
     # The sites that may use the API from a browser: the frontend, here as the dev
     # server of Vite or SvelteKit runs (add the real address when it is deployed)
-    BACKEND_CORS_ORIGINS: list = ["http://localhost:5173"]
+    BACKEND_CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
 
     # The packages whose commands and models are used, and your own apps (made with
     # `pangloss new-app <name>`, which adds them here)

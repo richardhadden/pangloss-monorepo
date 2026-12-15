@@ -44,7 +44,7 @@ traps, what is open); the full text of each is in the history of the repository.
 | [Meta slots](meta-slots.md) 🚧 | How an optional package keeps its own `_<name>_meta` on a model class; fields the API will not change |
 | [Importing](imports.md) ✅ | Every package exports its public names from its root; why there is no `pangloss.` namespace |
 | [Modelling DX](modelling-dx.md) ✅ | A review of the footguns of declaring models, and what was built to close them: clear refusals, the literal registry |
-| [Language server](language-server.md) ✅ | `pangloss check` and `pangloss-lsp`: mistakes at the line, quick fixes, completion, hover; the editor extensions |
+| [Language server](language-server.md) ✅ | `pangloss check` and `pangloss-lsp`: mistakes at the line, quick fixes, completion, hover; the editor extensions. How to use them is [the guide](../guide/language-server/README.md) |
 | [Expectations](expectations.md) 🚧 | `pangloss-library`'s `Expectation`: how expected a denied statement was (or how likely an ordered one was carried out), as a person judges it; its checks, the proposers, the guard of feasibility, the rules of expectation and of authority, the route, the section "How expected was it?" (steps 8.1 to 8.3 of the spaces plan) |
 | [Shares](shares-plan.md) ✅ | `SumsTo`, `pangloss-library`: a conjunction whose members' shares add up to 100; identifications that keep what the source wrote (`IdentificationFromText`, `IdentificationByToolchainFromText`) and the checks of a suggestion against the class it becomes |
 | [Implied types](implied-types.md) 🚧 | Narrowing a document by what a field holds; what is built in the interface, what is not, and why not on the backend |
@@ -83,8 +83,8 @@ traps, what is open); the full text of each is in the history of the repository.
 |---|---|
 | [REST API](api.md) ✅ | Authentication, sessions, tokens, the user endpoints, the routes of the models |
 | [Users](users.md) 🚧 | The user models, passwords, the pages for users. Permissions are not built |
-| [Settings](settings.md) | `BaseSettings` and the database settings |
-| [Logging](logging.md) | What is logged, at what level, and how to set it up |
+| [Settings](settings.md) | `BaseSettings` and the database settings. How to set them is [the guide](../guide/settings/README.md) |
+| [Logging](logging.md) | What is logged, at what level, and how to set it up. [The guide](../guide/logging/README.md) |
 | [Command line](cli.md) | How the `pangloss` command finds a project, runs the server and takes commands from apps. The list of commands is [in the guide](../guide/cli.md) |
 | [SDK](sdk.md) ✅ | A project's models as an installable package that talks to its API: the design and how it was built |
 | [Publishing](publishing.md) ⏳ | How the packages would be released |
@@ -98,7 +98,7 @@ traps, what is open); the full text of each is in the history of the repository.
 | [Interface modules](interface-modules-implementation.md) 🚧 | A Solid library in an installed app: its pages, cards and sections |
 | [The homepage and a project's pages](homepage-and-pages.md) ✅ | The default homepage, "search everything", `new-homepage` and `new-page` |
 | [Translations](translations.md) 🚧 | The files of each app and project, keeping edits when the models change, the commands |
-| [Hard-coded strings](interface-strings.md) | Every fixed text of the interface and its slot |
+| [Hard-coded strings](interface-strings.md) | A record, not kept since about 2026-11-05: the fixed text of the interface as it was moved into translation slots. The `ui.jsonc` files are the list now ([Translations](translations.md)) |
 | [Look and feel](look-and-feel.md) ✅ | The one button, table and badge; what was tried and taken out |
 
 History, review, the calendar and typologies have their interface described in their own pages, below.
@@ -139,7 +139,7 @@ History, review, the calendar and typologies have their interface described in t
 | [One kind of edge model](edge-models-unified.md) | An investigation (2026-11-20): what collapsing `ViaEdge`/`EdgeModel` and `ReifiedRelation` into one would take; the rough edges of a relation through several wrappers, checked live (two faults in reading an entity); three options and their size. Option A built (✅, "As built": which rough edges are closed); B and C not |
 | [A relation through several wrappers as one edge: the plan](relation-steps-plan.md) ✅ | The plan for option A of the report above (2026-11-20, branch `relation-steps`), built, with "As built" for each step: the two reverse-read faults, a wrapper's own relations in a search, `via` (one ordered condition on any step of the way, on an edge or a node), `$incoming`; measured |
 | [A field takes the classes below a wrapper it names: the task](reified-relation-inheritance-plan.md) ✅ | Built 2026-11-20 (branch `reified-relation-inheritance`): `InRole[Person]` takes a `Finer[T](InRole[T])`, as a field takes the classes below a document; what was known, the steps, and "As built" (the size, the decisions, what is not taken) |
-| [The admin page and jobs](admin.md) 🚧 | `pangloss-admin`: `/admin`, and long-running jobs in a process of their own |
+| [The admin page and jobs](admin.md) 🚧 | `pangloss-admin`: `/admin`, and long-running jobs in a process of their own. [The guide](../guide/admin/README.md) |
 
 ## Reviews
 

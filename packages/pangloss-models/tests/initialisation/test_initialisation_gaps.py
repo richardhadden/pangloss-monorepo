@@ -976,8 +976,102 @@ def test_an_annotated_value_with_a_relation_is_refused():
     class Statement(Document):
         text: WithPerson[str]
 
-    with pytest.raises(PanglossModelError, match="does not support relations"):
+    with pytest.raises(
+        PanglossModelError,
+        match=r"AnnotatedValue WithPerson\.who: an annotated value does not support relations \(`Person`\).*Embedded",
+    ):
         initialise()
+
+
+def edge_model_holding(kind: str):
+    """An edge model whose field `extra` holds something that is not a literal, used by a relation"""
+
+    class Person(Entity):
+        pass
+
+    class Date(Embedded):
+        year: int
+
+    class WithCertainty[T](AnnotatedValue[T]):
+        certainty: int
+
+    held = {
+        "annotated": WithCertainty[int],
+        "annotated list": list[WithCertainty[int]],
+        "embedded": Date,
+        "relation": Person,
+        "relations": list[Person],
+    }[kind]
+
+    class Certainty(EdgeModel):
+        level: int
+        extra: held
+
+    class Statement(Document):
+        about: ViaEdge[Person, Certainty]
+
+
+@no_type_check
+@pytest.mark.parametrize(
+    "kind, words",
+    [
+        (
+            "annotated",
+            r"EdgeModel Certainty\.extra: an edge model cannot hold an annotated value \(`WithCertainty\[int\]`\)"
+            r".*literal fields of its own",
+        ),
+        (
+            "annotated list",
+            r"EdgeModel Certainty\.extra: an edge model cannot hold an annotated value",
+        ),
+        (
+            "embedded",
+            r"EdgeModel Certainty\.extra: an edge model cannot hold an embedded object \(`Date`\)"
+            r".*the fields of Date as literal fields",
+        ),
+        (
+            "relation",
+            r"EdgeModel Certainty\.extra: an edge model does not support relations \(`Person`\).*ReifiedRelation",
+        ),
+        (
+            "relations",
+            r"EdgeModel Certainty\.extra: an edge model does not support relations",
+        ),
+    ],
+)
+def test_what_an_edge_model_cannot_hold_is_refused_in_its_own_words(kind, words):
+    edge_model_holding(kind)
+    with pytest.raises(PanglossModelError, match=words) as refused:
+        initialise()
+    if kind.startswith(("annotated", "embedded")):
+        assert "relations" not in str(refused.value)
+
+
+@no_type_check
+@pytest.mark.parametrize("kind", ["annotated", "embedded"])
+def test_what_an_annotated_value_cannot_hold_is_refused_in_its_own_words(kind):
+    class Date(Embedded):
+        year: int
+
+    class Sure[T](AnnotatedValue[T]):
+        n: int
+
+    held = Sure[int] if kind == "annotated" else Date
+
+    class WithCertainty[T](AnnotatedValue[T]):
+        certainty: held
+
+    class Statement(Document):
+        text: WithCertainty[str]
+
+    words = (
+        r"AnnotatedValue WithCertainty\.certainty: an annotated value cannot hold another \(`Sure\[int\]`\)"
+        if kind == "annotated"
+        else r"AnnotatedValue WithCertainty\.certainty: an annotated value cannot hold an embedded object \(`Date`\)"
+    )
+    with pytest.raises(PanglossModelError, match=words) as refused:
+        initialise()
+    assert "relations" not in str(refused.value)
 
 
 @no_type_check

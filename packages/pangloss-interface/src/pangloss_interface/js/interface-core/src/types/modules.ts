@@ -360,7 +360,11 @@ export interface ModuleRoute {
   preload?: (args: { params: Record<string, string>; location: { query: Record<string, unknown> } }) => void;
 }
 
-/** What an app's interface module provides (`defineModule`) */
+/**
+ * What an app's interface module provides (`defineModule`). Each key has its shape as a value in
+ * `schema/moduleShape.ts` (`MODULE_SHAPE`), which `pangloss interface check` checks every manifest against: a key
+ * added or changed here does not type-check until its shape there is too
+ */
 export interface ModuleManifest {
   /** The name of the Python app: checked */
   name: string;

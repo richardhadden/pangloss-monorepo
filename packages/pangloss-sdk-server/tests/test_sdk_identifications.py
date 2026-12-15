@@ -2,11 +2,9 @@
 `IdentificationFromText`, `IdentificationByToolchain`, `IdentificationByToolchainFromText`): its SDK builds, passes
 the check on a client (the client's models are the server's), and offers the two that keep the text"""
 
-import importlib
-
 import pytest
 from pangloss_sdk_server import check, publish
-from server_support import load_models, settings_for, write
+from server_support import declare_library_again, load_models, settings_for, write
 
 MODELS = """
     from pangloss_library import Identification, WeightedAlternative
@@ -26,10 +24,7 @@ MODELS = """
 @pytest.fixture
 def identifying(project):
     write(project, {"shop/models.py": MODELS})
-    # (the registry was reset, and a module is only run once: the library's models are declared again)
-    import pangloss_library.models
-
-    importlib.reload(pangloss_library.models)
+    declare_library_again()
     return project
 
 

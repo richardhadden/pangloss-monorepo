@@ -7,6 +7,7 @@ races a merge is refused and run again, and then finds the entity merged. On Neo
 its reference on the absorbed entity after the merge has committed: the merge's second pass moves it."""
 
 import asyncio
+import traceback
 from typing import no_type_check
 
 import neo4j
@@ -45,6 +46,42 @@ async def outcome(awaitable):
         return error
 
 
+def described(results: list, names: list[str] | None = None) -> str:
+    """The errors among `results` (with `names`, which call each was), each by its class, its code (a database's:
+    `Memgraph.TransientError...`), its words, where in Pangloss it was raised, and what caused it: for an assertion's
+    message, so that an error seen once in a long run is known"""
+
+    def where(error: BaseException) -> str:
+        frames = [
+            frame
+            for frame in traceback.extract_tb(error.__traceback__)
+            if "/packages/pangloss-" in frame.filename
+        ]
+        if not frames:
+            return ""
+        frame = frames[-1]
+        return (
+            f" at {frame.filename.rsplit('/src/', 1)[-1]}:{frame.lineno} ({frame.name})"
+        )
+
+    def one(error: BaseException, depth: int = 0) -> str:
+        said = f"{type(error).__module__}.{type(error).__name__}"
+        if getattr(error, "code", None):
+            said += f" [{error.code}]"
+        said += f": {error}{where(error)}"
+        cause = error.__cause__ or error.__context__
+        if cause is None or depth == 4:
+            return said
+        return f"{said} (from {one(cause, depth + 1)})"
+
+    errors = [
+        (f"{names[index]}: " if names else "") + one(result)
+        for index, result in enumerate(results)
+        if isinstance(result, BaseException)
+    ]
+    return "\n".join(errors) or "no errors"
+
+
 @no_type_check
 async def test_writes_that_name_an_entity_while_it_is_merged_end_on_its_survivor(
     db_driver, clear_database
@@ -66,8 +103,13 @@ async def test_writes_that_name_an_entity_while_it_is_merged_end_on_its_survivor
         ],
     )
 
+    names = [
+        *[f"Mention During {i}" for i in range(WRITERS // 2)],
+        "the merge",
+        *[f"Group {i}" for i in range(WRITERS // 2)],
+    ]
     failed = [r for r in results if isinstance(r, Exception)]
-    assert failed == []
+    assert failed == [], described(results, names)
     merge = (await m.Person.merges(a.id))[0]
     # (on a database that does not stop a write that was open when the merge committed: the pass that is made again
     # after a while, here at once)
@@ -118,14 +160,14 @@ async def test_updates_of_the_documents_a_merge_moves_are_not_lost_nor_left_behi
     )
 
     merged = results[WRITERS // 2]
-    assert not isinstance(merged, Exception), merged
+    assert not isinstance(merged, Exception), described([merged])
     await storage_of().operations.merge_second_pass(merged.merge.id)
     edits = results[: WRITERS // 2] + results[WRITERS // 2 + 1 :]
     # an edit either went in, or was refused because the merge had written the document first: never anything else
     assert all(
         not isinstance(r, Exception) or isinstance(r, PanglossVersionConflictError)
         for r in edits
-    ), edits
+    ), described(edits)
     assert edges_to(db_driver, b.id) == []
     for i, (mention, result) in enumerate(zip(mentions, edits, strict=True)):
         read = await m.Mention.get(mention.id)
@@ -157,8 +199,8 @@ async def test_two_merges_of_the_same_pair_at_once_make_one_merge(
 
     done = [r for r in results if not isinstance(r, Exception)]
     refused = [r for r in results if isinstance(r, Exception)]
-    assert len(done) == 1, results
-    assert all(isinstance(r, PanglossMergeError) for r in refused), refused
+    assert len(done) == 1, described(results)
+    assert all(isinstance(r, PanglossMergeError) for r in refused), described(refused)
     assert count_nodes(db_driver, "PGMerge") == 1
     assert len(moves_of(db_driver, done[0].merge.id)) == 4
     # the survivor was written once, and the absorbed entity's label is among its names once
@@ -188,7 +230,7 @@ async def test_two_entities_merged_into_each_other_at_once_do_not_make_a_circle(
     )
 
     done = [r for r in results if not isinstance(r, Exception)]
-    assert len(done) == 1, results
+    assert len(done) == 1, described(results)
     marks = [merged_into(db_driver, a.id), merged_into(db_driver, b.id)]
     assert marks.count(None) == 1
     survivor = done[0].merge.survivor
@@ -213,7 +255,7 @@ async def test_several_entities_merged_into_one_at_once_are_all_merged(
     )
 
     # (each is decided on no version: one that finds the survivor changed under it is worked out again)
-    assert [r for r in results if isinstance(r, Exception)] == []
+    assert [r for r in results if isinstance(r, Exception)] == [], described(results)
     survivor = await m.Person.get(a.id)
     assert sorted(survivor.aliases) == [f"Other {i}" for i in range(5)]
     assert survivor.meta.version == 6
@@ -237,7 +279,7 @@ async def test_a_merge_and_an_edit_of_the_survivor_at_once_lose_neither(
         outcome(m.Person.merge(absorb=b.id, into=a.id)), outcome(edit())
     )
 
-    assert not isinstance(merged, Exception), merged
+    assert not isinstance(merged, Exception), described([merged])
     survivor = await m.Person.get(a.id)
     if isinstance(edited, Exception):
         assert isinstance(edited, PanglossWriteError)
@@ -261,10 +303,10 @@ async def test_two_undos_at_once_undo_once(db_driver, clear_database):
     )
 
     done = [r for r in results if not isinstance(r, Exception)]
-    assert len(done) == 1, results
+    assert len(done) == 1, described(results)
     assert all(
         isinstance(r, PanglossMergeError) for r in results if isinstance(r, Exception)
-    )
+    ), described(results)
     assert (await m.Mention.get(mention.id)).of.id == b.id
     # (the merge wrote it once and the one undo once)
     assert version_of(db_driver, mention.id) == 3

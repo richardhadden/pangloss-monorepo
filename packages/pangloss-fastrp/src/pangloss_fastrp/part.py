@@ -17,7 +17,8 @@ implementation_docs/similarity-build-plan.md, step 3.3.
   unit. A stop's answer does not depend on what else is in the centre, so the union of the groups' answers is the
   whole batch's, and exact. All the attempts run on one reader that asks the database for an id at most once
   (`cypher_reader.RememberingReader`, which forgets everything past `REMEMBERED_CAPS` times the cap), so a failed
-  attempt's reading is not done again. Only a unit past the cap alone is not exact: a head written gets approximate
+  attempt's reading is not done again; the nodes it has given (`seen`) are held for one group at a time
+  (`refreshed_in_groups`). Only a unit past the cap alone is not exact: a head written gets approximate
   vectors of the stops of its tree, from their joins and the vectors stored of what they are joined to
   (`approximate.py`), written after the exact ones and never in place of one; a head removed or an id of `before`
   is left as it was. Those approximate vectors, and one for each unit left, are reported stale until a rebuild.
@@ -193,6 +194,44 @@ def stale_of(approximate: int, alone: int) -> int:
     return max(approximate, alone)
 
 
+def refreshed_in_groups(
+    reader: CypherReader, graph: GraphMaps, units: Sequence[Unit], cap: int
+) -> tuple[dict[str, Any], set[str], dict[str, str], list[Unit]]:
+    """(`refresh_ids`, in the thread of its one reader) the units refreshed in groups (`in_groups`): the vectors, the
+    stops joined to nothing, the class of each vector's node, and the units past the cap alone. The reader's `seen` is
+    cleared before each group and the classes of that group's vectors taken from it after: what a batch reads is
+    held by the reader's bound alone, not kept whole until the batch ends"""
+    from pangloss_fastrp import maths
+
+    types: dict[str, str] = {}
+
+    def attempt(group: Sequence[Unit]) -> maths.Refreshed | None:
+        heads = [u.id for u in group if u.kind != BEFORE]
+        named = [u.id for u in group if u.kind == BEFORE]
+        reader.seen.clear()
+        try:
+            found = maths.refresh(
+                reader, graph, changed_stops(reader, graph, heads, named), cap
+            )
+        except maths.TooLarge:
+            return None
+        types.update((i, reader.seen[i].type) for i in found.vectors)
+        return found
+
+    made, alone = in_groups(units, attempt)
+    reader.seen.clear()
+    # (a stop's answer is the same in every group that reaches it, as each is a rebuild's; should two differ, on
+    # a backend whose reads see later commits, the later one stands)
+    vectors: dict[str, Any] = {}
+    gone: set[str] = set()
+    for found in made:
+        for i in found.gone:
+            vectors.pop(i, None)
+        gone = (gone - set(found.vectors)) | found.gone
+        vectors.update(found.vectors)
+    return vectors, gone, {i: types[i] for i in vectors}, alone
+
+
 async def refresh_ids(
     ids: Iterable[str],
     write: Writer,
@@ -212,7 +251,6 @@ async def refresh_ids(
     `stale`, one each"""
     from pangloss_vectors import store
 
-    from pangloss_fastrp import maths
     from pangloss_fastrp.cypher_reader import REMEMBERED_CAPS, reading
 
     written = {str(i) for i in ids}
@@ -227,33 +265,11 @@ async def refresh_ids(
     cap = refresh_cap()
     walk = walk_of(graph, walked)
 
-    def work(
-        reader: CypherReader,
-    ) -> tuple[dict[str, Any], set[str], dict[str, str], list[Unit]]:
-        def attempt(group: Sequence[Unit]) -> maths.Refreshed | None:
-            heads = [u.id for u in group if u.kind != BEFORE]
-            named = [u.id for u in group if u.kind == BEFORE]
-            try:
-                return maths.refresh(
-                    reader, graph, changed_stops(reader, graph, heads, named), cap
-                )
-            except maths.TooLarge:
-                return None
-
-        made, alone = in_groups(units, attempt)
-        # (a stop's answer is the same in every group that reaches it, as each is a rebuild's; should two differ, on
-        # a backend whose reads see later commits, the later one stands)
-        vectors: dict[str, Any] = {}
-        gone: set[str] = set()
-        for found in made:
-            for i in found.gone:
-                vectors.pop(i, None)
-            gone = (gone - set(found.vectors)) | found.gone
-            vectors.update(found.vectors)
-        return vectors, gone, {i: reader.seen[i].type for i in vectors}, alone
-
     vectors, gone, types, alone = await reading(
-        graph, work, remember=REMEMBERED_CAPS * cap, walk=walk
+        graph,
+        lambda reader: refreshed_in_groups(reader, graph, units, cap),
+        remember=REMEMBERED_CAPS * cap,
+        walk=walk,
     )
     rows = [
         VectorRow(of=i, type=types[i], vector=_plain(vector))

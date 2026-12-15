@@ -1,7 +1,7 @@
 # History: tracking changes and restoring earlier versions ✅
 
 **Status: built (phases 0 to 4; see the "As built" sections and [the guide](../guide/history/README.md)); the interface,
-and `pangloss history baseline` for data from before it was installed, are in [history.md#the-interface-the-history-panel-restore-compare-plan-of-2026-11-04-built](history.md#the-interface-the-history-panel-restore-compare-plan-of-2026-11-04-built) (2026-11-04).** The sections down to "Phases" are the design as first written, and "What exists now" describes the code before it was built. Not built: the interface's form for a draft (the interface shows and restores versions, but does not reconcile a draft), upgrading across wrap/unwrap, annotated-value and embedded changes, enum values inside annotated values and edge properties, and a purge command with an erasure policy. Not yet run against a long-lived project. Numbers marked *measured* come from a throwaway
+and `pangloss history baseline` for data from before it was installed, are in [history.md#the-interface-the-history-panel-restore-compare-plan-of-2026-11-04-built](history.md#the-interface-the-history-panel-restore-compare-plan-of-2026-11-04-built) (2026-11-04).** The sections down to "Phases" are the design as first written, and "What exists now" describes the code before it was built. Not built: the interface's form for a draft (the interface shows and restores versions, but does not reconcile a draft), upgrading across wrap/unwrap, annotated-value and embedded changes, enum values inside annotated values, and a purge command with an erasure policy. Not yet run against a long-lived project. Numbers marked *measured* come from a throwaway
 benchmark on a laptop (2026-10-21); *to check* marks a fact about the existing code that the design depends on and
 that has not been verified.
 
@@ -496,13 +496,15 @@ not walked.
 | `RunCypher`, `RunPython` | `hand-written-migration`: the structure around it is still upgraded |
 | Enum creation, renames, model labels and options, indexes, constraints, reverse names, parent fields, `RecomputeFulfils`, `StateOnly` | nothing: not in the stored document, or worked out again on write |
 | `AddField`, `RemoveField`, `RenameField`, `AlterLiteralType`, `AlterListItemType`, `AlterNullability` of an **edge model** (2026-12-10) | as for a node, on each value of an edge of it (`edge_properties`, in a reference to an entity too: `Upgrader.edge_values`); the edge model of a value is the one the option of the relation that holds it declares, as the write names it (`pg_edge_model`): through a wrapper, the option its use gives the parameter, else the wrapper's own relation's; a value of an edge model below the declared one is stored as the declared one, and only a change of that one reaches it. A problem's path ends `….edge_properties.<field>`, its `model` the edge model |
-| Everything else (wrapping and unwrapping relations, annotated values, embedded objects and literals into each other, `AlterEdgeModel`) | `unsupported-change`: **not applied yet** |
+| `AlterEdgeModel` (2026-12-15) | as the database's migration does to the edges, on each reference or node a relation holds (`Upgrader.edges_of`: the relation's own, or with `held` what the wrappers' fields it names hold, step by step), the edge model each is of after the change read from the change's `options`: the fields of the edge models in `old` that `new` has not are taken off its `edge_properties` (`removed-field`, not blocking, for a value that was not empty), those of `new` that `old` has not are given the answer (`defaults`), none if they may be empty, or are `missing-required` (blocking), a value already there kept; an edge of no edge model now loses its `edge_properties` (each value said, not blocking) |
+| Everything else (wrapping and unwrapping relations, annotated values, embedded objects and literals into each other) | `unsupported-change`: **not applied yet** |
 
 Each `Problem` is `{kind, message, path?, oldValue?, migration?, blocking}`. The equivalence tests
 (`pangloss-memgraph/tests/test_history_upgrade.py`) write data with the old models, then migrate the database with
 the real operations and read it with the new models, **and** upgrade the stored version and validate it as the new
 `Update`: they must agree. They cover add, remove, rename (field and model), type conversion (with each
-`on_failure`), nullability, enum value changes and removal, and cardinality. The unit tests
+`on_failure`), nullability, enum value changes and removal, and cardinality; `test_history_upgrade_edge_values.py`
+(conformance) an edge model put on, changed on and taken off a relation (2026-12-15). The unit tests
 (`test_history_upgrade_unit.py`) cover the rest of the table (positions, squashes, hand-written, problems).
 
 **The draft.** `make_draft(record, model)` upgrades the version if its position is not the current one, and adds the
@@ -520,8 +522,9 @@ version as written.
 Known limits:
 
 - **The interface's form for a draft is not built** (it is the interface's phase, not this package's).
-- **Enum values inside annotated values and edge properties** are not mapped (only those of literal and list
-  fields); nor are those fields upgraded at all when annotated values change (`unsupported-change`).
+- **Enum values inside annotated values** are not mapped (those of literal and list fields are, of nodes and, since
+  2026-12-15, of edges: `Upgrader.value_holders`, which a codec's `migrate` goes by too); nor are annotated values
+  upgraded at all when they change (`unsupported-change`).
 - `RecomputeFulfils` is not applied: the labels of a restored node come from its content when written.
 - A migration that **changes nothing for this model** still counts as "after" the version; it is applied (as nothing).
 - Cases not in the table are reported, never guessed.

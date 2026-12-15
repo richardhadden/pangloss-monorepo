@@ -11,7 +11,7 @@ from pangloss_sdk_server import check, publish
 from pangloss_sdk_server.builder import SdkBuildError, build_package
 from pangloss_sdk_server.closure import closure_of
 from pangloss_sdk_server.sources import STAND_IN_NAMES, shipped_source
-from server_support import load_models, settings_for, write
+from server_support import declare_library_again, load_models, settings_for, write
 
 MODELS = """
     from typing import Annotated
@@ -38,7 +38,8 @@ MODELS = """
 
 @pytest.fixture
 def shown(project):
-    """The project, with models that say how the interface shows them"""
+    """The project, with models that say how the interface shows them (and the library's, declared again)"""
+    declare_library_again()
     write(project, {"shop/models.py": MODELS})
     return project
 
@@ -112,13 +113,8 @@ def test_the_package_and_its_stubs_do_not_name_the_interface(shown):
 
 
 def test_the_sdk_builds_and_passes_the_check_on_a_client_without_the_interface(shown):
-    # (the library's models declared again: the registry was reset, and a module is only run once. A client that
-    # imports the library has its abstract `Expectation` too, which the server compares as it does the others)
-    import importlib
-
-    import pangloss_library.models
-
-    importlib.reload(pangloss_library.models)
+    # (the library's models are declared again by `shown`. A client that imports the library has its abstract
+    # `Expectation` too, which the server compares as it does the others)
     load_models()
 
     built = publish.build(shown, settings_for())

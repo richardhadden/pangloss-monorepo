@@ -7,6 +7,7 @@ ISO text, a decimal as its text).
 
 import dataclasses
 import datetime
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -50,8 +51,52 @@ def is_edge_model(state: dict[str, Any], model: str) -> bool:
     return state["models"].get(model, {}).get("kind") == "EdgeModel"
 
 
-def answers_needed(change: c.Change, state: dict[str, Any]) -> list[Question]:
-    """The questions for a change, given the snapshot before it"""
+def edge_model_fields(state: dict[str, Any], names: Iterable[str]) -> dict[str, Any]:
+    """The fields of the edge models named, by name"""
+    return {
+        entry["name"]: entry
+        for name in names
+        for entry in state["models"].get(name, {}).get("fields", [])
+    }
+
+
+def carried_edge_models(change: c.Change, state: dict[str, Any]) -> list[str]:
+    """The edge models whose values a relation wrapped or unwrapped brings to its edges, as the migration carries
+    them (given the snapshot before it): a wrap, those of the edges it had; an unwrap to a relation with an edge
+    model, those of the edges into the wrapper if they had one, else those of the wrapper's edges to what it held"""
+    if not isinstance(change, c.WrapRelation | c.UnwrapRelation):
+        return []
+    model = state["models"].get(change.model, {})
+    entry = next((f for f in model.get("fields", []) if f["name"] == change.name), {})
+    options = entry.get("options") or []
+    if isinstance(change, c.WrapRelation):
+        return sorted({o["edgeModel"] for o in options if o.get("edgeModel")})
+    if not any(o.get("edgeModel") for o in change.options):
+        return []  # (the edges have no edge model now: nothing is carried)
+    wrapper = next((o for o in options if o.get("type") == change.wrapper), {})
+    if wrapper.get("edgeModel"):
+        return [wrapper["edgeModel"]]
+    params = wrapper.get("params") or {}
+    found: set[str] = set()
+    for held in state["models"].get(change.wrapper, {}).get("fields", []):
+        for of in held.get("options") or []:
+            if of.get("kind") != "typeVar" or of.get("name") not in params:
+                continue
+            if of.get("edgeModel"):
+                found.add(of["edgeModel"])
+            found |= {
+                o["edgeModel"]
+                for o in params[of["name"]].get("options") or []
+                if o.get("edgeModel")
+            }
+    return sorted(found)
+
+
+def answers_needed(
+    change: c.Change, state: dict[str, Any], carried: Iterable[str] = ()
+) -> list[Question]:
+    """The questions for a change, given the snapshot before it. `carried`: for an `AlterEdgeModel`, the edge models
+    whose values an earlier change of the migration brought to the edges (`carried_edge_models`)"""
     if (
         isinstance(change, c.AddField)
         and change.definition.get("kind") == "embedded"
@@ -175,19 +220,25 @@ def answers_needed(change: c.Change, state: dict[str, Any]) -> list[Question]:
             if f["name"] not in have
         ]
     if isinstance(change, c.AlterEdgeModel) and change.new:
-        have = change.defaults or {}
+        # (a field the edges had already, of an edge model they had or one whose values a wrap or unwrap brought
+        # them, has its values: only the others are given one, as the migration does)
+        have = {
+            **edge_model_fields(state, [*change.old, *carried]),
+            **(change.defaults or {}),
+        }
         asked = []
         for name in change.new:
-            model = state["models"].get(name, {})
-            asked += [
-                Question(
-                    f"defaults.{f['name']}",
-                    f"{name}.{f['name']} on the edges of {change.model}.{change.name} that exist",
-                    field_descriptor(f),
+            for f in required_literals(state["models"].get(name, {})):
+                if f["name"] in have:
+                    continue
+                have[f["name"]] = f
+                asked.append(
+                    Question(
+                        f"defaults.{f['name']}",
+                        f"{name}.{f['name']} on the edges of {change.where} that exist",
+                        field_descriptor(f),
+                    )
                 )
-                for f in required_literals(model)
-                if f["name"] not in have
-            ]
         return asked
     if isinstance(change, c.RemoveEnumMember) and change.replacement is None:
         members = [
@@ -283,7 +334,19 @@ def collect_questions(
     """The questions for a list of changes (the position of the change, and the question), each
     asked of the snapshot just before it"""
     asked: list[tuple[int, Question]] = []
+    # (what a wrap or unwrap brought to the edges of a relation, by the relation)
+    carried: dict[tuple[str, str], list[str]] = {}
     for index, change in enumerate(changes):
-        asked += [(index, question) for question in answers_needed(change, state)]
+        if isinstance(change, c.WrapRelation | c.UnwrapRelation):
+            carried[(change.model, change.name)] = carried_edge_models(change, state)
+        brought = (
+            carried.get((change.model, change.name), [])
+            if isinstance(change, c.AlterEdgeModel) and not change.held
+            else []
+        )
+        asked += [
+            (index, question)
+            for question in answers_needed(change, state, carried=brought)
+        ]
         state = apply_change(state, change)
     return asked

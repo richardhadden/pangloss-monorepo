@@ -234,6 +234,10 @@ by the one above it.
   `InRole[Person] | InRole[Place]` are refused by `initialise()` with a `PanglossModelError` that says so (they failed
   before, with an error of pydantic's). Each target its own edge model
   (`ViaEdge[Person, Certainty] | ViaEdge[Place, Likelihood]`) is allowed.
+- **An edge whose values are all null is read with its edge model**, each field `None` (✅ 2026-12-15): a database keeps
+  no null property, so the reader (`build_tree.edge_model_values`) gives every field of the edge model the edge names
+  (`pg_edge_model`) that it does not keep as `None`; before, such a relation could not be read
+  (`test_edge_values_all_null.py`).
 - **A value given for an edge that is no field of its edge model is refused** on a `Create`, an `Update` and a
   `ReferenceSet` (it was dropped quietly), as a key of the document itself is.
 

@@ -25,7 +25,7 @@ from pangloss_models.initialise_models.initialise_reference_models import (
 )
 from pangloss_models import Entity, ModelRegistry
 
-from pangloss_cypher.build_tree import INTERNAL_EDGE_PROPERTIES, POSITION
+from pangloss_cypher.build_tree import POSITION, edge_model_values
 from pangloss_cypher.read_query import (
     WRAPPER_LABELS,
     build_fetch_held_query,
@@ -88,12 +88,8 @@ def unlinked(value: dict) -> dict:
 def held_value(target: dict) -> dict:
     """What a wrapper holds, with the properties of the edge to it (a `ViaEdge`) as `edge_properties`"""
     value = unlinked(target["node"])
-    edge_properties = {
-        k: v
-        for k, v in target.get("properties", {}).items()
-        if k not in INTERNAL_EDGE_PROPERTIES
-    }
-    if edge_properties:
+    edge_properties = edge_model_values(target.get("properties") or {})
+    if edge_properties is not None:
         value["edge_properties"] = edge_properties
     return value
 
@@ -130,14 +126,10 @@ def wrapper_view(
     )
 
     # (the edge into this wrapper, from the node above it: the reverse edge out of it has the same values)
-    into = {
-        k: v
-        for k, v in (
-            edge_properties[index] if index < len(edge_properties) else {}
-        ).items()
-        if k not in INTERNAL_EDGE_PROPERTIES
-    }
-    if into:
+    into = edge_model_values(
+        edge_properties[index] if index < len(edge_properties) else {}
+    )
+    if into is not None:
         node["edge_properties"] = into
 
     for name, definition in own_relations(node["type"]).items():

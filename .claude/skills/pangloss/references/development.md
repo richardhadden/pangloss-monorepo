@@ -130,7 +130,9 @@ uv run ty check
 - Restart `pangloss interface dev` after changing models; they are exported when it starts.
 - A package's model class (`MatchesCriteria`, `WeightedAlternative`) is declared when its module is first imported, and
   the tests reset the registry: a test that uses one reloads the module first (`importlib.reload(pangloss_criteria.models)`)
-  and takes the class from the module, not from the package root.
+  and takes the class from the module, not from the package root. Where models it writes import from the root
+  (`from pangloss_library import WeightedAlternative`), it reloads the root after the module: a root keeps the class
+  it first gave, of a registry an earlier test (of any package) may have left.
 - Memgraph gives wrong items for a list of maps made by a comprehension over collected nodes
   (`[x IN collect(n) | {id: x.id}]` repeats the first): `UNWIND` and return rows.
 - A scratch script that declares models needs a settings object first, and `ModelRegistry._reset()` if it declares

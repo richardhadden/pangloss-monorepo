@@ -24,7 +24,7 @@ from pangloss_cypher.migrations import apply_changes
 from pangloss_testing.under_test.database import current
 
 from .helpers import run
-from .migration_support import declare, migrate
+from .migration_support import declare, migrate, with_answers
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
@@ -264,7 +264,13 @@ async def test_an_edge_model_taken_off_what_a_wrapper_holds_takes_its_values_off
     statement = await written_inner(old_models)
     new_models, new = declare(models("wrapped"))
     changes = await migrate(old, new, batch_size=batch_size)
-    assert {change.kind for change in changes} == {"AlterRelationTarget"}
+    assert {change.kind for change in changes} == {
+        "AlterRelationTarget",
+        "AlterEdgeModel",
+    }
+    assert {
+        tuple(change.held) for change in changes if change.kind == "AlterEdgeModel"
+    } == {("Identification.target",)}
 
     assert levels(db_driver) == []
     edge_models = run(
@@ -277,21 +283,96 @@ async def test_an_edge_model_taken_off_what_a_wrapper_holds_takes_its_values_off
 
 
 @no_type_check
-@pytest.mark.xfail(
-    strict=True,
-    reason="the planner gives AlterRelationTarget, which asks for no value, when an edge model is put on what a "
-    "wrapper holds: the edges are left without the required field",
-)
+@pytest.mark.parametrize("batch_size", [None, 1])
 async def test_an_edge_model_put_on_what_a_wrapper_holds_asks_for_its_values(
-    db_driver, clear_database
+    db_driver, clear_database, batch_size
 ):
     old_models, old = declare(models("wrapped"))
-    ann, _ = await people(old_models)
-    await old_models.Statement.Create(
-        label="S",
-        about={"type": "Identification", "target": [{"type": "Person", "id": ann.id}]},
-        others=[],
+    ann, bob = await people(old_models)
+
+    def wrapped(person):
+        return {
+            "type": "Identification",
+            "target": [{"type": "Person", "id": person.id}],
+        }
+
+    statement = await old_models.Statement.Create(
+        label="S", about=wrapped(ann), others=[wrapped(ann), wrapped(bob)]
     ).save()
-    _, new = declare(models("inner"))
-    with pytest.raises(PanglossMigrationAnswerNeeded):
+    new_models, new = declare(models("inner"))
+    with pytest.raises(PanglossMigrationAnswerNeeded, match="level"):
         await migrate(old, new)
+    changes = await migrate(
+        old,
+        new,
+        answer=with_answers(AlterEdgeModel={"defaults": {"level": 4}}),
+        batch_size=batch_size,
+    )
+    assert {
+        tuple(change.held) for change in changes if change.kind == "AlterEdgeModel"
+    } == {("Identification.target",)}
+
+    # (the value answered, on the wrapper's edges to the people, both of each pair, and nowhere else)
+    assert levels(db_driver) == sorted(
+        [
+            (name, 4, "Certainty", "Identification", person, position)
+            for person in ("Ann", "Ann", "Bob")
+            for name, position in (("target", 0),)
+        ]
+        + [
+            ("target_reverse", 4, "Certainty", person, "Identification", None)
+            for person in ("Ann", "Ann", "Bob")
+        ]
+    )
+    read = await new_models.Statement.get(id=statement.id)
+    assert read.about.target[0].edge_properties.level == 4
+    assert [o.target[0].edge_properties.level for o in read.others] == [4, 4]
+
+
+@no_type_check
+@pytest.mark.xfail(
+    strict=True,
+    reason="the reversal (`reverse_changes`) puts the AlterEdgeModel(old=[Certainty], new=[]) of the relation's own "
+    "edges before the WrapRelation that undoes the unwrap: it takes the values off before the wrap would carry them",
+)
+async def test_an_unwrap_undone_gives_the_values_back_to_the_wrappers_edges(
+    db_driver, clear_database
+):
+    old_models, old = declare(models("inner"))
+    statement = await written_inner(old_models)
+    before = levels(db_driver)
+    _, new = declare(models("plain"))
+    changes = await migrate(old, new)
+
+    reversal = reverse_changes(changes, data_view(old))
+    await apply_changes(current(), new, reversal.changes)
+    assert levels(db_driver) == before
+    old_models, _ = declare(models("inner"))
+    read = await old_models.Statement.get(id=statement.id)
+    assert read.about.target[0].edge_properties.level == 1
+
+
+@no_type_check
+@pytest.mark.xfail(
+    strict=True,
+    reason="the reversal (`reverse_changes`) puts the held AlterEdgeModel(new=[Certainty]) before the "
+    "AlterRelationTarget that puts the edge model back on what the wrapper holds: no edge at that path is of "
+    "Certainty yet, so no value is asked for, and none given",
+)
+async def test_an_edge_model_taken_off_what_a_wrapper_holds_undone_asks_for_its_values_again(
+    db_driver, clear_database
+):
+    old_models, old = declare(models("inner"))
+    statement = await written_inner(old_models)
+    _, new = declare(models("wrapped"))
+    changes = await migrate(old, new)
+
+    reversal = reverse_changes(changes, data_view(old))
+    assert reversal.lossy
+    with pytest.raises(PanglossMigrationAnswerNeeded, match="level"):
+        await apply_changes(current(), new, reversal.changes)
+    answered = with_answers(AlterEdgeModel={"defaults": {"level": 5}})(reversal.changes)
+    await apply_changes(current(), new, answered)
+    old_models, _ = declare(models("inner"))
+    read = await old_models.Statement.get(id=statement.id)
+    assert [o.target[0].edge_properties.level for o in read.others] == [5, 5]

@@ -126,7 +126,8 @@ export interface EditCardProps {
 
 `EditCardProps` is **provisional**: there is no editing in the interface yet ([interface.md](interface.md), "Decisions to
 make next", 3). The slot, the reference to it and its validation are specified and built in phase 1; its props are fixed when the
-forms are, and until then `edit_card` is accepted and exported but nothing renders it (§7).
+forms are. (As built: `edit_card` is drawn for a document, reified relation or conjunction held by a relation; for a
+head item's own form nothing renders it yet, §7.)
 
 A component follows the rules of Solid 2.0 in [interface.md](interface.md) (never destructure props; no `window` outside an
 effect; no per-request state at module level), because it is rendered on the server too. It gets everything else the way the
@@ -356,7 +357,7 @@ A reference is checked in the Python process, because the model is there, and th
 JavaScript): `pangloss interface check` and `build` both run `read_manifest` for each module (`node -e` through the runtime,
 loading the built-in `tsx`-less path: the manifest is **plain data apart from `() => import()` functions**, which are not called;
 it is read by Vite's SSR loader, `vite-node`, once; see the risk, §10). It returns JSON: the module name, the keys of `components`, the
-routes.
+routes, and what does not fit the shape of a manifest (`shapeProblems`, by core's `checkManifest`; see [interface.md](interface.md)).
 
 Then (`pangloss_interface/modules.py: problems()`), with the exported models:
 
@@ -589,8 +590,8 @@ Done afterwards (2026-10-29):
   outside its computations are still the page before's. `useModules().listLabels(list, model)` gives each by its name
   `app:key` with its component (the same lazy one each time; a list keys filters `app:key:filter` by it); one whose
   `applies` throws, or that lacks `lists`, `applies` or `component`, does not apply, said once in the console. Can be
-  disabled (`app:key`); `Manifest.list_labels` in Python (the keys only: `pangloss interface check` checks the shape
-  of no contribution, this one neither). Tested by core's `listLabels.test.tsx` and vectors' `SimilarSection.test.tsx`.
+  disabled (`app:key`); `Manifest.list_labels` in Python (the keys only; `pangloss interface check` checks the shape
+  of each entry against core's `MODULE_SHAPE`, see [interface.md](interface.md)). Tested by core's `listLabels.test.tsx` and vectors' `SimilarSection.test.tsx`.
 - **`listFilters` (2026-12-07).** ✅ Controls in the console of every list that **narrow the list**: `listFilters:
   { Name: { params: ["review_status"], loggedIn: true, component: () => import(...) } }` (`ListFilterControl`). `params`
   are parameters of the list by the names the API takes them; the list page (`pages/List.tsx`) keeps them in the

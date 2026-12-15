@@ -90,6 +90,37 @@ def test_a_new_project_can_be_loaded(workdir: Path):
     assert settings.Settings().BACKEND_CORS_ORIGINS == ["http://localhost:5173"]
 
 
+def test_a_new_projects_cors_origins_can_be_given_with_commas_or_as_json(
+    workdir: Path, monkeypatch
+):
+    """The template declares `BACKEND_CORS_ORIGINS` again for its default: it keeps core's `NoDecode`, so the
+    comma-separated form of the environment and of `.env` is read, as the JSON form is"""
+    assert invoke("new-project", "my_site").exit_code == 0
+    monkeypatch.syspath_prepend(str(workdir))
+    Settings = importlib.import_module("my_site.settings").Settings
+
+    monkeypatch.setenv(
+        "BACKEND_CORS_ORIGINS", "http://localhost:5173, https://edition.example.org/"
+    )
+    assert Settings().BACKEND_CORS_ORIGINS == [
+        "http://localhost:5173",
+        "https://edition.example.org",
+    ]
+    monkeypatch.setenv("BACKEND_CORS_ORIGINS", '["https://edition.example.org"]')
+    assert Settings().BACKEND_CORS_ORIGINS == ["https://edition.example.org"]
+
+    monkeypatch.delenv("BACKEND_CORS_ORIGINS")
+    env = workdir / ".env"
+    env.write_text(
+        env.read_text()
+        + "BACKEND_CORS_ORIGINS=https://a.example.org,https://b.example.org\n"
+    )
+    assert Settings().BACKEND_CORS_ORIGINS == [
+        "https://a.example.org",
+        "https://b.example.org",
+    ]
+
+
 def test_settings_are_read_from_the_project_directory(workdir: Path):
     """`.env` is next to pyproject.toml, wherever the command is run from"""
     assert invoke("new-project", "my_site").exit_code == 0

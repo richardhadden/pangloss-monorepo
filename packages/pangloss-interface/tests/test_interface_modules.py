@@ -3,6 +3,7 @@
 import json
 import shutil
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -473,3 +474,124 @@ def test_what_a_module_adds_to_a_named_place_can_be_disabled():
     )
     assert manifest.slots == ("Jobs", "Thing")
     assert "Jobs" in manifest.contributions
+
+
+def test_what_does_not_fit_the_shape_of_a_manifest_is_said_with_its_module_and_place(
+    module,
+):
+    read = Manifest.from_data(
+        {
+            "name": "withmod",
+            "components": ["Page"],
+            "shapeProblems": [
+                {
+                    "path": ["listFilters", "Status", "params"],
+                    "problem": "is missing: it should be a list of strings",
+                },
+                {
+                    "path": ["itemSection"],
+                    "problem": "is not known here (a manifest has: name, components)",
+                },
+            ],
+        }
+    )
+    assert problems([module], {"withmod": read}, exported()) == [
+        "withmod: listFilters.Status.params: is missing: it should be a list of strings",
+        "withmod: itemSection: is not known here (a manifest has: name, components)",
+    ]
+
+
+def test_a_missing_name_is_said_once_as_a_problem_of_shape(module):
+    read = Manifest.from_data(
+        {
+            "components": [],
+            "shapeProblems": [
+                {"path": ["name"], "problem": "is missing: it should be a string"}
+            ],
+        }
+    )
+    assert problems([module], {"withmod": read}, exported()) == [
+        "withmod: name: is missing: it should be a string"
+    ]
+
+
+def node_workspace(tmp_path, modules):
+    """The package's own JS workspace copied to a temporary directory, with the modules beside it (as
+    `test_the_manifests_are_read_through_vite_in_node` does)"""
+    from pangloss_interface.paths import JS_ROOT
+
+    if shutil.which("node") is None:
+        pytest.skip("node is not installed")
+    if not (JS_ROOT / "node_modules").is_dir():
+        pytest.skip("the packages are not installed: npm install in js/")
+    directory = tmp_path / "work"
+    shutil.copytree(
+        JS_ROOT, directory, ignore=shutil.ignore_patterns("dist", "node_modules")
+    )
+    for found in modules:
+        shutil.copytree(
+            found.root,
+            directory / "modules" / found.app,
+            ignore=shutil.ignore_patterns("node_modules", "dist"),
+        )
+    (directory / "node_modules").symlink_to(JS_ROOT / "node_modules")
+    return directory
+
+
+def test_a_manifest_read_in_node_is_checked_against_the_shape_core_gives(
+    apps, tmp_path
+):
+    from pangloss_interface.modules import read_manifests
+
+    make_module(apps)
+    index = apps / "withmod" / "interface" / "src" / "index.ts"
+    text = index.read_text()
+    assert "components: {" in text
+    # (as a module would be with its types not checked: a part misnamed, an entry lacking a key)
+    index.write_text(
+        text.replace(
+            "components: {",
+            "itemSection: {},\n  listFilters: { Status: { component: () => import('./index') } },\n"
+            "  components: {",
+        ).replace("defineModule({", "defineModule(<any>{")
+    )
+    modules = discover(["withmod"])
+    directory = node_workspace(tmp_path, modules)
+    found = read_manifests(find_runtime(), directory, modules)
+    assert found["withmod"].shape_problems == (
+        "listFilters.Status.params: is missing: it should be a list of strings",
+        "itemSection: is not known here (a manifest has: "
+        "name, requires, components, routes, collapseRules, labelFormatters, consoleActions, jsonLinkIn, "
+        "newItemActions, newItemFields, editItemFields, itemSections, itemNotices, resultMarks, partActions, "
+        "incomingViews, userHref, notOffered, listLabels, listFilters, slots)",
+    )
+
+
+def repository_modules():
+    """Every interface module in the repository: the packages' and the demo's"""
+    from pangloss_interface.modules import MODULE_DIRECTORY, InterfaceModule
+
+    root = Path(__file__).resolve().parents[3]
+    found = [
+        InterfaceModule(path.parent.name, path)
+        for path in sorted(root.glob(f"packages/*/src/*/{MODULE_DIRECTORY}"))
+        if (path / "package.json").is_file()
+    ]
+    demo = root / "pangloss-demo" / "demo_app" / MODULE_DIRECTORY
+    if (demo / "package.json").is_file():
+        found.append(InterfaceModule("demo_app", demo))
+    return found
+
+
+def test_every_module_in_the_repository_fits_the_shape_of_a_manifest(tmp_path):
+    from pangloss_interface.modules import read_manifests
+
+    modules = repository_modules()
+    assert len(modules) > 10
+    directory = node_workspace(tmp_path, modules)
+    found = read_manifests(find_runtime(), directory, modules)
+    assert {
+        app: manifest.shape_problems
+        for app, manifest in found.items()
+        if manifest.shape_problems
+    } == {}

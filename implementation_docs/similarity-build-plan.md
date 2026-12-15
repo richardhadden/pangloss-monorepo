@@ -1180,7 +1180,7 @@ not the whole suite (`pangloss-fastrp` 212, `pangloss-vectors` 254, `pangloss-hi
 | Finding | What was done |
 |---|---|
 | `given_by_use`: a field declared with a class above the by-use class (its own base) did not ask it "as itself" | Mended (`by_use.py`: any class it is by class). No test of its own |
-| `RememberingReader`'s bound counted nodes only, not the edges it holds | Mended: it counts every id and answer of the five reads, and `REMEMBERED_CAPS` is 40 (2 million at the default cap: the measured burst asked for 1.6 million, so it is as measured). `seen` is still never cleared (a node for each id read). **Not measured again** |
+| `RememberingReader`'s bound counted nodes only, not the edges it holds | Mended: it counts every id and answer of the five reads, and `REMEMBERED_CAPS` is 40 (2 million at the default cap: the measured burst asked for 1.6 million, so it is as measured). `seen` is still never cleared (a node for each id read). **Not measured again**. *2026-12-15*: `seen` holds one group's nodes at a time (`part.refreshed_in_groups`) |
 | An entity's URL whose own query has `type`, `profile`, `field` or `limit` is misread at the similar route | Not mended: the same is true of `incoming_limit` at the entity's own route. Such an entity is asked by its id. In `TODO.md` |
 | The scan finds vectors by `type` alone and filters the profile after: its cost grows with the number of profiles and generations | Not mended; in `TODO.md` (an index on profile and type together, planned on both backends) |
 | `meta.excluded()` is worked out again at every call, several times a request | Not mended; in `TODO.md` (a cache forgotten with the models, as `by_use.rules()` has) |

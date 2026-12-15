@@ -15,10 +15,10 @@ app = create_app()  # or: uvicorn "pangloss_api.app:create_app" --factory
 A browser only lets a page use the API if the API says that the page's origin may. Put the origins of the frontends in `BACKEND_CORS_ORIGINS`:
 
 ```python
-BACKEND_CORS_ORIGINS: list = ["http://localhost:5173", "https://app.example.com"]
+BACKEND_CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:5173", "https://app.example.com"]
 ```
 
-An origin is a scheme, host and port, with no path (a trailing `/` is dropped, and the case does not matter); a string of origins separated by commas is accepted, so it can be set in the environment or `.env` as `BACKEND_CORS_ORIGINS=http://localhost:5173,https://app.example.com` (if the class does not declare the field again; a JSON list works anyway). A project made with `pangloss new-project` allows `http://localhost:5173`, where the dev server of Vite and SvelteKit runs. With the list empty there is no CORS: only a page of the API's own origin can use it.
+An origin is a scheme, host and port, with no path (a trailing `/` is dropped, and the case does not matter); a string of origins separated by commas is accepted, so it can be set in the environment or `.env` as `BACKEND_CORS_ORIGINS=http://localhost:5173,https://app.example.com`, as long as the field keeps core's `NoDecode` (`from pydantic_settings import NoDecode`: declared as above, as a project made by `pangloss new-project` does, or not declared again); a field declared again as a plain `list` takes only a JSON list from the environment. A project made with `pangloss new-project` allows `http://localhost:5173`, where the dev server of Vite and SvelteKit runs. With the list empty there is no CORS: only a page of the API's own origin can use it.
 
 For those origins, the API answers preflight requests and allows the methods `GET POST PUT PATCH DELETE`, and the headers `Authorization`, `Content-Type`, `Accept`, `If-Match` and `Pangloss-Contributors`; the frontend can read the response header `ETag`. Errors carry the headers too, so that the frontend can read them, including a `500` from a bug (answered with `{"detail": "Internal server error"}`, and the exception is logged).
 

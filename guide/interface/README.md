@@ -152,10 +152,13 @@ pangloss interface new-module my_app
 _interface_meta = InterfaceMeta(item_page="my_app:LetterPage", view_card="my_app:LetterCard")
 ```
 
-`list_page`, `item_page`, `view_card` and `edit_card` are the four slots (edit cards are exported and checked but nothing
-renders them yet). The typology and calendar packages are built this way; the typology's tree page is the best example. How
+`list_page`, `item_page`, `view_card` and `edit_card` are the four slots (an edit card takes the place of the fields of a
+nested document, embedded object or reified relation of its model in a form, as the dates' editor and review's
+unreconciled mentions do). The typology and calendar packages are built this way; the typology's tree page is the best example. How
 modules are found and built into the application is in [Interface modules](../../implementation_docs/interface-modules-implementation.md).
-`pangloss interface check` reports a module that names a component that does not exist.
+`pangloss interface check` reports a model that names a component no module has, and a module whose manifest does
+not fit the shape `interface-core` gives it (an unknown part or key, a missing key, a value of the wrong kind), naming
+the module, the place and what is wrong.
 
 **Languages.** The text of the interface (model and field names, help, enum members, the choices of a `Literal[...]` field) is in JSONC files per app and per
 project, kept in step with your models:

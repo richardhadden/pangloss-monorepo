@@ -48,6 +48,7 @@ from pangloss_cypher.build_tree import EDGE_MODEL, POSITION
 from pangloss_cypher.dialect import MigrationDialect
 from pangloss_cypher.migrations.conversion import convert_expression
 from pangloss_cypher.transactions import Database, Transaction, dialect
+from pangloss_cypher.values import convert_type_for_writing
 
 IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -301,6 +302,37 @@ def field_descriptor(field: dict) -> dict:
     raise PanglossMigrationNotSupported(f"A {field['kind']} field has no simple type")
 
 
+# (a property as a backend stores a value: Neo4j keeps a map flat, `name.value`, and a list of maps as `name#json`)
+STORED_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*(#json)?$")
+
+
+def where_none_set(
+    field: dict, default: Any, enums: dict[str, dict]
+) -> tuple[str, str, dict[str, Any]]:
+    """The value a change gives the nodes of a field that have none (`default`), as a condition that a node has none,
+    the clause that sets it, and its parameters. A literal or a list of them is one property; anything else (an
+    annotated value, `{value, certainty}`, a list of them) is stored as the backend stores it when the models write
+    it (`Dialect.encode_properties`): on Memgraph a map, on Neo4j flat properties or JSON text, which a map given as a
+    property is not (Neo4j refuses it). A node has none when it has none of the properties it would be given"""
+    name = field["name"]
+    params: dict[str, Any] = {}
+    if field["kind"] in ("literal", "list"):
+        expression = literal_expression(
+            default, field_descriptor(field), params, "default", enums
+        )
+        prop = f"n.{ident(name)}"
+        return f"{prop} IS NULL", f"SET {prop} = {expression}", params
+    ident(name)
+    stored = convert_type_for_writing(
+        dialect().encode_properties({name: default}, node=False)
+    )
+    for key in stored:
+        if not STORED_NAME.match(key):
+            raise PanglossMigrationError(f"'{key}' cannot be used as a name in a query")
+    condition = " AND ".join(f"n.`{key}` IS NULL" for key in stored) or "false"
+    return condition, "SET n += $default", {"default": stored}
+
+
 # ---------------------------------------------------------------------------
 # Models
 # ---------------------------------------------------------------------------
@@ -469,20 +501,13 @@ async def add_field(
     if change.default is None and not await any_nodes(tx, change.model):
         return None if window is None else []  # (there are none to give a value to)
     needs(change, change.default, "a value for the nodes that exist (`default`)")
-    params: dict[str, Any] = {}
-    if field["kind"] in ("literal", "list"):
-        expression = literal_expression(
-            change.default, field_descriptor(field), params, "default", state["enums"]
-        )
-    else:
-        params["default"] = change.default
-        expression = "$default"
-    prop = f"n.{ident(field['name'])}"
+    condition, assignment, params = where_none_set(
+        field, change.default, state["enums"]
+    )
     return await run_on_nodes(
         tx,
         window,
-        select_nodes(ident(change.model), f"{prop} IS NULL", window)
-        + f" SET {prop} = {expression}",
+        select_nodes(ident(change.model), condition, window) + f" {assignment}",
         **params,
     )
 
@@ -852,20 +877,13 @@ async def alter_nullability(
             await check_each_has(tx, change, field)
         return None if window is None else []
     needs(change, change.default, "a value where there is none (`default`)")
-    params: dict[str, Any] = {}
-    if field["kind"] in ("literal", "list"):
-        expression = literal_expression(
-            change.default, field_descriptor(field), params, "default", state["enums"]
-        )
-    else:
-        params["default"] = change.default
-        expression = "$default"
-    prop = f"n.{ident(change.name)}"
+    condition, assignment, params = where_none_set(
+        field, change.default, state["enums"]
+    )
     return await run_on_nodes(
         tx,
         window,
-        select_nodes(ident(change.model), f"{prop} IS NULL", window)
-        + f" SET {prop} = {expression}",
+        select_nodes(ident(change.model), condition, window) + f" {assignment}",
         **params,
     )
 
@@ -1306,7 +1324,9 @@ async def alter_relation_target(
     if limit and done:
         return done
     after = state_after(state, change)
-    # (the values of an edge model it no longer has there: through a wrapper the planner gives no `AlterEdgeModel`)
+    # (the values of an edge model it no longer has there, through the wrappers it holds too: the planner gives those
+    # an `AlterEdgeModel` with `held` as well, which finds nothing left to take off; a migration written before it
+    # did has only this)
     done = await clear_changed_edge_values(
         tx, state, after, change.model, change.name, limit
     )
@@ -1464,7 +1484,9 @@ async def alter_edge_model(
     What the edge models were and are is the change's (`old`, `new`): the snapshot's options of the field may be new
     already, by a change made before this one in the same migration (a relation wrapped, or what it may be to). A value
     is given on the edges whose edge model is one of `new` (`edge_model_places`), and asked for only if one of them has
-    none (a relation unwrapped has brought its values)"""
+    none (a relation unwrapped has brought its values). With `held`, the edges are those of what the wrappers the
+    relation holds hold, at the end of that path (`Identification.target`: from each `Identification` the relation
+    reaches to what it holds), whatever they are to"""
     field = field_of(state, change.model, change.name)
     old = edge_model_fields(state, change.old)
     new = edge_model_fields(state, change.new)
@@ -1480,26 +1502,57 @@ async def alter_edge_model(
 
     window = f"WITH e LIMIT {int(limit)} " if limit else ""
     gone = [name for name in old if name not in new]
-    for name in gone:
-        for forward, reverse in pairs:
-            await on_edges(
-                (
-                    f"MATCH (n:{label})-[e:{ident(forward)}]->() WHERE e.{ident(name)} IS NOT NULL "
-                    f"{window}SET e.{ident(name)} = null RETURN count(e) AS done",
-                    f"MATCH ()-[e:{ident(reverse)}]->(n:{label}) WHERE e.{ident(name)} IS NOT NULL "
-                    f"{window}SET e.{ident(name)} = null RETURN count(e) AS done",
-                )
-            )
-
     after = state_after(state, change)
-    places = [
-        (forward, reverse)
-        for forward, reverse, edge_model in edge_model_places(
+    # (with `held`: the edges of what the wrappers the relation holds hold, at the end of that path)
+    held = tuple(change.held)
+    at_path = (
+        edge_model_places(
             after,
             change.model,
             field_of(after, change.model, change.name),
             declared=True,
-            wrappers=False,
+            held=held,
+        )
+        if held
+        else []
+    )
+    for name in gone:
+        prop = f"e.{ident(name)}"
+        if held:
+            patterns = list(
+                dict.fromkeys(
+                    p for forward, reverse, _ in at_path for p in (forward, reverse)
+                )
+            )
+        else:
+            patterns = [
+                p
+                for forward, reverse in pairs
+                for p in (
+                    f"(n:{label})-[e:{ident(forward)}]->()",
+                    f"()-[e:{ident(reverse)}]->(n:{label})",
+                )
+            ]
+        await on_edges(
+            tuple(
+                f"MATCH {pattern} WHERE {prop} IS NOT NULL "
+                f"{window}SET {prop} = null RETURN count(e) AS done"
+                for pattern in patterns
+            )
+        )
+
+    places = [
+        (forward, reverse)
+        for forward, reverse, edge_model in (
+            at_path
+            if held
+            else edge_model_places(
+                after,
+                change.model,
+                field_of(after, change.model, change.name),
+                declared=True,
+                wrappers=False,
+            )
         )
         if edge_model in change.new
     ]
@@ -1552,8 +1605,9 @@ async def clear_changed_edge_values(
     limit: int | None = None,
 ) -> int:
     """The values taken off the edges of a relation whose edge model is another now, or none, in each place
-    (`edge_model_places`: through the wrappers it holds too, where the planner gives no `AlterEdgeModel`,
-    `InRole[ViaEdge[Person, Certainty]]` to `InRole[Person]`): those of fields the edge model there now has not. On
+    (`edge_model_places`: through the wrappers it holds too, `InRole[ViaEdge[Person, Certainty]]` to `InRole[Person]`,
+    where the planner now gives an `AlterEdgeModel` with `held` as well, and a migration written before did not):
+    those of fields the edge model there now has not. On
     all, or `limit` at a time (those done no longer have the value). Returns the most any step did"""
     was = {
         (forward, reverse): edge_model
@@ -1597,6 +1651,7 @@ def edge_model_places(
     field: dict,
     declared: bool = False,
     wrappers: bool = True,
+    held: tuple[str, ...] | None = None,
 ) -> list[tuple[str, str, str | None]]:
     """Where the edges of a relation of a model are, with the edge model each is of (or None): a pattern for the
     forward edges and one for the reverse ones, the edge named `e`. The field's own edges by what each is to, and,
@@ -1605,18 +1660,26 @@ def edge_model_places(
 
     An edge of a wrapper's own relation to what its parameter stands for (`either: list[ViaEdge[T, Share]]`) has the
     edge model the wrapper declares, whatever it is to; one that declares none is left to the uses of the wrapper,
-    unless `declared` (the declaration itself has changed). Without `wrappers`, the field's own edges alone."""
+    unless `declared` (the declaration itself has changed). Without `wrappers`, the field's own edges alone. With
+    `held` (`AlterEdgeModel.held`: a step `Wrapper.field` for each wrapper's field from the relation inwards, `()` for
+    the relation's own edges), only the places at the end of that path."""
     places: list[tuple[str, str, str | None]] = []
 
     def walk(
-        prefix: str, label: str, field: dict, options: list[dict], given: str | None
+        prefix: str,
+        label: str,
+        field: dict,
+        options: list[dict],
+        given: str | None,
+        path: tuple[str, ...],
     ) -> None:
         source = f"{prefix}(n:{ident(label)})"
+        here = held is None or path == held
         for forward, reverse in edge_pairs(field):
             for option in options:
                 if option.get("kind") == "typeVar":
                     name = option.get("edgeModel")
-                    if name or (declared and not prefix):
+                    if here and (name or (declared and not prefix)):
                         places.append(
                             (
                                 f"{source}-[e:{ident(forward)}]->()",
@@ -1629,31 +1692,33 @@ def edge_model_places(
                 if not isinstance(target, str) or not IDENTIFIER.match(target):
                     continue
                 to = f"(t:{ident(target)})"
-                places.append(
-                    (
-                        f"{source}-[e:{ident(forward)}]->{to}",
-                        f"{source}<-[e:{ident(reverse)}]-{to}",
-                        option.get("edgeModel") or given,
+                if here:
+                    places.append(
+                        (
+                            f"{source}-[e:{ident(forward)}]->{to}",
+                            f"{source}<-[e:{ident(reverse)}]-{to}",
+                            option.get("edgeModel") or given,
+                        )
                     )
-                )
                 parameters = option.get("params") or {}
                 wrapper = state["models"].get(target)
                 if not parameters or wrapper is None or not wrappers:
                     continue
-                for held in wrapper.get("fields", []):
-                    if held.get("kind") != "relation":
+                for inside in wrapper.get("fields", []):
+                    if inside.get("kind") != "relation":
                         continue
-                    for of in held.get("options", []):
+                    for of in inside.get("options", []):
                         if of.get("kind") == "typeVar" and of.get("name") in parameters:
                             walk(
                                 f"{prefix}(:{ident(label)})-[:{ident(forward)}]->",
                                 target,
-                                held,
+                                inside,
                                 parameters[of["name"]].get("options") or [],
                                 of.get("edgeModel"),
+                                (*path, f"{target}.{inside['name']}"),
                             )
 
-    walk("", model, field, field.get("options") or [], None)
+    walk("", model, field, field.get("options") or [], None, ())
     return places
 
 
@@ -1726,19 +1791,19 @@ def narrowers_of(state: dict, forward: str) -> list[str]:
     return sorted(names)
 
 
-def values_held_at(
+def edge_models_held_at(
     options: list[dict], state: dict, wrapper: str, held: str
-) -> tuple[bool, bool]:
-    """Where a relation through `wrapper` keeps the values of an edge model, as the write puts them: on the edges into
-    the wrapper, when its use has one (`ViaEdge[Identification[Person], Certainty]`), and on the wrapper's edges to what
-    it holds (its field `held`), when what is held has one (`Identification[ViaEdge[Person, Certainty]]`) or the
-    wrapper's field declares one"""
+) -> tuple[list[str], list[str]]:
+    """The edge models of a relation through `wrapper` at the two places that can keep their values, as the write
+    puts them: the edges into the wrapper, its use's (`ViaEdge[Identification[Person], Certainty]`), and the wrapper's
+    edges to what it holds (its field `held`), what is held's (`Identification[ViaEdge[Person, Certainty]]`) or else
+    the one the wrapper's field declares"""
     option = next((o for o in options if o.get("type") == wrapper), None)
     if option is None:
-        return False, False
-    outer = bool(option.get("edgeModel"))
+        return [], []
+    outer = [option["edgeModel"]] if option.get("edgeModel") else []
     parameters = option.get("params") or {}
-    inner = False
+    inner: set[str] = set()
     for entry in state["models"].get(wrapper, {}).get("fields", []):
         if entry["name"] != held:
             continue
@@ -1746,28 +1811,56 @@ def values_held_at(
             if of.get("kind") != "typeVar":
                 continue
             given = (parameters.get(of.get("name")) or {}).get("options") or []
-            inner = (
-                inner
-                or bool(of.get("edgeModel"))
-                or any(o.get("edgeModel") for o in given)
-            )
-    return outer, inner
+            found = [o.get("edgeModel") or of.get("edgeModel") for o in given] or [
+                of.get("edgeModel")
+            ]
+            inner |= {name for name in found if name}
+    return outer, sorted(inner)
+
+
+def values_held_at(
+    options: list[dict], state: dict, wrapper: str, held: str
+) -> tuple[bool, bool]:
+    """Whether a relation through `wrapper` keeps the values of an edge model on the edges into the wrapper, and on
+    the wrapper's edges to what it holds (`edge_models_held_at`)"""
+    outer, inner = edge_models_held_at(options, state, wrapper, held)
+    return bool(outer), bool(inner)
+
+
+def not_carried(state: dict, carried: list[str], there: list[str]) -> list[str]:
+    """The fields of the edge models `carried` (the values brought from another place) that the edge models `there`
+    have not: values go with a relation by the names of their fields, as `alter_edge_model` keeps them, and one that
+    is no field of the edge model at its new place is not carried there"""
+    kept = edge_model_fields(state, there)
+    return [name for name in edge_model_fields(state, carried) if name not in kept]
+
+
+def cleared(edge: str, names: list[str]) -> str:
+    """Assignments (after a `SET` of others) that take the values `names` off an edge"""
+    return "".join(f", {edge}.{ident(name)} = null" for name in names)
 
 
 def carried_edges(
-    pairs: list[tuple[str, str]], held: tuple[str, str], outer: bool, inner: bool
+    pairs: list[tuple[str, str]],
+    held: tuple[str, str],
+    outer: bool,
+    inner: bool,
+    dropped: tuple[list[str], list[str]],
 ) -> str:
     """The edges made when a relation is wrapped (`s` to the new wrapper `r` to `p`, what it was to): each pair of
     the field into the wrapper, in the place in its list that the relation had (`position`), and the pair of the
     wrapper's field `held` to `p`; the values of the old edge (`values`, but its place) on those that keep them now
-    (`values_held_at`)"""
+    (`values_held_at`), but those `dropped` at each place (into the wrapper, from it: `not_carried`)"""
+    dropped_outer, dropped_inner = dropped
     clauses = []
     for index, (forward, reverse) in enumerate(pairs):
         if outer:
             clauses += [
-                f"CREATE (s)-[f{index}:{ident(forward)}]->(r) SET f{index} = values, f{index}.{POSITION} = position",
-                f"CREATE (r)-[g{index}:{ident(reverse)}]->(s) SET g{index} = values, g{index}.reverse = true "
-                f"REMOVE g{index}.{POSITION}",
+                f"CREATE (s)-[f{index}:{ident(forward)}]->(r) SET f{index} = values, f{index}.{POSITION} = position"
+                + cleared(f"f{index}", dropped_outer),
+                f"CREATE (r)-[g{index}:{ident(reverse)}]->(s) SET g{index} = values, g{index}.reverse = true"
+                + cleared(f"g{index}", dropped_outer)
+                + f" REMOVE g{index}.{POSITION}",
             ]
         else:
             clauses += [
@@ -1777,8 +1870,11 @@ def carried_edges(
     held_forward, held_reverse = held
     if inner:
         clauses += [
-            f"CREATE (r)-[hf:{ident(held_forward)}]->(p) SET hf = values, hf.{POSITION} = 0",
-            f"CREATE (p)-[hr:{ident(held_reverse)}]->(r) SET hr = values, hr.reverse = true REMOVE hr.{POSITION}",
+            f"CREATE (r)-[hf:{ident(held_forward)}]->(p) SET hf = values, hf.{POSITION} = 0"
+            + cleared("hf", dropped_inner),
+            f"CREATE (p)-[hr:{ident(held_reverse)}]->(r) SET hr = values, hr.reverse = true"
+            + cleared("hr", dropped_inner)
+            + f" REMOVE hr.{POSITION}",
         ]
     else:
         clauses += [
@@ -1788,30 +1884,44 @@ def carried_edges(
     return " ".join(clauses)
 
 
+def wrapped_dropped(
+    change: c.WrapRelation, field: dict, state: dict, held: str
+) -> tuple[list[str], list[str]]:
+    """The values of a relation wrapped that are not carried to the edges into the wrapper, and to its edges to what
+    it holds: those of the relation's edge models that the edge models there have not"""
+    carried = sorted({o["edgeModel"] for o in field["options"] if o.get("edgeModel")})
+    outer, inner = edge_models_held_at(change.options, state, change.wrapper, held)
+    return not_carried(state, carried, outer), not_carried(state, carried, inner)
+
+
 def unwrapped_values(
     change: c.UnwrapRelation, field: dict, state: dict, held: str
-) -> str:
+) -> tuple[str, list[str]]:
     """What the edges of a relation unwrapped are given of the edges it went by: the values of the edge that kept
-    them (`e` into the wrapper, `te` from it: `values_held_at`), if the relation has an edge model now; otherwise none"""
-    if not any(o.get("edgeModel") for o in change.options):
-        return "{}"
-    outer, inner = values_held_at(field["options"], state, change.wrapper, held)
+    them (`e` into the wrapper, `te` from it: `values_held_at`), if the relation has an edge model now; otherwise none.
+    And those of them that are not carried (`not_carried`: of no field of the relation's edge model now)"""
+    now = sorted({o["edgeModel"] for o in change.options if o.get("edgeModel")})
+    if not now:
+        return "{}", []
+    outer, inner = edge_models_held_at(field["options"], state, change.wrapper, held)
     if outer:
-        return "properties(e)"
+        return "properties(e)", not_carried(state, outer, now)
     if inner:
-        return "properties(te)"
-    return "{}"
+        return "properties(te)", not_carried(state, inner, now)
+    return "{}", []
 
 
-def unwrapped_edges(pairs: list[tuple[str, str]]) -> str:
+def unwrapped_edges(pairs: list[tuple[str, str]], dropped: list[str]) -> str:
     """The edges a relation unwrapped has again, from `s` to `p`, each pair in the place the edge to the wrapper had,
-    with `values`"""
+    with `values`, but those `dropped`"""
     clauses = []
     for index, (forward, reverse) in enumerate(pairs):
         clauses += [
-            f"MERGE (s)-[f{index}:{ident(forward)}]->(p) SET f{index} += values, f{index}.{POSITION} = e.{POSITION}",
-            f"MERGE (p)-[g{index}:{ident(reverse)} {{reverse: true}}]->(s) SET g{index} += values "
-            f"REMOVE g{index}.{POSITION}",
+            f"MERGE (s)-[f{index}:{ident(forward)}]->(p) SET f{index} += values, f{index}.{POSITION} = e.{POSITION}"
+            + cleared(f"f{index}", dropped),
+            f"MERGE (p)-[g{index}:{ident(reverse)} {{reverse: true}}]->(s) SET g{index} += values"
+            + cleared(f"g{index}", dropped)
+            + f" REMOVE g{index}.{POSITION}",
         ]
     return " ".join(clauses)
 
@@ -1901,7 +2011,13 @@ async def wrap_reified(
 
     # (the values of the edge go to the edges that keep them now: into the wrapper, or from it to the target)
     outer, inner = values_held_at(change.options, state, change.wrapper, "target")
-    new_edges = carried_edges(pairs, ("target", "target_reverse"), outer, inner)
+    new_edges = carried_edges(
+        pairs,
+        ("target", "target_reverse"),
+        outer,
+        inner,
+        wrapped_dropped(change, field, state, "target"),
+    )
     heads = await run(
         tx,
         f"""
@@ -1982,14 +2098,14 @@ async def unwrap_relation(
         "MATCH (r) WHERE r.id IN $ids RETURN DISTINCT r.head_node_id AS head",
         ids=ids,
     )
-    values = unwrapped_values(change, field, state, "target")
+    values, dropped = unwrapped_values(change, field, state, "target")
     await run(
         tx,
         f"""
         MATCH (s:{model})-[e]->(r:{wrapper_label})-[te:target]->(p)
         WHERE type(e) = $primary AND NOT coalesce(e.reverse, false){not_narrowed} AND r.id IN $ids
         WITH s, e, p, te, {values} AS values
-        {unwrapped_edges(pairs)}
+        {unwrapped_edges(pairs, dropped)}
         """,
         primary=primary,
         ids=ids,
@@ -2219,7 +2335,13 @@ async def wrap_in_semantic_space(
     ids = [str(uuid.uuid7()) for _ in range(count)]
     # (the values of the edge go to the edges that keep them now: into the space, or from it to what it holds)
     outer, inner = values_held_at(change.options, state, change.wrapper, "contents")
-    new_edges = carried_edges(pairs, (contents_forward, contents_reverse), outer, inner)
+    new_edges = carried_edges(
+        pairs,
+        (contents_forward, contents_reverse),
+        outer,
+        inner,
+        wrapped_dropped(change, field, state, "contents"),
+    )
     heads = await run(
         tx,
         f"""
@@ -2280,14 +2402,14 @@ async def unwrap_semantic_space(
     ids = await wrapper_ids(tx, model, space_label, primary, not_narrowed, limit)
     if not ids:
         return 0
-    values = unwrapped_values(change, field, state, "contents")
+    values, dropped = unwrapped_values(change, field, state, "contents")
     heads = await run(
         tx,
         f"""
         MATCH (s:{model})-[e]->(r:{space_label})-[te:{ident(contents_forward)}]->(p)
         WHERE type(e) = $primary AND NOT coalesce(e.reverse, false){not_narrowed} AND r.id IN $ids
         WITH s, e, p, te, {values} AS values
-        {unwrapped_edges(pairs)}
+        {unwrapped_edges(pairs, dropped)}
         RETURN DISTINCT coalesce(s.head_node_id, s.id) AS head
         """,
         primary=primary,
@@ -2365,17 +2487,18 @@ async def change_wrapper(
     if removes:
         clauses.append("SET " + ", ".join(f"{name} = null" for name in removes))
     # (what is changed no longer has the old label, so a next call finds the next)
-    window = f"WITH DISTINCT r LIMIT {int(limit)}" if limit else "WITH DISTINCT r"
+    ids = await wrapper_ids(tx, model, old_label, primary, "", limit)
+    if not ids:
+        return 0
+    await move_wrapper_values(tx, change, state, field, ids)
     rows = await run(
         tx,
         f"""
-        MATCH (s:{model})-[e]->(r:{old_label})
-        WHERE type(e) = $primary AND NOT coalesce(e.reverse, false)
-        {window}
+        MATCH (r:{old_label}) WHERE r.id IN $ids
         {" ".join(clauses)}
         RETURN count(r) AS done, collect(DISTINCT r.head_node_id) AS heads
         """,
-        primary=primary,
+        ids=ids,
         new_type=change.new_wrapper,
         **params,
     )
@@ -2384,6 +2507,109 @@ async def change_wrapper(
     # (the path of what the wrapper holds has its class in it)
     await recompute_contexts(tx, [h for h in rows[0]["heads"] if h], state)
     return rows[0]["done"]
+
+
+async def move_wrapper_values(
+    tx: Transaction, change: c.ChangeWrapper, state: dict, field: dict, ids: list[str]
+) -> None:
+    """The values of the edge models of the relations through the wrappers `ids` that one wrapper for another puts in
+    another place (`edge_models_held_at`): from the edges into the wrapper to its edges to what it holds
+    (`ViaEdge[Identification[Person], Certainty]` to `Attested[ViaEdge[Person, Certainty]]`), or back; those of the
+    fields the edge model at the new place has (`not_carried`). The old place then keeps only what its edge model now
+    has. A wrapper that holds several with different values cannot give them to its one edge, and is refused, before
+    anything is changed, rather than one chosen"""
+    held_forward, held_reverse = edge_pairs(
+        field_of(state, change.old_wrapper, "target")
+    )[0]
+    was_outer, was_inner = edge_models_held_at(
+        field["options"], state, change.old_wrapper, "target"
+    )
+    now_outer, now_inner = edge_models_held_at(
+        change.options, state, change.new_wrapper, "target"
+    )
+    pairs = edge_pairs(field)
+    model = ident(change.model)
+    into = [
+        (
+            f"(s:{model})-[e:{ident(forward)}]->(r)",
+            f"(r)-[e:{ident(reverse)}]->(s:{model})",
+        )
+        for forward, reverse in pairs
+    ]
+    held = (
+        f"(r)-[e:{ident(held_forward)}]->(p)",
+        f"(p)-[e:{ident(held_reverse)}]->(r)",
+    )
+
+    def moved(was: list[str], now: list[str]) -> list[str]:
+        kept = edge_model_fields(state, now)
+        return [name for name in edge_model_fields(state, was) if name in kept]
+
+    def assignments(names: list[str], source: str, now: list[str]) -> str:
+        # (and which edge model the edges are of now, where it is one)
+        made = [f"e.{ident(n)} = {source}.{ident(n)}" for n in names]
+        if len(now) == 1:
+            made.append(f"e.{EDGE_MODEL} = $edge_model")
+        return ", ".join(made)
+
+    if was_outer and now_inner and not was_inner:
+        made = assignments(moved(was_outer, now_inner), "o", now_inner)
+        forward = ident(pairs[0][0])
+        for pattern in held if made else ():
+            await run(
+                tx,
+                f"""
+                MATCH (s:{model})-[o:{forward}]->(r) WHERE r.id IN $ids AND NOT coalesce(o.reverse, false)
+                MATCH {pattern}
+                SET {made}
+                """,
+                ids=ids,
+                edge_model=now_inner[0],
+            )
+    if was_inner and now_outer and not was_outer:
+        names = moved(was_inner, now_outer)
+        values = "{" + ", ".join(f"{ident(n)}: t.{ident(n)}" for n in names) + "}"
+        differing = await run(
+            tx,
+            f"""
+            MATCH (s:{model})-[e:{ident(pairs[0][0])}]->(r:{ident(change.old_wrapper)})
+            WHERE NOT coalesce(e.reverse, false)
+            MATCH (r)-[t:{ident(held_forward)}]->()
+            WITH r, collect(DISTINCT {values}) AS found WHERE size(found) > 1
+            RETURN count(r) AS differing
+            """,
+        )
+        if differing and differing[0]["differing"]:
+            raise PanglossMigrationNotSupported(
+                f"{change.describe()}: {differing[0]['differing']} of them hold what has different values of "
+                f"{', '.join(was_inner)}, which cannot all be on the one edge into a {change.new_wrapper}: write it "
+                "by hand"
+            )
+        made = assignments(names, "t", now_outer)
+        for pattern in (p for pair in into for p in pair) if made else ():
+            await run(
+                tx,
+                f"""
+                MATCH {pattern} WHERE r.id IN $ids
+                MATCH (r)-[t:{ident(held_forward)}]->()
+                WITH e, head(collect(t)) AS t
+                SET {made}
+                """,
+                ids=ids,
+                edge_model=now_outer[0],
+            )
+    # (what the old place keeps: the fields its edge model now has, which is none where it has none)
+    for was, now, patterns in (
+        (was_outer, now_outer, [p for pair in into for p in pair]),
+        (was_inner, now_inner, list(held)),
+    ):
+        made = [f"e.{ident(name)} = null" for name in not_carried(state, was, now)]
+        if was and not now:
+            made.append(f"e.{EDGE_MODEL} = null")
+        for pattern in patterns if made else ():
+            await run(
+                tx, f"MATCH {pattern} WHERE r.id IN $ids SET {', '.join(made)}", ids=ids
+            )
 
 
 async def literals_to_embedded(
