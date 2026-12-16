@@ -549,7 +549,7 @@ The package `pangloss-sdk-server` (`pangloss_sdk_server`), an optional app (`cli
 | `publish.py` | `build`: the fingerprint is the hash of the shipped files (and the requirements, apps and name), not of the manifest or the version, so it changes only with the content. Unchanged: nothing is done (`--force` builds again). Changed: the version is `0.<n>` (n counts builds that changed something), the package is written to `.pangloss/sdk/.building`, **checked**, and only then replaces `.pangloss/sdk/package`; a failure leaves the last build. `state.json` has the fingerprint, number, time and schema position |
 | `cli.py` | `pangloss sdk build [--force]`, `status` (exit 2 if the models changed since), `show [--diff]` |
 
-Settings (all optional, on the project's settings class): `SDK_APPS`, `SDK_EXCLUDE_APPS`, `SDK_NAME`, `SDK_REQUIREMENT`, `SDK_EXTRA_REQUIREMENTS`, `SDK_OUTPUT` (default `.pangloss/sdk`). Framework packages (`pangloss_*`) are never shipped.
+Settings (all optional, declared in `pangloss_sdk_server.settings`; set on the project's settings class, the environment or `.env`): `SDK_APPS`, `SDK_EXCLUDE_APPS`, `SDK_NAME`, `SDK_REQUIREMENT`, `SDK_EXTRA_REQUIREMENTS`, `SDK_OUTPUT` (default `.pangloss/sdk`). Framework packages (`pangloss_*`) are never shipped.
 
 **Run against the demo project.** `pangloss sdk build` gives `pangloss-demo-sdk` with `demo_app` (models and stub). The package was installed with `uv pip` into a **new Python 3.15 environment with only** `pangloss-core`, `pangloss-models` and `pangloss-sdk` (and their dependencies: no `neo4j`, no FastAPI), where `import pangloss_demo_sdk; connect(...)` initialised the models and `Person.get(...)` made a request and validated the answer.
 

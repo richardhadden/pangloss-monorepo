@@ -1,5 +1,5 @@
-"""The settings of `pangloss-names`, read from the project's settings object with their defaults
-(implementation_docs/similarity-build-plan.md, phase 8):
+"""The settings of `pangloss-names`, declared here (`pangloss_core.Setting`) and read from the project's settings
+object with these defaults (implementation_docs/similarity-build-plan.md, phase 8):
 
 - `NAMES_DIMENSION` (256): the length of the name part's vectors. A whole number from 8 to 2048.
 - `NAMES_VARIANTS` (None): a table of name variants, the path of a CSV file (absolute, or relative to the directory
@@ -25,14 +25,23 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from pangloss_core import Setting
 from pangloss_models import ModelRegistry
 from pangloss_models.exceptions import PanglossInitialisationError
 
-DEFAULT_DIMENSION = 256
+DIMENSION = Setting(
+    "NAMES_DIMENSION", int, 256, "The length of the name part's vectors, from 8 to 2048"
+)
 DIMENSIONS = (8, 2048)
+VARIANTS: Setting[str | Path | None] = Setting(
+    "NAMES_VARIANTS",
+    str | Path | None,
+    None,
+    "A CSV file of name variants (a canonical form and its variants on each line), absolute or from the settings "
+    "module's directory",
+)
 
 APP = "pangloss_names"
-VARIANTS = "NAMES_VARIANTS"
 
 __all__ = [
     "check_variants",
@@ -69,7 +78,7 @@ def _settings(settings: Any) -> Any:
 
 def dimension(settings: Any = None) -> int:
     """`NAMES_DIMENSION`: the length of the name part's vectors (256)"""
-    value = getattr(_settings(settings), "NAMES_DIMENSION", DEFAULT_DIMENSION)
+    value = DIMENSION.get(_settings(settings))
     low, high = DIMENSIONS
     if (
         isinstance(value, bool)
@@ -88,12 +97,12 @@ def variants_path(settings: Any = None) -> Path | None:
     module the settings class is declared in (the project's settings module), or the working directory if that
     module has no file"""
     settings = _settings(settings)
-    value = getattr(settings, VARIANTS, None)
+    value = VARIANTS.get(settings)
     if value is None:
         return None
     if not isinstance(value, (str, os.PathLike)) or not str(value).strip():
         raise PanglossInitialisationError(
-            f"{VARIANTS} is the path of a CSV file of name variants (a canonical form and its variants on each line), "
+            f"{VARIANTS.name} is the path of a CSV file of name variants (a canonical form and its variants on each line), "
             f"or None, not {value!r}"
         )
     path = Path(value).expanduser()
@@ -114,7 +123,7 @@ def read_variants(path: Path) -> dict[str, list[str]]:
 
     def refused(line: int | None, why: str) -> PanglossInitialisationError:
         where = f"{path}" if line is None else f"{path}, line {line}"
-        return PanglossInitialisationError(f"{VARIANTS}: {where}: {why}")
+        return PanglossInitialisationError(f"{VARIANTS.name}: {where}: {why}")
 
     try:
         text = path.read_text(encoding="utf-8-sig")
@@ -200,7 +209,7 @@ def _read(settings: Any) -> _Read:
     """The table read for the settings object (`variants`), read now if it has not been"""
     global _remembered
     settings = _settings(settings)
-    value = getattr(settings, VARIANTS, None)
+    value = VARIANTS.get(settings)
     remembered = _remembered
     if (
         remembered is not None

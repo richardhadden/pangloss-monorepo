@@ -272,6 +272,35 @@ def test_criteria_the_form_cannot_show_open_read_only(logged_in: Page, people):
     expect(dialog(page).get_by_label("What the source says")).to_be_editable()
 
 
+def test_the_dialog_warns_of_far_criteria_with_no_anchor_and_says_too_broad_against_the_cap(logged_in: Page, people):
+    page = logged_in
+    # (a condition on a field of the role, an entity other than the one described: `far`; naming no entity, no anchor)
+    far, _ = sighting(
+        people.api,
+        "Seen at Lille",
+        {"type": "Person", "where": {"has_role": {"type": "Role", "where": {"label": {"contains": "advisor"}}}}},
+    )
+    page.goto(f"/Sighting/{far}/edit")
+    hydrated(page)
+    page.get_by_test_id("criteria-editor").get_by_role("button", name="Edit the criteria").click()
+    result = dialog(page).get_by_test_id("criteria-result")
+    expect(result.get_by_test_id("criteria-count")).to_have_text("1 candidate found")
+    expect(result.get_by_test_id("criteria-far")).to_contain_text("These criteria may be slow to keep up to date")
+    expect(result.get_by_test_id("criteria-far")).to_contain_text("name no entity to start from")
+    dialog(page).get_by_role("button", name="Cancel").click()
+
+    # (the person's own label: `local`, nothing warned of; finding more than the e2e project links, 8)
+    people_called(people.api, *(f"Ogier {n}" for n in range(1, 10)))
+    broad, _ = sighting(people.api, "Seen at Arras", {"type": "Person", "where": {"label": {"contains": "Ogier"}}})
+    page.goto(f"/Sighting/{broad}/edit")
+    hydrated(page)
+    page.get_by_test_id("criteria-editor").get_by_role("button", name="Edit the criteria").click()
+    result = dialog(page).get_by_test_id("criteria-result")
+    expect(result.get_by_test_id("criteria-count")).to_have_text("Too broad: 9 found, more than the 8 a description links")
+    expect(result.get_by_test_id("criteria-candidates")).to_have_count(0)
+    expect(result.get_by_test_id("criteria-far")).to_have_count(0)
+
+
 # --- out of date ----------------------------------------------------------------------------------------------------------
 
 MIGRATION = "e2e_app.0099_remove_has_role"
@@ -378,6 +407,52 @@ def test_the_navigation_links_an_admin_to_the_descriptions_out_of_date_only_whil
     expect(nav.locator("[data-type-info=Person]")).not_to_have_count(0)
     page.wait_for_timeout(300)
     expect(nav.get_by_test_id("nav-criteria-broken")).to_have_count(0)
+
+
+def test_the_filter_of_the_navigation_finds_the_link_to_what_is_out_of_date_only_while_it_is_there(
+    logged_in: Page, people
+):
+    """A module's link in the bar (`slots.nav`, drawn as `NavPartLink`) is matched by the bar's filter box by its
+    label and reached by its arrow keys, after the types, and Enter follows it; while it is not there (nothing out of
+    date) it is not matched"""
+    page = logged_in
+    nav = page.get_by_role("navigation", name="Main")
+    selected = nav.locator("a[aria-current='true']")
+    page.goto("/Person")
+    hydrated(page)
+    page.keyboard.press("ControlOrMeta+k")
+    page.keyboard.type("out of date")
+    expect(nav.get_by_text("No types match")).to_be_visible()
+    expect(nav.get_by_test_id("nav-criteria-broken").get_by_role("link")).to_have_count(0)
+
+    id, description = sighting(
+        people.api, "Seen at Lille", {"type": "Person", "where": {"has_role": {"is": people.advisor_role}}}, wording="N. N."
+    )
+    evaluated(people.api, id)
+    out_of_date(description)
+    page.goto("/Person")
+    hydrated(page)
+    page.keyboard.press("ControlOrMeta+k")
+    page.keyboard.type("out of date")
+    link = nav.get_by_test_id("nav-criteria-broken").get_by_role("link")
+    expect(link).to_have_text(re.compile(r"Descriptions out of date\s*1"))
+    expect(nav.locator("[data-type-info=Person]")).to_have_count(0)
+    expect(nav.get_by_text("No types match")).to_have_count(0)
+    expect(selected).to_have_attribute("href", "/criteria/broken")
+    page.keyboard.press("Enter")
+    page.wait_for_url(re.compile(r"/criteria/broken$"))
+
+    # (with no filter, the arrows reach it after the types)
+    page.goto("/Person")
+    hydrated(page)
+    page.keyboard.press("ControlOrMeta+k")
+    expect(link).to_be_visible()
+    for _ in range(300):
+        if selected.get_attribute("href") == "/criteria/broken":
+            break
+        page.keyboard.press("ArrowDown")
+    expect(selected).to_have_attribute("href", "/criteria/broken")
+    expect(nav.get_by_test_id("nav-criteria-broken").locator("a[aria-current='true']")).to_have_count(1)
 
 
 def test_the_page_of_descriptions_out_of_date_says_when_there_are_none(logged_in: Page, people):

@@ -43,7 +43,9 @@ What comes back is a `PGCitation`, which says what is cited as it is now:
 | `cited_version`, `cited_label` | The version of its document, and its label, when it was cited |
 
 Send it back as you read it when you update the citing document. A citation of something that does not exist, is
-deleted, or is of a class the field does not allow is refused (`PanglossReferenceError`; 422 from the API).
+deleted, or is of a class the field does not allow is refused (`PanglossReferenceError`; 422 from the API). So is one
+whose `type` (its `target_type`) is not the class of what it cites: give the cited document's own class, or a parent
+class of it (`Statement` for a `Birth`); the citation then records and reads the document's own class.
 
 ## What is cited is protected
 

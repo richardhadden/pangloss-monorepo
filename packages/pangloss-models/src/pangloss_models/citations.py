@@ -413,6 +413,24 @@ acknowledged: contextvars.ContextVar[Acknowledgement] = contextvars.ContextVar(
 )
 
 
+recorded_classes: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "citations_as_recorded", default=False
+)
+
+
+@contextlib.contextmanager
+def as_recorded() -> Generator[None]:
+    """The writes made inside the block write again citations as they were recorded, not as a client sends them (a
+    restore of a version from history, `pangloss_history.restore`): a `target_type` that is not the class of what is
+    cited now is not refused, as what is cited may have changed class since (`changing_class_from`); the class now
+    is recorded, as always. Every other check of a citation is made as usual"""
+    token = recorded_classes.set(True)
+    try:
+        yield
+    finally:
+        recorded_classes.reset(token)
+
+
 @contextlib.contextmanager
 def acknowledging(what: Acknowledgement | bool) -> Generator[None]:
     """The writes made inside the block acknowledge the citations of what they change"""

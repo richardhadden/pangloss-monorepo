@@ -1,5 +1,5 @@
-"""The settings of `pangloss-network`, read from the project's settings object with their defaults
-(implementation_docs/network.md, "Limits"):
+"""The settings of `pangloss-network`, declared here (`pangloss_core.Setting`) and read from the project's settings
+object with these defaults (implementation_docs/network.md, "Limits"):
 
 - `NETWORK_MAX_NEIGHBOURS` (100): the most nodes of the first hop of an ego network. Past it the heaviest are kept.
 - `NETWORK_MAX_NODES` (1,000): the most nodes of a graph, the ego among them.
@@ -10,22 +10,22 @@ fewer, never for more. Checked at `initialise()` when the app is installed (`che
 
 from typing import Any
 
+from pangloss_core import Setting
 from pangloss_models import ModelRegistry
 from pangloss_models.exceptions import PanglossInitialisationError
 
 from pangloss_network.walk import Limits
 
-DEFAULTS = {
-    "NETWORK_MAX_NEIGHBOURS": 100,
-    "NETWORK_MAX_NODES": 1000,
-    "NETWORK_MAX_EDGES": 5000,
-}
-
-WHAT = {
-    "NETWORK_MAX_NEIGHBOURS": "the most nodes of the first hop of an ego network",
-    "NETWORK_MAX_NODES": "the most nodes of a graph",
-    "NETWORK_MAX_EDGES": "the most edges of a graph",
-}
+MAX_NEIGHBOURS = Setting(
+    "NETWORK_MAX_NEIGHBOURS",
+    int,
+    100,
+    "The most nodes of the first hop of an ego network; past it the heaviest are kept",
+)
+MAX_NODES = Setting(
+    "NETWORK_MAX_NODES", int, 1000, "The most nodes of a graph, the ego among them"
+)
+MAX_EDGES = Setting("NETWORK_MAX_EDGES", int, 5000, "The most edges of a graph")
 
 APP = "pangloss_network"
 
@@ -40,11 +40,12 @@ def _settings(settings: Any) -> Any:
     return core_settings.__dict__.get("SETTINGS")
 
 
-def _number(name: str, settings: Any) -> int:
-    value = getattr(_settings(settings), name, DEFAULTS[name])
+def _number(setting: Setting[int], settings: Any) -> int:
+    value = setting.get(_settings(settings))
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise PanglossInitialisationError(
-            f"{name} is a whole number of 1 or more ({WHAT[name]}), not {value!r}"
+            f"{setting.name} is a whole number of 1 or more ({setting.description[0].lower()}"
+            f"{setting.description[1:]}), not {value!r}"
         )
     return value
 
@@ -52,9 +53,9 @@ def _number(name: str, settings: Any) -> int:
 def limits(settings: Any = None) -> Limits:
     """The project's limits"""
     return Limits(
-        neighbours=_number("NETWORK_MAX_NEIGHBOURS", settings),
-        nodes=_number("NETWORK_MAX_NODES", settings),
-        edges=_number("NETWORK_MAX_EDGES", settings),
+        neighbours=_number(MAX_NEIGHBOURS, settings),
+        nodes=_number(MAX_NODES, settings),
+        edges=_number(MAX_EDGES, settings),
     )
 
 

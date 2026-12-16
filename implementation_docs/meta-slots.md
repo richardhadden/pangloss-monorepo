@@ -178,6 +178,14 @@ A type checker does not know `_interface_meta` exists on `Entity`. Two ways, bot
   exporter writing a slot into `models.ts`. Instances do not see the slot differently from the class (tested: they
   read the class attribute).
 
+### A slot's class refuses an option it does not have ✅
+
+A slot's class is a frozen dataclass built on `pangloss_models.meta_options.MetaOptions` (`@dataclass(frozen=True)
+class VectorsMeta(MetaOptions)`), so that `VectorsMeta(serchable=True)` is a `PanglossMetaError` naming the class being
+declared, the slot's class and the option, with the nearest known option, as for every meta class
+([models](models.md)). `pangloss-testing/tests/test_meta_options_refused.py` fails for a registered slot whose class
+is not built on it (or on `BaseMeta`); a slot of a plain name that holds a builtin (`_derives`, a list) is left out.
+
 ### An unregistered slot is a warning
 
 A class that sets `_something_meta = ...` (one leading underscore, ending `_meta`, not `_meta` itself) that no slot

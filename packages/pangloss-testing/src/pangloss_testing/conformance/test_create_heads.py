@@ -139,8 +139,10 @@ async def test_when_a_later_head_fails_in_the_database_the_earlier_is_rolled_bac
     # (an id already in use: found by the checks inside the transaction, after the person is written)
     clash.id = taken.id
 
-    with pytest.raises(PanglossConflictError):
+    with pytest.raises(PanglossConflictError) as refused:
         await create_heads(person, clash)
+    # (which of them it is about, as for a refusal of a `@before_create`)
+    assert refused.value.item_index == 1
 
     assert ids_in_database(db_driver) == {str(taken.id)}
     assert [e.id for e in events] == [taken.id]
@@ -151,7 +153,7 @@ async def test_a_head_cannot_refer_to_one_given_after_it(db_driver, clear_databa
     Person, _, Factoid = declare()
     person = Person.Create(label="Later")._to_db_model()
 
-    with pytest.raises(PanglossReferenceError):
+    with pytest.raises(PanglossReferenceError) as refused:
         await create_heads(
             Factoid.Create(
                 statements=[
@@ -167,6 +169,7 @@ async def test_a_head_cannot_refer_to_one_given_after_it(db_driver, clear_databa
             person,
         )
 
+    assert refused.value.item_index == 0
     assert ids_in_database(db_driver) == set()
 
 

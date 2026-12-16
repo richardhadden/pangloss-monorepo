@@ -829,7 +829,11 @@ shown is a `ReferenceChip`.
     a component both use, with no Order by and no saved searches. A value box has "from this document";
   - **the result**, run a moment after the last change, as the list's search is: up to 5 chips and "N candidates
     found", or "No candidates yet: it will update as data is added", or "Too broad: N found, at most 50 are
-    linked". A `far` description with no anchor is warned of here;
+    linked". A `far` description with no anchor is warned of here (✅ 2026-12-16, from the preview's `reach` and
+    `anchored`: "These criteria may be slow to keep up to date", saying that they reach through other items and name
+    no entity to start from, so that they are checked against every possible candidate whenever something they depend
+    on is saved; and too broad is said against the cap, "Too broad: N found, more than the 50 a description links",
+    from `maxCandidates`; the same on the page of a shared description and its form);
   - Done / Cancel.
 - **Closed**, the card is a head bar ("Matches criteria", the reified-relation tint) with the summary and a pencil,
   then the preview's 5 candidates, marked as not saved yet.

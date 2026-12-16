@@ -495,7 +495,10 @@ job is declared; its counts are those of each part and profile, and what was ski
 **The section "Similar"** (`itemSections.Similar`), after the contents of the page of every document and entity, a
 head's and a nested document's. It reads `GET /api/{type}/{id}/similar?limit=10` (with `profile` and `type` once
 chosen) itself, in a memo under the boundary `ItemSections` gives each section, and again on login and logout
-(`useSessionKey`). A document inside another is shown as a list shows it (2026-12-07): its chip in the bands of the semantic spaces it is in, and marked by what its path says of it (`meta.semanticSpaces`, `meta.path`, which the route's reference views have always had), so a statement that is denied is not read as one asserted.
+(`useSessionKey`): then at once, beside the page's own read of the item again, with the type and id the item had
+(`latest` while the item is read), not once the item has come (2026-12-16: on a statement's page the item, then this,
+then comparison's labels were three reads one after another, `[ASYNC_WATERFALL]`); the same read made again with the
+same of everything is handed the one already made. The labels, which need the list, still follow it. A document inside another is shown as a list shows it (2026-12-07): its chip in the bands of the semantic spaces it is in, and marked by what its path says of it (`meta.semanticSpaces`, `meta.path`, which the route's reference views have always had), so a statement that is denied is not read as one asserted.
 
 | The answer | Shown |
 |---|---|

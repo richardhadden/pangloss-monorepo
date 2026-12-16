@@ -261,7 +261,9 @@ def ontology_quads(include: Iterable[str] = ()) -> Iterator[Quad]:
     yield Quad(address, RDF_TYPE, owl("Ontology"))
     yield Quad(address, RDFS_LABEL, to_literal(settings.PROJECT_NAME))
     yield Quad(address, owl("versionInfo"), to_literal(snapshot_hash(build_snapshot())))
-    if getattr(settings, "RDF_CORE_URL", None) is None:
+    from pangloss_rdf.settings import CORE_URL
+
+    if CORE_URL.get(settings) is None:
         yield from core_quads()
     else:
         # (given elsewhere, and shared: what is at that address defines the terms)

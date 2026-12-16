@@ -248,7 +248,7 @@ function EditTogether(props: { loaded: HeadView; show: string | undefined; onRel
     // (one connection for as long as the page is there: its first answer here, the rest read by the form's store)
     const answers = read();
     // (what the modules draw in a form is loaded before there is a form: `loadFormParts` says why)
-    const [first] = await Promise.all([answers.next(), loadFormParts(modules, definitions)]);
+    const [first] = await Promise.all([answers.next(), loadFormParts(modules, definitions, loaded.type)]);
     if (first.done) throw new Error("the feed of the item's room ended before it said anything");
     return {
       first: first.value,

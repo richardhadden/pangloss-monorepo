@@ -49,7 +49,8 @@ export function NavBar(props: NavBarProps) {
   const definitions = useModels();
   // (what the modules add to the bar, after the types and links: `slots.nav`, each deciding for itself whether it has
   // anything to show and to whom, such as criteria's link for an admin when a description is out of date. Drawn only
-  // while the bar is expanded, so their code and reads wait until it is opened)
+  // while the bar is expanded, so their code and reads wait until it is opened. Drawn by the list, so that their links,
+  // `NavPartLink`, are matched by the filter and reached by the arrows while they are there)
   const navParts = useModules().slot("nav");
   const flag = (code: string) => FLAGS[code] ?? code.toUpperCase();
   const [filter, setFilter] = createSignal("");
@@ -281,22 +282,24 @@ export function NavBar(props: NavBarProps) {
                 props.onNavigate?.(`/${type}/new`);
                 setNavExpanded(false);
               }}
-            />
-            <For each={navParts}>
-              {(Part) => (
-                <Errored
-                  fallback={(error) => {
-                    // (said in the browser's console, as a section of a module that failed is)
-                    console.error("A part of the navigation bar of an interface module failed:", error());
-                    return null;
-                  }}
-                >
-                  <Loading fallback={null}>
-                    <Part />
-                  </Loading>
-                </Errored>
-              )}
-            </For>
+            >
+              {/* (inside the list, which gives their links (`NavPartLink`) to its filter and its keys) */}
+              <For each={navParts}>
+                {(Part) => (
+                  <Errored
+                    fallback={(error) => {
+                      // (said in the browser's console, as a section of a module that failed is)
+                      console.error("A part of the navigation bar of an interface module failed:", error());
+                      return null;
+                    }}
+                  >
+                    <Loading fallback={null}>
+                      <Part />
+                    </Loading>
+                  </Errored>
+                )}
+              </For>
+            </NavModelList>
             {props.children}
           </div>
           {/* (wider than what is drawn, to be easier to take hold of) */}

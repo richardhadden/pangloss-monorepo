@@ -547,7 +547,7 @@ async def test_a_cluster_is_bounded_and_says_when_there_is_more(
     assert len(capped.members) == 3 and capped.truncated
 
     monkeypatch.setattr(clusters, "MAX_MEMBERS", 200)
-    monkeypatch.setattr(clusters, "DEFAULT_WARNING_SIZE", 6)
+    monkeypatch.setattr(clusters.CLUSTER_WARNING, "default", 6)
     assert not (await clusters.cluster(ids[0])).large
 
 

@@ -329,7 +329,10 @@ Where it differs from the plan, or what the plan did not say:
   storage's operation when the models are initialised, not a method of `Storage`. The SDK has no `create_heads` (it
   would need a route of its own); it has `save_with_companions`, which goes through the companions' route.
 - **A refusal says which head it was about**: `create_heads` marks a `PanglossWriteRefused` of a label template or a
-  `@before_create` with `item_index`, so that the route can place it under `item` or `companions[i].document`.
+  `@before_create` with `item_index`, so that the route can place it under `item` or `companions[i].document`. Since
+  2026-12-16 so is any refusal made in the write of one head (a reference to what is not there, a citation, an id
+  in use: any `PanglossWriteError`), which the route places at that head (`loc` `["body", "item"]` or `["body",
+  "companions", i, "document"]`), with its own `error`; the SDK takes the message from that `detail`.
 - **The server checks** that a part is declared and given once, and that the entity's field was left to it (one given
   that is not the new entity is refused; its own reference may be sent). A companion with no parts is refused: the
   interface does not send it.

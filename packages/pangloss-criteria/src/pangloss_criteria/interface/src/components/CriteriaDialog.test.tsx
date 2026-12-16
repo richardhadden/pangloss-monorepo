@@ -73,6 +73,32 @@ test("an answer that comes after a later one is not shown", async () => {
   expect(byTestId("criteria-count")?.textContent).toBe("2 candidates found");
 });
 
+test("far criteria with no anchor are warned of; too broad is said against the cap", async () => {
+  let answer: Preview = { ...found(1, [MARIE, "Marie"]), reach: "local", anchored: true, maxCandidates: 8 };
+  open((path) => (path === "/criteria/preview" ? answer : { found: [] }));
+  await vi.waitFor(() => expect(document.body.querySelector('[aria-label="Add a filter"]')).not.toBeNull());
+  addFilter("born");
+  type("born", "1500");
+  await settle(300);
+  await vi.waitFor(() => expect(byTestId("criteria-count")?.textContent).toBe("1 candidate found"));
+  expect(byTestId("criteria-far")).toBeNull();
+  // (far, but anchored: cheap all the same, nothing said)
+  answer = { ...answer, reach: "far", anchored: true };
+  type("born", "1501");
+  await settle(300);
+  await vi.waitFor(() => expect(byTestId("criteria-count")?.textContent).toBe("1 candidate found"));
+  expect(byTestId("criteria-far")).toBeNull();
+  // (far and not anchored, and finding more than are linked)
+  answer = { count: 12, tooBroad: true, candidates: [], reach: "far", anchored: false, maxCandidates: 8 };
+  type("born", "1502");
+  await settle(300);
+  await vi.waitFor(() =>
+    expect(byTestId("criteria-count")?.textContent).toBe("Too broad: 12 found, more than the 8 a description links"),
+  );
+  expect(byTestId("criteria-far")?.textContent).toContain("These criteria may be slow to keep up to date");
+  expect(byTestId("criteria-far")?.textContent).toContain("name no entity to start from");
+});
+
 test("criteria the server would refuse say why", async () => {
   open((path) => {
     if (path === "/criteria/preview") throw new ApiError(422, "born: not a year", { error: "PanglossSearchError" });

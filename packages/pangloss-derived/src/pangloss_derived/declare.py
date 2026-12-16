@@ -33,6 +33,7 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import Any, ClassVar, Literal, overload
 
 from pangloss_models import Cites, Var, register_meta_slot
+from pangloss_models.meta_options import MetaOptions
 from pangloss_models.search import VarComparison
 
 from pangloss_derived.registry import DerivedRegistry, PanglossDerivedError
@@ -96,7 +97,7 @@ type Derivation = Literal["qualify", "block", "transparent"]
 
 
 @dataclasses.dataclass(frozen=True)
-class DerivedMeta:
+class DerivedMeta(MetaOptions):
     """On a semantic space, a conjunction or a reified relation (and inherited, as meta slots are): what a rule does
     with what it finds inside it, or reaches through it.
 
@@ -174,7 +175,7 @@ class DerivedFrom[Target](Cites[Target]):
 
 
 @dataclasses.dataclass(frozen=True)
-class DerivedConfig:
+class DerivedConfig(MetaOptions):
     """The `Meta` of a `DerivedEdge` class:
 
     - `symmetric`: the order of the two ends does not matter. The ends are the two fields with a `SymmetricLabel`, of

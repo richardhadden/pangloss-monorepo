@@ -66,15 +66,65 @@ def test_meta_inheritance_of_abstract_on_embedded():
 
 
 def test_the_old_name_create_inline_is_refused():
-    """`create_inline` was renamed `create_on_reference`, with no alias: the old name is an error, not ignored"""
+    """`create_inline` was renamed `create_on_reference`, with no alias: the old name is refused as any unknown option
+    is, and the refusal gives the new name (`meta_options.RENAMED`)"""
     from pangloss_models import Entity
     from pangloss_models.exceptions import PanglossMetaError
 
-    with pytest.raises(PanglossMetaError, match="has no option 'create_inline'"):
-        Entity.Meta(create_inline=True, create_with_id=True)  # ty: ignore[unknown-argument]
+    with pytest.raises(
+        PanglossMetaError,
+        match=r"EntityMeta has no option 'create_inline' \(in the class Person\)\. "
+        r"It is now 'create_on_reference'\.",
+    ):
+
+        class Person(Entity):
+            _meta = Entity.Meta(create_inline=True, create_with_id=True)  # ty: ignore[unknown-argument]
+
     assert Entity.Meta(
         create_on_reference=True, create_with_id=True
     ).create_on_reference
+
+
+def test_an_unknown_option_is_refused_with_the_nearest_known_one():
+    from pangloss_models import Document
+    from pangloss_models.exceptions import PanglossMetaError
+
+    with pytest.raises(PanglossMetaError) as refused:
+
+        class Letter(Document):
+            _meta = Document.Meta(abstrct=True, bogus_option=1)  # ty: ignore[unknown-argument]
+
+    assert str(refused.value) == (
+        "DocumentMeta has no option 'abstrct' (in the class Letter). Did you mean 'abstract'? "
+        "DocumentMeta has no option 'bogus_option' (in the class Letter)."
+    )
+
+
+def test_a_renamed_option_is_named_only_to_a_meta_class_that_has_the_new_name():
+    from pangloss_models import Document
+    from pangloss_models.exceptions import PanglossMetaError
+
+    with pytest.raises(PanglossMetaError) as refused:
+        Document.Meta(create_inline=True)  # ty: ignore[unknown-argument]
+
+    # (made outside a class body: no class is named; a document has no `create_on_reference`)
+    assert str(refused.value).startswith("DocumentMeta has no option 'create_inline'.")
+    assert "create_on_reference" not in str(refused.value)
+
+
+def test_a_meta_slot_class_refuses_an_unknown_option():
+    from pangloss_models import Entity, Usage
+    from pangloss_models.exceptions import PanglossMetaError
+
+    with pytest.raises(PanglossMetaError) as refused:
+
+        class Book(Entity):
+            _usage_meta = Usage(include_only_when_referencd=True)  # ty: ignore[unknown-argument]
+
+    assert str(refused.value) == (
+        "Usage has no option 'include_only_when_referencd' (in the class Book). "
+        "Did you mean 'include_only_when_referenced'?"
+    )
 
 
 def test_an_entity_inherits_the_meta_of_its_parent():

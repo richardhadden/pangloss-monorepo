@@ -29,6 +29,7 @@ from uuid import UUID
 from pangloss_models import PanglossReadOnlyError
 
 from pangloss_zotero import config, convert
+from pangloss_zotero import settings as declared
 from pangloss_zotero.client import ZoteroClient, ZoteroError
 from pangloss_zotero.mapping import TypeTable
 
@@ -216,7 +217,9 @@ async def sync_library(
     `report.errors`, the version stored stays below it, and it is tried again by the next sync (with `progress`,
     without the rest being asked for again). A failure to reach Zotero is raised as `ZoteroError`, after it is
     recorded in the library's state; a database that takes no writes now, as `SyncPostponed`."""
-    skipped_types = set(config.DEFAULT_SKIP_TYPES if skip_types is None else skip_types)
+    skipped_types = set(
+        declared.SKIP_TYPES.default if skip_types is None else skip_types
+    )
     state = await store.library_state(library)
     progress = progress if progress is not None else Progress()
     if full:

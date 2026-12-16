@@ -1,5 +1,5 @@
-"""The settings of `pangloss-reconcile`, read from the project's settings object with their defaults, and checked at
-`initialise()` when the app is installed (implementation_docs/reconcile.md):
+"""The settings of `pangloss-reconcile`, declared here (`pangloss_core.Setting`), read from the project's settings
+object with these defaults, and checked at `initialise()` when the app is installed (implementation_docs/reconcile.md):
 
 - `RECONCILE_PROFILE` (None): the profile of `pangloss-vectors` candidates are found and scored by. None: the
   profile that weighs the most parts that can say what an unknown would be (`Part.unknown`). Refused if it names
@@ -77,6 +77,7 @@ import warnings
 from collections.abc import Mapping
 from typing import Any
 
+from pangloss_core import Setting
 from pangloss_models import ModelRegistry
 from pangloss_models.exceptions import PanglossInitialisationError, PanglossModelWarning
 
@@ -84,26 +85,137 @@ from pangloss_reconcile.score import SHARED
 
 APP = "pangloss_reconcile"
 
-DEFAULT_FETCH = 50
+PROFILE: Setting[str | None] = Setting(
+    "RECONCILE_PROFILE",
+    str | None,
+    None,
+    "The profile of pangloss-vectors candidates are found and scored by; None: the one that weighs the most parts "
+    "that can say what an unknown would be",
+)
+FETCH = Setting(
+    "RECONCILE_FETCH",
+    int,
+    50,
+    "How many candidates each part is asked for (1 to 1,000)",
+)
+MOST_UNKNOWNS = Setting(
+    "RECONCILE_MOST_UNKNOWNS",
+    int,
+    20,
+    "The most unknowns a document asked about may have; one with more is refused",
+)
+REASONS = Setting(
+    "RECONCILE_REASONS",
+    int,
+    5,
+    "The most entities a candidate is said to share with what is asked about (0: none asked)",
+)
+WEIGHTS: Setting[dict[str, float] | None] = Setting(
+    "RECONCILE_WEIGHTS",
+    dict[str, float] | None,
+    {},
+    "The weight of each part (and of `shared`, 1.5 unless given) in a candidate's score, over the profile's",
+)
+LEAST_SCORE = Setting(
+    "RECONCILE_LEAST_SCORE",
+    float,
+    0.15,
+    "The least score of a candidate either route gives (0 to 1)",
+)
+KEEP_DECISIONS = Setting(
+    "RECONCILE_KEEP_DECISIONS",
+    bool,
+    True,
+    "Whether what the stored route offers, and what is chosen of it, is kept as an example",
+)
+SHOWN_FOR = Setting(
+    "RECONCILE_SHOWN_FOR",
+    float,
+    30,
+    "In minutes, how long what was offered is an example of a decision made of it",
+)
+LEARN_FROM = Setting(
+    "RECONCILE_LEARN_FROM",
+    int,
+    100,
+    "The fewest decisions a fit is made of for it to be put in use",
+)
+LEARN_FROM_SUGGESTIONS = Setting(
+    "RECONCILE_LEARN_FROM_SUGGESTIONS",
+    bool,
+    True,
+    "Whether a fit learns from the examples a person's confirmation of a worker's suggestion made",
+)
+NEW_ABOVE = Setting(
+    "RECONCILE_NEW_ABOVE",
+    float,
+    0.5,
+    "The likelihood above which the stored route says the one meant is probably none of those offered",
+)
+SUGGEST_ABOVE = Setting(
+    "RECONCILE_SUGGEST_ABOVE",
+    float,
+    0.6,
+    "The least score of the best candidate for a suggestion to be made (0 to 1)",
+)
+SUGGEST_MOST = Setting(
+    "RECONCILE_SUGGEST_MOST",
+    int,
+    3,
+    "The most alternatives a suggestion has (1 to 10)",
+)
+SUGGEST_WITHIN = Setting(
+    "RECONCILE_SUGGEST_WITHIN",
+    float,
+    0.7,
+    "The least share of the best candidate's score that another suggested with it scores (0 to 1)",
+)
+SUGGEST_ON_SAVE = Setting(
+    "RECONCILE_SUGGEST_ON_SAVE",
+    bool,
+    False,
+    "Whether a save that says nothing of it leaves its document for the worker that suggests",
+)
+SUGGEST_AS = Setting(
+    "RECONCILE_SUGGEST_AS",
+    str,
+    "IdentificationByToolchainFromText",
+    "The name of the class the worker writes in a stand-in's place",
+)
+TOOLCHAIN = Setting(
+    "RECONCILE_TOOLCHAIN",
+    str,
+    "pangloss-reconcile",
+    "The username the worker writes as, a user of kind toolchain",
+)
+WORKER_IN_SERVER = Setting(
+    "RECONCILE_WORKER_IN_SERVER",
+    bool,
+    True,
+    "Whether the server runs the worker that suggests; False to run it apart (`pangloss reconcile worker`)",
+)
+SUGGEST_WITH: Setting[str | None] = Setting(
+    "RECONCILE_SUGGEST_WITH",
+    str | None,
+    None,
+    "A project's judge of the worker's suggestions, as 'package.module:function'; None: no judge",
+)
+SUGGEST_TIMEOUT = Setting(
+    "RECONCILE_SUGGEST_TIMEOUT",
+    float,
+    60,
+    "In seconds, how long a project's judge is given for one stand-in",
+)
+
 MOST_FETCH = 1000
-DEFAULT_MOST_UNKNOWNS = 20
-DEFAULT_REASONS = 5
-DEFAULT_SHARED = 1.5
-DEFAULT_LEAST_SCORE = 0.15
-DEFAULT_KEEP_DECISIONS = True
-DEFAULT_SHOWN_FOR = 30
-DEFAULT_LEARN_FROM = 100
-DEFAULT_LEARN_FROM_SUGGESTIONS = True
-DEFAULT_NEW_ABOVE = 0.5
-DEFAULT_SUGGEST_ABOVE = 0.6
-DEFAULT_SUGGEST_MOST = 3
 MOST_SUGGEST_MOST = 10
-DEFAULT_SUGGEST_WITHIN = 0.7
-DEFAULT_SUGGEST_ON_SAVE = False
-DEFAULT_SUGGEST_AS = "IdentificationByToolchainFromText"
-DEFAULT_TOOLCHAIN = "pangloss-reconcile"
-DEFAULT_WORKER_IN_SERVER = True
-DEFAULT_SUGGEST_TIMEOUT = 60
+# (the weight of `shared` in a candidate's score where `RECONCILE_WEIGHTS` does not name it)
+DEFAULT_SHARED = 1.5
+# (the defaults, by the names the tests know them by)
+DEFAULT_LEAST_SCORE = LEAST_SCORE.default
+DEFAULT_SUGGEST_ABOVE = SUGGEST_ABOVE.default
+DEFAULT_SUGGEST_MOST = SUGGEST_MOST.default
+DEFAULT_SUGGEST_WITHIN = SUGGEST_WITHIN.default
 
 # The parts of `pangloss-fastrp`, by name (this package imports no part): the structural network, every statement
 # joined, denied or not; and the actual network, a statement joined by what the walk says of it
@@ -174,7 +286,7 @@ def profile(settings: Any = None) -> str:
     settings = _settings(settings)
     known = profiles(settings)
     able = _unknowing()
-    named = getattr(settings, "RECONCILE_PROFILE", None)
+    named = PROFILE.get(settings)
     if named is not None:
         if not isinstance(named, str) or named not in known:
             raise PanglossInitialisationError(
@@ -227,7 +339,7 @@ def check_network(settings: Any = None) -> None:
         return
     which = (
         f"RECONCILE_PROFILE names {name!r}"
-        if getattr(settings, "RECONCILE_PROFILE", None) is not None
+        if PROFILE.get(settings) is not None
         else f"The profile candidates are found by, chosen without RECONCILE_PROFILE, is {name!r}"
     )
     warnings.warn(
@@ -287,7 +399,7 @@ def _whole(name: str, value: Any, low: int, high: int | None, what: str) -> int:
 
 def fetch(settings: Any = None) -> int:
     """`RECONCILE_FETCH`: how many candidates each part is asked for (50, at most 1,000)"""
-    value = getattr(_settings(settings), "RECONCILE_FETCH", DEFAULT_FETCH)
+    value = FETCH.get(_settings(settings))
     return _whole(
         "RECONCILE_FETCH",
         value,
@@ -299,9 +411,7 @@ def fetch(settings: Any = None) -> int:
 
 def most_unknowns(settings: Any = None) -> int:
     """`RECONCILE_MOST_UNKNOWNS`: the most unknowns a plan may have (20)"""
-    value = getattr(
-        _settings(settings), "RECONCILE_MOST_UNKNOWNS", DEFAULT_MOST_UNKNOWNS
-    )
+    value = MOST_UNKNOWNS.get(_settings(settings))
     return _whole(
         "RECONCILE_MOST_UNKNOWNS",
         value,
@@ -313,7 +423,7 @@ def most_unknowns(settings: Any = None) -> int:
 
 def reasons(settings: Any = None) -> int:
     """`RECONCILE_REASONS`: the most entities a candidate is said to share with the payload (5; 0: none asked)"""
-    value = getattr(_settings(settings), "RECONCILE_REASONS", DEFAULT_REASONS)
+    value = REASONS.get(_settings(settings))
     return _whole(
         "RECONCILE_REASONS",
         value,
@@ -325,7 +435,7 @@ def reasons(settings: Any = None) -> int:
 
 def least_score(settings: Any = None) -> float:
     """`RECONCILE_LEAST_SCORE`: the least score of a candidate the routes give (0.15)"""
-    value = getattr(_settings(settings), "RECONCILE_LEAST_SCORE", DEFAULT_LEAST_SCORE)
+    value = LEAST_SCORE.get(_settings(settings))
     if (
         isinstance(value, bool)
         or not isinstance(value, (int, float))
@@ -340,9 +450,7 @@ def least_score(settings: Any = None) -> float:
 
 def keep_decisions(settings: Any = None) -> bool:
     """`RECONCILE_KEEP_DECISIONS`: whether what the stored route offers, and what is chosen of it, is kept (True)"""
-    value = getattr(
-        _settings(settings), "RECONCILE_KEEP_DECISIONS", DEFAULT_KEEP_DECISIONS
-    )
+    value = KEEP_DECISIONS.get(_settings(settings))
     if not isinstance(value, bool):
         raise PanglossInitialisationError(
             "RECONCILE_KEEP_DECISIONS is True or False (whether what the stored route offers, and what is chosen "
@@ -353,7 +461,7 @@ def keep_decisions(settings: Any = None) -> bool:
 
 def shown_for(settings: Any = None) -> float:
     """`RECONCILE_SHOWN_FOR`: in minutes, how long what was offered is an example of a decision made of it (30)"""
-    value = getattr(_settings(settings), "RECONCILE_SHOWN_FOR", DEFAULT_SHOWN_FOR)
+    value = SHOWN_FOR.get(_settings(settings))
     if (
         isinstance(value, bool)
         or not isinstance(value, (int, float))
@@ -368,7 +476,7 @@ def shown_for(settings: Any = None) -> float:
 
 def learn_from(settings: Any = None) -> int:
     """`RECONCILE_LEARN_FROM`: the fewest decisions a fit is made of for it to be put in use (100)"""
-    value = getattr(_settings(settings), "RECONCILE_LEARN_FROM", DEFAULT_LEARN_FROM)
+    value = LEARN_FROM.get(_settings(settings))
     return _whole(
         "RECONCILE_LEARN_FROM",
         value,
@@ -381,7 +489,7 @@ def learn_from(settings: Any = None) -> int:
 def new_above(settings: Any = None) -> float:
     """`RECONCILE_NEW_ABOVE`: the likelihood that the one meant is none of those offered above which the stored route
     says so (`probablyNew`; 0.5)"""
-    value = getattr(_settings(settings), "RECONCILE_NEW_ABOVE", DEFAULT_NEW_ABOVE)
+    value = NEW_ABOVE.get(_settings(settings))
     if (
         isinstance(value, bool)
         or not isinstance(value, (int, float))
@@ -408,9 +516,7 @@ def _share(name: str, value: Any, what: str) -> float:
 
 def suggest_above(settings: Any = None) -> float:
     """`RECONCILE_SUGGEST_ABOVE`: the least score of the best candidate for a suggestion to be made (0.6)"""
-    value = getattr(
-        _settings(settings), "RECONCILE_SUGGEST_ABOVE", DEFAULT_SUGGEST_ABOVE
-    )
+    value = SUGGEST_ABOVE.get(_settings(settings))
     return _share(
         "RECONCILE_SUGGEST_ABOVE",
         value,
@@ -420,7 +526,7 @@ def suggest_above(settings: Any = None) -> float:
 
 def suggest_most(settings: Any = None) -> int:
     """`RECONCILE_SUGGEST_MOST`: the most alternatives a suggestion has (3, at most 10)"""
-    value = getattr(_settings(settings), "RECONCILE_SUGGEST_MOST", DEFAULT_SUGGEST_MOST)
+    value = SUGGEST_MOST.get(_settings(settings))
     return _whole(
         "RECONCILE_SUGGEST_MOST",
         value,
@@ -432,9 +538,7 @@ def suggest_most(settings: Any = None) -> int:
 
 def suggest_within(settings: Any = None) -> float:
     """`RECONCILE_SUGGEST_WITHIN`: the least share of the best one's score an alternative scores (0.7)"""
-    value = getattr(
-        _settings(settings), "RECONCILE_SUGGEST_WITHIN", DEFAULT_SUGGEST_WITHIN
-    )
+    value = SUGGEST_WITHIN.get(_settings(settings))
     return _share(
         "RECONCILE_SUGGEST_WITHIN",
         value,
@@ -453,11 +557,7 @@ def _true_or_false(name: str, value: Any, what: str) -> bool:
 def learn_from_suggestions(settings: Any = None) -> bool:
     """`RECONCILE_LEARN_FROM_SUGGESTIONS`: whether `learn` learns from the examples made of confirmed suggestions
     (True)"""
-    value = getattr(
-        _settings(settings),
-        "RECONCILE_LEARN_FROM_SUGGESTIONS",
-        DEFAULT_LEARN_FROM_SUGGESTIONS,
-    )
+    value = LEARN_FROM_SUGGESTIONS.get(_settings(settings))
     return _true_or_false(
         "RECONCILE_LEARN_FROM_SUGGESTIONS",
         value,
@@ -467,9 +567,7 @@ def learn_from_suggestions(settings: Any = None) -> bool:
 
 def suggest_on_save(settings: Any = None) -> bool:
     """`RECONCILE_SUGGEST_ON_SAVE`: whether a save that says nothing leaves its document for the worker (False)"""
-    value = getattr(
-        _settings(settings), "RECONCILE_SUGGEST_ON_SAVE", DEFAULT_SUGGEST_ON_SAVE
-    )
+    value = SUGGEST_ON_SAVE.get(_settings(settings))
     return _true_or_false(
         "RECONCILE_SUGGEST_ON_SAVE",
         value,
@@ -479,9 +577,7 @@ def suggest_on_save(settings: Any = None) -> bool:
 
 def worker_in_server(settings: Any = None) -> bool:
     """`RECONCILE_WORKER_IN_SERVER`: whether the server runs the worker that suggests (True)"""
-    value = getattr(
-        _settings(settings), "RECONCILE_WORKER_IN_SERVER", DEFAULT_WORKER_IN_SERVER
-    )
+    value = WORKER_IN_SERVER.get(_settings(settings))
     return _true_or_false(
         "RECONCILE_WORKER_IN_SERVER",
         value,
@@ -493,7 +589,7 @@ def toolchain(settings: Any = None) -> str:
     """`RECONCILE_TOOLCHAIN`: the username the worker writes as ("pangloss-reconcile")"""
     from pangloss_users.models import USERNAME_PATTERN
 
-    value = getattr(_settings(settings), "RECONCILE_TOOLCHAIN", DEFAULT_TOOLCHAIN)
+    value = TOOLCHAIN.get(_settings(settings))
     if not isinstance(value, str) or not USERNAME_PATTERN.match(value):
         raise PanglossInitialisationError(
             "RECONCILE_TOOLCHAIN is the username the worker writes as (letters, numbers, '_', '.' and '-', at most "
@@ -505,11 +601,11 @@ def toolchain(settings: Any = None) -> str:
 def suggest_as(settings: Any = None) -> str:
     """`RECONCILE_SUGGEST_AS`: the name of the class the worker writes ("IdentificationByToolchainFromText"). Only that
     it is a name: `check_suggest_as` checks the model"""
-    value = getattr(_settings(settings), "RECONCILE_SUGGEST_AS", DEFAULT_SUGGEST_AS)
+    value = SUGGEST_AS.get(_settings(settings))
     if not isinstance(value, str) or not value.isidentifier():
         raise PanglossInitialisationError(
             "RECONCILE_SUGGEST_AS is the name of the class the worker writes in a stand-in's place "
-            f"({DEFAULT_SUGGEST_AS!r}), not {value!r}"
+            f"({SUGGEST_AS.default!r}), not {value!r}"
         )
     return value
 
@@ -524,14 +620,14 @@ def check_suggest_as(settings: Any = None) -> Any:
     if model is None or fields is None:
         raise PanglossInitialisationError(
             f"RECONCILE_SUGGEST_AS names {name!r}, which is not a model: name a class of suggestion with the fields "
-            f"{', '.join(SUGGESTION_FIELDS)} (pangloss_library's {DEFAULT_SUGGEST_AS}, with pangloss_library "
+            f"{', '.join(SUGGESTION_FIELDS)} (pangloss_library's {SUGGEST_AS.default}, with pangloss_library "
             "installed)"
         )
     lacking = [field for field in SUGGESTION_FIELDS if field not in fields]
     if lacking:
         raise PanglossInitialisationError(
             f"RECONCILE_SUGGEST_AS names {name!r}, which has no {', '.join(lacking)}: the worker fills "
-            f"{', '.join(SUGGESTION_FIELDS)} (pangloss_library's {DEFAULT_SUGGEST_AS} has them)"
+            f"{', '.join(SUGGESTION_FIELDS)} (pangloss_library's {SUGGEST_AS.default} has them)"
         )
     return model
 
@@ -539,7 +635,7 @@ def check_suggest_as(settings: Any = None) -> Any:
 def suggest_with(settings: Any = None) -> str | None:
     """`RECONCILE_SUGGEST_WITH`: the name of a project's judge, `"package.module:function"` (None). Only its form:
     `judge` imports it"""
-    value = getattr(_settings(settings), "RECONCILE_SUGGEST_WITH", None)
+    value = SUGGEST_WITH.get(_settings(settings))
     if value is None:
         return None
     if not isinstance(value, str) or not JUDGE_FORM.match(value):
@@ -580,9 +676,7 @@ def judge(settings: Any = None) -> tuple[str, Any] | None:
 
 def suggest_timeout(settings: Any = None) -> float:
     """`RECONCILE_SUGGEST_TIMEOUT`: in seconds, how long a project's judge is given for one stand-in (60)"""
-    value = getattr(
-        _settings(settings), "RECONCILE_SUGGEST_TIMEOUT", DEFAULT_SUGGEST_TIMEOUT
-    )
+    value = SUGGEST_TIMEOUT.get(_settings(settings))
     if (
         isinstance(value, bool)
         or not isinstance(value, (int, float))
@@ -601,7 +695,7 @@ def weights(settings: Any = None) -> dict[str, float]:
     from pangloss_vectors.parts import parts, profiles
 
     settings = _settings(settings)
-    given = getattr(settings, "RECONCILE_WEIGHTS", None) or {}
+    given = WEIGHTS.get(settings) or {}
     if not isinstance(given, Mapping):
         raise PanglossInitialisationError(
             f"RECONCILE_WEIGHTS is a weight for each part ({{'name': 1, 'graph': 0.5}}), not {given!r}"

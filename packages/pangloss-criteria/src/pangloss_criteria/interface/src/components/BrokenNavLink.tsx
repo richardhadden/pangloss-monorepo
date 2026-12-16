@@ -1,5 +1,6 @@
 import {
-  NavRowButton,
+  NavPartLink,
+  NavPartSection,
   numberBadgeClass,
   useApi,
   useCurrentUser,
@@ -19,14 +20,15 @@ function WhenBroken() {
     return brokenDescriptions(api, 1, 1);
   });
   return (
+    // (drawn only while something is out of date: only then is the link matched by the bar's filter and reached by its
+    // arrows, `NavPartLink`)
     <Show when={found().count > 0}>
-      <section aria-label={t("criteria_nav_section", "Admin")} data-testid="nav-criteria-broken">
-        <h2 class="px-3 pt-3 pb-1 text-xs text-slate-500">{t("criteria_nav_section", "Admin")}</h2>
-        <NavRowButton href="/criteria/broken">
+      <NavPartSection title={t("criteria_nav_section", "Admin")} data-testid="nav-criteria-broken">
+        <NavPartLink href="/criteria/broken" label={t("criteria_broken_title", "Descriptions out of date")}>
           <span class="min-w-0 truncate">{t("criteria_broken_title", "Descriptions out of date")}</span>
           <span class={numberBadgeClass}>{found().count}</span>
-        </NavRowButton>
-      </section>
+        </NavPartLink>
+      </NavPartSection>
     </Show>
   );
 }
@@ -34,7 +36,8 @@ function WhenBroken() {
 /**
  * In the navigation bar (`slots.nav`), for an admin only, and only when a description is out of date after a
  * migration: a link to the page that lists them (`/criteria/broken`), with how many there are. Read each time the bar
- * is opened (the bar draws its modules' parts only while it is expanded), and again on login and logout.
+ * is opened (the bar draws its modules' parts only while it is expanded), and again on login and logout. The bar's
+ * filter box matches it by "Descriptions out of date", and its arrow keys reach it, while it is there.
  */
 export default function BrokenNavLink() {
   const isAdmin = createMemo(() => useCurrentUser()?.admin === true);

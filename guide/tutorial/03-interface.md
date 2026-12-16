@@ -101,6 +101,8 @@ so on.
 
 An attribute whose name starts with an underscore and ends in `_meta` is not a field: it is information *about* the
 model, for Pangloss or for one of its apps. You will meet `_meta` (for Pangloss itself), `_review_meta` and others later.
+An option that is misspelt is refused when the class is declared (`InterfaceMeta has no option 'color' (in the class
+Person). Did you mean 'colour'?`), never ignored.
 
 ## Navigation
 

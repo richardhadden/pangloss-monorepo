@@ -1,4 +1,4 @@
-import { createMemo, createSignal, Errored, For, Loading, Show, untrack } from "solid-js";
+import { createMemo, createSignal, Errored, For, isPending, latest, Loading, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import {
   createInBrowser,
@@ -187,9 +187,23 @@ export default function SimilarSection(props: ItemSectionProps) {
   // (none chosen: the API's default profile, and all types, even where the item's class is in one group)
   const [profile, setProfile] = createSignal<string | undefined>();
   const [group, setGroup] = createSignal(ALL_TYPES);
+  // (on a login or a logout the page reads its item again, and the same item's similar items are asked for at once,
+  // beside it, with the type and id it had (`latest`, while the item is being read), not once it has come; otherwise,
+  // as a link to another item's page, with the item's when it has come. A read made again with the same of everything
+  // (as when the item has come again) is handed the one already made, not asked again: so there is no second request,
+  // and Solid's development build sees it begun beside the item, not after it (`[ASYNC_WATERFALL]`: the item, then
+  // this, then comparison's labels))
+  const settledOr = (read: () => string) => (isPending(read) ? latest(read) : read());
+  let asked: { who: string | undefined; key: string; read: Promise<SimilarAnswer> } | undefined;
   const answer = createMemo(() => {
-    session();
-    return getSimilar(api, similarPath(props.type, props.id), similarQuery(profile(), group()));
+    const who = session();
+    const again = asked !== undefined && asked.who !== who;
+    const type = again ? settledOr(() => props.type) : props.type;
+    const id = again ? settledOr(() => props.id) : props.id;
+    const query = similarQuery(profile(), group());
+    const key = JSON.stringify([who ?? null, type, id, query]);
+    if (asked?.key !== key) asked = { who, key, read: getSimilar(api, similarPath(type, id), query) };
+    return asked.read;
   });
   // (what the page lists: on an entity's page only what is very similar, `listedFrom`)
   const results = createMemo(() => listedOf(answer().results, answer().listedFrom));

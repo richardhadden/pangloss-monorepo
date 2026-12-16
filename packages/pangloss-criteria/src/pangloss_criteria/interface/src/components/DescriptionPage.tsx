@@ -80,7 +80,9 @@ function Candidates(props: { criteria: Criteria }) {
   const api = useApi();
   const { t } = useTranslations();
   const found = createMemo(() => preview(api, props.criteria, []));
-  return <PreviewResult count={found().count} tooBroad={found().tooBroad} candidates={found().candidates} />;
+  return (
+    <PreviewResult count={found().count} tooBroad={found().tooBroad} candidates={found().candidates} cap={found().maxCandidates} />
+  );
 }
 
 /** Its mentions, a page at a time: the document each is in, as a chip, its wording, and the conditions of its own */

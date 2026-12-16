@@ -40,6 +40,7 @@ from pangloss_models.field_definitions import (
     RelationFieldDefinition,
     RelationToCitation,
 )
+from pangloss_models.meta_options import MetaOptions
 
 from pangloss_derived.registry import PanglossDerivedError
 
@@ -47,7 +48,7 @@ SLOT = "_derived_document_meta"
 
 
 @dataclasses.dataclass(frozen=True)
-class DerivedDocumentMeta:
+class DerivedDocumentMeta(MetaOptions):
     """The settings of a derived document class (`_derived_document_meta = DerivedDocumentMeta(...)`); none is needed.
 
     - `max_per_seed`: the most documents one written document may give for a rule of this class; past it, those of

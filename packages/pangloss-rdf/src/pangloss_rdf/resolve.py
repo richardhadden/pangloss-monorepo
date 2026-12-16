@@ -28,7 +28,9 @@ def _see(location: str) -> RedirectResponse:
 
 
 def html_url() -> str | None:
-    url = getattr(get_settings(), "RDF_HTML_URL", None)
+    from pangloss_rdf.settings import HTML_URL
+
+    url = HTML_URL.get(get_settings())
     return str(url).rstrip("/") if url else None
 
 

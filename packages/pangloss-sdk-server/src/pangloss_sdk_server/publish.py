@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from pangloss_sdk_server import config, gitrepo
+from pangloss_sdk_server import settings as declared
 from pangloss_sdk_server.builder import Package, build_package
 from pangloss_sdk_server.check import check_package
 from pangloss_sdk_server.typecheck import check_types
@@ -92,7 +93,7 @@ def build(root: Path, settings: Any, force: bool = False) -> Built:
             staging,
             package.manifest["module"],
             shipped_models(root, set(package.manifest["modules"])),
-            config.setting("SDK_TYPECHECK", "auto", settings),
+            declared.TYPECHECK.get(settings),
         )
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)

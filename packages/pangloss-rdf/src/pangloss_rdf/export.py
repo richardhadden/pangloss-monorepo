@@ -15,17 +15,15 @@ from pangloss_rdf.terms import IRI, Quad
 from pangloss_rdf.uris import item_uri
 from pangloss_rdf.vocabulary import OWL_SAME_AS, pgo
 
-DEFAULT_REFERENCED_BY_LIMIT = 1000
-
 
 async def _called(result: Any) -> Any:
     return await result if inspect.isawaitable(result) else result
 
 
 def referenced_by_limit() -> int:
-    return int(
-        getattr(get_settings(), "RDF_REFERENCED_BY_LIMIT", DEFAULT_REFERENCED_BY_LIMIT)
-    )
+    from pangloss_rdf.settings import REFERENCED_BY_LIMIT
+
+    return int(REFERENCED_BY_LIMIT.get(get_settings()))
 
 
 async def read(model: Any, item_id: UUID) -> Any | None:

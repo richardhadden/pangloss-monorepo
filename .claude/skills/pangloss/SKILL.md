@@ -70,7 +70,8 @@ These are the facts that most mistakes come from not knowing.
    same way from readers who are not logged in. Any query you write over model data has to apply these rules (there
    are helpers: see the architecture reference).
 6. **What the models cannot do is an error, not a guess.** An annotation `initialise()` does not understand raises
-   `PanglossModelError` naming the model, field and the alternative. A single relation or embedded
+   `PanglossModelError` naming the model, field and the alternative; an option a `Meta` or a meta slot's class does
+   not have, a `PanglossMetaError` when the class is declared (`pangloss_models.meta_options`). A single relation or embedded
    object may be optional (`Person | None`, `Date | None`: no edge or node when there is none). Not supported:
    lists of embedded objects (a list of annotated values, `list[WithCertainty[str]]`, is allowed: a list of maps),
    `list[Person] | None` (a list may already be empty), plain
@@ -88,7 +89,11 @@ These are the facts that most mistakes come from not knowing.
    API), except what a read itself gives (`meta`, incoming relations, `DBField`s), which may be sent back as it is.
 9. **A project is settings plus apps.** One `BaseSettings` subclass; `STORAGE` names the backend
    (`"pangloss_memgraph:storage"`, `"pangloss_neo4j:storage"`, or the SDK's `"pangloss_sdk.storage:api"`);
-   `INSTALLED_APPS` lists the packages whose models, routes, commands, migrations and interface modules are used.
+   `INSTALLED_APPS` lists the packages whose models, routes, commands, migrations and interface modules are used. An
+   app declares its own settings once, as `Setting(name, type, default, description)` at the top of its
+   `settings.py`, and reads them with `X.get(settings)` (never `getattr` with a default of its own); they are read from
+   the environment and `.env`, and checked against their types, at `initialise()` (`implementation_docs/settings.md`,
+   "An app's settings"; `pangloss settings` lists them).
 10. **A changed model with data behind it is a migration** (`pangloss makemigrations`, then `pangloss migrate`). The
     API will not start with migrations pending. What is not data (field bindings, markers, interface settings) is not
     seen by migrations.

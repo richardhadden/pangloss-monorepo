@@ -239,6 +239,9 @@ Rules:
   so a restored document refers to those entities as they are now, not as they were.
 - **Incoming relations are not touched.** They belong to other documents. Restoring an entity restores its own
   values and its own outgoing relations.
+- **Citations are written as they were recorded** (2026-12-16, `citations.as_recorded`): one whose cited document
+  has changed class since names the class it had, which the write would refuse from a client; a restore is not
+  refused for it, and the class now is recorded (implementation_docs/entity-identity.md, "As built: citations").
 - **What a restore would undelete is said in the interface** (2026-11-10; see the next point): a version's view gives an entity deleted since the label it last had in the
   history, marked `deleted` (one there is no trace of is `missing`, as before), and the drawer and the restore dialog name them.
 - **Entities that were deleted since are undeleted** (`PGUndeletion` records), in the same transaction, since an

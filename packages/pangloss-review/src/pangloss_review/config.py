@@ -1,14 +1,9 @@
-"""The settings of review, read from the project's settings if it has them"""
+"""The settings of review (declared in `pangloss_review.settings`), read from the project's settings"""
 
 from typing import Any
 
-from pangloss_core import settings as core_settings
-
-
-def setting(name: str, default: Any, settings: Any = None) -> Any:
-    settings = settings or core_settings.__dict__.get("SETTINGS")
-    return getattr(settings, name, default)
+from pangloss_review import settings as declared
 
 
 def allow_self_review(settings: Any = None) -> bool:
-    return bool(setting("REVIEW_ALLOW_SELF_REVIEW", True, settings))
+    return bool(declared.ALLOW_SELF_REVIEW.get(settings))

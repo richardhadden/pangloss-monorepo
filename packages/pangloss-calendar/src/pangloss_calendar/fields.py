@@ -12,7 +12,7 @@ from typing import Annotated, Any, Union, get_args, get_origin
 
 from pangloss_models import Document, Entity, ModelRegistry
 
-from pangloss_calendar.settings import setting
+from pangloss_calendar.settings import calendar_fields_wanted
 
 
 @dataclass(frozen=True)
@@ -60,7 +60,7 @@ def _is_characterisation(model: type) -> bool:
 
 def calendar_fields(settings: Any = None) -> list[DateField]:
     """The date fields to look in (reads the registry each time: it is cheap, and the registry is what it is when asked)"""
-    wanted = setting("CALENDAR_FIELDS", None, settings)
+    wanted = calendar_fields_wanted(settings)
     found = []
     for model in ModelRegistry.all_models().values():
         if not (isinstance(model, type) and issubclass(model, (Document, Entity))):

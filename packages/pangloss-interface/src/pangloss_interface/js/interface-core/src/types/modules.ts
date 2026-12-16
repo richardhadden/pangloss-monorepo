@@ -347,9 +347,14 @@ export type ComponentLoader = () => Promise<{ default: Component<any> }>;
  * A console action: its loader, or with `loggedIn`, one shown only to someone logged in, whose code no one else
  * fetches. The two are drawn apart in the console: a plain one is a way of seeing the item (a network, the item as
  * data, a timeline), and they are together at the left; one for someone logged in is something done to the item
- * (review, history, a merge), and they are together after a small space, before the console's own Delete and Edit
+ * (review, history, a merge), and they are together after a small space, before the console's own Delete and Edit.
+ * With `applies`, only on the pages of the classes it says yes to (given the model of the item's own class, as the
+ * export has it: what an app tells of a class through `extras`); on any other its code is not fetched and nothing of
+ * it runs
  */
-export type ConsoleAction = ComponentLoader | { loggedIn: true; load: ComponentLoader };
+export type ConsoleAction =
+  | ComponentLoader
+  | { loggedIn?: true; load: ComponentLoader; applies?: (model: ModelDefinition) => boolean };
 
 export interface ModuleRoute {
   /** (inside the interface; it comes before `/:type`, so it may not be the name of a model) */

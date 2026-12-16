@@ -169,3 +169,62 @@ def test_what_the_sync_fills_matters_only_where_it_is_cited_and_what_is_made_by_
     assert included_only_when_referenced(ZoteroBacked)
     assert included_only_when_referenced(ZoteroObject)
     assert not included_only_when_referenced(ByHand)
+
+
+def test_the_interface_is_told_which_classes_an_item_can_be_made_into_and_which_the_items_are(
+    offline_settings,
+):
+    """`hooks.definition_extras`, registered when the package is imported: `zoteroTarget` on each class an item can
+    be made into by hand (the link action is loaded only on their pages), `zoteroFallback` on the class of the items,
+    nothing on the abstract base or a class not built on it; and so in the export the interface is given"""
+    pytest.importorskip("pangloss_interface")
+    from pangloss_interface.meta import export_definitions
+    from pangloss_models import Entity, hooks, initialise
+    from pangloss_zotero.mapping import definition_extras
+
+    class TextObject(ZoteroBacked):
+        pass
+
+    class Atlas(TextObject):
+        _zotero_meta = ZoteroMeta(item_types=[BOOK])
+
+    class Place(Entity):
+        pass
+
+    assert definition_extras in hooks.definition_extras
+    assert definition_extras(Atlas) == {"zoteroTarget": True}
+    assert definition_extras(TextObject) == {"zoteroTarget": True}
+    assert definition_extras(ZoteroObject) == {"zoteroFallback": True}
+    assert definition_extras(ZoteroBacked) == {}
+    assert definition_extras(Place) == {}
+
+    initialise()
+    models = export_definitions()["models"]
+    assert models["Atlas"]["extras"]["zoteroTarget"] is True
+    assert models["TextObject"]["extras"]["zoteroTarget"] is True
+    assert "extras" not in models["Place"]
+
+
+def test_a_class_that_says_fallback_is_the_class_of_the_items_and_no_target(
+    offline_settings,
+):
+    pytest.importorskip("pangloss_interface")
+    from pangloss_interface.meta import export_definitions
+    from pangloss_models import initialise
+    from pangloss_zotero.mapping import definition_extras
+
+    class TextObject(ZoteroBacked):
+        _zotero_meta = ZoteroMeta(fallback=True)
+
+    class Atlas(TextObject):
+        _zotero_meta = ZoteroMeta(item_types=[BOOK])
+
+    assert definition_extras(TextObject) == {"zoteroFallback": True}
+    assert definition_extras(Atlas) == {"zoteroTarget": True}
+    # (ZoteroObject is not the fallback then: an item can be made into it as into any other)
+    assert definition_extras(ZoteroObject) == {"zoteroTarget": True}
+
+    initialise()
+    models = export_definitions()["models"]
+    assert models["TextObject"]["extras"] == {"zoteroFallback": True}
+    assert models["Atlas"]["extras"] == {"zoteroTarget": True}

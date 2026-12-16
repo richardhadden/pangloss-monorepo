@@ -21,7 +21,9 @@ vi.mock("@solidjs/router", async (original) => ({
 
 const { default: ZoteroLinkAction } = await import("./ZoteroLinkAction");
 
-const book = { name: "Book", kind: "Entity", fields: [], incoming: [] } as unknown as ModelDefinition;
+const book = { name: "Book", kind: "Entity", fields: [], incoming: [], extras: { zoteroTarget: true } } as unknown as ModelDefinition;
+const items = { name: "ZoteroObject", kind: "Entity", fields: [], incoming: [], extras: { zoteroFallback: true } } as unknown as ModelDefinition;
+const letter = { name: "Letter", kind: "Document", fields: [], incoming: [] } as unknown as ModelDefinition;
 const ann = { username: "ann", admin: false } as unknown as User;
 
 let roots: HTMLElement[] = [];
@@ -52,7 +54,7 @@ function show(type: string, loggedIn = true) {
       <SessionProvider user={() => user}>
         <ApiProvider client={api}>
           <ComponentsProvider components={defaultComponents}>
-            <ModelsProvider definitions={{ models: { Book: book } } as unknown as ModelDefinitions}>
+            <ModelsProvider definitions={{ models: { Book: book, ZoteroObject: items, Letter: letter } } as unknown as ModelDefinitions}>
               <ModulesProvider modules={[]}>
                 <ToastsProvider>
                   <Loading fallback={null}>
@@ -71,34 +73,32 @@ function show(type: string, loggedIn = true) {
   return { root, asked };
 }
 
-const classes = { targets: ["Book"], fallback: "ZoteroObject" };
-
-test("the classes and the item are asked for together, not the item once the classes have come", async () => {
+test("only the item is asked for: which classes are targets, and the class of the items, the export says", async () => {
   const { root, asked } = show("Book");
   await settle();
-  expect(asked.map((each) => each.path).sort()).toEqual(["/Book/b1", "/zotero/classes"]);
-  for (const each of asked) each.answer(each.path === "/zotero/classes" ? classes : { id: "b1", type: "Book", label: "A book" });
+  expect(asked.map((each) => each.path)).toEqual(["/Book/b1"]);
+  asked[0]!.answer({ id: "b1", type: "Book", label: "A book" });
   await settle();
   expect(root.querySelector('[data-testid="zotero-link"]')).not.toBeNull();
-  expect(asked).toHaveLength(2);
+  expect(asked).toHaveLength(1);
 });
 
 test("a linked item has Unlink in place of Link", async () => {
   const { root, asked } = show("Book");
   await settle();
-  for (const each of asked)
-    each.answer(each.path === "/zotero/classes" ? classes : { id: "b1", type: "Book", label: "A book", zoteroUrl: "https://example.org/1" });
+  asked[0]!.answer({ id: "b1", type: "Book", label: "A book", zoteroUrl: "https://example.org/1" });
   await settle();
   expect(root.querySelector('[data-testid="zotero-unlink"]')).not.toBeNull();
   expect(root.querySelector('[data-testid="zotero-link"]')).toBeNull();
 });
 
-test("an item of a class that is no target has no buttons", async () => {
-  const { root, asked } = show("Book");
-  await settle();
-  for (const each of asked) each.answer(each.path === "/zotero/classes" ? { targets: ["Codex"], fallback: "ZoteroObject" } : { id: "b1" });
-  await settle();
-  expect(root.textContent).toBe("");
+test("the manifest's action applies only to a class the export marks a target: on any other its code is not fetched", async () => {
+  const { default: manifest } = await import("../index");
+  const link = manifest.consoleActions!.Link!;
+  if (typeof link === "function") throw new Error("the link action has no `applies`");
+  expect(link.applies?.(book)).toBe(true);
+  expect(link.applies?.(letter)).toBe(false);
+  expect(link.applies?.(items)).toBe(false);
 });
 
 test("nothing is asked for someone not logged in", async () => {

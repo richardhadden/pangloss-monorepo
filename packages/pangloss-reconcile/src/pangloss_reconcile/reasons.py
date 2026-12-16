@@ -73,8 +73,8 @@ def _query(fragments: Any, names: Sequence[str] = ()) -> str:
 
 def guessed(plan: Any, names: Sequence[str]) -> set[str]:
     """The ids of the nodes of a plan that are of a class of `names` (`hooks.unconfirmed_classes()`) or below one
-    through wrappers, in its document, as `unconfirmed` finds them in a stored one (not an entity written in it, which
-    is a head of its own; not what is below a document in a suggestion)"""
+    through wrappers, in its document, as `unconfirmed` finds them in a stored one (not an entity it creates on
+    reference, which is a head of its own; not what is below a document in a suggestion)"""
     from pangloss_cypher.write_plan import PlannedNode
     from pangloss_models.search import WRAPPER_LABELS
 
@@ -102,7 +102,8 @@ def named_entities(
     urls: Mapping[str, str],
     guesses: Sequence[str] = (),
 ) -> list[str]:
-    """The ids of the entities a resolved plan refers to, and of those written in it that exist; not by a relation
+    """The ids of the entities a resolved plan refers to, and of those it creates on reference that exist already;
+    not by a relation
     from a node of a class of `guesses` (`hooks.unconfirmed_classes()`), or below one (`guessed`)"""
     from pangloss_cypher.write_plan import EntityOnReference, ReferenceToExisting
 

@@ -80,7 +80,8 @@ def build_head_query(head_id: uuid.UUID) -> tuple[str, dict[str, typing.Any]]:
                {fragments.creators("creation")} AS created_by,
                {fragments.deleted("head")} AS deleted,
                {VERSION_OF_HEAD} AS version,
-               head.merged_into AS merged_into
+               head.merged_into AS merged_into,
+               creation.uploaded_by AS uploaded_by
         """,
         {"head_id": str(head_id)},
     )
@@ -105,7 +106,8 @@ def build_replace_head_query(
     also: dict[str, typing.Any] | None = None,
 ) -> tuple[str, dict[str, typing.Any]]:
     """Delete everything the head node owns, and replace its properties. `remove_labels`: those of the class it was,
-    when its class is changed. `also`: properties the write gives the head besides its fields"""
+    when its class is changed. `also`: properties the write gives the head besides its fields. It gives the head's id,
+    and whether it is published and its review status as the update leaves them (`validate_write.StoredState`)"""
     params = QueryParams()
     head_id_identifier = params.add(str(instance.id))
     data = get_node_fields_as_writable_dict(instance, is_head_node=True)
@@ -145,7 +147,8 @@ def build_replace_head_query(
         FOREACH (node IN tree | DETACH DELETE node)
         SET {assignments.set_items("head", replace=True)}
         SET head += kept
-        {set_asked}{relabel}RETURN head.id AS id
+        {set_asked}{relabel}RETURN head.id AS id, {fragments.published("head")} AS published,
+               head.review_status AS review_status
         """,
         dict(params),
     )

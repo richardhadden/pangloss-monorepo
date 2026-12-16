@@ -14,6 +14,7 @@ from pangloss_core import settings as core_settings
 from pangloss_sdk.schemas import schema_hash
 
 from pangloss_sdk_server import config, publish
+from pangloss_sdk_server import settings as declared
 from pangloss_sdk_server.builder import SdkBuildError
 
 logger = logging.getLogger("pangloss.sdk")
@@ -56,7 +57,7 @@ def reset() -> None:
 def find_root(settings: Any = None) -> Path:
     """The project's directory: `SDK_ROOT`, or the nearest directory above the working
     directory whose pyproject.toml has `[tool.pangloss]`, or the working directory"""
-    if configured := config.setting("SDK_ROOT", None, settings):
+    if configured := declared.ROOT.get(settings):
         return Path(configured).resolve()
     here = Path.cwd().resolve()
     for candidate in (here, *here.parents):
@@ -134,7 +135,7 @@ async def serving(settings: Any = None) -> Current | None:
         return _current
     if (loaded := load_built(settings)) is not None:
         return loaded
-    if config.setting("SDK_BUILD", "start", settings) == "off":
+    if declared.BUILD.get(settings) == "off":
         return None
     try:
         return await ensure_built(settings)
@@ -145,7 +146,7 @@ async def serving(settings: Any = None) -> Current | None:
 async def on_start(settings: Any) -> None:
     """As the server starts (`SDK_BUILD = "start"`, the default): build if the models changed.
     A failure is logged, and the SDK is not served; the server still starts"""
-    if config.setting("SDK_BUILD", "start", settings) == "off":
+    if declared.BUILD.get(settings) == "off":
         load_built(settings)
         return
     try:

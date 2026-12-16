@@ -14,7 +14,6 @@ _PREFIX = re.compile(r"[^\W\d_][\w-]*")
 STANDARD_PREFIXES = frozenset(
     {"rdf", "rdfs", "owl", "xsd", "dcterms", "skos", "schema", "sh", "void"}
 )
-DEFAULT_CORE_PREFIX = "core"
 
 RDFS_NS = "http://www.w3.org/2000/01/rdf-schema#"
 OWL_NS = "http://www.w3.org/2002/07/owl#"
@@ -45,7 +44,9 @@ OWL_SAME_AS = IRI(f"{OWL_NS}sameAs")
 def pgo_namespace() -> str:
     """The structural terms (`Edge`, `inSpace`...): the project's own, next to its ontology, unless `RDF_CORE_URL` says
     otherwise (projects that want to be queried alike can give the same address)"""
-    url = getattr(get_settings(), "RDF_CORE_URL", None)
+    from pangloss_rdf.settings import CORE_URL
+
+    url = CORE_URL.get(get_settings())
     if url is None:
         return f"{ontology_url().rstrip('/#')}/core#"
     url = str(url)
@@ -54,7 +55,9 @@ def pgo_namespace() -> str:
 
 def ontology_prefix() -> str:
     """`RDF_PREFIX`, or made from the project's name"""
-    chosen = getattr(get_settings(), "RDF_PREFIX", None)
+    from pangloss_rdf.settings import PREFIX
+
+    chosen = PREFIX.get(get_settings())
     if chosen is not None:
         return str(chosen)
     name = str(getattr(get_settings(), "PROJECT_NAME", "") or "")
@@ -65,7 +68,9 @@ def ontology_prefix() -> str:
 
 
 def core_prefix() -> str:
-    return str(getattr(get_settings(), "RDF_CORE_PREFIX", None) or DEFAULT_CORE_PREFIX)
+    from pangloss_rdf.settings import CORE_PREFIX
+
+    return str(CORE_PREFIX.get(get_settings()) or CORE_PREFIX.default)
 
 
 def check_prefixes() -> None:

@@ -13,6 +13,7 @@ from typing import Literal
 
 from pangloss_models import included_only_when_referenced, register_meta_slot
 from pangloss_models.exceptions import PanglossMetaError
+from pangloss_models.meta_options import MetaOptions
 from pangloss_models.meta_slots import declared_slots
 
 SLOT = "_rdf_meta"
@@ -27,7 +28,7 @@ def is_valid_name(name: str) -> bool:
 
 
 @dataclass(frozen=True)
-class RDFMeta:
+class RDFMeta(MetaOptions):
     class_name: str | None = None
     """Replaces the name of the class in its class URI and in the URIs of its items"""
     class_uri: str | None = None

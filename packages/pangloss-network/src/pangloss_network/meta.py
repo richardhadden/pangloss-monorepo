@@ -27,6 +27,7 @@ from inspect import isclass
 from typing import Any, ClassVar
 
 from pangloss_models import ModelRegistry, PanglossMetaError, register_meta_slot
+from pangloss_models.meta_options import MetaOptions
 from pangloss_models.meta_slots import declared_slots
 
 from pangloss_network.source import Kind, Source
@@ -50,7 +51,7 @@ __all__ = [
 
 
 @dataclasses.dataclass(frozen=True)
-class EgoNetwork:
+class EgoNetwork(MetaOptions):
     """The item, what is one edge from it, what is two, and the edges between them"""
 
     name: str
@@ -69,7 +70,7 @@ class EgoNetwork:
 
 
 @dataclasses.dataclass(frozen=True)
-class NetworkMeta:
+class NetworkMeta(MetaOptions):
     views: Sequence[Any] = ()
 
 

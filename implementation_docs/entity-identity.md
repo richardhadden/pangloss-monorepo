@@ -402,6 +402,25 @@ of a model that uses it (`planner.owner_of`). `Document.Meta(cited_with=["source
 target is a document node of a class the field allows, in a head that is not deleted (`PanglossReferenceError`, a
 422). The cited head is written to (`pg_cited`) before it is read, which is decision 30.
 
+**`target_type` is the class of what is cited** (decided 2026-12-15, `QUESTIONS.md` 5; built 2026-12-16): a
+citation whose `target_type` is neither the class of the node it names nor a parent class of it is refused, with
+the same `PanglossReferenceError` (a 422), for every citation of either kind. A parent class is taken, as a
+reference to an entity may name a parent class of the entity's, and the real class is what is recorded (`record`
+writes it, whatever was sent) and read. What is already in the database is checked before anything is written or
+removed (`citations.check_before`, for a create and, since this, an update too), so a refusal writes nothing even
+where nothing is rolled back; a citation of a part of the document itself is checked after, as before. In
+`create_heads` what an earlier head made is in the database by then, so a citation of it is checked as any other:
+that is what keeps `pangloss-compare`'s check of a judgement's `fields`, which reads the class a citation names
+for a statement not stored yet, from taking them as those of a class the statement is not. One exception: an
+update may send a citation the document has already with the class that citation recorded when it was written (a
+form opened before what it cites changed class, `changing_class_from`), and the class now is then recorded. A
+restore from history (`pangloss_history.restore`) writes its version's citations as they were recorded
+(`pangloss_models.citations.as_recorded`): a class they name that what they cite no longer has is not refused, and
+the class now is recorded. (The database keeps no record of the classes a node has had, so the write cannot tell a
+class it once had from a wrong one; a restore writes only what was once written, never what a client sends.) A
+refusal of one of the heads of `create_heads` says which (`item_index`), and `POST /api/NAME/with-companions` gives
+it at that head's place in the body (`loc`), as it does a `@before_create`'s.
+
 **The protection compares two readings, not a stored hash** (a departure from the plan, and the reason risk 7 needs
 no code). Before a head is written again, who cites it is found by the index, and the normal form of each cited
 part is read; after the write it is read again, in the same transaction. They differ: `PanglossCitedError` (409, with

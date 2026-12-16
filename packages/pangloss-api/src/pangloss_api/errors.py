@@ -96,9 +96,12 @@ async def error_handler(request: Request, error: Exception) -> JSONResponse:
             {key: str(value) for key, value in item.items()}
             for item in error.referenced_by
         ]
-    if isinstance(error, PanglossWriteRefused) and error.path:
-        # (about a field: as a 422 of pydantic's is, so that a client shows it at the field, nested or not)
-        loc = [to_camel(part) if isinstance(part, str) else part for part in error.path]
+    path = getattr(error, "path", None)
+    if isinstance(error, PanglossWriteError) and path:
+        # (about a field: as a 422 of pydantic's is, so that a client shows it at the field, nested or not. A
+        # refusal of a `@before_create` has one; any other only where a route says where it is: one of the heads of
+        # `POST .../with-companions`)
+        loc = [to_camel(part) if isinstance(part, str) else part for part in path]
         content["detail"] = [
             {"loc": ["body", *loc], "msg": str(error), "type": "refused"}
         ]

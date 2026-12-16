@@ -47,10 +47,11 @@ Settings()
 The last line matters: making the settings is what makes them the project's. A script that uses the models imports
 this module before it calls `initialise()`.
 
-A setting is a class attribute with a type and, usually, a default. **A setting has to be declared here to be used**,
-including an add-on's: to keep history somewhere else, add `HISTORY_DB_PATH: str = "/var/lib/my_site/history.sqlite3"`
-to the class. An add-on reads its settings from the class when they are there, and uses its own defaults when they are
-not.
+A setting is a class attribute with a type and, usually, a default. **An installed app's settings are its own**: each
+app declares its settings (name, type, default), so you set one in the environment or `.env` without touching the
+class, or put it on the class to keep it with the code: to keep history somewhere else, add
+`HISTORY_DB_PATH: str = "/var/lib/my_site/history.sqlite3"` to the class. Either way its value is checked against the
+type the app declares. `pangloss settings` lists every setting the project has ([below](#every-setting-pangloss-settings)).
 
 ## The environment and `.env`
 
@@ -76,9 +77,13 @@ LOG_FORMAT=json
   `BACKEND_CORS_ORIGINS` may also be separated by commas,
   `BACKEND_CORS_ORIGINS=https://edition.example.org,http://localhost:5173`, as long as the class declares it with
   `NoDecode`, as a new project's does (declared as a plain `list`, only the JSON form is read).
-- **A name the class does not declare** is not read. In `.env` it is left out with a `PanglossSettingsWarning` that
-  names it (never its value); in the environment it is ignored with no word, as nothing tells it from any other
-  variable there. Declare an app's setting on the class first.
+- **A name no one declares** (not the class, not an installed app) is not read. In `.env` it is left out with a
+  `PanglossSettingsWarning` that names it (never its value), with the nearest declared name if one is close. In the
+  environment it is warned of the same way when it looks like a setting: when it begins as a declared name does, up
+  to the first underscore (`VECTORS_PROFILE` beside `VECTORS_PROFILES`), or is `PANGLOSS_` and then a setting's name
+  (`PANGLOSS_LOG_LEVEL`: settings have no prefix). Other variables (`PATH`, `HOME`, `UV_...`) are left alone, and so is
+  a setting of an app that is not installed. The warnings come when the models are initialised, and from
+  `pangloss check` ([the rule](../../implementation_docs/settings.md#what-looks-like-a-setting)).
 - Commands and the server read `.env` from the project's directory, wherever they are started from.
 
 ## When a setting is wrong
@@ -97,8 +102,22 @@ AUTHJWT_SECRET_KEY
   Field required [type=missing]
 ```
 
+An installed app's setting of the wrong type stops the models from being initialised (the server, the commands,
+`pangloss check`), with the app and the type:
+
+```
+error: Cannot initialise the models: NETWORK_MAX_NODES (a setting of pangloss_network) is int, and the value in the environment or .env is not one (int_parsing)
+```
+
 **It never shows the value**, neither the one it refused nor anything else it read (the secret key and the passwords of
 `.env` among them), so an error can be pasted into an issue as it is.
+
+## Every setting: `pangloss settings`
+
+`pangloss settings` lists every setting the project has: the core's, the database's, each installed app's and the
+class's own, with its type, the default the core or the app declares, the app it belongs to and a line on what it is.
+It shows no value of the project's (a setting may be a password). `--markdown` gives a table, `--json` a list for
+tools. `pangloss check` says what is wrong with the settings beside what is wrong with the models.
 
 ## The database
 
@@ -152,9 +171,11 @@ search's limits, the merges', how often a running server looks for a migration) 
 
 ## The add-ons' settings
 
-Each add-on's settings are described with the add-on, and are declared on the same class. An add-on uses its own
-default for a setting that is not declared, except where its page says one is needed (the calendar's span of years,
-Zotero's key and libraries).
+Each add-on's settings are described with the add-on, and declared by it (every one is in
+[the reference's table](../../implementation_docs/settings.md#every-apps-setting), and `pangloss settings` lists those
+of your installed apps). Set one on the class, in the environment or in `.env`. An add-on uses its own default for a
+setting that is not given, except where its page says one is needed (the calendar's span of years, Zotero's key and
+libraries).
 
 | App | Its settings | Described in |
 |---|---|---|

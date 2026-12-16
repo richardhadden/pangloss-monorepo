@@ -36,7 +36,7 @@ Nothing is published: Pangloss is used from a checkout of this repository ([publ
 | 🚧 | **Users** ([users](users.md)): create, password (Argon2id), admin, disable; pages for users in the interface | Permissions beyond logged in / admin and a token's `read` / `write` |
 | ✅ | **Command line** ([reference](cli.md), [every command](../guide/cli.md)): projects and apps from templates, the server, type stubs, commands from installed apps | |
 | ✅ | **SDK** ([SDK](sdk.md)): a project's models as a package its server builds, checks and serves; async and blocking; `sdk-demo/` runs it from a clean environment | |
-| ✅ | **Settings and logging** ([settings](settings.md), [logging](logging.md)) | |
+| ✅ | **Settings and logging** ([settings](settings.md), [logging](logging.md)): an installed app declares its settings (`Setting` in its `settings.py`), read from the environment and `.env` and checked against their types at `initialise()`; what `.env` or the environment gives that no one declares is warned of; `pangloss settings` lists every one, `pangloss check` says what is wrong | |
 
 ## The interface
 

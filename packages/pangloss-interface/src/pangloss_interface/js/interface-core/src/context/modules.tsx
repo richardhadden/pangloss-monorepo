@@ -1,6 +1,6 @@
 import { createContext, lazy, useContext } from "solid-js";
 import type { Component, ParentProps } from "solid-js";
-import { findLoader, orderModules, RESERVED_LIST_PARAMS, slotOf } from "../schema";
+import { findLoader, getModel, orderModules, RESERVED_LIST_PARAMS, slotOf } from "../schema";
 import type {
   CollapseRule,
   ModelDefinitions,
@@ -105,6 +105,8 @@ export interface LoadedConsoleAction {
   component: Component<ConsoleActionProps>;
   /** Only for someone logged in: for anyone else it is not shown, and its code is not fetched */
   loggedIn: boolean;
+  /** Whether it is for an item of this class (absent: every class). For any other it is not shown, and its code is not fetched */
+  applies?: (model: ModelDefinition) => boolean;
 }
 
 /** An `IncomingView` of a module, with its name and its component made */
@@ -235,7 +237,8 @@ export function ModulesProvider(props: ParentProps<{ modules: readonly ModuleMan
     consoleActions() {
       actions ??= each((module) => module.consoleActions).map(([, action]) => ({
         component: lazy(typeof action === "function" ? action : action.load) as Component<ConsoleActionProps>,
-        loggedIn: typeof action !== "function",
+        loggedIn: typeof action !== "function" && action.loggedIn === true,
+        applies: typeof action === "function" ? undefined : action.applies,
       }));
       return actions;
     },
@@ -365,14 +368,20 @@ export function useCustom(): ModulesValue["custom"] {
  * that fails to load says so where it is shown, not here. With them, the code of the modules' buttons in the form's
  * console (`consoleActions`): fetched only when the console was drawn, each one's own read (Zotero's classes, review's
  * feed) waited for it, which the development build reported as three async waits one after another
- * (`[ASYNC_WATERFALL]`: the room, the code, the read)
+ * (`[ASYNC_WATERFALL]`: the room, the code, the read). Given the class of the item edited (`type`), not the code of
+ * an action that does not apply to it (`applies`)
  */
-export function loadFormParts(modules: ModulesValue, definitions: ModelDefinitions): Promise<void> {
+export function loadFormParts(modules: ModulesValue, definitions: ModelDefinitions, type?: string): Promise<void> {
+  // (of the console's actions, only those for the class of the item edited, `type`, where it is given: `applies`)
+  const model = type === undefined ? undefined : getModel(definitions, type);
   const parts: unknown[] = [
     ...Object.keys(definitions.models).map((type) => modules.custom(type, "editCard")),
     ...modules.partActions(),
     ...modules.editItemFields(),
-    ...modules.consoleActions().map((action) => action.component),
+    ...modules
+      .consoleActions()
+      .filter((action) => !action.applies || model === undefined || action.applies(model))
+      .map((action) => action.component),
   ];
   return Promise.all(
     parts.map((part) => (part as { preload?: () => Promise<unknown> } | undefined)?.preload?.()?.catch(() => undefined)),

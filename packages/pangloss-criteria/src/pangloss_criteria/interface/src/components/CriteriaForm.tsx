@@ -20,7 +20,7 @@ import { preview } from "../api";
 import type { Criteria, Preview } from "../api";
 import { brokenField } from "../value";
 import type { Broken } from "../value";
-import { PreviewResult } from "./Candidates";
+import { FarWarning, PreviewResult } from "./Candidates";
 import { createSummary, CriteriaSummary } from "./CriteriaSummary";
 import { labelClass } from "./parts";
 import { SharedSummary } from "./Shared";
@@ -229,7 +229,8 @@ export function CriteriaFields(props: { editing: CriteriaEditing; heading?: stri
 
 /**
  * What the criteria find: their summary (with `shared`, the shared description they are added to, then these), why
- * the server refuses them, and up to five chips and the count (the last answer faded while the next is asked for).
+ * the server refuses them, a warning where they would be far and not anchored (`FarWarning`), and up to five chips
+ * and the count, or "too broad" with the cap (the last answer faded while the next is asked for).
  * Without a condition (and no shared description), a hint that one is needed
  */
 export function CriteriaResult(props: { editing: CriteriaEditing; shared?: { id: string; label: string } | null; hint?: string }) {
@@ -271,7 +272,15 @@ export function CriteriaResult(props: { editing: CriteriaEditing; shared?: { id:
         >
           {(found) => (
             <div class={{ "opacity-50": result().state === "asking" }} aria-busy={result().state === "asking" ? "true" : undefined}>
-              <PreviewResult count={found().count} tooBroad={found().tooBroad} candidates={found().candidates} />
+              <div class="flex flex-col gap-2">
+                <FarWarning reach={found().reach} anchored={found().anchored} />
+                <PreviewResult
+                  count={found().count}
+                  tooBroad={found().tooBroad}
+                  candidates={found().candidates}
+                  cap={found().maxCandidates}
+                />
+              </div>
             </div>
           )}
         </Show>

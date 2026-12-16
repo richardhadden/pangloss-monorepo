@@ -307,7 +307,14 @@ cell; a button with `onClick`) and `NavRowButton` (a link with `href`, else a bu
 After the types and links, and only while the bar is expanded, the bar draws what the interface modules give for the
 place `nav` (`slots: { nav: { Name: loader } }`), each in a boundary of its own: a part decides for itself what it
 shows and to whom (criteria's link to the descriptions out of date, for an admin while any are). Its code and its
-reads wait until the bar is opened. What a part draws is not filtered by the box at the top.
+reads wait until the bar is opened. ✅ (2026-12-16) A part draws each of its links as core's `NavPartLink` (`label`,
+`href`; `children` for what it shows, a count beside the words) and a heading as `NavPartSection` (`title`): the bar's
+filter box matches a link by its `label` (the words as the reader sees them: give it translated), as it matches a link
+of an app's `InterfaceConfig`, and the arrow keys reach it after the types (Enter follows it); a section's title is
+shown while one of its links matches. A link is one of these **only while it is drawn**: it is given to the list when
+it is made and taken back when it goes, so a part that shows its link only sometimes (criteria's, while something is
+out of date) is matched only then. The parts are drawn inside `NavModelList` (its `children`), which keeps the filter
+and the keys. A plain `NavRowButton` in a part is still drawn, but neither filtered nor reached.
 
 ### The console ✅
 

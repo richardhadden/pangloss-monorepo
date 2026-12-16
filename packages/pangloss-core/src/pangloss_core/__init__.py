@@ -12,6 +12,7 @@ lazy from pangloss_core.settings import (
     PanglossSettingsWarning,
     get_settings,
 )
+lazy from pangloss_core.app_settings import PanglossSettingsError, Setting
 lazy from pangloss_core.storage import (
     Capabilities,
     PanglossStorageError,
@@ -28,8 +29,10 @@ __all__ = [
     "ClientSettings",
     "DatabaseSettings",
     "get_settings",
+    "PanglossSettingsError",
     "PanglossSettingsWarning",
     "PanglossStorageError",
+    "Setting",
     "Storage",
     "storage_of",
     "Transaction",

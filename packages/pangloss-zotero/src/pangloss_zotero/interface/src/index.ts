@@ -16,6 +16,12 @@ export default defineModule({
     ZoteroFormRows: () => import("./components/ZoteroFormRows"),
   },
   consoleActions: {
-    Link: { loggedIn: true, load: () => import("./components/ZoteroLinkAction") },
+    // (only on the pages of a class an item can be made into, as the export says (`extras.zoteroTarget`, from
+    // `pangloss_zotero.mapping.definition_extras`): on any other page its code is not fetched and nothing is read)
+    Link: {
+      loggedIn: true,
+      load: () => import("./components/ZoteroLinkAction"),
+      applies: (model) => model.extras?.zoteroTarget === true,
+    },
   },
 });

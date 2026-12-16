@@ -147,7 +147,7 @@ Called by `.save()` on a `Document.Update` or `Entity.Update`. **An update is a 
 
 What is deleted, and what is not:
 - Nodes are found by walking forward edges from the head node, without entering entities. These are the nested documents, embedded objects, semantic spaces, conjunctions and reified relations. (Annotated values are properties of those nodes, so go with them.)
-- **Entities are never deleted**: they are not part of the document, including those it wrote with `create_new`. An update only removes and re-creates the *edges* to them. An entity written in an update is found or created as in a creation.
+- **Entities are never deleted**: they are not part of the document, including those created on reference in the same write (`create_new`), each a head node with its own history. An update only removes and re-creates the *edges* to them. An entity an update names to be created on reference is found, or created, as in a creation.
 - A node owns its outgoing edges that are **not** marked `reverse: true`, and the incoming edges that are. So when an entity is updated, the edges from documents *to* it are kept, and only its own relations are replaced.
 - Nodes given with an existing `id` keep that id (and so can be referred to), nodes given without one get a new id, and nodes left out are gone.
 

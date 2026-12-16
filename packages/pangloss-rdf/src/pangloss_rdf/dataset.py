@@ -22,7 +22,9 @@ def dataset_quads() -> Iterator[Quad]:
     yield Quad(uri, dcterms("title"), to_literal(settings.PROJECT_NAME))
     yield Quad(uri, void("uriSpace"), to_literal(f"{base_url()}/"))
     yield Quad(uri, void("vocabulary"), ontology_address())
-    if licence := getattr(settings, "RDF_LICENSE", None):
+    from pangloss_rdf.settings import DUMP_URL, LICENSE
+
+    if licence := LICENSE.get(settings):
         yield Quad(uri, dcterms("license"), IRI(str(licence)))
-    if dump := getattr(settings, "RDF_DUMP_URL", None):
+    if dump := DUMP_URL.get(settings):
         yield Quad(uri, void("dataDump"), IRI(str(dump)))

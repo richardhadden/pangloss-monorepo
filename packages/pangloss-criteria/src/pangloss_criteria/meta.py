@@ -26,6 +26,7 @@ from pangloss_models import (
     register_meta_slot,
 )
 from pangloss_models.markers import FieldMarker
+from pangloss_models.meta_options import MetaOptions
 
 SLOT = "_criteria_meta"
 
@@ -34,7 +35,7 @@ MATCHES_CRITERIA = "MatchesCriteria"
 
 
 @dataclasses.dataclass(frozen=True)
-class CriteriaMeta:
+class CriteriaMeta(MetaOptions):
     allowed: bool = False
     """Whether a relation that takes an entity of the class also takes a description of one"""
 

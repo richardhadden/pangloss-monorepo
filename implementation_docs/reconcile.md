@@ -127,7 +127,7 @@ and an entity is never unpublished, so there is no unpublished candidate to leav
 
 For each candidate found, `shared` (`reasons.py`): the entities the payload names that are also named in a
 stored document together with the candidate. The entities of the payload are every reference of its plan and every
-entity written in it that exists, resolved as the write would resolve them
+entity it names to be created on reference that exists already, resolved as the write would resolve them
 (`pangloss_cypher.validate_write.resolved_plan`, which the graph part reads too: a URL is the node it names, an entity
 merged into another is its survivor). A document shares one with a candidate when, below or in its head, one node has
 a forward relation to the candidate and one a forward relation to the entity. Cut to what the reader may see: the

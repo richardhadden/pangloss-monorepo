@@ -68,7 +68,11 @@ export function NumberInput(props: {
         min={props.min}
         max={props.max}
         value={props.value}
-        onBeforeInput={allowOnly(props.allowed ?? (props.step === "any" ? decimalCharacters : integerCharacters))}
+        // (what is allowed is read when a key is typed, inside the handler, not where the handler is given: there it
+        // would be a read of props outside any tracking scope, `[STRICT_READ_UNTRACKED]` in the development build)
+        onBeforeInput={(event) =>
+          allowOnly(props.allowed ?? (props.step === "any" ? decimalCharacters : integerCharacters))(event)
+        }
         onInput={(event) => props.onInput(event.currentTarget.value)}
       />
       <div class="flex shrink-0 flex-col border-l-[0.5px] border-slate-400/70">

@@ -217,16 +217,92 @@ async def test_what_a_citation_names_is_checked(db_driver, clear_database):
     assert run(db_driver, "MATCH (n:SameAs) RETURN n.id") == []
     assert citation_nodes(db_driver) == []
 
-    # The class it is said to be is put right
+    # The class it is said to be is the class of what it cites, or a parent class of it, and the real one is recorded
+    with pytest.raises(PanglossReferenceError, match="is a Birth, not a Naming"):
+        await m.SameAs.Create(
+            label="x", people=[], evidence=[{"type": "Naming", "id": w.birth.id}]
+        ).save()
+    assert run(db_driver, "MATCH (n:SameAs) RETURN n.id") == []
+    assert citation_nodes(db_driver) == []
     made = await m.SameAs.Create(
-        label="x", people=[], evidence=[{"type": "Naming", "id": w.birth.id}]
+        label="x", people=[], evidence=[{"type": "Statement", "id": w.birth.id}]
     ).save(detail=True)
     assert made.evidence[0].target_type == "Birth"
+    assert [c["target_type"] for c in citation_nodes(db_driver)] == ["Birth"]
 
     # What is in a deleted document cannot be cited
     await m.Factoid.delete(w.factoid.id, acknowledge_citations="removals")
     with pytest.raises(PanglossReferenceError, match="does not exist"):
         await same_as(m, w, w.birth)
+
+
+@no_type_check
+async def test_the_class_a_citation_names_is_checked_for_what_is_made_in_the_same_batch(
+    db_driver, clear_database
+):
+    """In `create_heads` what is cited may be made before the citing document, in the same transaction: the class the
+    citation names is checked against it as it is written there, and a refusal writes nothing of the batch"""
+    from pangloss_models import create_heads
+
+    m = models()
+    ann = await m.Person.Create(label="Ann").save()
+
+    def batch(said: str):
+        factoid = m.Factoid.Create(
+            label="Parish register",
+            statements=[
+                {
+                    "type": "Birth",
+                    "label": "Ann is born",
+                    "person": ref(ann),
+                    "witnesses": [],
+                }
+            ],
+        )._to_db_model()
+        citing = m.SameAs.Create(
+            label="Ann is Ann",
+            people=[ref(ann)],
+            evidence=[{"type": said, "id": factoid.statements[0].id}],
+        )
+        return factoid, citing
+
+    with pytest.raises(
+        PanglossReferenceError, match="is a Birth, not a Naming"
+    ) as refused:
+        await create_heads(*batch("Naming"))
+    assert refused.value.item_index == 1
+    assert run(db_driver, "MATCH (n) WHERE n:Factoid OR n:SameAs RETURN n.id") == []
+    assert citation_nodes(db_driver) == []
+
+    _, made = await create_heads(*batch("Birth"), detail=True)
+    assert made.evidence[0].target_type == "Birth"
+    # (a parent class of it is taken, and the real class recorded)
+    _, made = await create_heads(*batch("Statement"), detail=True)
+    assert made.evidence[0].target_type == "Birth"
+
+
+@no_type_check
+async def test_an_update_that_names_the_wrong_class_for_a_citation_changes_nothing(
+    db_driver, clear_database
+):
+    m = models()
+    w = await world(m)
+    citing = await same_as(m, w, w.birth)
+    data = citing.model_dump(mode="json", exclude={"meta"})
+    data["evidence"].append(
+        {"type": "PGCitation", "target_type": "Birth", "target_id": str(w.naming.id)}
+    )
+
+    with pytest.raises(PanglossReferenceError, match="is a Naming, not a Birth"):
+        await m.SameAs.Update(**data).save(expected_version=1)
+    read = await m.SameAs.get(citing.id)
+    assert read.meta.version == 1
+    assert [c.target_id for c in read.evidence] == [w.birth.id]
+    assert len(citation_nodes(db_driver)) == 1
+
+    data["evidence"][-1]["target_type"] = "Naming"
+    again = await m.SameAs.Update(**data).save(expected_version=1, detail=True)
+    assert [c.target_type for c in again.evidence] == ["Birth", "Naming"]
 
 
 @no_type_check

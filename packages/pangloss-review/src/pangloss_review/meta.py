@@ -33,6 +33,7 @@ from pangloss_models import (
     register_meta_slot,
 )
 from pangloss_models.markers import FieldMarker
+from pangloss_models.meta_options import MetaOptions
 
 from pangloss_review import config
 from pangloss_review.exceptions import PanglossAssignmentError, PanglossSelfReviewError
@@ -45,7 +46,7 @@ type TogetherRule = Callable[[Any, Any], bool]
 
 
 @dataclasses.dataclass(frozen=True)
-class ReviewMeta:
+class ReviewMeta(MetaOptions):
     reviewable: bool = False
     allow_unreconciled: bool = False
     reconcile_together: tuple[str, ...] | TogetherRule | None = None

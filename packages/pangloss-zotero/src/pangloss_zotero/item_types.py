@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from pangloss_models import register_meta_slot
+from pangloss_models.meta_options import MetaOptions
 
 
 class ZoteroItemType(Enum):
@@ -61,7 +62,7 @@ CHILD_TYPES = ("attachment", "note", "annotation")
 
 
 @dataclass(frozen=True)
-class ZoteroMeta:
+class ZoteroMeta(MetaOptions):
     """What a model class stands for in Zotero.
 
     `item_types`: the Zotero types the class is for. A type that two classes claim needs one of them to say

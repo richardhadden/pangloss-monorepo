@@ -1,4 +1,5 @@
-"""Entities written in a document (with an id or URL of their own, `create_new`).
+"""Entities created on reference: named in a document's payload by an id or URL of their own (`create_new`), and
+created as head nodes of their own, each with its own history, in the same write.
 
 They are entities like any other, not part of the document: it is only that they
 can be made in the same payload as the document that needs them. One that exists is

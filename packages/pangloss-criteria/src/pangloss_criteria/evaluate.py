@@ -13,7 +13,6 @@ from collections.abc import Iterable
 from typing import Any, LiteralString, cast
 
 from pangloss_core import Transaction, backend, storage_of
-from pangloss_core import settings as core_settings
 from pangloss_cypher import fragments
 from pangloss_models import ComputedTarget, PanglossSearchError
 from pangloss_models.citations import naming_nodes
@@ -30,13 +29,12 @@ from pangloss_criteria.pattern import (
     with_ids,
 )
 
-DEFAULT_MAX_CANDIDATES = 50
-
 
 def max_candidates() -> int:
     """`CRITERIA_MAX_CANDIDATES`: how many candidates of a description are linked (50)"""
-    settings = core_settings.__dict__.get("SETTINGS")
-    return int(getattr(settings, "CRITERIA_MAX_CANDIDATES", DEFAULT_MAX_CANDIDATES))
+    from pangloss_criteria.settings import MAX_CANDIDATES
+
+    return int(MAX_CANDIDATES.get())
 
 
 @dataclasses.dataclass(frozen=True)

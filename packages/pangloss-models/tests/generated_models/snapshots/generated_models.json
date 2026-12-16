@@ -23896,7 +23896,7 @@
    "bases": [
     "_EntityCreateBase"
    ],
-   "doc": "An entity with a URL for an id, but that cannot be written in a document",
+   "doc": "An entity with a URL for an id, but that a document's payload cannot create on reference",
    "field_validators": [],
    "fields": {
     "coordinates": {
@@ -23956,7 +23956,7 @@
    "bases": [
     "_EntityCreateDBBase"
    ],
-   "doc": "An entity with a URL for an id, but that cannot be written in a document",
+   "doc": "An entity with a URL for an id, but that a document's payload cannot create on reference",
    "field_validators": [],
    "fields": {
     "context_path": {
@@ -24049,7 +24049,7 @@
     "_EntityEditViewBase",
     "PlaceView"
    ],
-   "doc": "An entity with a URL for an id, but that cannot be written in a document",
+   "doc": "An entity with a URL for an id, but that a document's payload cannot create on reference",
    "field_validators": [],
    "fields": {
     "coordinates": {
@@ -24132,7 +24132,7 @@
     "_EntityHeadViewBase",
     "PlaceView"
    ],
-   "doc": "An entity with a URL for an id, but that cannot be written in a document",
+   "doc": "An entity with a URL for an id, but that a document's payload cannot create on reference",
    "field_validators": [],
    "fields": {
     "coordinates": {
@@ -24258,7 +24258,7 @@
    "bases": [
     "_EntityReferenceSetBase"
    ],
-   "doc": "An entity with a URL for an id, but that cannot be written in a document",
+   "doc": "An entity with a URL for an id, but that a document's payload cannot create on reference",
    "field_validators": [],
    "fields": {
     "id": {
@@ -24307,7 +24307,7 @@
    "bases": [
     "_EntityReferenceViewBase"
    ],
-   "doc": "An entity with a URL for an id, but that cannot be written in a document",
+   "doc": "An entity with a URL for an id, but that a document's payload cannot create on reference",
    "field_validators": [],
    "fields": {
     "id": {
@@ -24377,7 +24377,7 @@
    "bases": [
     "_EntityUpdateBase"
    ],
-   "doc": "An entity with a URL for an id, but that cannot be written in a document",
+   "doc": "An entity with a URL for an id, but that a document's payload cannot create on reference",
    "field_validators": [],
    "fields": {
     "coordinates": {
@@ -24448,7 +24448,7 @@
    "bases": [
     "_EntityUpdateDBBase"
    ],
-   "doc": "An entity with a URL for an id, but that cannot be written in a document",
+   "doc": "An entity with a URL for an id, but that a document's payload cannot create on reference",
    "field_validators": [],
    "fields": {
     "context_path": {
@@ -24538,7 +24538,7 @@
    "bases": [
     "_EntityViewBase"
    ],
-   "doc": "An entity with a URL for an id, but that cannot be written in a document",
+   "doc": "An entity with a URL for an id, but that a document's payload cannot create on reference",
    "field_validators": [],
    "fields": {
     "coordinates": {

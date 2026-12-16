@@ -73,6 +73,7 @@ from typing import Any, Literal
 
 from pangloss_models import ModelRegistry, PanglossModelError, register_meta_slot
 from pangloss_models.exceptions import did_you_mean
+from pangloss_models.meta_options import MetaOptions
 from pangloss_models.meta_slots import declared_slots
 
 from pangloss_library.expectations import Asked, Proposal, Reason
@@ -96,7 +97,7 @@ IDENTIFICATION = "Identification"
 
 
 @dataclasses.dataclass(frozen=True)
-class Excludes:
+class Excludes(MetaOptions):
     """What a statement of the class rules out: nothing of the entity in `entity` `before` its date (a birth),
     `after` it (a death) or `during` it (a childhood); of the classes `what` (and those below them), or of every
     statement (None)"""
@@ -107,7 +108,7 @@ class Excludes:
 
 
 @dataclasses.dataclass(frozen=True)
-class ExpectationMeta:
+class ExpectationMeta(MetaOptions):
     """How a class bears on what is expected (`_expectation_meta`): on a class of statements, what a statement of it
     makes impossible (`excludes`); on a class of entities, that they are not real (`fictional`).
 

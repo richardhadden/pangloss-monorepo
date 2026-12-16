@@ -32,6 +32,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from pangloss_models import ModelRegistry, PanglossMetaError, register_meta_slot
+from pangloss_models.meta_options import MetaOptions
 from pangloss_models.meta_slots import declared_slots
 
 SLOT = "_fastrp_meta"
@@ -49,7 +50,7 @@ ITEM_KINDS = ("Document", "Entity")
 
 
 @dataclasses.dataclass(frozen=True)
-class FastRPMeta:
+class FastRPMeta(MetaOptions):
     weight: float = 1.0
     """Of a class of documents or entities, every join that starts from it; of a wrapper class, every chain through
     it"""

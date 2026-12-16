@@ -1,8 +1,20 @@
-import { ApiError, buttonClass, ConsoleButton, getItem, Modal, useApi, useComponent, userIsLoggedIn, useToasts, useTranslations } from "@pangloss/interface-core";
+import {
+  ApiError,
+  buttonClass,
+  ConsoleButton,
+  getItem,
+  Modal,
+  useApi,
+  useComponent,
+  useModels,
+  userIsLoggedIn,
+  useToasts,
+  useTranslations,
+} from "@pangloss/interface-core";
 import type { ConsoleActionProps } from "@pangloss/interface-core";
 import { revalidate, useNavigate } from "@solidjs/router";
 import { createMemo, createSignal, refresh, Show, untrack } from "solid-js";
-import { getClasses, linkItem, unlinkItem } from "../api";
+import { fallbackOf, linkItem, unlinkItem } from "../api";
 import type { Summary } from "../api";
 import { ItemPicker, ZoteroIcon } from "./ItemPicker";
 
@@ -18,7 +30,7 @@ function Linker(props: {
   id: string;
   page: "item" | "edit";
   fallback: string;
-  /** The item as it is stored (read with the classes, `ZoteroLinkAction`) */
+  /** The item as it is stored (`ZoteroLinkAction`) */
   item: Record<string, unknown>;
   /** Read the item again, after it was linked or unlinked */
   onChanged: () => void;
@@ -150,36 +162,31 @@ function Linker(props: {
 /**
  * *Link to Zotero* and *Unlink* in the console of an item of a class that an item can be made into (a `consoleActions`
  * entry), for someone logged in. Linking takes an item of the library (merging with its node, if it has one);
- * unlinking takes it off again.
+ * unlinking takes it off again. Which classes those are, and the class of the items, the export says
+ * (`extras.zoteroTarget`, `extras.zoteroFallback`): the manifest's `applies` keeps it off the pages of any other class,
+ * so that its code is not fetched there and nothing is read; here only the item is read.
  */
 export default function ZoteroLinkAction(props: ConsoleActionProps) {
   const api = useApi();
+  const definitions = useModels();
   const loggedIn = createMemo(() => userIsLoggedIn());
   const type = untrack(() => props.type);
   const id = untrack(() => props.id);
-  // (the classes and the item, asked together, not the item once the classes have come: one wait, not two after each
-  // other (`[ASYNC_WATERFALL]`). The item is read for a class that is no target too, and then not used; one that
-  // cannot be read, as a part of another, has no buttons)
-  const read = createMemo(() =>
-    loggedIn()
-      ? Promise.all([
-          getClasses(api),
-          (getItem(api, type, id) as Promise<Record<string, unknown>>).catch(() => undefined),
-        ])
-      : undefined,
+  const fallback = fallbackOf(definitions);
+  // (one that cannot be read, as a part of another, has no buttons)
+  const item = createMemo(() =>
+    loggedIn() && fallback ? (getItem(api, type, id) as Promise<Record<string, unknown>>).catch(() => undefined) : undefined,
   );
-  const classes = () => read()?.[0];
-  const item = () => read()?.[1];
   return (
-    <Show when={classes()?.targets.includes(type) && item()}>
+    <Show when={item()}>
       {(found) => (
         <Linker
           type={type}
           id={id}
           page={props.page}
-          fallback={classes()!.fallback}
+          fallback={fallback!}
           item={found()}
-          onChanged={() => refresh(read)}
+          onChanged={() => refresh(item)}
         />
       )}
     </Show>

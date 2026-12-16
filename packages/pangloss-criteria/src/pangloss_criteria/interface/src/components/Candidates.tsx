@@ -88,6 +88,33 @@ export function CandidateChips(props: { candidates: Candidate[]; after?: JSX.Ele
 }
 
 /**
+ * Said where criteria are edited when a description with them would be `far` and not anchored (the preview's `reach`
+ * and `anchored`): they go on through other items and name no entity to start from, so the server evaluates them in
+ * full, against every candidate, after every write of a class they depend on (implementation_docs/matches-criteria.md,
+ * "Choosing"). Nothing for any other
+ */
+export function FarWarning(props: { reach?: "local" | "far" | null; anchored?: boolean }) {
+  const { t } = useTranslations();
+  return (
+    <Show when={props.reach === "far" && props.anchored === false}>
+      <div
+        role="note"
+        class="flex flex-col gap-1 rounded-xs border-[0.5px] border-amber-700/60 bg-amber-100/70 p-3 text-sm text-slate-800"
+        data-testid="criteria-far"
+      >
+        <p class="font-semibold">{t("criteria_far_title", "These criteria may be slow to keep up to date")}</p>
+        <p class="text-slate-700">
+          {t(
+            "criteria_far_explained",
+            "They reach through other items and name no entity to start from, so each time something they depend on is saved they are checked again against every possible candidate. Naming a particular entity in them narrows that.",
+          )}
+        </p>
+      </div>
+    </Show>
+  );
+}
+
+/**
  * What a preview found, as the dialog and the closed card in a form say it: up to five chips and how many, or that
  * there are none yet, or that there are too many to link (then no chips: they would be the first of too many).
  * `note` follows the count ("not saved yet")
@@ -96,6 +123,8 @@ export function PreviewResult(props: {
   count: number;
   tooBroad: boolean;
   candidates: Candidate[];
+  /** How many a description links (a preview's `maxCandidates`): too broad, the count is said against it */
+  cap?: number;
   note?: string;
   /** They are the last found of a description that is no longer evaluated */
   faded?: boolean;
@@ -103,7 +132,12 @@ export function PreviewResult(props: {
   const { t } = useTranslations();
   const said = () => {
     if (props.tooBroad)
-      return t("criteria_too_broad_preview", "Too broad: {count} found, more than are linked", { count: String(props.count) });
+      return props.cap === undefined
+        ? t("criteria_too_broad_preview", "Too broad: {count} found, more than are linked", { count: String(props.count) })
+        : t("criteria_too_broad_cap", "Too broad: {count} found, more than the {cap} a description links", {
+            count: String(props.count),
+            cap: String(props.cap),
+          });
     if (props.count === 0) return t("criteria_none_yet", "No candidates yet: it will update as data is added");
     return props.count === 1
       ? t("criteria_found_one", "1 candidate found")

@@ -12,6 +12,7 @@ from typing import Any
 import httpx2 as httpx
 
 from pangloss_zotero import config
+from pangloss_zotero import settings as declared
 
 logger = logging.getLogger("pangloss.zotero.client")
 
@@ -32,7 +33,7 @@ class ZoteroClient:
     def __init__(
         self,
         api_key: str | None,
-        base_url: str = config.DEFAULT_API_URL,
+        base_url: str = declared.API_URL.default,
         *,
         http: httpx.AsyncClient | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,

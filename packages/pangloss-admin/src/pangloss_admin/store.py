@@ -26,7 +26,6 @@ ACTIVE = {"queued", "running"}
 HEARTBEAT_EVERY = 5.0
 STALE_AFTER = 30.0
 """Seconds with no heartbeat after which a job's process is taken to be gone (the machine or server went down)"""
-DEFAULT_DIRECTORY = ".pangloss/admin-jobs"
 LOG_TAIL = 2000
 
 
@@ -40,7 +39,10 @@ def now() -> str:
 
 def jobs_directory(settings: Any) -> Path:
     """`ADMIN_JOBS_DIRECTORY` in the settings, or `.pangloss/admin-jobs` of where the server was started"""
-    value = getattr(settings, "ADMIN_JOBS_DIRECTORY", None) or DEFAULT_DIRECTORY
+    from pangloss_admin.settings import JOBS_DIRECTORY
+
+    value = JOBS_DIRECTORY.get(settings) or JOBS_DIRECTORY.default
+    assert value is not None
     return Path(value).expanduser().resolve()
 
 

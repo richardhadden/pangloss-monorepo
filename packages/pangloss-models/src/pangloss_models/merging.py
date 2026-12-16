@@ -19,6 +19,7 @@ from uuid import UUID
 
 from pangloss_models.exceptions import PanglossMergeError, PanglossServerOnly
 from pangloss_models.markers import keeps_on_merge
+from pangloss_models.meta_options import MetaOptions
 
 # The most heads a merge writes in one transaction, if the settings say nothing (`MERGE_LIMIT`): over it a merge is
 # made only when asked for as a large one, in batches (measured: 1,000 heads take 0.6 s in one transaction, 5,000
@@ -27,7 +28,7 @@ DEFAULT_MERGE_LIMIT = 1000
 
 
 @dataclasses.dataclass(frozen=True)
-class MergeRules:
+class MergeRules(MetaOptions):
     """What a merge does with the values of the absorbed entity that the survivor does not take, by default
     (`Entity.Meta(merge=MergeRules(...))`; the person merging may still choose otherwise)"""
 
@@ -181,8 +182,9 @@ _PAYLOADS = {"values": "survivor_type", "draft": "draft_type"}
 def _payload(type_name: str | None, payload: Any, by_alias: bool) -> Any:
     """An entity's fields with the keys of JSON (`by_alias`) or of Python; as they are, if they are no longer those
     of the class (a draft from before a migration)"""
-    from pangloss_models.model_registry import ModelRegistry
     from pydantic import ValidationError
+
+    from pangloss_models.model_registry import ModelRegistry
 
     model = ModelRegistry.all_models().get(type_name) if type_name else None
     if model is None or not isinstance(payload, dict) or not hasattr(model, "Update"):

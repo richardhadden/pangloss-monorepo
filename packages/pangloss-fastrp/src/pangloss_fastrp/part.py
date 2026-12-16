@@ -363,7 +363,8 @@ def laid_out(
     walk: Walk | None = None,
 ) -> tuple[list[Node], list[Edge]]:
     """The nodes and forward edges a plan writes (`pangloss_cypher.write_plan.WritePlan`): its head and the nodes below
-    it, each with the head's `published`, an entity written in it that does not exist (published), and an edge for each
+    it, each with the head's `published`, an entity it creates on reference (one that does not exist yet: its own head,
+    published), and an edge for each
     of a relation's names (the field's, and those of the parent fields it subclasses).
 
     `entities`: nodes of the plan laid out as entities in their place, by id, each with the name of its class (an
@@ -407,7 +408,8 @@ def laid_out(
         return walk.weighed(made, path, plan.head.type)
 
     nodes = {plan.head.id: node(plan.head, published)}
-    # (what a node takes from its head: the document's, or that of an entity written in it, which is published)
+    # (what a node takes from its head: the document's, or that of an entity the plan creates on reference, its own
+    # head, which is published)
     head_published = {plan.head.id: published}
     # (the nodes laid out as entities, and what is below them: none of their relations is laid out)
     cut = set(entities)
@@ -508,7 +510,7 @@ async def _overlaid(
 
 async def overlay_plan(plan: Any, *, walked: bool = False) -> dict[str, list[float]]:
     """The graph vectors of the stops of a write plan, were it written: of the head, its nested documents and the
-    entities it writes, as a rebuild after the write would give them; nothing is written. An update replaces what is
+    entities it creates on reference (each its own head), as a rebuild after the write would give them; nothing is written. An update replaces what is
     below its head (the nodes of its `head_node_id` now are taken away). A stop joined to nothing has none.
     `walked`: the second part's"""
     return await _overlaid(plan, walked=walked)

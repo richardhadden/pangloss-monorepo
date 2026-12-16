@@ -49,7 +49,7 @@ from pydantic import AnyHttpUrl, ValidationError
 
 from pangloss_models.citations import Acknowledgement, acknowledging
 
-from pangloss_cypher import citations, computed, pending, review, users
+from pangloss_cypher import citations, computed, fragments, pending, review, users
 from pangloss_cypher.build_update_query import build_replace_head_query
 from pangloss_cypher.checks import check_contributors_exist, check_creators_exist
 from pangloss_cypher.delete_node import (
@@ -72,6 +72,7 @@ from pangloss_cypher.transactions import (
 )
 from pangloss_cypher.validate_write import (
     ExistingHead,
+    StoredState,
     check_ids_available,
     check_entities_on_reference,
     check_references_exist,
@@ -255,10 +256,10 @@ async def write_head_node(
     tx: Transaction,
     db_instance: _DocumentCreateDBBase,
     instructions: Mapping[str, str] | None = None,
-) -> tuple[Any, ...]:
+) -> tuple[tuple[Any, ...], StoredState]:
     """Write a new head node. Gives the entities that the write made as well (named in
-    the document, and not there before). `instructions`: what the create said (checked), for the marks of pending
-    work (`hooks.instructed_work`)"""
+    the document, and not there before), and what it stored of whether the head is published (`StoredState`).
+    `instructions`: what the create said (checked), for the marks of pending work (`hooks.instructed_work`)"""
 
     await _check_writer(tx)
     return await _write_new_head(tx, db_instance, instructions)
@@ -283,24 +284,26 @@ async def _check_new_head(
         )
     existing = await checked_plan(tx, plan)
     # (what it cites outside itself, checked before anything is written: see `citations.check_before`)
-    await citations.check_before(
-        tx,
-        db_instance,
-        {plan.head.id}
-        | {
-            relation.target.id
-            for _, relation, _ in plan.walk(existing)
-            if isinstance(relation.target, PlannedNode)
-        },
-    )
+    await citations.check_before(tx, db_instance, _own_ids(plan, existing))
     return plan, existing
+
+
+def _own_ids(
+    plan: WritePlan, existing: dict[EntityOnReferenceKey, ExistingEntity]
+) -> set[str]:
+    """The ids of the nodes a write plan writes: the head's own parts, which a citation in it may name"""
+    return {plan.head.id} | {
+        relation.target.id
+        for _, relation, _ in plan.walk(existing)
+        if isinstance(relation.target, PlannedNode)
+    }
 
 
 async def _write_new_head(
     tx: Transaction,
     db_instance: _DocumentCreateDBBase,
     instructions: Mapping[str, str] | None = None,
-) -> tuple[Any, ...]:
+) -> tuple[tuple[Any, ...], StoredState]:
     plan, existing = await _check_new_head(tx, db_instance)
 
     await run_statements(tx, render(plan, existing))
@@ -312,7 +315,9 @@ async def _write_new_head(
         tx, db_instance._owner, db_instance.id, created, instructions=instructions or {}
     )
     await hooks.run_in_write(tx, "create", db_instance._owner, db_instance.id)
-    return created
+    # (what the plan put on the head is what was written: `published` and the review status an app asked for,
+    # `hooks.properties_for_new_head`; no read is needed)
+    return created, StoredState.of(plan.head.properties)
 
 
 @write_transaction
@@ -320,15 +325,16 @@ async def write_head_nodes(
     tx: Transaction,
     db_instances: list[_DocumentCreateDBBase],
     instructions: Mapping[str, str] | None = None,
-) -> list[tuple[Any, ...]]:
+) -> list[tuple[tuple[Any, ...], StoredState]]:
     """Write new head nodes in one transaction, in order: each is checked against what is written before it, so a later
-    one may refer to an earlier. Gives the entities that each write made. `instructions`: as `write_head_node`'s, for
-    each"""
+    one may refer to an earlier. Gives what `write_head_node` gives, for each. `instructions`: as `write_head_node`'s,
+    for each. A refusal of one says which (`item_index`, as `create_heads` says of a `@before_create`'s)"""
     await _check_writer(tx)
-    return [
-        await _write_new_head(tx, db_instance, instructions)
-        for db_instance in db_instances
-    ]
+    written = []
+    for index, db_instance in enumerate(db_instances):
+        with _about_item(index):
+            written.append(await _write_new_head(tx, db_instance, instructions))
+    return written
 
 
 async def checked_plan(
@@ -458,16 +464,19 @@ def _asking(
 
 
 def _created_meta(
-    creators: Sequence[Creator] | None,
+    creators: Sequence[Creator] | None, state: StoredState
 ) -> _DocumentReferenceViewAPIMeta:
     """The `meta` of the reference view a create gives (the rule: implementation_docs/models.md, "What a reference's
     `meta` holds"): a head, made by those it names or the user of the write, at the time of the save (the server's
-    clock, as the record of its creation has it, within the write); never updated"""
+    clock, as the record of its creation has it, within the write); never updated; published or not, and its review
+    status, as the write stored them (`state`)"""
     return _DocumentReferenceViewAPIMeta(
         is_head_node=True,
         created_by=creators or current_request_username.get(),
         uploaded_by=current_request_username.get() if creators else None,
         created_when=datetime.datetime.now(datetime.UTC),
+        published=state.published,
+        review_status=state.review_status,
     )
 
 
@@ -502,13 +511,17 @@ async def create_head_node(
     creators = creators_asked(created_by, toolchain) or requested_creators.get()
     db_instance = await _prepare_create(instance, creators)
     with _asking(published, review_status, creators, review_assigned_to):
-        created_entities = await write_with_retries(write_head_node, db_instance, said)
+        created_entities, state = await write_with_retries(
+            write_head_node, db_instance, said
+        )
 
     owner = cast(type[Document | Entity], instance._owner)
     announce("create", owner, db_instance.id, 1, db_instance, created_entities)
     if detail:
         return await _get_head_view(owner, db_instance.id)
-    return owner.ReferenceView(**db_instance.model_dump(), meta=_created_meta(creators))
+    return owner.ReferenceView(
+        **db_instance.model_dump(), meta=_created_meta(creators, state)
+    )
 
 
 async def checked_create(
@@ -639,17 +652,17 @@ async def create_heads(
         created = await write_with_retries(write_head_nodes, db_instances, said)
 
     made = []
-    for db_instance, entities in zip(db_instances, created, strict=True):
+    for db_instance, (entities, _) in zip(db_instances, created, strict=True):
         owner = cast(type[Document | Entity], db_instance._owner)
         announce("create", owner, db_instance.id, 1, db_instance, entities)
-    for db_instance in db_instances:
+    for db_instance, (_, state) in zip(db_instances, created, strict=True):
         owner = cast(type[Document | Entity], db_instance._owner)
         if detail:
             made.append(await _get_head_view(owner, db_instance.id))
         else:
             made.append(
                 owner.ReferenceView(
-                    **db_instance.model_dump(), meta=_created_meta(creators)
+                    **db_instance.model_dump(), meta=_created_meta(creators, state)
                 )
             )
     return made
@@ -817,6 +830,8 @@ async def replace_head_in(
         if computed_bases:
             computed_before = await computed.before_replace(tx, db_instance.id)
     existing = await checked_plan(tx, plan)
+    # (what it cites outside itself, checked before anything is removed: see `citations.check_before`)
+    await citations.check_before(tx, db_instance, _own_ids(plan, existing), cites)
     # (what the tree is before it goes, for a worker whose mark asks: nothing else would say what this update took
     # away. `pangloss_cypher.pending`)
     before = (
@@ -842,8 +857,11 @@ async def replace_head_in(
     )
 
     # (a guard, as in `run_statements`: the head was read above, in this transaction)
-    if not await run_write_query(tx, replace_query, replace_params):
+    replaced = await (await tx.run(replace_query, **replace_params)).data()  # ty: ignore[invalid-argument-type]
+    if not replaced:
         raise PanglossWriteError("Nothing was updated")
+    # (what the update leaves of whether it is published: what `save()` says. `StoredState`)
+    existing_head.written = StoredState.of(replaced[0])
 
     # (the URLs of an entity are nodes it does not own, so they are replaced apart)
     urls = getattr(db_instance, "urls", None)
@@ -885,7 +903,23 @@ async def replace_head_in(
     await hooks.run_in_write(
         tx, "update", db_instance._owner, db_instance.id, changing_class_from
     )
+    if changing_class_from is not None and hooks.in_write:
+        # (an app may put right whether it is published for the class it becomes, in `in_write`: review does)
+        existing_head.written = await _head_state(tx, db_instance.id)
     return existing_head, created
+
+
+async def _head_state(tx: Transaction, id: Any) -> StoredState:
+    """Whether a head is published, and its review status, as it is now in the transaction"""
+    result = await tx.run(
+        f"""
+        MATCH (head:HeadNode {{id: $id}})
+        RETURN {fragments.published("head")} AS published, head.review_status AS review_status
+        """,
+        id=str(id),
+    )
+    rows = await result.data()
+    return StoredState.of(rows[0] if rows else {})
 
 
 async def update_head_node(
@@ -972,6 +1006,7 @@ async def update_head_node(
         made_by = update_made_by(current_request_username.get()).username
 
     owner = cast(type[Document | Entity], instance._owner)
+    written = existing_head.written or StoredState()
     announce(
         "update",
         owner,
@@ -990,7 +1025,10 @@ async def update_head_node(
         meta=_DocumentReferenceViewAPIMeta(
             is_head_node=True,
             created_by=existing_head.created_by,
+            uploaded_by=existing_head.uploaded_by,
             created_when=existing_head.created_when,
+            published=written.published,
+            review_status=written.review_status,
             updated_by=made_by,
             updated_with=list(contributors_beside(current_request_username.get())),
             updated_when=datetime.datetime.now(datetime.UTC),

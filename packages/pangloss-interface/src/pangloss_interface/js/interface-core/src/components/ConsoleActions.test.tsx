@@ -193,3 +193,80 @@ test("the code of the console's actions is loaded with the other parts of a form
   await loadFormParts(modules!, definitions);
   expect(asked.sort()).toEqual(["link", "timeline"]);
 });
+
+test("an action that applies only to some classes is not drawn, nor its code fetched, for an item of another", async () => {
+  const asked: string[] = [];
+  const loading = (name: string) => async () => {
+    asked.push(name);
+    return { default: () => <button type="button" data-testid={name} /> };
+  };
+  const targets: ModuleManifest[] = [
+    {
+      name: "zotero",
+      components: {},
+      consoleActions: {
+        Link: { loggedIn: true, load: loading("link"), applies: (model) => model.extras?.target === true },
+      },
+    },
+    { name: "network", components: {}, consoleActions: { Network: { load: loading("network"), applies: () => true } } },
+  ];
+  const withBook: ModelDefinitions = {
+    models: { Letter: model("Letter"), Book: { ...model("Book"), extras: { target: true } } },
+    enums: {},
+  };
+  const draw = (type: string) => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    dispose = render(
+      () => (
+        <SessionProvider user={() => ({ username: "ann", admin: false }) as never}>
+          <ModelsProvider definitions={withBook}>
+            <ModulesProvider modules={targets}>
+              <NavExpandedProvider>
+                <ConsoleMountProvider>
+                  <ConsoleBar />
+                  <Console type={type} item={{ type, id: "abc" }} page="item" />
+                </ConsoleMountProvider>
+              </NavExpandedProvider>
+            </ModulesProvider>
+          </ModelsProvider>
+        </SessionProvider>
+      ),
+      container,
+    );
+  };
+  draw("Letter");
+  await settle();
+  // (an object without `loggedIn` is a view, for anyone)
+  expect(document.querySelector('[data-testid="network"]')).not.toBeNull();
+  expect(document.querySelector('[data-testid="link"]')).toBeNull();
+  expect(asked).toEqual(["network"]);
+  dispose?.();
+  document.body.innerHTML = "";
+  draw("Book");
+  await settle();
+  expect(document.querySelector('[data-testid="link"]')).not.toBeNull();
+
+  // (nor loaded with the parts of the form of a Letter; with a Book's, it is)
+  asked.length = 0;
+  let modules: ReturnType<typeof useModules> | undefined;
+  function Take() {
+    modules = useModules();
+    return null;
+  }
+  dispose?.();
+  dispose = render(
+    () => (
+      <ModelsProvider definitions={withBook}>
+        <ModulesProvider modules={targets}>
+          <Take />
+        </ModulesProvider>
+      </ModelsProvider>
+    ),
+    document.body,
+  );
+  await loadFormParts(modules!, withBook, "Letter");
+  expect(asked).toEqual(["network"]);
+  await loadFormParts(modules!, withBook, "Book");
+  expect(asked).toContain("link");
+});

@@ -198,7 +198,7 @@ status` says why). `FASTRP_REFRESH_CAP` is not in it.
   On Memgraph a refresh reads one snapshot; **on Neo4j each query reads what is committed when it runs**, so a write
   made during a refresh can be seen in part (its own mark brings the next turn).
 - **An overlay** of a write plan gives the vectors its stops (the head, its nested documents, the entities it
-  writes) would have were it written, laid over the database; nothing is written. It is what reconciliation will
+  creates on reference, each its own head) would have were it written, laid over the database; nothing is written. It is what reconciliation will
   use (phase 10, not built). A `MatchesCriteria` in a plan has no candidates yet, so it adds nothing.
 - ✅ **An unknown** (step 10.2b; `unknown(plan, unknowns)`, `part.unknown_plan`): the vector an entity of a stand-in's
   class would have in its place. The same reading as an overlay (`_overlaid`: `_resolved`, `laid_out`, the maths

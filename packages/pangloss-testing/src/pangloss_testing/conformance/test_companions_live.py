@@ -3,6 +3,7 @@
 transaction; what the declaration does not allow, or is not valid, is a 422 at its place, and nothing is written"""
 
 from typing import no_type_check
+from uuid import uuid4
 
 import httpx2 as httpx
 import pytest
@@ -235,6 +236,15 @@ async def test_a_companion_not_valid_is_a_422_at_its_place_in_the_body_and_nothi
                 ],
             }
         )
+        # (refused by the write's own checks, inside its transaction: a source that is not there)
+        missing = await sent(
+            {
+                # (labelled by hand: the template could not name a source that is not there)
+                "label": "By hand",
+                "source": {**at_page(chronicle), "target": [{"type": "Source", "id": str(uuid4())}]},
+                "statements": [{"type": "Naming", "firstName": "K"}],
+            }
+        )  # fmt: skip
         unknown = await sent({}, name="other")
         bad_item = await client.post(
             "/api/Person/with-companions",
@@ -260,6 +270,12 @@ async def test_a_companion_not_valid_is_a_422_at_its_place_in_the_body_and_nothi
         0,
         "named",
     ]
+
+    assert missing.status_code == 422, missing.text
+    assert missing.json()["error"] == "PanglossReferenceError", missing.text
+    (problem,) = missing.json()["detail"]
+    assert problem["loc"] == ["body", "companions", 0, "document"]
+    assert "not found" in problem["msg"]
 
     assert unknown.status_code == 422
     assert "has no companion called 'other'" in unknown.json()["detail"][0]["msg"]

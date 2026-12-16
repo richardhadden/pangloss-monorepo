@@ -374,6 +374,34 @@ def test_the_zotero_row_is_only_on_the_classes_an_item_can_be_made_into(
     expect(page.get_by_role("button", name="Find in the library")).to_have_count(0)
 
 
+def test_the_link_action_is_not_loaded_on_the_page_of_a_class_that_is_no_target(logged_in: Page, items):
+    """*Link to Zotero* applies only to the classes the export marks as targets (`extras.zoteroTarget`, the manifest's
+    `applies`): on the page of an item of the library (the fallback class) its code is not fetched, and neither the
+    classes nor the item are asked for by it (the page's own read of the item has `incoming_limit`). On a Book's page
+    it is"""
+    page = logged_in
+    fetched: list[str] = []
+    page.on("request", lambda request: fetched.append(request.url))
+    item = items.ids["E2ETWO"]
+    page.goto(f"/ZoteroObject/{item}")
+    hydrated(page)
+    expect(page.locator("main")).to_contain_text("The book E2ETWO")
+    page.wait_for_load_state("networkidle")
+    assert fetched, "nothing was seen being fetched"
+    expect(page.get_by_role("button", name="Link to Zotero")).to_have_count(0)
+    assert [url for url in fetched if "/ZoteroLinkAction-" in url] == []
+    assert [url for url in fetched if "/api/zotero/classes" in url] == []
+    assert [url for url in fetched if url.split("?")[0].endswith(f"/api/ZoteroObject/{item}") and "?" not in url] == []
+
+    book = items.api.ok("POST", "/api/Book", {"label": "A book of my own", "pages": 3})["id"]
+    fetched.clear()
+    page.goto(f"/Book/{book}")
+    hydrated(page)
+    expect(page.get_by_role("button", name="Link to Zotero")).to_be_visible()
+    assert [url for url in fetched if "/ZoteroLinkAction-" in url]
+    assert [url for url in fetched if "/api/zotero/classes" in url] == []
+
+
 LONG = (
     "Négociations diplomatiques entre la France et l'Autriche durant les trente premières années du XVI. siècle, "
     "publiées par Le Glay, tome premier"

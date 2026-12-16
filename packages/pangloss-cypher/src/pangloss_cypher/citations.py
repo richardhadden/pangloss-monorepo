@@ -47,6 +47,7 @@ from pangloss_models.citations import (
     is_basis,
     is_citation,
     is_protecting,
+    recorded_classes,
 )
 from pangloss_models.exceptions import (
     PanglossCitedError,
@@ -596,13 +597,32 @@ def _gone(target: dict[str, typing.Any] | None) -> bool:
     return target is None or target["head"] is None or target["deleted"]
 
 
+def names_its_class(said: str, real: str) -> bool:
+    """Whether a citation that says what it cites is a `said` names a node of the class `real` truly: the class
+    itself, or a class it is a subclass of (as a reference to an entity may name a parent class of the entity's: the
+    citation records the real one). A name the models do not have is true only of itself"""
+    if said == real:
+        return True
+    models = ModelRegistry._model_dict
+    said_class, real_class = models.get(said), models.get(real)
+    return (
+        isinstance(said_class, type)
+        and isinstance(real_class, type)
+        and issubclass(real_class, said_class)
+    )
+
+
 def _refuse_what_cannot_be_cited(
     found: list[tuple[typing.Any, Allowed]],
     targets: dict[str, dict[str, typing.Any]],
-    kept: typing.Container[str] = (),
+    kept: typing.Mapping[str, dict[str, typing.Any]] | typing.Container[str] = (),
 ) -> None:
-    """`PanglossReferenceError` naming each citation of what is not there, of an entity, or of a class its field does
-    not allow (`targets`: what `TARGETS_QUERY` found, by id; `kept`: ids that may be gone)"""
+    """`PanglossReferenceError` naming each citation of what is not there, of an entity, of a class its field does
+    not allow, or that says what it cites is of a class it is not (`target_type`: the class, or a parent class of
+    it, `names_its_class`). `targets`: what `TARGETS_QUERY` found, by id; `kept`: ids that may be gone, and, as
+    `previous` gives them, what the document's own citations of each record already (a class recorded then is still
+    taken: what is cited may have changed class since, and the document is saved as it was read; and, in a write
+    that writes citations again as they were recorded, `citations.as_recorded`, any class)"""
     problems: list[str] = []
     for citation, allowed in found:
         target = targets.get(str(citation.target_id))
@@ -620,6 +640,20 @@ def _refuse_what_cannot_be_cited(
             problems.append(
                 f"{named} is a {target['type']}, which cannot be cited here (allowed: {names})"
             )
+        elif not recorded_classes.get() and not names_its_class(
+            str(citation.target_type), str(target["type"])
+        ):
+            recorded = (
+                kept.get(str(citation.target_id))
+                if isinstance(kept, typing.Mapping)
+                else None
+            )
+            if recorded is not None and recorded.get("type") == citation.target_type:
+                continue
+            problems.append(
+                f"{named} is a {target['type']}, not a {citation.target_type}: a citation's target_type is the "
+                f"class of what it cites (or a parent class of it)"
+            )
     if problems:
         raise PanglossReferenceError(
             "A citation names what cannot be cited: " + "; ".join(sorted(set(problems)))
@@ -627,12 +661,16 @@ def _refuse_what_cannot_be_cited(
 
 
 async def check_before(
-    tx: Transaction, instance: typing.Any, own: typing.Collection[str]
+    tx: Transaction,
+    instance: typing.Any,
+    own: typing.Collection[str],
+    kept: dict[str, dict[str, typing.Any]] | None = None,
 ) -> None:
-    """Before a new head is written: the citations of what is already in the database (not of the head's own parts,
-    `own`, which are there only once it is written) are checked, so that a write that would be refused writes
-    nothing. That matters where nothing is rolled back: Memgraph's analytical mode, which `bulk-load` uses, kept a
-    refused record whole when the check came only after it. `record` checks again, with the parts, after the write"""
+    """Before a head is written (a new one, or one an update writes again): the citations of what is already in the
+    database (not of the head's own parts, `own`, which are there only once it is written) are checked, so that a
+    write that would be refused writes nothing. That matters where nothing is rolled back: Memgraph's analytical
+    mode, which `bulk-load` uses, kept a refused record whole when the check came only after it. `record` checks
+    again, with the parts, after the write. `kept`: as `record`'s, for an update"""
     if not any_at_all():
         return
     found = [
@@ -644,7 +682,13 @@ async def check_before(
         return
     ids = sorted({str(citation.target_id) for citation, _ in found})
     result = await tx.run(TARGETS_QUERY, ids=ids)  # ty: ignore[invalid-argument-type]
-    _refuse_what_cannot_be_cited(found, {row["id"]: row for row in await result.data()})
+    targets = {row["id"]: row for row in await result.data()}
+    _refuse_what_cannot_be_cited(
+        [pair for pair in found if not is_protecting(pair[0])], targets
+    )
+    _refuse_what_cannot_be_cited(
+        [pair for pair in found if is_protecting(pair[0])], targets, kept or {}
+    )
 
 
 async def record(

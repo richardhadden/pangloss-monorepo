@@ -354,7 +354,7 @@ def test_a_reference_as_a_read_gives_it_is_a_reference_and_not_a_new_entity():
         del in_json["merged_into"]
         assert type(kind(**{**given, "one": in_json}).one) is Source.ReferenceSet
 
-    # (a new source, with a field only the entity has, is still made with the document)
+    # (a new source, with a field only the entity has, is still created on reference)
     new = {
         "type": "Source",
         "id": uuid7(),

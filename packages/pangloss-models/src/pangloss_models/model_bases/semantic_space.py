@@ -10,6 +10,7 @@ from pangloss_models.field_definitions import (
 )
 from pangloss_models.label_templates import LabelTemplateOption
 from pangloss_models.meta_kit import BaseMeta, InheritValue, MetaRules, WithMeta
+from pangloss_models.meta_options import MetaOptions
 from pangloss_models.model_bases.base_models import (
     DeclaredClassMeta,
     _CreateBase,
@@ -32,7 +33,7 @@ DEGREE_STEPS: tuple[DegreeStep, ...] = (
 
 
 @dataclass(frozen=True)
-class Modal:
+class Modal(MetaOptions):
     """What a space says of its contents as a modality: `Modal("necessity", "command")` (it is ordered),
     `Modal("possibility", "epistemic")` (it may be so), `Modal("necessity", "command", of_not=True)` (it is ordered
     that it not be). The flavour is the project's own word: two spaces are of one modality when their flavours are

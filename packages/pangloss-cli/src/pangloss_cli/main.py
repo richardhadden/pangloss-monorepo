@@ -49,6 +49,7 @@ from pangloss_cli.scaffold import (
     settings_file,
 )
 from pangloss_cli.server import serve
+from pangloss_cli.settings_command import settings_command, settings_diagnostics
 from pangloss_cli.users import run_with_database, users_cli
 
 
@@ -172,13 +173,15 @@ def check(
         else:
             assert project.location is not None
             root = project.location.root
+            # (the settings the installed apps declare, before their models, which may read them)
+            diagnostics += settings_diagnostics(project.settings)
             for installed in project.settings.INSTALLED_APPS:
                 try:
                     import_if_present(f"{installed}.models")
                 except Exception as error:
                     diagnostics.append(diagnostic_of_exception(error, root))
-            if not diagnostics:
-                diagnostics = check_models()
+            if not any(d.severity == "error" for d in diagnostics):
+                diagnostics += check_models()
             if not any(d.severity == "error" for d in diagnostics):
                 descriptions = field_descriptions()
                 hints = field_hints()
@@ -375,6 +378,7 @@ def build_app(
 
     app.command("setup-database")(setup_database)
     app.command("check")(check)
+    app.command("settings")(settings_command)
     app.command("make-stubs")(make_stubs)
     app.command("makemigrations")(makemigrations)
     app.command("migrate")(migrate)

@@ -14,13 +14,14 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
+from pangloss_models.meta_options import MetaOptions
 from pangloss_models.meta_slots import declared_slots, register_meta_slot
 
 SLOT = "_protect_meta"
 
 
 @dataclass(frozen=True)
-class Protection:
+class Protection(MetaOptions):
     read_only: tuple[str, ...] = ()
     """Fields that a request may not change from what is stored (nor set when creating)"""
     delete_only_if: str | None = None

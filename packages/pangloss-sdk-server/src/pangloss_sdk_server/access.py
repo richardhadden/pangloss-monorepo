@@ -11,7 +11,7 @@ from pangloss_api import throttle
 from pangloss_api.dependencies import ACCESS_COOKIE_NAME, user_for_token
 from pangloss_users import User, current_request_username, service
 
-from pangloss_sdk_server import config
+from pangloss_sdk_server import settings as declared
 
 
 def needs_login(message: str = "Not logged in") -> HTTPException:
@@ -70,7 +70,7 @@ def bearer_of(request: Request) -> str | None:
 async def authorise(request: Request) -> User | None:
     """The user, for a request to the SDK, or raise 401 or 403 by `SDK_ACCESS`. (A plain
     function, as git's endpoint is not a FastAPI route.)"""
-    level = config.setting("SDK_ACCESS", "admin")
+    level = declared.ACCESS.get()
     if level == "public":
         return None
 

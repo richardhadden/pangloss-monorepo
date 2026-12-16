@@ -68,7 +68,17 @@ export const MODULE_SHAPE = {
     optional: true,
     of: {
       kind: "either",
-      of: [loader, { kind: "object", keys: { loggedIn: { kind: "boolean" }, load: loader } }],
+      of: [
+        loader,
+        {
+          kind: "object",
+          keys: {
+            loggedIn: { kind: "boolean", optional: true },
+            load: loader,
+            applies: { kind: "function", optional: true },
+          },
+        },
+      ],
     },
   },
   jsonLinkIn: { kind: "string", optional: true },

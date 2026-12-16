@@ -427,3 +427,86 @@ function showWithId(modules: ModuleManifest[]) {
   flush();
   return { root, setId };
 }
+
+describe("SimilarSection when the page's item is read again", () => {
+  /**
+   * The section as the item page gives it, whose item is a read of the page made again on login (as `revalidateAll`
+   * does) and on a link to another item: every read is held until let go, and what was asked is logged in order
+   */
+  function onItemPage() {
+    const log: string[] = [];
+    const waiting: { name: string; go: () => void }[] = [];
+    const hold = <T,>(name: string, value: T) =>
+      new Promise<T>((resolve) => {
+        log.push(name);
+        waiting.push({ name, go: () => resolve(value) });
+      });
+    const api = { get: (path: string) => hold(`similar ${path}`, listed) } as unknown as ApiClient;
+    const [user, setUser] = createSignal<{ username: string; admin: boolean } | undefined>();
+    const [id, setId] = createSignal("p1");
+    const root = document.createElement("div");
+    document.body.append(root);
+    roots.push(root);
+    render(
+      () => (
+        <SessionProvider user={() => user() as never}>
+          <ApiProvider client={api}>
+            <ComponentsProvider components={{ ReferenceChip } as ComponentMap}>
+              <ModelsProvider definitions={{ models: {} } as unknown as ModelDefinitions}>
+                <ModulesProvider modules={[]}>
+                  {(() => {
+                    const item = createMemo(() => {
+                      user();
+                      return hold(`item ${id()}`, { id: id(), type: "Person" });
+                    });
+                    return (
+                      <Loading fallback={null}>
+                        <SimilarSection type={item().type} id={item().id} item={item()} model={person} />
+                      </Loading>
+                    );
+                  })()}
+                </ModulesProvider>
+              </ModelsProvider>
+            </ComponentsProvider>
+          </ApiProvider>
+        </SessionProvider>
+      ),
+      root,
+    );
+    const letGo = async () => {
+      while (waiting.length > 0) {
+        waiting.shift()!.go();
+        await settle();
+      }
+    };
+    const asked = () => waiting.map((each) => each.name);
+    return { root, log, asked, letGo, setUser, setId };
+  }
+
+  it("on login asks for the similar items beside the item, not once it has come, and only once", async () => {
+    const page = onItemPage();
+    await settle();
+    await page.letGo();
+    expect(rows(page.root)).toHaveLength(3);
+    page.log.length = 0;
+    page.setUser({ username: "ann", admin: false });
+    await settle();
+    // (both in the air at once)
+    expect(page.asked().sort()).toEqual(["item p1", "similar /Person/p1/similar"]);
+    await page.letGo();
+    expect(page.log).toEqual(["item p1", "similar /Person/p1/similar"]);
+    expect(rows(page.root)).toHaveLength(3);
+  });
+
+  it("on a link to another item asks for that item's similar items once it has come", async () => {
+    const page = onItemPage();
+    await settle();
+    await page.letGo();
+    page.log.length = 0;
+    page.setId("p9");
+    await settle();
+    expect(page.asked()).toEqual(["item p9"]);
+    await page.letGo();
+    expect(page.log).toEqual(["item p9", "similar /Person/p9/similar"]);
+  });
+});

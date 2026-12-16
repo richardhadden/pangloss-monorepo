@@ -281,7 +281,11 @@ As planned, with these details:
   to `base-on`. The fields the sync owns are not on any form (they are `readOnly`): Save takes them from the item; *Link to Zotero*
   (a search of the fallback class, or an address) and *Unlink* (asks first) are in the console of the item's page and of
   its form (the form is read again afterwards, and says so). After a merge that kept the item's node, the page goes to
-  it (another id).
+  it (another id). ✅ (2026-12-16) Which classes are targets, and which is the fallback, is in the export the interface
+  is given (`hooks.definition_extras`: `extras.zoteroTarget`, `extras.zoteroFallback`, from
+  `pangloss_zotero.mapping.definition_extras`), and the console action `applies` only to a target: on the page of any
+  other class its code is not fetched and nothing is read; on a target's it reads only the item (not
+  `GET /api/zotero/classes`, which the *Zotero item* row of a new form still reads).
 - `Create` takes no `urls`: a hand-made `Book` gets URLs of its own only by an update.
 - Not done: a test that classes of earlier tests do not leak into a
   relation to `ZoteroBacked` (they stay its subclasses after the registry is emptied: the tests name the classes).

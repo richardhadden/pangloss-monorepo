@@ -30,6 +30,7 @@ from typing import Any
 
 from pangloss_models import ModelRegistry, PanglossMetaError, register_meta_slot
 from pangloss_models.exceptions import did_you_mean
+from pangloss_models.meta_options import MetaOptions
 from pangloss_models.meta_slots import declared_slots
 
 SLOT = "_names_meta"
@@ -39,7 +40,7 @@ LABEL = "label"
 
 
 @dataclasses.dataclass(frozen=True)
-class NamesMeta:
+class NamesMeta(MetaOptions):
     fields: Sequence[str] = (LABEL,)
     """The fields whose values are names: `label`, and fields of the class that are `str`, `str | None` or
     `list[str]`"""

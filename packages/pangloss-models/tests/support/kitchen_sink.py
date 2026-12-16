@@ -132,7 +132,7 @@ def declare() -> None:
         name: Annotated[str, MinLen(2), MaxLen(100)]
 
     class Place(Entity):
-        """An entity with a URL for an id, but that cannot be written in a document"""
+        """An entity with a URL for an id, but that a document's payload cannot create on reference"""
 
         coordinates: Coordinates | None = None
 

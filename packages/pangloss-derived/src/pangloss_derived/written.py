@@ -44,6 +44,7 @@ from pangloss_models.exceptions import PanglossReferenceError, PanglossWriteErro
 from pangloss_derived import documents
 from pangloss_derived.check import CheckedRule
 from pangloss_derived.registry import DerivedRegistry
+from pangloss_derived.settings import USER
 from pangloss_derived.store import (
     JUSTIFICATION,
     WRITE_CHUNK,
@@ -64,7 +65,7 @@ KINDS = (RETRACTIONS, DOCUMENTS)
 # (never changed: the ids of derived documents are made with it)
 DOCUMENT_IDS = uuid.UUID("b0a4b0f6-6d0b-5f0e-8a67-51a1c1c5f3d2")
 
-DEFAULT_USER = "derived"
+DEFAULT_USER = USER.default
 
 
 def document_id(key: str, type_name: str, attempt: int = 0) -> str:
@@ -546,10 +547,7 @@ def acting_as(username: str) -> Generator[None]:
 
 
 def user() -> str:
-    from pangloss_core import settings as core_settings
-
-    settings = core_settings.__dict__.get("SETTINGS")
-    return getattr(settings, "DERIVED_USER", DEFAULT_USER) or DEFAULT_USER
+    return USER.get() or DEFAULT_USER
 
 
 async def ensure_user() -> str:

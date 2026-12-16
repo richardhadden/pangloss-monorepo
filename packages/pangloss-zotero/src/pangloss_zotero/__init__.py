@@ -15,3 +15,17 @@ __all__ = [
     "ZoteroMeta",
     "ZoteroObject",
 ]
+
+
+def _install() -> None:
+    from pangloss_models import hooks
+
+    from pangloss_zotero.mapping import definition_extras
+
+    # (which classes an item can be made into, and which the items are, told to the interface: its link action is
+    # loaded only on the pages of the first)
+    if definition_extras not in hooks.definition_extras:
+        hooks.definition_extras.append(definition_extras)
+
+
+_install()

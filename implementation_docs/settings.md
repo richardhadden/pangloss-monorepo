@@ -35,10 +35,14 @@ Settings()
 Values can also come from environment variables or a `.env` file (`pydantic-settings`, case sensitive). An error
 for a refused or missing setting names the setting and never shows a value (`hide_input_in_errors`, on
 `ClientSettings` and `DatabaseSettings` and so on every project's settings): pydantic would otherwise quote what it
-read, the secret key and passwords of `.env` with it. A name in `.env` that the class does not declare is left out
-with a `PanglossSettingsWarning` (`pangloss_core`), which names it and never its value; given to the class directly it
-is still refused (`extra_forbidden`). In the environment such a name is neither read nor warned of: the add-ons declare
-no list of their settings (they read them with `getattr` and a default), so nothing tells one from any other variable.
+read, the secret key and passwords of `.env` with it. An installed app declares its own settings, which the project's
+class need not declare ([below](#an-apps-settings) ✅). A name in `.env` that neither the class nor an installed app
+declares is left out with a `PanglossSettingsWarning` (`pangloss_core`), which names it and never its value; given to
+the class directly it is still refused (`extra_forbidden`). A variable of the environment that looks like a setting and
+that no one declares is warned of the same way ([the rule](#what-looks-like-a-setting)).
+
+The core's settings (`pangloss settings` lists them with every other, and [the apps' settings](#an-apps-settings) are
+below):
 
 | Setting | Type | Used by |
 |---------|------|---------|
@@ -60,16 +64,189 @@ no list of their settings (they read them with `getattr` and a default), so noth
 | `SEARCH_HIT_LIMIT` | `int` (`100000`) | The most hits the text index gives for each word of `q` in a list (with or without `deep`); more are not looked at, and the page says `truncated`. The index itself gives 1000 if not asked. A higher limit finds more, and a word that matches nearly everything takes 1 to 2.5 seconds on 640,000 nodes. See [Deep search](deep-search.md) |
 | `SEARCH_TEXT_WORKER_IN_SERVER` | `bool` (`True`) | Whether the API server runs the worker that keeps what other nodes say of an entity (`Searchable(of=...)`), as a background task, when the models have any such marker. `False` for a deployment that runs it on its own (`pangloss search-text worker`). See [Search text](search-text.md), "As built: step 3" |
 | `MERGE_DIRECTLY` | `"admin"`, `"any"` or `"none"` (`"admin"`) | Who may merge two entities, and undo a merge, without anyone else: admins, every logged-in user, or nobody. Everyone else proposes it, and a second, different user carries it out. A merge over `MERGE_LIMIT` is always an admin's. See [Duplicate entities](entity-identity.md), "As built: part B" |
-| `IDENTITY_CLUSTER_WARNING` | `int` (`5`) | (`pangloss-library`) From more entities than this on, the cluster of an entity (those joined to it by statements that two entities are one) is said to be large, on its page and in what the API gives. A project that wants another number declares the setting. See [Duplicate entities](entity-identity.md), "As built: reading through identities" |
 | `MERGE_LIMIT`, `MERGE_SECOND_PASS_SECONDS` | `int` (`1000`), `float` (the database's: Memgraph `0`, Neo4j `5`) | A merge of two entities that would write more documents and entities than the limit is made only as a large one, in batches; up to it, it is one transaction. And how long after a merge the references that writes under way left on the absorbed entity are looked for again. See [Duplicate entities](entity-identity.md) |
-| `CALENDAR_FIRST_YEAR`, `CALENDAR_LAST_YEAR`, `CALENDAR_DEFAULT`, `CALENDAR_EXTEND_MARGIN_YEARS`, `CALENDAR_NARROW_DAYS`, `CALENDAR_LONG_DAYS`, `CALENDAR_FIELDS`, `CALENDAR_AUTO_EXTEND` | no default, no default, `DATES_DEFAULT_CALENDAR`, `10`, `7`, `366`, all, off | `pangloss_calendar` (optional; read from the settings if set): the span that days are made for, the calendar a view is read in, how many years beyond the span days are made when a rule or an attachment needs them, how many days a date may state to be drawn on each of them in a month, how many days a period that covers all of what a view shows must last to be counted there and read apart rather than listed with the dates of the days, the date fields looked in, and whether the views make the days they are asked for. See [Calendar](../guide/calendar/README.md) |
-| `DATES_DEFAULT_CALENDAR`, `DATES_PADDING_YEARS`, `DATES_PADDING_MONTHS`, `DATES_PADDING_DAYS`, `DATES_OPEN_END_YEAR`, `DATES_EARLIEST_YEAR` | `"gregorian"`, `1`, `1`, `7`, `1600`, `1` | `pangloss_dates` (optional; read from the settings if set): the calendar of a date that does not say, what doubt adds either side of a year, a month and a day, the year an open or unknown end is taken to stop by, and the year an unknown start is taken to be no earlier than. See [Dates](../guide/dates/README.md#settings) |
-| `REVIEW_ALLOW_SELF_REVIEW` | `True` | `pangloss_review` (optional): whether a user may check a document they created or last edited. See [Review](../guide/review/README.md) |
 | `SLOW_QUERY_MS`, `SLOW_REQUEST_MS` | `int` (`500`, `2000`) | A database transaction, or a request, that takes longer is logged as a warning. See [Logging](logging.md) |
-| `ZOTERO_API_KEY`, `ZOTERO_LIBRARIES`, `ZOTERO_WATCH`, `ZOTERO_SKIP_TYPES`, `ZOTERO_SYNC_USER`, `ZOTERO_API_URL`, `ZOTERO_STREAM_URL` | `pangloss_zotero` (optional; read from the settings if set). See [Zotero](zotero.md#commands-and-settings) |
 | `ENTITY_BASE_URL` | `AnyHttpUrl` | The start of the URIs of items in an [RDF export](rdf.md); nothing else reads it |
 | `LOGIN_MAX_FAILURES`, `LOGIN_FAILURE_WINDOW_SECONDS` | `int` (`10`, `300`) | Wrong passwords for a username before it is refused (`429`) for the rest of the window. 0 turns it off. Per server process. See [the API](api.md) |
-| `SDK_TYPECHECK` | `"auto"`, `"required"` or `"off"` (`"auto"`) | `pangloss_sdk_server` (read from the settings if set): the stubs of the SDK are type-checked with `ty` when a build is made if `ty` is installed beside the server (and a note says if it is not); `"required"` fails the build without it; `"off"` does not look. See [the SDK](sdk.md) |
+
+## An app's settings
+
+✅ Built (`pangloss_core.app_settings`). An app lists its settings once, in its `settings.py`: each a `Setting` at the
+module's top level, with its name, type, default and a line of description. Its code reads one with `get`, which gives
+the project's value or else the declared default; no default is written a second time where a setting is read.
+
+```python
+# pangloss_network/settings.py
+from pangloss_core import Setting
+
+MAX_NODES = Setting("NETWORK_MAX_NODES", int, 1000, "The most nodes of a graph, the ego among them")
+
+# anywhere in the app
+limit = MAX_NODES.get()            # the project's settings
+limit = MAX_NODES.get(settings)    # the settings given (a test's stand-in, a `SimpleNamespace`, will do)
+```
+
+- **Collected from the installed apps.** The declarations of an app are the `Setting`s at the top level of
+  `<app>.settings` that were made in the app's own package (one it imports from another app is that app's). An app
+  that is not installed, or not importable, or has no `settings.py`, declares nothing; an error inside a `settings.py`
+  that is there is not hidden. A project's settings (`BaseSettings`, `reads_app_settings`) collect them once, when
+  first needed: at the start of `initialise()` (`ModelRegistry.finalise`, `check_declared_settings`), or at the first
+  read of a setting no field of the class has (`ClientSettings.__getattr__`), or by `declared_settings()`. Not as the
+  settings are made: the apps' packages are imported then (Zotero's declares its models), and the settings module
+  is imported before them. A client's settings (`ClientSettings` alone, the SDK's) read no app's declarations: the
+  server's values of what the models need are given to it (`MODEL_SETTINGS`); its own checks are made as it is made.
+- **Read as a field is.** A declared setting that the project's class does not declare is read from the environment
+  and then from `.env`, by pydantic-settings, as a field of the class would be (a list or a map is JSON, the class's
+  `case_sensitive` and `env_prefix` apply), and is then an attribute of the settings (`settings.NETWORK_MAX_NODES`),
+  its default if neither gives it. One the class declares is read as the class says, and its value is checked
+  against the declared type. Read once: a change of the environment after that is not seen.
+- **Fail early, never show the value.** A value of the wrong type is a `PanglossSettingsError` (a
+  `PanglossInitialisationError` from `initialise()`) that names the setting, its app, the type and the kind of fault
+  (`int_parsing`), never the value. So is a name two installed apps declare differently (naming both), a name of the
+  core's (`BaseSettings`) declared by an app, and a declaration whose default is not of its own type. Two apps may
+  declare one name alike (the same type and default). The app's own checks of range and meaning (a whole number of 1
+  or more, a profile that exists) stay its own, at `initialise()`.
+- **What no one reads is warned of.** `PanglossSettingsWarning` names the setting and never its value: a name in
+  `.env` that neither the class nor an installed app declares (with "Did you mean ...?" when a declared name is
+  close), and a variable of the environment that looks like a setting. Each is said once, when the declarations are
+  read, and kept (`declared_settings().warned`) for `pangloss check`.
+- **`pangloss check`** reports the same: an error for a refused setting, a warning for each name nothing reads.
+  **`pangloss settings`** lists every setting of the project (the core's, the database's, each installed app's, the
+  project's own) with its type, the default the core or the app declares, the app and its description, and no value
+  of the project's (a project's own setting shows no default, as its default is the project's value); `--json`,
+  `--markdown`. The descriptions of the core's settings are their `Field(description=...)`.
+
+### What looks like a setting
+
+The settings have no prefix (`LOG_LEVEL`, not `PANGLOSS_LOG_LEVEL`) and no rule for their names, so a variable of the
+environment is taken for a setting only where a declared one says so. The declared names are the fields of the
+project's class (the core's among them), those of its database settings, and those of the installed apps. A variable
+that is none of them looks like a setting when:
+
+- its name begins as a declared name does, up to the first underscore: its *family* (`VECTORS_PROFILE` when
+  `VECTORS_PROFILES` is declared; `LOG_LEVELS` beside `LOG_LEVEL`); or
+- it is `PANGLOSS_` and then a declared name (`PANGLOSS_LOG_LEVEL`): someone's guess that settings have a prefix.
+
+So `PATH`, `HOME`, `PYTHONPATH`, `UV_*` and any name with no underscore never warn, nor do the variables the tools and
+the tests set (`PANGLOSS_SETTINGS`, `PANGLOSS_TEST_*`, `PANGLOSS_URL`, `PANGLOSS_API_URL`, `PANGLOSS_*_POLL_MS`, ...),
+as no declared name is what follows their `PANGLOSS_`. An app that is not installed declares nothing, so its family is
+unknown: `ZOTERO_API_KEY` in the environment of a project without `pangloss_zotero` passes without a word. A class with
+an `env_prefix` (the SDK's `PANGLOSS_`) reads only variables with it, so only those are looked at, by what follows the
+prefix. The core's own families are wide (`DATABASE_`, `DB_`, `LOG_`, `AUTH_`, `SEARCH_`, `MERGE_`, ...): a
+`DATABASE_URL` or `DB_HOST` meant for something else is warned of (a warning, not an error), with the nearest declared
+name.
+
+### Every app's setting
+
+Made from the declarations of the framework's apps by `packages/pangloss-testing/tests/test_settings_table.py`, which
+fails when it differs (run it as a script to write it again). Each app's page says more of its own.
+
+<!-- every app's setting: made by packages/pangloss-testing/tests/test_settings_table.py -->
+| Setting | Type | Default | App | What it is |
+|---|---|---|---|---|
+| `ADMIN_JOBS_DIRECTORY` | `str \| Path \| None` | `'.pangloss/admin-jobs'` | `pangloss_admin` | Where the jobs started from /admin keep their state and logs (relative to where the server was started) |
+| `CALENDAR_DEFAULT` | `Calendar \| None` | `None` | `pangloss_calendar` | The calendar a view is read in; None: DATES_DEFAULT_CALENDAR |
+| `CALENDAR_FIRST_YEAR` | `int \| None` | `None` | `pangloss_calendar` | The first year of the span days are made for; no default (`seed` refuses to run without it) |
+| `CALENDAR_LAST_YEAR` | `int \| None` | `None` | `pangloss_calendar` | The last year of the span days are made for; no default |
+| `CALENDAR_AUTO_EXTEND` | `bool` | `False` | `pangloss_calendar` | Whether the views make the days outside the span when one is asked for |
+| `CALENDAR_NARROW_DAYS` | `int` | `7` | `pangloss_calendar` | How many days a date may state to be drawn on each of them in a month |
+| `CALENDAR_LONG_DAYS` | `int` | `366` | `pangloss_calendar` | A period of this many days or more that covers all of what a view shows is counted there and read apart, not listed with the dates of the days |
+| `CALENDAR_EXTEND_MARGIN_YEARS` | `int` | `10` | `pangloss_calendar` | How far beyond the span the calendar makes days when something is attached or linked there (0: none) |
+| `CALENDAR_FIELDS` | `list[str] \| None` | `None` | `pangloss_calendar` | The date fields the days list, as "Class.field" (a class's subclasses too); None: every date field |
+| `COMPARE_MOST_PAIRS` | `int` | `200` | `pangloss_compare` | The most pairs by rule a statement is given |
+| `COMPARE_LEARN_FROM` | `int` | `100` | `pangloss_compare` | The fewest judgements a fitted model is made of for it to be used |
+| `COMPARE_LEARN_MARGIN` | `float` | `1.0` | `pangloss_compare` | How far a fitted model may be worse than the hand-set score on held-out judgements and still be used, for chance |
+| `COMPARE_PROFILE` | `str \| None` | `None` | `pangloss_compare` | The profile of pangloss-vectors near entities are found by; None: reconciliation's, if installed |
+| `COMPARE_NEAR_K` | `int` | `5` | `pangloss_compare` | How many near entities each identifying entity of a statement is given |
+| `COMPARE_NEAR` | `float` | `0.6` | `pangloss_compare` | The least score of a near entity (0 to 1) |
+| `CRITERIA_MAX_CANDIDATES` | `int` | `50` | `pangloss_criteria` | How many candidates of a description are linked as its target |
+| `CRITERIA_WORKER_IN_SERVER` | `bool` | `True` | `pangloss_criteria` | Whether the API server runs the worker that finds the candidates; False to run it on its own |
+| `DATES_DEFAULT_CALENDAR` | `Calendar` | `'gregorian'` | `pangloss_dates` | The calendar of a date that does not say: "gregorian" or "julian" |
+| `DATES_PADDING_YEARS` | `int` | `1` | `pangloss_dates` | The years doubt adds either side of an approximate year |
+| `DATES_PADDING_MONTHS` | `int` | `1` | `pangloss_dates` | The months doubt adds either side of an approximate month |
+| `DATES_PADDING_DAYS` | `int` | `7` | `pangloss_dates` | The days doubt adds either side of an approximate day |
+| `DATES_OPEN_END_YEAR` | `int` | `1600` | `pangloss_dates` | A period or an order with no end, or an end not known, is taken to stop by the end of this year |
+| `DATES_EARLIEST_YEAR` | `int` | `1` | `pangloss_dates` | A start that is not known is taken to be no earlier than the start of this year |
+| `DATES_VECTOR_DIMENSION` | `int` | `128` | `pangloss_dates_vectors` | The length of the time part's vectors, the places of the ring the years go round, from 8 to 2048 |
+| `DATES_VECTOR_WIDTH` | `float` | `2` | `pangloss_dates_vectors` | The years between two places of the time part's ring, and the spread of a date's bump, above 0 and at most 100 |
+| `DERIVED_USER` | `str` | `'derived'` | `pangloss_derived` | The username the worker writes derived documents as (an empty one is the default) |
+| `DERIVED_WORKER_IN_SERVER` | `bool` | `True` | `pangloss_derived` | Whether the API server runs the worker that derives; False to run it on its own |
+| `FASTRP_STEPS` | `list[float]` | `[0.0, 1.0, 1.0]` | `pangloss_fastrp` | The weight of each step of FastRP in the vector, the first step first: 1 to 8 numbers of 0 or more |
+| `FASTRP_DIMENSION` | `int` | `128` | `pangloss_fastrp` | The length of the graph part's vectors, from 8 to 2048 |
+| `FASTRP_REFRESH_CAP` | `int` | `50000` | `pangloss_fastrp` | The most nodes a refresh after a write reads around what changed; past it, approximate vectors |
+| `FASTRP_DEGREE_WEIGHTS` | `dict[str, float] \| None` | `{'impossible': 0.0, 'unlikely': 0.2, 'possible': 0.4, 'likely': 0.6, 'expected': 0.8, 'none': 0.5}` | `pangloss_fastrp` | Of the actual network, the weight at which a document that leans for joins, by its degree, and 'none' |
+| `FASTRP_LIVENESS_WEIGHTS` | `dict[str, float] \| None` | `{'impossible': 0.0, 'unlikely': 0.25, 'possible': 0.5, 'likely': 0.75, 'expected': 1.0}` | `pangloss_fastrp` | Of the graph part, the weight at which a denied statement a person has judged joins, by the judged step |
+| `HISTORY_DB_PATH` | `str \| Path` | `'.pangloss/history.sqlite3'` | `pangloss_history` | The SQLite file every version is kept in (relative to the directory the server or command runs in) |
+| `HISTORY_EXCLUDE` | `list[str]` | `[]` | `pangloss_history` | The classes whose versions are not kept |
+| `HISTORY_QUEUE_SIZE` | `int` | `1000` | `pangloss_history` | The most versions waiting to be written to the store |
+| `HISTORY_BATCH_SIZE` | `int` | `100` | `pangloss_history` | The most versions written to the store at once |
+| `HISTORY_BATCH_MS` | `int` | `50` | `pangloss_history` | How many milliseconds the recorder waits for more versions before it writes a batch |
+| `IDENTITY_CLUSTER_WARNING` | `int` | `5` | `pangloss_library` | From more entities than this on, the cluster of an entity (joined by claims that two are one) is said to be large |
+| `NAMES_DIMENSION` | `int` | `256` | `pangloss_names` | The length of the name part's vectors, from 8 to 2048 |
+| `NAMES_VARIANTS` | `str \| Path \| None` | `None` | `pangloss_names` | A CSV file of name variants (a canonical form and its variants on each line), absolute or from the settings module's directory |
+| `NETWORK_MAX_NEIGHBOURS` | `int` | `100` | `pangloss_network` | The most nodes of the first hop of an ego network; past it the heaviest are kept |
+| `NETWORK_MAX_NODES` | `int` | `1000` | `pangloss_network` | The most nodes of a graph, the ego among them |
+| `NETWORK_MAX_EDGES` | `int` | `5000` | `pangloss_network` | The most edges of a graph |
+| `RDF_HTML_URL` | `AnyUrl \| None` | `None` | `pangloss_rdf` | Where a browser asking for an item's URI is sent (the interface); None: it is given the RDF |
+| `RDF_ONTOLOGY_URL` | `AnyUrl \| None` | `None` | `pangloss_rdf` | Where the project's classes and properties are; None: `ontology/` under ENTITY_BASE_URL |
+| `RDF_CORE_URL` | `AnyUrl \| None` | `None` | `pangloss_rdf` | Where the structural terms (Edge, inSpace...) are, if shared with other projects; None: the project's own, beside its ontology |
+| `RDF_PREFIX` | `str \| None` | `None` | `pangloss_rdf` | The prefix of the project's ontology; None: made from PROJECT_NAME |
+| `RDF_CORE_PREFIX` | `str` | `'core'` | `pangloss_rdf` | The prefix of the structural terms |
+| `RDF_LICENSE` | `AnyUrl \| None` | `None` | `pangloss_rdf` | The licence of the data, said of the dataset |
+| `RDF_DUMP_URL` | `AnyUrl \| None` | `None` | `pangloss_rdf` | Where a dump of every item can be downloaded, said of the dataset |
+| `RDF_EXPOSE_USERS` | `bool` | `True` | `pangloss_rdf` | Whether usernames are in the provenance of an item |
+| `RDF_REFERENCED_BY_LIMIT` | `int` | `1000` | `pangloss_rdf` | The most `core:referencedBy` of an entity, for each incoming field (no more than 500 are read of each) |
+| `RECONCILE_PROFILE` | `str \| None` | `None` | `pangloss_reconcile` | The profile of pangloss-vectors candidates are found and scored by; None: the one that weighs the most parts that can say what an unknown would be |
+| `RECONCILE_FETCH` | `int` | `50` | `pangloss_reconcile` | How many candidates each part is asked for (1 to 1,000) |
+| `RECONCILE_MOST_UNKNOWNS` | `int` | `20` | `pangloss_reconcile` | The most unknowns a document asked about may have; one with more is refused |
+| `RECONCILE_REASONS` | `int` | `5` | `pangloss_reconcile` | The most entities a candidate is said to share with what is asked about (0: none asked) |
+| `RECONCILE_WEIGHTS` | `dict[str, float] \| None` | `{}` | `pangloss_reconcile` | The weight of each part (and of `shared`, 1.5 unless given) in a candidate's score, over the profile's |
+| `RECONCILE_LEAST_SCORE` | `float` | `0.15` | `pangloss_reconcile` | The least score of a candidate either route gives (0 to 1) |
+| `RECONCILE_KEEP_DECISIONS` | `bool` | `True` | `pangloss_reconcile` | Whether what the stored route offers, and what is chosen of it, is kept as an example |
+| `RECONCILE_SHOWN_FOR` | `float` | `30` | `pangloss_reconcile` | In minutes, how long what was offered is an example of a decision made of it |
+| `RECONCILE_LEARN_FROM` | `int` | `100` | `pangloss_reconcile` | The fewest decisions a fit is made of for it to be put in use |
+| `RECONCILE_LEARN_FROM_SUGGESTIONS` | `bool` | `True` | `pangloss_reconcile` | Whether a fit learns from the examples a person's confirmation of a worker's suggestion made |
+| `RECONCILE_NEW_ABOVE` | `float` | `0.5` | `pangloss_reconcile` | The likelihood above which the stored route says the one meant is probably none of those offered |
+| `RECONCILE_SUGGEST_ABOVE` | `float` | `0.6` | `pangloss_reconcile` | The least score of the best candidate for a suggestion to be made (0 to 1) |
+| `RECONCILE_SUGGEST_MOST` | `int` | `3` | `pangloss_reconcile` | The most alternatives a suggestion has (1 to 10) |
+| `RECONCILE_SUGGEST_WITHIN` | `float` | `0.7` | `pangloss_reconcile` | The least share of the best candidate's score that another suggested with it scores (0 to 1) |
+| `RECONCILE_SUGGEST_ON_SAVE` | `bool` | `False` | `pangloss_reconcile` | Whether a save that says nothing of it leaves its document for the worker that suggests |
+| `RECONCILE_SUGGEST_AS` | `str` | `'IdentificationByToolchainFromText'` | `pangloss_reconcile` | The name of the class the worker writes in a stand-in's place |
+| `RECONCILE_TOOLCHAIN` | `str` | `'pangloss-reconcile'` | `pangloss_reconcile` | The username the worker writes as, a user of kind toolchain |
+| `RECONCILE_WORKER_IN_SERVER` | `bool` | `True` | `pangloss_reconcile` | Whether the server runs the worker that suggests; False to run it apart (`pangloss reconcile worker`) |
+| `RECONCILE_SUGGEST_WITH` | `str \| None` | `None` | `pangloss_reconcile` | A project's judge of the worker's suggestions, as 'package.module:function'; None: no judge |
+| `RECONCILE_SUGGEST_TIMEOUT` | `float` | `60` | `pangloss_reconcile` | In seconds, how long a project's judge is given for one stand-in |
+| `REVIEW_ALLOW_SELF_REVIEW` | `bool` | `True` | `pangloss_review` | Whether a user may check a document they created or last edited |
+| `SDK_ACCESS` | `str` | `'admin'` | `pangloss_sdk_server` | Who may download the SDK: "admin" (administrators), "user" (any logged-in user) or "public" (anyone) |
+| `SDK_BUILD` | `str` | `'start'` | `pangloss_sdk_server` | When the SDK is built: "start" (as the server starts, if the models changed) or "off" (by `pangloss sdk build`) |
+| `SDK_APPS` | `list[str] \| None` | `None` | `pangloss_sdk_server` | The apps that ship; None: every installed app that is not a framework package and declares models |
+| `SDK_EXCLUDE_APPS` | `list[str]` | `[]` | `pangloss_sdk_server` | Apps left out of the SDK |
+| `SDK_NAME` | `str \| None` | `None` | `pangloss_sdk_server` | The distribution name of the SDK; None: "<PROJECT_NAME>-sdk" |
+| `SDK_REQUIREMENT` | `str \| None` | `None` | `pangloss_sdk_server` | What the SDK requires of the client library; None: "pangloss-sdk==<this version>" |
+| `SDK_EXTRA_REQUIREMENTS` | `list[str]` | `[]` | `pangloss_sdk_server` | More requirements of the SDK |
+| `SDK_OUTPUT` | `str \| Path` | `'.pangloss/sdk'` | `pangloss_sdk_server` | Where the SDK is built (and its bare git repository kept); relative to the project's directory |
+| `SDK_TYPECHECK` | `str` | `'auto'` | `pangloss_sdk_server` | Whether the stubs are type-checked with `ty` when a build is made: "auto" (if `ty` is installed), "required" or "off" |
+| `SDK_STALE_WRITES` | `str` | `'refuse'` | `pangloss_sdk_server` | A write from a client whose models are older than the server's: "refuse" (409) or "warn" (let through) |
+| `SDK_ROOT` | `str \| Path \| None` | `None` | `pangloss_sdk_server` | The project's directory; None: found from the working directory (`[tool.pangloss]` in pyproject.toml) |
+| `VECTORS_PROFILES` | `dict[str, dict[str, float]] \| None` | `None` | `pangloss_vectors` | A weight for each part, by profile; without it, 'default' is every registered part at its own weight |
+| `VECTORS_OVERFETCH` | `int` | `4` | `pangloss_vectors` | How many times the hits it wants a search asks the vector index for |
+| `VECTORS_EXACT_UP_TO` | `int` | `20000` | `pangloss_vectors` | A search of a profile with at most this many vectors is an exact scan, not the vector index (0: always the index) |
+| `VECTORS_GRAPH_SEES` | `Literal['everyone', 'logged_in']` | `'everyone'` | `pangloss_vectors` | What the graph the vectors are computed from holds: what everyone may see, or all that is not deleted |
+| `VECTORS_MIGRATIONS_APP` | `str \| None` | `None` | `pangloss_vectors` | The installed app whose migrations make the vector indexes of the profiles (None: the project's app with the most classes) |
+| `VECTORS_CLASS_DECAY` | `float` | `0.5` | `pangloss_vectors` | How much of a class the class part gives each class above it, from 0 to 1 |
+| `VECTORS_WORKER_IN_SERVER` | `bool` | `True` | `pangloss_vectors` | Whether the worker that keeps the vectors current runs in the server (False: `pangloss vectors worker`) |
+| `VECTORS_REBUILD_AFTER` | `int \| None` | `None` | `pangloss_vectors` | How many stale vectors of a part make the worker start its rebuild (None: a rebuild is started by hand) |
+| `VECTORS_EXCLUDE` | `list[str] \| None` | `None` | `pangloss_vectors` | Classes, by name, whose items (and those of the classes below them) have no vectors |
+| `VECTORS_INCLUDE` | `list[str] \| None` | `None` | `pangloss_vectors` | The documents that stand in for an entity, by class, that have vectors all the same |
+| `VECTORS_ENTITIES_LISTED_FROM` | `float \| None` | `0.95` | `pangloss_vectors` | The least similarity at which 'Similar' on an entity's page lists an item (None: no section there) |
+| `ZOTERO_API_KEY` | `str \| None` | `None` | `pangloss_zotero` | An API key of Zotero (https://www.zotero.org/settings/keys), secret: in `.env` or the environment |
+| `ZOTERO_LIBRARIES` | `list[str]` | `[]` | `pangloss_zotero` | The libraries to keep, as "users/N" or "groups/N" |
+| `ZOTERO_WATCH` | `bool` | `True` | `pangloss_zotero` | Whether the server watches Zotero for changes (when there is a key and a library) |
+| `ZOTERO_SKIP_TYPES` | `list[str]` | `['attachment', 'note', 'annotation']` | `pangloss_zotero` | The types of Zotero item that are not kept |
+| `ZOTERO_SYNC_USER` | `str` | `'zotero_sync'` | `pangloss_zotero` | The user a sync writes as |
+| `ZOTERO_API_URL` | `str` | `'https://api.zotero.org'` | `pangloss_zotero` | The address of Zotero's API |
+| `ZOTERO_STREAM_URL` | `str` | `'wss://stream.zotero.org'` | `pangloss_zotero` | The address of Zotero's stream of changes |
+<!-- end of every app's setting -->
 
 ## Database settings
 

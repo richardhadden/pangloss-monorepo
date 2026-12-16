@@ -55,6 +55,7 @@ from typing import Any, Literal
 
 from pangloss_models import ModelRegistry, PanglossMetaError, register_meta_slot
 from pangloss_models.exceptions import did_you_mean
+from pangloss_models.meta_options import MetaOptions
 from pangloss_models.meta_slots import declared_slots
 
 SLOT = "_compare_meta"
@@ -66,7 +67,7 @@ OF_STATEMENTS = ("identifying", "once_per", "recurs", "values")
 
 
 @dataclasses.dataclass(frozen=True)
-class CompareMeta:
+class CompareMeta(MetaOptions):
     identifying: Sequence[str] = ()
     """The fields whose entities say which event a statement tells of. A document class with none is not compared"""
 

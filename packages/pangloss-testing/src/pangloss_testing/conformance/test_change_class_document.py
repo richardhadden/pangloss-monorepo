@@ -238,6 +238,29 @@ async def test_a_cited_document_changes_class_only_when_acknowledged(
     assert citation.target_id == draft.id
     assert citation.target_type == "Factoid"
     assert citation.changed_since_cited is True
+    # the essay can be saved with the class its citation recorded when it was written (a form opened before the
+    # change), which is not the class of what it cites now; and the class now is recorded
+    await m.Essay.Update(
+        id=essay.id,
+        label="An essay",
+        about_any=[
+            {
+                "type": "PGCitation",
+                "id": citation.id,
+                "target_type": "Draft",
+                "target_id": draft.id,
+                "changed_since_cited": True,
+            }
+        ],
+        about_drafts=[],
+        parts=[],
+    ).save()
+    (stored,) = run(
+        db_driver,
+        "MATCH (c:PGCitation {id: $id}) RETURN c.target_type AS type",
+        id=str(citation.id),
+    )
+    assert stored["type"] == "Factoid"
     # the essay can be saved again as it was read
     await m.Essay.Update(
         id=essay.id,

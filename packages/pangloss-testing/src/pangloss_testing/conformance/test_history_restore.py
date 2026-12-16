@@ -281,3 +281,52 @@ async def test_a_document_keeps_its_history_through_a_class_change(
     await restore(store, Factoid, draft.id, 2)
     again = await Factoid.get(draft.id)
     assert (again.meta.version, again.text) == (4, "one")
+
+
+@no_type_check
+async def test_a_citation_of_a_document_that_changed_class_since_is_restored_as_the_class_it_is_now(
+    db_driver, clear_database, history
+):
+    """A version cites a Draft; the citation is taken out, and the draft becomes a Factoid. Putting the version back
+    writes the citation as it was recorded (naming `Draft`): not refused for that, and the class now is recorded"""
+    from pangloss_models import Cites
+
+    class Draft(Document):
+        text: str = ""
+
+    class Factoid(Document):
+        text: str = ""
+
+    class Essay(Document):
+        about_any: list[Cites[Draft | Factoid]] = []  # ty: ignore[invalid-type-form]
+
+    initialise()
+    store = history()
+
+    draft = await Draft.Create(label="A draft").save()
+    essay = await Essay.Create(
+        label="An essay", about_any=[{"type": "Draft", "id": draft.id}]
+    ).save()
+    await Essay.Update(id=essay.id, label="An essay", about_any=[]).save()
+    await Factoid.Update(id=draft.id, label="A factoid now").save(
+        changing_class_from=Draft
+    )
+    listener.get_recorder().drain()
+
+    assert await restore(store, Essay, essay.id, 1) == 3
+
+    (citation,) = (await Essay.get(essay.id)).about_any
+    assert (citation.target_id, citation.target_type) == (draft.id, "Factoid")
+    (stored,) = run(db_driver, "MATCH (c:PGCitation) RETURN c.target_type AS type")
+    assert stored["type"] == "Factoid"
+    # (a client's own update is still refused for naming a class it is not)
+    from pangloss_models import PanglossReferenceError
+
+    with pytest.raises(PanglossReferenceError, match="is a Factoid, not a Draft"):
+        await Essay.Update(
+            id=essay.id,
+            label="An essay",
+            about_any=[
+                {"type": "PGCitation", "target_type": "Draft", "target_id": draft.id}
+            ],
+        ).save()

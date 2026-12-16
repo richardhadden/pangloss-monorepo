@@ -60,7 +60,9 @@ async def derived_error_handler(request: Request, error: Exception) -> JSONRespo
 
 def configure_app(app: FastAPI, settings: Any) -> None:
     app.add_exception_handler(PanglossDerivedError, derived_error_handler)
-    if getattr(settings, "DERIVED_WORKER_IN_SERVER", True):
+    from pangloss_derived.settings import WORKER_IN_SERVER
+
+    if WORKER_IN_SERVER.get(settings):
         app.state.background_tasks.append(BackgroundTask("derived", worker.run))
 
 

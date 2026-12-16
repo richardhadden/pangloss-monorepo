@@ -177,7 +177,8 @@ function ModuleListFilters(props: {
  * What the interface modules add to the console of an item (their `consoleActions`), each given the item. One that
  * fails, or is still loading, shows nothing, and the rest of the console is unaffected. They are of two kinds, drawn
  * apart: what shows the item another way (`views`: for anyone, a network, the item as data, a timeline) and what is
- * done to it (for someone logged in: review, history, a merge).
+ * done to it (for someone logged in: review, history, a merge). One that `applies` only to some classes is not drawn,
+ * nor its code fetched, for an item of another.
  */
 function ModuleActions(props: { item: ConsoleProps["item"]; page: "item" | "edit"; views: boolean }) {
   const definitions = useModels();
@@ -193,7 +194,7 @@ function ModuleActions(props: { item: ConsoleProps["item"]; page: "item" | "edit
           {(model) => (
             <For each={actions}>
               {(action) => (
-                <Show when={!action.loggedIn || userIsLoggedIn()}>
+                <Show when={(!action.loggedIn || userIsLoggedIn()) && (!action.applies || action.applies(model()))}>
                 <Errored
                   fallback={(error) => {
                     // (said in the browser's console, so that a module's author sees why there is nothing)

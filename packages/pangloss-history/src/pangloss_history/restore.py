@@ -10,7 +10,9 @@ What is done, in order, and nothing is written until the checks have passed:
    writes no content, and is harmless if the restore then fails); one that is gone is a problem;
    (an entity that was merged into another is written as that other, as in every write, and is not touched);
 4. a deleted head node is undeleted, and the update is made conditional on the version it has;
-5. the update is made, and told to listeners as a `restore` of the version.
+5. the update is made, and told to listeners as a `restore` of the version. Its citations are written as they were
+   recorded (`citations.as_recorded`): one of a document that has changed class since is not refused for naming the
+   class it had, and the class now is recorded.
 
 Incoming relations are not touched: they belong to other documents.
 
@@ -33,6 +35,8 @@ from pangloss_models import (
     PanglossNotFoundError,
     PanglossServerOnly,
 )
+
+from pangloss_models.citations import as_recorded
 
 from pangloss_history.draft import make_draft
 from pangloss_history.store import HistoryStore
@@ -184,5 +188,8 @@ async def restore(
     current = (await called(model.get(id))).meta.version
     based_on = expected_version if expected_version is not None else current
 
-    await called(update.save(expected_version=based_on, restored_from=version))
+    # (its citations as they were recorded: what one cites may have changed class since, and the class now is
+    # recorded, as it would have been then. `citations.as_recorded`)
+    with as_recorded():
+        await called(update.save(expected_version=based_on, restored_from=version))
     return based_on + 1

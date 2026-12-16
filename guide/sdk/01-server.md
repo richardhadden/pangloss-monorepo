@@ -97,7 +97,7 @@ The token (`pgl_…`) is printed once. Scope `read` can only read. People can ma
 
 ## Settings
 
-All optional, on the project's settings class.
+All optional, declared by `pangloss_sdk_server` (its `settings.py`): set one on the project's settings class, in the environment or in `.env`.
 
 | Setting | Default | |
 |---|---|---|

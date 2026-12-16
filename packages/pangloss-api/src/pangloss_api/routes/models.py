@@ -55,6 +55,7 @@ from pangloss_models import (
     Entity,
     ModelRegistry,
     PanglossSearchError,
+    PanglossWriteError,
     PanglossWriteRefused,
     create_heads,
     PanglossInitialisationError,
@@ -646,12 +647,14 @@ def add_with_companions_route(
                 written = await create_heads(
                     entity, *made, detail=detail, **instructed(instructions)
                 )
-        except PanglossWriteRefused as error:
+        except PanglossWriteError as error:
+            # (any refusal of one of them, by a `@before_create` or by the write's own checks: at its place)
             index = getattr(error, "item_index", None)
+            path = getattr(error, "path", ())
             if index == 0:
-                error.path = ("item", *error.path)
+                error.path = ("item", *path)  # type: ignore[attr-defined]
             elif index is not None:
-                error.path = ("companions", index - 1, "document", *error.path)
+                error.path = ("companions", index - 1, "document", *path)  # type: ignore[attr-defined]
             raise
         response.headers["ETag"] = etag(1)
         say_resolved(response, resolved)

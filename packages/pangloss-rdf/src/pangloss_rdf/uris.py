@@ -30,7 +30,9 @@ def base_url() -> str:
 
 def ontology_url() -> str:
     """Where classes and properties are: ends in `/` or `#`, so that a name can be added to it"""
-    url = getattr(get_settings(), "RDF_ONTOLOGY_URL", None)
+    from pangloss_rdf.settings import ONTOLOGY_URL
+
+    url = ONTOLOGY_URL.get(get_settings())
     if url is None:
         return f"{base_url()}/{ONTOLOGY_SEGMENT}/"
     url = str(url)

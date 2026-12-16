@@ -20,6 +20,8 @@ from typing import Any, Protocol, runtime_checkable
 
 from pangloss_models.exceptions import PanglossInitialisationError
 
+from pangloss_vectors.settings import PROFILES
+
 type Vector = Sequence[float]
 
 DEFAULT_PROFILE = "default"
@@ -240,7 +242,7 @@ def profiles(settings: Any = None) -> dict[str, dict[str, float]]:
         from pangloss_core import settings as core_settings
 
         settings = core_settings.__dict__.get("SETTINGS")
-    given = getattr(settings, "VECTORS_PROFILES", None) or {}
+    given = PROFILES.get(settings) or {}
     found: dict[str, dict[str, float]] = {}
     for name, weights in given.items():
         if not isinstance(name, str) or not name.isidentifier():

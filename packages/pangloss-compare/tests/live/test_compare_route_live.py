@@ -549,6 +549,38 @@ async def test_a_judgement_made_with_its_statements_in_one_create_heads_has_its_
 
 @pytest.mark.kept_models
 @no_type_check
+async def test_a_judgement_in_a_batch_whose_citation_names_the_wrong_class_is_refused(
+    clear_database, db_driver
+):
+    """Its fields are checked against the class its citation names (the statement is not stored yet), so a wrong
+    class could let through a field of neither statement: the write's own check of a citation's `target_type`
+    refuses it (`pangloss_cypher.citations`), and nothing of the batch is written"""
+    from pangloss_models import PanglossReferenceError, create_heads
+
+    from pangloss_testing.similar_models import declare
+
+    m = kept(declare, compared=True)
+    ids = await entities(m)
+    born = m.Factoid.Create(label="a birth", statements=[birth("Ada is born", ids["ada"], ids["mill"])])._to_db_model()  # fmt: skip
+    gave = m.Factoid.Create(label="a giving", statements=[giving("gave", ids["doer"], ids["receiver"])])._to_db_model()  # fmt: skip
+    judgement = m.StatementJudgement.Create(
+        label="j",
+        verdict="disagree",
+        statement={"type": "Birth", "id": born.statements[0].id},
+        # (a Transfer, said to be a MemberOf: `member` is a field of neither the birth nor the giving)
+        other={"type": "MemberOf", "id": gave.statements[0].id},
+        fields=["member"],
+    )
+
+    before = await settled(db_driver)
+    with pytest.raises(PanglossReferenceError, match="is a Transfer, not a MemberOf") as refused:  # fmt: skip
+        await create_heads(born, gave, judgement)
+    assert refused.value.item_index == 2
+    assert counts(db_driver) == before
+
+
+@pytest.mark.kept_models
+@no_type_check
 async def test_a_judgement_s_fields_are_taken_in_camel_case_stored_as_python_s_and_given_back_in_camel_case(
     clear_database, db_driver
 ):

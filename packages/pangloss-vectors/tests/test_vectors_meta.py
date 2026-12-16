@@ -317,7 +317,12 @@ def test_a_class_named_in_both_settings_is_refused_at_initialise(project, mentio
 @pytest.mark.parametrize("setting", ["VECTORS_EXCLUDE", "VECTORS_INCLUDE"])
 def test_a_setting_that_is_not_a_list_of_names_is_refused(project, setting, value):
     project(**{setting.removeprefix("VECTORS_").lower(): value})
-    with pytest.raises(PanglossInitialisationError, match=f"{setting} is a list"):
+    # (refused by the type the app declares, `list[str] | None`, when the settings are read at `initialise()`; a set,
+    # which that type takes, by the app's own check)
+    with pytest.raises(
+        PanglossInitialisationError,
+        match=rf"{setting} (is a list|\(a setting of pangloss_vectors\) is list\[str\] \| None)",
+    ):
         mentions_and_notes()
 
 

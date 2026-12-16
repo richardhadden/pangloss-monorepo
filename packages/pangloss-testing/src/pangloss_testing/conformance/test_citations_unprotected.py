@@ -243,6 +243,11 @@ async def test_what_it_names_is_checked_when_it_is_written(clear_database):
         PanglossReferenceError, match="is a Naming, which cannot be cited here"
     ):
         await m.OnlyBirths.Create(label="O", source=cite(w.naming)).save()
+    # (the class it says what it cites is must be its class, as for one that protects)
+    with pytest.raises(PanglossReferenceError, match="is a Birth, not a Naming"):
+        await m.Summary.Create(
+            label="S", sources=[{"type": "Naming", "id": w.birth.id}]
+        ).save()
     made = await m.OnlyBirths.Create(label="O", source=cite(w.birth)).save(detail=True)
     assert made.source.target_id == w.birth.id
     # (nothing of a refused one was written)

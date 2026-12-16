@@ -1,5 +1,5 @@
-"""The settings of `pangloss-vectors`, read from the project's settings object with their defaults
-(implementation_docs/similarity-build-plan.md):
+"""The settings of `pangloss-vectors`, declared here (`pangloss_core.Setting`) and read from the project's settings
+object with these defaults (implementation_docs/similarity-build-plan.md):
 
 - `VECTORS_PROFILES`: a weight for each part, by profile (`{"default": {"graph": 1, "class": 0.1}}`); read and
   checked by `parts.profiles`, at `initialise()`. Without it, `"default"` is every registered part at its own weight.
@@ -40,13 +40,78 @@
 
 from typing import Any, Literal
 
+from pangloss_core import Setting
 from pangloss_models.exceptions import PanglossInitialisationError
 
-DEFAULT_OVERFETCH = 4
-DEFAULT_EXACT_UP_TO = 20_000
+PROFILES: Setting[dict[str, dict[str, float]] | None] = Setting(
+    "VECTORS_PROFILES",
+    dict[str, dict[str, float]] | None,
+    None,
+    "A weight for each part, by profile; without it, 'default' is every registered part at its own weight",
+)
+OVERFETCH = Setting(
+    "VECTORS_OVERFETCH",
+    int,
+    4,
+    "How many times the hits it wants a search asks the vector index for",
+)
+EXACT_UP_TO = Setting(
+    "VECTORS_EXACT_UP_TO",
+    int,
+    20_000,
+    "A search of a profile with at most this many vectors is an exact scan, not the vector index (0: always the "
+    "index)",
+)
 GRAPH_SEES = ("everyone", "logged_in")
-DEFAULT_GRAPH_SEES = "everyone"
-DEFAULT_CLASS_DECAY = 0.5
+SEES: Setting[str] = Setting(
+    "VECTORS_GRAPH_SEES",
+    Literal["everyone", "logged_in"],
+    "everyone",
+    "What the graph the vectors are computed from holds: what everyone may see, or all that is not deleted",
+)
+MIGRATIONS_APP: Setting[str | None] = Setting(
+    "VECTORS_MIGRATIONS_APP",
+    str | None,
+    None,
+    "The installed app whose migrations make the vector indexes of the profiles (None: the project's app with the "
+    "most classes)",
+)
+CLASS_DECAY = Setting(
+    "VECTORS_CLASS_DECAY",
+    float,
+    0.5,
+    "How much of a class the class part gives each class above it, from 0 to 1",
+)
+WORKER_IN_SERVER = Setting(
+    "VECTORS_WORKER_IN_SERVER",
+    bool,
+    True,
+    "Whether the worker that keeps the vectors current runs in the server (False: `pangloss vectors worker`)",
+)
+REBUILD_AFTER: Setting[int | None] = Setting(
+    "VECTORS_REBUILD_AFTER",
+    int | None,
+    None,
+    "How many stale vectors of a part make the worker start its rebuild (None: a rebuild is started by hand)",
+)
+EXCLUDE: Setting[list[str] | None] = Setting(
+    "VECTORS_EXCLUDE",
+    list[str] | None,
+    None,
+    "Classes, by name, whose items (and those of the classes below them) have no vectors",
+)
+INCLUDE: Setting[list[str] | None] = Setting(
+    "VECTORS_INCLUDE",
+    list[str] | None,
+    None,
+    "The documents that stand in for an entity, by class, that have vectors all the same",
+)
+ENTITIES_LISTED_FROM: Setting[float | None] = Setting(
+    "VECTORS_ENTITIES_LISTED_FROM",
+    float | None,
+    0.95,
+    "The least similarity at which 'Similar' on an entity's page lists an item (None: no section there)",
+)
 
 
 def _settings(settings: Any) -> Any:
@@ -59,7 +124,7 @@ def _settings(settings: Any) -> Any:
 
 def overfetch(settings: Any = None) -> int:
     """`VECTORS_OVERFETCH`: how many times the hits wanted a search asks the vector index for (4)"""
-    value = getattr(_settings(settings), "VECTORS_OVERFETCH", DEFAULT_OVERFETCH)
+    value = OVERFETCH.get(_settings(settings))
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise PanglossInitialisationError(
             f"VECTORS_OVERFETCH is a whole number of 1 or more (how many times the hits wanted a search asks the "
@@ -71,7 +136,7 @@ def overfetch(settings: Any = None) -> int:
 def exact_up_to(settings: Any = None) -> int:
     """`VECTORS_EXACT_UP_TO`: the most vectors in use a profile has for a search of it to be an exact scan, and not
     through the vector index (20,000; 0: always the index)"""
-    value = getattr(_settings(settings), "VECTORS_EXACT_UP_TO", DEFAULT_EXACT_UP_TO)
+    value = EXACT_UP_TO.get(_settings(settings))
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         raise PanglossInitialisationError(
             f"VECTORS_EXACT_UP_TO is a whole number of 0 or more (the most vectors a profile has for a search of it "
@@ -83,7 +148,7 @@ def exact_up_to(settings: Any = None) -> int:
 def graph_sees(settings: Any = None) -> Literal["everyone", "logged_in"]:
     """`VECTORS_GRAPH_SEES`: what the graph the vectors are computed from holds, `"everyone"` (the default) or
     `"logged_in"`"""
-    value = getattr(_settings(settings), "VECTORS_GRAPH_SEES", DEFAULT_GRAPH_SEES)
+    value = SEES.get(_settings(settings))
     if value == "everyone":
         return "everyone"
     if value == "logged_in":
@@ -96,7 +161,7 @@ def graph_sees(settings: Any = None) -> Literal["everyone", "logged_in"]:
 
 def class_decay(settings: Any = None) -> float:
     """`VECTORS_CLASS_DECAY`: what the class part gives a parent class, against 1 for the class itself (0.5)"""
-    value = getattr(_settings(settings), "VECTORS_CLASS_DECAY", DEFAULT_CLASS_DECAY)
+    value = CLASS_DECAY.get(_settings(settings))
     if (
         isinstance(value, bool)
         or not isinstance(value, (int, float))
@@ -111,7 +176,7 @@ def class_decay(settings: Any = None) -> float:
 
 def rebuild_after(settings: Any = None) -> int | None:
     """`VECTORS_REBUILD_AFTER`: how many stale vectors of a part make the worker start its rebuild (None: never)"""
-    value = getattr(_settings(settings), "VECTORS_REBUILD_AFTER", None)
+    value = REBUILD_AFTER.get(_settings(settings))
     if value is None:
         return None
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
@@ -124,20 +189,13 @@ def rebuild_after(settings: Any = None) -> int | None:
 
 def worker_in_server(settings: Any = None) -> bool:
     """`VECTORS_WORKER_IN_SERVER`: whether the worker runs in the server (true)"""
-    return bool(getattr(_settings(settings), "VECTORS_WORKER_IN_SERVER", True))
-
-
-DEFAULT_ENTITIES_LISTED_FROM = 0.95
+    return bool(WORKER_IN_SERVER.get(_settings(settings)))
 
 
 def entities_listed_from(settings: Any = None) -> float | None:
     """`VECTORS_ENTITIES_LISTED_FROM`: the least similarity at which "Similar" on an entity's page lists an item (0.95;
     None: no section there)"""
-    value = getattr(
-        _settings(settings),
-        "VECTORS_ENTITIES_LISTED_FROM",
-        DEFAULT_ENTITIES_LISTED_FROM,
-    )
+    value = ENTITIES_LISTED_FROM.get(_settings(settings))
     if value is None:
         return None
     if (
@@ -152,24 +210,24 @@ def entities_listed_from(settings: Any = None) -> float | None:
     return float(value)
 
 
-def _names(setting: str, settings: Any) -> list[str]:
-    value = getattr(_settings(settings), setting, None)
+def _names(setting: Setting[list[str] | None], settings: Any) -> list[str]:
+    value = setting.get(_settings(settings))
     if value is None:
         return []
     if not isinstance(value, (list, tuple)) or not all(
         isinstance(name, str) for name in value
     ):
         raise PanglossInitialisationError(
-            f"{setting} is a list of the names of classes of documents or entities (['Note']), not {value!r}"
+            f"{setting.name} is a list of the names of classes of documents or entities (['Note']), not {value!r}"
         )
     return list(value)
 
 
 def vectors_exclude(settings: Any = None) -> list[str]:
     """`VECTORS_EXCLUDE`: the classes, by name, whose items (and those of the classes below them) have no vectors"""
-    return _names("VECTORS_EXCLUDE", settings)
+    return _names(EXCLUDE, settings)
 
 
 def vectors_include(settings: Any = None) -> list[str]:
     """`VECTORS_INCLUDE`: the stand-ins' documents, by name, that have vectors all the same"""
-    return _names("VECTORS_INCLUDE", settings)
+    return _names(INCLUDE, settings)

@@ -12,7 +12,8 @@ import json
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from pangloss_sdk_server import config, current
+from pangloss_sdk_server import current
+from pangloss_sdk_server import settings as declared
 
 HEADER = b"x-pangloss-sdk-status"
 READS = {"GET", "HEAD", "OPTIONS"}
@@ -52,7 +53,7 @@ class SdkVersionMiddleware:
         if (
             status == "schema-changed"
             and is_write
-            and config.setting("SDK_STALE_WRITES", "refuse") == "refuse"
+            and declared.STALE_WRITES.get() == "refuse"
         ):
             body = json.dumps(
                 {

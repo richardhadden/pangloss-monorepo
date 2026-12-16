@@ -34,6 +34,7 @@ from pangloss_models import (
     hooks,
     update_validator,
 )
+from pangloss_models.meta_options import MetaOptions
 from pangloss_models.model_bases.base_models import (
     _ReferenceSetBase,
     _ReferenceViewBase,
@@ -51,7 +52,7 @@ Concrete = Literal["per_type", "always"]
 
 
 @dataclass(frozen=True)
-class TypologyMeta:
+class TypologyMeta(MetaOptions):
     """What a typology says about itself"""
 
     name: str

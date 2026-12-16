@@ -37,6 +37,7 @@ from pangloss_models import (
     register_meta_slot,
 )
 from pangloss_models.exceptions import PanglossInitialisationError
+from pangloss_models.meta_options import MetaOptions
 from pangloss_models.meta_slots import declared_slots
 
 from pangloss_vectors.settings import (
@@ -49,7 +50,7 @@ SLOT = "_vectors_meta"
 
 
 @dataclasses.dataclass(frozen=True)
-class VectorsMeta:
+class VectorsMeta(MetaOptions):
     searchable: bool = False
     """Whether the class is a group a search can be narrowed to (a vector index of its own, for each profile)"""
 

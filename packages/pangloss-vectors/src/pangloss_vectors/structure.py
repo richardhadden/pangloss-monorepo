@@ -14,6 +14,8 @@ from typing import Any
 from pangloss_models import Document, Entity, ModelRegistry
 from pangloss_models.exceptions import PanglossInitialisationError
 
+from pangloss_vectors.settings import MIGRATIONS_APP
+
 INDEXES = [
     # (the vectors of an item: read, replaced and deleted by its id; a generation, found and dropped by its number)
     {"kind": "label+property", "label": "PGVector", "properties": ["of"]},
@@ -54,7 +56,7 @@ def project_app(settings: Any = None) -> str | None:
 
     settings = settings if settings is not None else _settings()
     apps = list(getattr(settings, "INSTALLED_APPS", None) or [])
-    named = getattr(settings, "VECTORS_MIGRATIONS_APP", None)
+    named = MIGRATIONS_APP.get(settings)
     if named is not None:
         if named not in apps:
             raise PanglossInitialisationError(

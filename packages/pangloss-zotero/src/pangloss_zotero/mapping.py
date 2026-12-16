@@ -5,6 +5,7 @@ For a type no class claims, the `fallback` class is used, or `ZoteroObject`. Onl
 `_zotero_meta` counts as claiming (a subclass that inherits it does not: see `meta_slots.declared_slots`)."""
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from pangloss_models import ModelRegistry, PanglossMetaError
 from pangloss_models.meta_slots import declared_slots
@@ -100,3 +101,19 @@ def accepts(model: type[ZoteroBacked], item_type: str) -> bool:
     if meta is None or not meta.item_types:
         return True
     return item_type in meta.type_names
+
+
+def definition_extras(model: type) -> dict[str, Any]:
+    """What the interface is told of a class (`hooks.definition_extras`): `zoteroTarget` on each class an item of the
+    library can be made into by hand (concrete, built on `ZoteroBacked`, not the fallback: what `link.target_class`
+    takes), so that the module's *Link to Zotero* is loaded only on the pages of those (its `applies`); and
+    `zoteroFallback` on the fallback class, the class of the items that it searches. Nothing for any other"""
+    if (
+        not isinstance(model, type)
+        or not issubclass(model, ZoteroBacked)
+        or getattr(model._meta, "abstract", False)
+    ):
+        return {}
+    if model is build_table().fallback:
+        return {"zoteroFallback": True}
+    return {"zoteroTarget": True}

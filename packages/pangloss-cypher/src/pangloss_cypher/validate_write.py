@@ -44,11 +44,32 @@ def merged_error(
     )
 
 
+@dataclasses.dataclass(frozen=True)
+class StoredState:
+    """What a write stored on a head that its reference view's `meta` gives (implementation_docs/models.md, "What a
+    reference's `meta` holds"): whether it is published (what is not marked is) and its review status"""
+
+    published: bool = True
+    review_status: str | None = None
+
+    @classmethod
+    def of(cls, properties: typing.Mapping[str, typing.Any]) -> "StoredState":
+        """Of the properties of a head: those a create writes, or those a write query gives back"""
+        published = properties.get("published")
+        return cls(
+            published=True if published is None else bool(published),
+            review_status=properties.get("review_status"),
+        )
+
+
 @dataclasses.dataclass
 class ExistingHead:
     created_by: list | None
     created_when: typing.Any
     version: int = 1
+    uploaded_by: str | None = None
+    # (set by the update once it has written the head: what it stored)
+    written: StoredState | None = None
 
 
 # How many merges a merged id is followed through to its survivor (X into B, B into A, ...)
@@ -372,11 +393,14 @@ async def get_existing_head(
     records = await result.values()
     if not records or head_type not in records[0][0] or records[0][3]:
         raise PanglossNotFoundError(f"There is no {head_type} with id {head_id}")
-    _, created_when, created_by, _, version, merged_into = records[0]
+    _, created_when, created_by, _, version, merged_into, uploaded_by = records[0]
     if merged_into is not None:
         raise merged_error(head_type, head_id, merged_into)
     return ExistingHead(
-        created_by=created_by, created_when=created_when, version=version
+        created_by=created_by,
+        created_when=created_when,
+        version=version,
+        uploaded_by=uploaded_by,
     )
 
 

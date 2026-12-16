@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { render } from "@solidjs/web";
 import { createSignal } from "solid-js";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { allowOnly, integerCharacters, NumberInput } from "./NumberInput";
 
 let dispose: (() => void) | undefined;
@@ -60,4 +60,24 @@ test("a number box has its own up and down buttons, which step within its limits
   const refused = typing("x");
   box.dispatchEvent(refused);
   expect(refused.defaultPrevented).toBe(true);
+});
+
+test("what a box allows follows its props, read when a key is typed and not where the handler is given (no `[STRICT_READ_UNTRACKED]`)", async () => {
+  const warn = vi.spyOn(console, "warn");
+  const [step, setStep] = createSignal<number | "any">("any");
+  const host = document.createElement("div");
+  document.body.append(host);
+  dispose = render(() => <NumberInput label="Rate" value="" onInput={() => {}} step={step()} />, host);
+  const box = host.querySelector("input")!;
+  const refused = (data: string) => {
+    const event = typing(data);
+    box.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(refused("1.5")).toBe(false);
+  setStep(1);
+  await settle();
+  expect(refused("1.5")).toBe(true);
+  expect(warn.mock.calls.map((call) => String(call[0])).filter((said) => said.includes("STRICT_READ_UNTRACKED"))).toEqual([]);
+  warn.mockRestore();
 });

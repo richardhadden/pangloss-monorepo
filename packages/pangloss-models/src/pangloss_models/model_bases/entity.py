@@ -76,15 +76,6 @@ class EntityMeta(BaseMeta, DeclaredClassMeta):
             return self.field_definitions.fields
         raise Exception(f"{self.__class__.__name__}.field_definition missing")
 
-    @model_validator(mode="before")
-    @classmethod
-    def refuse_create_inline(cls, data: Any) -> Any:
-        # (the option's old name: refused, not ignored as another unknown key would be, so that a model that still
-        # says it does not quietly lose the option)
-        if isinstance(data, dict) and "create_inline" in data:
-            raise PanglossMetaError("EntityMeta has no option 'create_inline'")
-        return data
-
     @model_validator(mode="after")
     def check_create_with_id_set_with_create_on_reference(self) -> Self:
         if self.create_on_reference and not self.create_with_id:

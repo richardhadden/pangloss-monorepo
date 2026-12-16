@@ -9,6 +9,7 @@ from typing import Any, Literal
 
 from pydantic.dataclasses import dataclass
 
+from pangloss_models.meta_options import MetaOptions
 from pangloss_models.model_bases.semantic_space import DegreeStep
 
 Standing = Literal["claim", "record"]
@@ -17,7 +18,7 @@ RECORD: Standing = "record"
 
 
 @dataclass(frozen=True, kw_only=True)
-class Ground:
+class Ground(MetaOptions):
     """What a head class says of what it holds itself, outside any space.
 
     `veridical`: `1`, it is asserted; `0`, neither asserted nor denied (a rumour). A ground does not deny. `fit`

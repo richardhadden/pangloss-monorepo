@@ -178,6 +178,7 @@ An app is a Python package named in `INSTALLED_APPS`: a library (`pangloss_revie
 | `interface_config.py` with `config` | the interface | Navigation links and sections; `disabled=[...]` turns off what a module adds |
 | `translations/models.jsonc`, `translations/ui.jsonc` | the translation commands | Words for its models and for its own interface |
 | `derived.py` | `pangloss_derived` | Rules that derive relations |
+| `settings.py` with `Setting`s at its top level | the settings, at `initialise()` | Its settings: name, type, default, description, read with `X.get(settings)`; checked against their types, listed by `pangloss settings` (`implementation_docs/settings.md`, "An app's settings") |
 | `admin.py` with `jobs` (`JobKind`s) | `pangloss_admin` | Long-running jobs started from `/admin`, each in a process of its own (`implementation_docs/admin.md`). Work too heavy for the server's event loop goes here, not in a `BackgroundTask` |
 | `requires = {"cypher"}` in `__init__.py` | CLI and server, at start | What it needs of the backend's capabilities |
 
@@ -186,7 +187,9 @@ The general hooks in the core that packages use, instead of the core knowing abo
 - **Meta slots** (`pangloss_models.meta_slots.register_meta_slot("_x_meta", XMeta)`): a typed, inherited setting on a
   model class. Needed because pydantic turns a bare `_name = value` into a private attribute (written with its type,
   `_x_meta: ClassVar[X] = X()`, it is a class variable, taken as the class's own too). A `_x_meta` no slot is
-  registered for is a warning at the end of `initialise()`, when the installed apps have registered theirs. See `implementation_docs/meta-slots.md`.
+  registered for is a warning at the end of `initialise()`, when the installed apps have registered theirs. `XMeta` is
+  a frozen dataclass built on `pangloss_models.meta_options.MetaOptions`, so that an option it does not have is refused
+  (a test fails for a slot whose class is not). See `implementation_docs/meta-slots.md`.
 - **`pangloss_models.hooks`**: lists a package appends to. `after_write` (a `WriteEvent` for each committed create,
   update, delete, undelete, merge, unmerge: history records from it); `before_merge` (an app refuses a merge of two
   entities: typology refuses a type with subtypes, Zotero an item of the library as the one absorbed); `new_head_properties` and `updated_head_properties` (review's

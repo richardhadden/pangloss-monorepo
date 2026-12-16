@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 from pangloss_models import hooks
+from pangloss_models.meta_options import MetaOptions
 
 
 def _tuple(value: Any) -> tuple:
@@ -63,7 +64,7 @@ class Standalone:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Companion:
+class Companion(MetaOptions):
     """A document offered with a new entity of the class that declares it.
 
     `document` is its class (a document that can be made on its own). With `field`, a list relation of it, the

@@ -292,8 +292,12 @@ export function LiteralEditor(props: {
           inputmode={props.type.type === "decimal" ? "decimal" : undefined}
           // (a duration is written as ISO 8601: a day, two hours and a half is P1DT2H30M)
           placeholder={props.type.type === "duration" ? "P1DT2H30M" : undefined}
-          // (a decimal is a number: what is not in one is refused as it is typed)
-          onBeforeInput={props.type.type === "decimal" ? allowOnly(decimalCharacters) : undefined}
+          // (a decimal is a number: what is not in one is refused as it is typed. The type is read when a key is
+          // typed, inside the handler: read where the handler is given, it is a read of a prop outside any tracking
+          // scope, which the development build reports as `[STRICT_READ_UNTRACKED]`)
+          onBeforeInput={(event) => {
+            if (props.type.type === "decimal") allowOnly(decimalCharacters)(event);
+          }}
           maxlength={limit(props.validators, "MaxLen", "max_length")}
           value={text()}
           onInput={(event) => write(event.currentTarget.value)}

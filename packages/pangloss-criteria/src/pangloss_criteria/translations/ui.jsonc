@@ -77,6 +77,21 @@
     "de": "Zu weit gefasst: {count} gefunden, mehr als verknüpft werden",
     "fr": "Trop large : {count} trouvés, plus qu’il n’en est relié"
   },
+  "criteria_too_broad_cap": {
+    "en": "Too broad: {count} found, more than the {cap} a description links",
+    "de": "Zu weit gefasst: {count} gefunden, mehr als die {cap}, die eine Beschreibung verknüpft",
+    "fr": "Trop large : {count} trouvés, plus que les {cap} qu’une description relie"
+  },
+  "criteria_far_title": {
+    "en": "These criteria may be slow to keep up to date",
+    "de": "Diese Kriterien aktuell zu halten kann langsam sein",
+    "fr": "Tenir ces critères à jour peut être lent"
+  },
+  "criteria_far_explained": {
+    "en": "They reach through other items and name no entity to start from, so each time something they depend on is saved they are checked again against every possible candidate. Naming a particular entity in them narrows that.",
+    "de": "Sie reichen über andere Einträge hinaus und nennen keine Entität, von der aus gesucht werden kann. Deshalb werden sie jedes Mal, wenn etwas gespeichert wird, von dem sie abhängen, erneut mit jedem möglichen Kandidaten verglichen. Eine bestimmte Entität darin zu nennen, schränkt das ein.",
+    "fr": "Ils passent par d’autres éléments et ne nomment aucune entité d’où partir : chaque fois que l’on enregistre quelque chose dont ils dépendent, ils sont vérifiés de nouveau pour chaque candidat possible. Y nommer une entité précise restreint cela."
+  },
   "criteria_done": { "en": "Done", "de": "Fertig", "fr": "Terminé" },
   "criteria_out_of_date": { "en": "Out of date", "de": "Veraltet", "fr": "Périmé" },
   "criteria_broken_explained": {

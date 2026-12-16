@@ -14,6 +14,7 @@ from enum import Enum
 from typing import Any, Literal, get_args
 
 from pangloss_models import Entity, PanglossMetaError, included_only_when_referenced
+from pangloss_models.meta_options import MetaOptions
 
 # The base colours of Tailwind, except black and white. (The interface has the same list in
 # `interface-core/src/types/models.ts`; a test holds the two together.)
@@ -75,7 +76,7 @@ def _listed(
 
 
 @dataclass(frozen=True)
-class Collapse:
+class Collapse(MetaOptions):
     """Conditions on top of the built-in rule of `InterfaceMeta(collapse=True)`, by the names of the
     model's fields (implementation_docs/interface-features.md):
 
@@ -139,7 +140,7 @@ class Collapse:
 
 
 @dataclass(frozen=True)
-class InterfaceMeta:
+class InterfaceMeta(MetaOptions):
     """How the interface shows a model. A field that is not set (None) is the parent's; `False`
     turns off a component that a parent names."""
 

@@ -202,7 +202,7 @@ Because `count` of nothing is empty, a group with a count drops out when there i
 | A choice (an enum) | its stored value: *witness* (not the translated name) |
 | A date (`datetime.date`) | as stored: *1601-03-04*. A date of `pangloss-dates` reads better: see [Dates](#dates-and-formatters-of-your-own) |
 | A reference to an entity or a document | its label |
-| A nested document, or an entity made with the document | its label: worked out first by its own template if it has one, or as written |
+| A nested document, or an entity created on reference in the same write | its label: worked out first by its own template if it has one, or as written |
 | A reified relation, conjunction or semantic space | its own template if it has one; if not, what it holds (see [below](#reified-relations-conjunctions-and-semantic-spaces)) |
 | An embedded object | its template, or its formatter. One with neither cannot be written: name one of its fields instead |
 | A list | its items, each as above, joined with `", "` |

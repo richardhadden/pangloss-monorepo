@@ -3,11 +3,12 @@ from collections.abc import Iterable
 from enum import Enum
 from typing import Any, ClassVar, Self
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, model_validator
 from pydantic.fields import FieldInfo
 from pydantic_core import PydanticUndefinedType
 
 from pangloss_models.meta_kit.exceptions import PydanticMetaKitException
+from pangloss_models.meta_options import refuse_unknown_options
 
 
 class MetaRules(Enum):
@@ -112,13 +113,28 @@ class BaseMeta(BaseModel):
     """
 
     # `validate_by_name` is needed so that merged values (keyed by field name) are
-    # accepted for fields that declare an alias
+    # accepted for fields that declare an alias. An option the class does not have is
+    # refused (`refuse_unknown_options`, below, says which and where; `extra` is the backstop)
     model_config = {
         "arbitrary_types_allowed": True,
         "frozen": True,
         "validate_by_name": True,
         "validate_by_alias": True,
+        "extra": "forbid",
     }
+
+    @model_validator(mode="before")
+    @classmethod
+    def _refuse_unknown_options(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            known: set[str] = set()
+            for name, field in cls.model_fields.items():
+                known.add(name)
+                for alias in (field.alias, field.validation_alias):
+                    if isinstance(alias, str):
+                        known.add(alias)
+            refuse_unknown_options(cls, data, known)
+        return data
 
     meta_key: ClassVar[str] = "_meta"
     """Name of the class attribute that instances of this meta class are attached

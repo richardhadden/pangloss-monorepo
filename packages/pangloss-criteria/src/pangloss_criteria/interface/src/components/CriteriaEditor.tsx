@@ -314,6 +314,7 @@ function OwnCriteria(props: EditCardProps) {
                 count={preview().count}
                 tooBroad={preview().tooBroad}
                 candidates={preview().candidates}
+                cap={preview().maxCandidates}
                 note={t("criteria_not_saved", "not saved yet")}
               />
             )}

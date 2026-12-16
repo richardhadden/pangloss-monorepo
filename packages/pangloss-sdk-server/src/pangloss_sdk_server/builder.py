@@ -21,7 +21,7 @@ from pangloss_models.typestubs import (
     stub_for_module,
 )
 
-from pangloss_sdk_server import config
+from pangloss_sdk_server import settings as declared
 from pangloss_sdk_server.closure import Closure, closure_of, locate
 from pangloss_sdk_server.sources import ServerOnlyProblem, shipped_source
 
@@ -61,17 +61,15 @@ def normalise(name: str) -> str:
 
 def names_for(project_name: str, settings: Any = None) -> tuple[str, str]:
     """The distribution name (`pangloss-demo-sdk`) and the import name (`pangloss_demo_sdk`)"""
-    distribution = normalise(
-        config.setting("SDK_NAME", f"{project_name}-sdk", settings)
-    )
+    distribution = normalise(declared.NAME.get(settings) or f"{project_name}-sdk")
     return distribution, distribution.replace("-", "_")
 
 
 def apps_to_ship(root: Path, installed: list[str], settings: Any = None) -> list[str]:
     """The installed apps that have a `models` module in the project, less those left out.
     Framework packages (`pangloss_*`) are dependencies, not the project's"""
-    only = config.setting("SDK_APPS", None, settings)
-    excluded = set(config.setting("SDK_EXCLUDE_APPS", [], settings))
+    only = declared.APPS.get(settings)
+    excluded = set(declared.EXCLUDE_APPS.get(settings))
     return [
         app
         for app in installed
@@ -118,13 +116,13 @@ def requirements_for(closure: Closure, settings: Any = None) -> list[str]:
     if problems:
         raise SdkBuildError("A dependency of the models is not known", problems)
     required -= ALREADY_THERE
-    required.update(config.setting("SDK_EXTRA_REQUIREMENTS", [], settings))
+    required.update(declared.EXTRA_REQUIREMENTS.get(settings))
     return sorted(required)
 
 
 def sdk_requirement(settings: Any = None) -> str:
     default = f"pangloss-sdk=={importlib.metadata.version('pangloss-sdk')}"
-    return config.setting("SDK_REQUIREMENT", default, settings)
+    return declared.REQUIREMENT.get(settings) or default
 
 
 # (in the generated module's package: the stubs of the blocking SDK)

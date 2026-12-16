@@ -79,7 +79,9 @@ LOGGED_IN = [Depends(get_current_user)]
 
 
 def configure_app(app: FastAPI, settings: Any) -> None:
-    if getattr(settings, "CRITERIA_WORKER_IN_SERVER", True):
+    from pangloss_criteria.settings import WORKER_IN_SERVER
+
+    if WORKER_IN_SERVER.get(settings):
         app.state.background_tasks.append(BackgroundTask("criteria", worker.run))
 
 

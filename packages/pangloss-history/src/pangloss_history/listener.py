@@ -8,6 +8,7 @@ from pangloss_core import settings as core_settings
 from pangloss_models import WriteEvent, hooks
 
 from pangloss_history import config
+from pangloss_history import settings as declared
 from pangloss_history.recorder import Recorder, stop_at_exit
 from pangloss_history.schema_position import schema_position
 from pangloss_history.store import HistoryRecord, SqliteStore
@@ -23,9 +24,9 @@ def get_recorder() -> Recorder:
     if _recorder is None:
         _recorder = Recorder(
             SqliteStore(config.db_path()),
-            queue_size=config.setting("HISTORY_QUEUE_SIZE", config.DEFAULT_QUEUE_SIZE),
-            batch_size=config.setting("HISTORY_BATCH_SIZE", config.DEFAULT_BATCH_SIZE),
-            batch_ms=config.setting("HISTORY_BATCH_MS", config.DEFAULT_BATCH_MS),
+            queue_size=declared.QUEUE_SIZE.get(),
+            batch_size=declared.BATCH_SIZE.get(),
+            batch_ms=declared.BATCH_MS.get(),
         )
         stop_at_exit(_recorder)
     return _recorder

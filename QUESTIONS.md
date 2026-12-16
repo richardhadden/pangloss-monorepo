@@ -53,7 +53,7 @@ statements are not stored yet. The server does not check that the named class is
 a wrong `target_type` gets the fields checked against the wrong class. Closing it needs the batch visible to the
 check, or a check inside the write (`hooks.in_write`): a change in core or `pangloss-cypher`.
 
-- [ ] **Check it inside the write (recommended):** a general check in `pangloss-cypher` that a citation's
+- [X] **Check it inside the write (recommended):** a general check in `pangloss-cypher` that a citation's
   `target_type` is the real class of what is cited, for every citation and not only compare's. A wrong type is
   refused.
 - [ ] Leave it and record it: only a client that sends a wrong type is affected, and only in a batch.
@@ -63,7 +63,7 @@ check, or a check inside the write (`hooks.in_write`): a change in core or `pang
 The preview's answer now says `reach` (local or far), `anchored` and `maxCandidates`. The dialog shows none of
 it.
 
-- [ ] **Show it (recommended):** a warning in the dialog when the criteria are far and not anchored, and
+- [X] **Show it (recommended):** a warning in the dialog when the criteria are far and not anchored, and
   "more than N" worded with the cap when too broad. With a browser test.
 - [ ] Leave the dialog as it is; the answer is enough for now.
 
@@ -72,7 +72,7 @@ it.
 To stop the sequential reads, the Zotero action now reads the classes and the item together. A logged-in reader
 therefore reads the item on pages of classes that are not link targets, where no button is shown.
 
-- [ ] **Say in the manifest which classes are targets (recommended),** so the action is not loaded at all for
+- [X] **Say in the manifest which classes are targets (recommended),** so the action is not loaded at all for
   other classes and neither read is made there. Needs the targets in the export or the manifest.
 - [ ] Keep it as built: one read more per page for logged-in readers.
 - [ ] Go back to classes first, then the item (the warning returns).
@@ -83,7 +83,7 @@ It could not be reproduced: the line number in `TODO.md` is where the component 
 was, and the list on the demo's `Source` form has been hidden since. One candidate is known (an event handler
 that reads a prop, `onBeforeInput`).
 
-- [ ] **Mend the one candidate and close the item (recommended);** open it again if the warning is seen.
+- [X] **Mend the one candidate and close the item (recommended);** open it again if the warning is seen.
 - [ ] Keep it open until someone sees it on the development server.
 - [ ] Close it as not reproducible, changing nothing.
 
@@ -92,7 +92,7 @@ that reads a prop, `onBeforeInput`).
 The bar has a new `nav` slot for modules (criteria's "Descriptions out of date"). Its parts are not matched by
 the bar's filter box and not reached by its arrow keys.
 
-- [ ] **Include them (recommended):** a part gives its label, the filter matches it, the arrow keys reach it.
+- [X] **Include them (recommended):** a part gives its label, the filter matches it, the arrow keys reach it.
 - [ ] Leave them out: they are notices, not places to go.
 
 ## 10. `pangloss record-edge-models`: the builder's choices
@@ -100,7 +100,7 @@ the bar's filter box and not reached by its arrow keys.
 Built as a core command for both backends. It refuses while migrations are pending (no sibling command does),
 takes `migrate`'s lock, and when the migrations do not make the models as they are it says so and goes on.
 
-- [ ] **Keep all three (recommended).**
+- [X] **Keep all three (recommended).**
 - [ ] Do not refuse on pending migrations; warn only.
 - [ ] Other (say what):
 
@@ -110,7 +110,7 @@ Decided as "depends on the backend's `0001_initial`". A file cannot name a backe
 one), so it is built as an ordering rule: the backend's migrations package says `BACKEND = True` and its first
 migration comes before every other app's first.
 
-- [ ] **Accept the rule (recommended).** No shipped migration is edited; the same files run on either backend.
+- [X] **Accept the rule (recommended).** No shipped migration is edited; the same files run on either backend.
 - [ ] Other (say what):
 
 ## 12. A warning for an undeclared setting in the environment
@@ -119,7 +119,7 @@ Built for `.env` (an undeclared name is left out with a warning that names it, n
 the process environment: add-ons read their settings by `getattr` and declare no names, so there is no list to
 check against.
 
-- [ ] **Apps declare their setting names (recommended):** an app lists them (name, type, default) in one place,
+- [X] **Apps declare their setting names (recommended):** an app lists them (name, type, default) in one place,
   the settings object checks them at start, and an environment variable that looks like a Pangloss setting and
   is declared by no one gets the warning. Also gives `pangloss check` and the docs a list of every setting.
 - [ ] Leave the environment unchecked; `.env` is where the mistakes are made.
@@ -131,7 +131,7 @@ Found while building question 2. Every other place now gives the head's `publish
 unpublished and unchecked. An update's `save()` also gives no `uploaded_by`. Mending it means reading the head's
 state back after the write.
 
-- [ ] **Mend it (recommended):** `save()` gives what the write stored (`published`, `review_status`,
+- [X] **Mend it (recommended):** `save()` gives what the write stored (`published`, `review_status`,
   `uploaded_by`), with conformance tests. A save should not contradict the next read.
 - [ ] Leave it and record it.
 
@@ -141,7 +141,7 @@ Found during the rename to `create_on_reference`. `Entity.Meta(bogus_option=True
 default, extra keys ignored), which is against "fail early and loudly"; a misspelt option does nothing and says
 nothing. For the rename, only the old name `create_inline` is refused, by a validator of its own.
 
-- [ ] **Refuse every unknown option (recommended):** `extra="forbid"` on the base of every meta class, core and
+- [X] **Refuse every unknown option (recommended):** `extra="forbid"` on the base of every meta class, core and
   add-ons, the error naming the class and the option; the validator for `create_inline` then goes.
 - [ ] Keep it as it is: only `create_inline` is refused.
 
@@ -150,9 +150,43 @@ nothing. For the rename, only the old name `create_inline` is refused, by a vali
 `implementation_docs/migrations.md` says a change of this option is detected ("meta differs"). The planner does
 not list it among the options it compares, so a change plans nothing. Nothing stored depends on it.
 
-- [ ] **Correct the doc (recommended):** the option is not data, so it is no migration, like the interface
+- [X] **Correct the doc (recommended):** the option is not data, so it is no migration, like the interface
   settings.
 - [ ] Make the planner detect it.
+
+## 16. An add-on's range check quotes the value it refuses
+
+Found while building question 12. A wrong *type* of a declared setting is refused without the value. The
+add-ons' own range checks (about 35, in compare, fastrp, names, network, reconcile, vectors, dates-vectors) still
+say "…, not 0.5" or "…, not ['Note', 3]". None of these settings is a secret (they are numbers, weights and
+class names), and the value helps; but it is against the rule that an error about a setting never shows its
+value.
+
+- [X] **Keep the value in these (recommended):** the rule is for what may be a secret. A declaration gains
+  `secret=True` (`ZOTERO_API_KEY`, `AUTHJWT_SECRET_KEY`, …), and a test fails for any error or warning that
+  quotes the value of a setting so marked, or of an undeclared name.
+- [ ] No error about any setting shows a value: reword all of them.
+
+## 17. A warning for `DATABASE_URL` or `DB_HOST` set for something else
+
+Found while building question 12. An undeclared environment variable gets the warning when it begins as a
+declared setting does up to the first underscore. The core declares settings beginning `DATABASE_` and `DB_`, so
+a variable such as `DATABASE_URL`, set on the machine for another program, gets a warning (never an error).
+
+- [X] **Leave it (recommended):** it is a warning, it names the nearest setting, and a misspelt database setting
+  is the mistake most worth catching.
+- [ ] Leave the `DATABASE_` and `DB_` families out of the check.
+- [ ] Warn only for a name within a small edit distance of a declared one, whatever its family.
+
+## 18. A citation that names a parent class of what it cites
+
+Built with question 5. A citation whose `target_type` is a parent class of the cited document's class is
+accepted, and the real class is stored, because references to entities do the same. A class that is neither is
+refused. (A history restore is exempt: it writes what an earlier write accepted, and records the class as it is
+now.)
+
+- [X] **Keep it (recommended):** the same rule as for every other reference.
+- [ ] Refuse anything but the real class.
 
 ## Decided today, here for the record
 

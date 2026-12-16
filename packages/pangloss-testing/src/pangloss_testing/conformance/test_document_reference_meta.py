@@ -4,6 +4,7 @@ reference's `meta` holds"): `is_head_node` true for a head and false for what is
 `created_when` and `updated_when` what was read, never "now" by default. The places: `save()`, a list (plain, in an
 order, searched by words, deep), a structured search, what refers to an entity, and "Similar"."""
 
+import contextlib
 from typing import no_type_check
 
 import pytest
@@ -14,7 +15,7 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 DEFAULT_USER = "pangloss_default_user"
 
 
-def models(reviewed: bool = False):
+def models(reviewed: bool = False, plain: bool = False):
     class Person(Entity):
         pass
 
@@ -32,6 +33,12 @@ def models(reviewed: bool = False):
     else:
 
         class Factoid(Document):
+            concerns: Person
+            statements: list[Statement]
+
+    if plain:
+        # (a class that is not reviewed, for a reviewed document to become)
+        class Plain(Document):
             concerns: Person
             statements: list[Statement]
 
@@ -186,3 +193,97 @@ async def test_what_refers_to_an_entity_says_whether_its_head_is_published(
     )
     [found] = (await Factoid.search(Match())).results
     assert_head(found.meta, published=False, review_status="unchecked")
+
+
+async def people(db_driver) -> None:
+    from .helpers import DATABASE_NAME
+
+    for name in ("ann", "bob"):
+        db_driver.execute_query(
+            "MERGE (:PGUser {username: $username})",
+            parameters_={"username": name},
+            database_=DATABASE_NAME,
+        )
+
+
+@contextlib.contextmanager
+def as_user(username: str):
+    from pangloss_users import current_request_username
+
+    token = current_request_username.set(username)
+    try:
+        yield
+    finally:
+        current_request_username.reset(token)
+
+
+def stored(meta) -> tuple:
+    """What a save says that the next read says too"""
+    return (meta.published, meta.review_status, creators(meta), meta.uploaded_by)
+
+
+@no_type_check
+async def test_save_gives_what_the_write_stored_and_the_next_read_says_the_same(
+    clear_database, db_driver
+):
+    """`save()` of a create and of an update gives `published`, `review_status` and `uploaded_by` as the write stored
+    them (implementation_docs/models.md, "What a reference's `meta` holds"): a new document of a reviewed class is
+    unpublished and unchecked, an update by another user keeps that and says who uploaded the item, an update that
+    asks for a status has it, and one that changes the class to one that is not reviewed is published"""
+    from pangloss_models import ModelRegistry
+
+    Person, Statement, Factoid = models(reviewed=True, plain=True)
+    Plain = ModelRegistry._model_dict["Plain"]
+    await people(db_driver)
+
+    async def listed(cls, id):
+        [item] = [item for item in (await cls.list()).results if item.id == id]
+        return item.meta
+
+    person = await Person.Create(label="Ann Smith").save(created_by=["ann"])
+    made = await Factoid.Create(
+        label="Ann in Vienna",
+        concerns={"type": "Person", "id": person.id},
+        statements=[],
+    ).save(created_by=["ann"])
+    assert stored(made.meta) == (False, "unchecked", ["ann"], DEFAULT_USER)
+    assert stored(made.meta) == stored(await listed(Factoid, made.id))
+
+    # an update by someone else: still unpublished and unchecked, made by ann, uploaded by the default user
+    read = await Factoid.get(made.id)
+    with as_user("bob"):
+        changed = await Factoid.Update.model_validate(
+            {**read.model_dump(), "label": "Ann in Wien"}
+        ).save(expected_version=1)
+    assert stored(changed.meta) == (False, "unchecked", ["ann"], DEFAULT_USER)
+    assert changed.meta.updated_by == "bob"
+    assert stored(changed.meta) == stored(await listed(Factoid, made.id))
+
+    # an update that asks for a status has it
+    read = await Factoid.get(made.id)
+    published = await Factoid.Update.model_validate(read.model_dump()).save(
+        expected_version=2, published=True
+    )
+    assert published.meta.published is True
+    assert published.meta.review_status not in (None, "unchecked")
+    assert stored(published.meta) == stored(await listed(Factoid, made.id))
+
+    # a class change: review puts right in the write whether it is published (`hooks.in_write`)
+    back = await Factoid.Update.model_validate(read.model_dump()).save(
+        expected_version=3, published=False
+    )
+    assert stored(back.meta)[:2] == (False, "unchecked")
+    plain = await Plain.Update(
+        id=made.id,
+        label="Ann in Wien",
+        concerns={"type": "Person", "id": person.id},
+        statements=[],
+    ).save(expected_version=4, changing_class_from=Factoid)
+    assert stored(plain.meta) == (True, None, ["ann"], DEFAULT_USER)
+    assert stored(plain.meta) == stored(await listed(Plain, made.id))
+
+    # an entity: always published; an update gives who uploaded it
+    with as_user("bob"):
+        renamed = await Person.Update(id=person.id, label="Ann Smyth").save()
+    assert stored(renamed.meta) == (True, None, ["ann"], DEFAULT_USER)
+    assert stored(renamed.meta) == stored(await listed(Person, person.id))

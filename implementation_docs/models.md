@@ -4,6 +4,8 @@ All declarable classes live in `pangloss_models.model_bases` and are Pydantic mo
 
 Per-class options are given through a `_meta` attribute, e.g. `_meta = Document.Meta(create_with_id=True)`. Options marked *accumulates* are merged with the parent's; options marked *not inherited* reset on each subclass; the rest are inherited. (This is implemented by `pangloss_models.meta_kit`.)
 
+✅ **An option a meta class does not have is refused**, when the class is declared: `PanglossMetaError: EntityMeta has no option 'abstrct' (in the class Person). Did you mean 'abstract'?`. The same for every meta object of the core and of the apps (`Document.Meta`, `Entity.Meta` and the other kinds' `Meta`, `Ground`, `Modal`, `MergeRules`, `Companion`, `Protection`, `Usage`, and each app's meta slot, `InterfaceMeta`, `Collapse`, `ReviewMeta`, `VectorsMeta`, ...): one rule, `pangloss_models.meta_options`. `BaseMeta` (the base of the kinds' `Meta`) forbids extra keys; every other meta class, a frozen dataclass, is built on `MetaOptions`. The message names the meta class and the option, the class being declared where the meta object is made in a class body (taken from the calling frame; made anywhere else, the class is left out), the nearest known option if one is close, and the new name of a renamed option (`meta_options.RENAMED`: `create_inline` is now `create_on_reference`). A misspelt option did nothing and said nothing before (2026-12-16). `pangloss-testing/tests/test_meta_options_refused.py` finds every meta class of every package and tries each, and fails for a meta slot whose class is on neither base.
+
 | Kind | Module | Status | Gets `Create` / `Update` / `View` | Has `HeadView` |
 |------|--------|--------|:---:|:---:|
 | [`Document`](#document) | `document` | ✅ | ✓ | ✓ |
@@ -80,7 +82,7 @@ class Person(Entity):
 | Option | Default | Meaning |
 |--------|---------|---------|
 | `accept_url_as_id` | `True` | Accept a URL as `id`. `CreateDB` then generates a UUID, and the URL is stored as a node belonging to the entity (unique: no two entities have the same URL) |
-| `create_on_reference` | `False` | Allow a document's payload to name the entity by a UUID or URL (with `create_new`), to be made if it does not exist, so that a document and the entities it needs can be created in one go. Requires `create_with_id=True` (checked; otherwise `PanglossMetaError`). See below |
+| `create_on_reference` | `False` | Allow a document's payload to name the entity by a UUID or URL (with `create_new`), to be made if it does not exist, so that a document and the entities it needs can be created in one go. Requires `create_with_id=True` (checked; otherwise `PanglossMetaError`). Not data: a change of it is no migration. See below |
 | `companions` | `[]` | Documents the interface offers with a new entity of the class, written with it in one transaction if anything in them is filled in (a factoid of a new person's naming): `Companion(name=, document=, field=, parts=[CompanionPart(type=, entity_field=)], copies=[CopyFromOuter(field=)], offered=[Within(heads=...), Standalone()])`. Inherited (`[]` on a subclass for none); not data. `Entity.Create(...).save_with_companions({name: document})` in Python. See [companion documents](companion-documents.md) |
 
 Database-bound methods: `Entity.Create(...).save()` ✅, `Entity.Update(id=..., ...).save()` ✅, `await Person.get(id)` ✅ (by id or URL; `None` if not found), `await Person.list(...)` ✅ and `await Person.delete(id)` ✅ (see [Deleting](#deleting)).
@@ -139,15 +141,19 @@ refers to an entity with `read_incoming.holder_meta`, by the same rule; `save()`
 
 | Where | `meta` |
 |---|---|
-| `save()` (create) | a head, made by those it names (or the user of the write), at the time of the save; `updated_*` null |
-| `save()` (update) | a head, its record of creation as the update read it (no `uploaded_by`), who changed it and when (the time of the save) |
+| `save()` (create) | a head, made by those it names (or the user of the write), at the time of the save; `updated_*` null; `published` and `review_status` as the write stored them |
+| `save()` (update) | a head, its record of creation as the update read it (`uploaded_by` too), who changed it and when (the time of the save); `published` and `review_status` as the update left them |
 | a list (plain, in an order, searched by words, deep), a structured search (heads only), the similar items (`pangloss-vectors`) | the record of creation of its head (`created_by`, `uploaded_by`, `created_when`); `updated_*` null |
 | what refers to an entity (`Person.about_reverse`, `Place.lives_in_reverse`) | the record of creation and the latest update of its head; a nested document's own record of its creation where it has one (the time it was first written into its head) |
 | a reference to an entity in a document's or an entity's read (`Statement.about`) | nothing read: `is_head_node` true, no creator, `created_when` and `updated_when` null. Reading the records would read more nodes for each reference |
 
-Not yet the same: `save()` does not read `published` or `review_status`, and gives `true` and null whatever
-`pangloss-review` made of the write (a new document of a reviewed class is `unchecked`; a list says so). A client that
-needs them reads the item.
+`save()` gives what the write stored, so it never contradicts the next read (decided 2026-12-15, `QUESTIONS.md` 13;
+built 2026-12-16): a create takes `published` and `review_status` from what its plan put on the head (what the
+installed apps asked for, `hooks.properties_for_new_head`: a new document of a reviewed class is unpublished and
+`unchecked`), an update from what its write query gives back once the head is written (what it kept, or what an app
+asked for, `hooks.properties_for_updated_head`), and its `uploaded_by` from the record of creation the update reads
+already. No read is added, but in an update that changes a document's class, where an app may put this right in
+`hooks.in_write` (review does): the head is read again at the end of the transaction, one short statement.
 
 ### An entity's `ReferenceView` ✅
 

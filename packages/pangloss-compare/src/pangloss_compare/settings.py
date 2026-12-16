@@ -1,5 +1,5 @@
-"""The settings of `pangloss-compare`, read from the project's settings object with their defaults
-(implementation_docs/compare.md):
+"""The settings of `pangloss-compare`, declared here (`pangloss_core.Setting`) and read from the project's settings
+object with these defaults (implementation_docs/compare.md):
 
 - `COMPARE_MOST_PAIRS` (200): the most pairs by rule a statement is given (`pairs.by_rule`); those past it are cut,
   and the answer says there were more. A whole number of 1 or more.
@@ -30,14 +30,38 @@ denial's liveness (step 6.7, `reading.liveness`): read only where it is installe
 
 from typing import Any
 
+from pangloss_core import Setting
 from pangloss_models import ModelRegistry
 from pangloss_models.exceptions import PanglossInitialisationError
 
-DEFAULT_MOST_PAIRS = 200
-DEFAULT_LEARN_FROM = 100
-DEFAULT_LEARN_MARGIN = 1.0
-DEFAULT_NEAR_K = 5
-DEFAULT_NEAR = 0.6
+MOST_PAIRS = Setting(
+    "COMPARE_MOST_PAIRS", int, 200, "The most pairs by rule a statement is given"
+)
+LEARN_FROM = Setting(
+    "COMPARE_LEARN_FROM",
+    int,
+    100,
+    "The fewest judgements a fitted model is made of for it to be used",
+)
+LEARN_MARGIN = Setting(
+    "COMPARE_LEARN_MARGIN",
+    float,
+    1.0,
+    "How far a fitted model may be worse than the hand-set score on held-out judgements and still be used, for chance",
+)
+PROFILE: Setting[str | None] = Setting(
+    "COMPARE_PROFILE",
+    str | None,
+    None,
+    "The profile of pangloss-vectors near entities are found by; None: reconciliation's, if installed",
+)
+NEAR_K = Setting(
+    "COMPARE_NEAR_K",
+    int,
+    5,
+    "How many near entities each identifying entity of a statement is given",
+)
+NEAR = Setting("COMPARE_NEAR", float, 0.6, "The least score of a near entity (0 to 1)")
 
 APP = "pangloss_compare"
 VECTORS = "pangloss_vectors"
@@ -69,7 +93,7 @@ def _settings(settings: Any) -> Any:
 
 def most_pairs(settings: Any = None) -> int:
     """`COMPARE_MOST_PAIRS`: the most pairs by rule a statement is given (200)"""
-    value = getattr(_settings(settings), "COMPARE_MOST_PAIRS", DEFAULT_MOST_PAIRS)
+    value = MOST_PAIRS.get(_settings(settings))
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise PanglossInitialisationError(
             "COMPARE_MOST_PAIRS is a whole number of 1 or more (the most pairs by rule a statement is given), "
@@ -80,7 +104,7 @@ def most_pairs(settings: Any = None) -> int:
 
 def learn_from(settings: Any = None) -> int:
     """`COMPARE_LEARN_FROM`: the fewest judgements a model of a fit is made of for it to be used (100)"""
-    value = getattr(_settings(settings), "COMPARE_LEARN_FROM", DEFAULT_LEARN_FROM)
+    value = LEARN_FROM.get(_settings(settings))
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise PanglossInitialisationError(
             "COMPARE_LEARN_FROM is a whole number of 1 or more (the fewest judgements a fitted model is made of for "
@@ -91,7 +115,7 @@ def learn_from(settings: Any = None) -> int:
 
 def learn_margin(settings: Any = None) -> float:
     """`COMPARE_LEARN_MARGIN`: how far a fitted model may be worse than the hand-set score, for chance (1.0)"""
-    value = getattr(_settings(settings), "COMPARE_LEARN_MARGIN", DEFAULT_LEARN_MARGIN)
+    value = LEARN_MARGIN.get(_settings(settings))
     if (
         isinstance(value, bool)
         or not isinstance(value, (int, float))
@@ -173,7 +197,7 @@ def near_profile(settings: Any = None) -> str | None:
     no part that knows names (reconciliation's choice that weighs none is no refusal: there are then no such pairs,
     as with no profile)"""
     settings = _settings(settings)
-    named = getattr(settings, "COMPARE_PROFILE", None)
+    named = PROFILE.get(settings)
     vectors = vectors_installed(settings)
     if named is not None:
         if not isinstance(named, str):
@@ -205,7 +229,7 @@ def near_profile(settings: Any = None) -> str | None:
 
 def near_k(settings: Any = None) -> int:
     """`COMPARE_NEAR_K`: how many near entities each identifying entity is given (5)"""
-    value = getattr(_settings(settings), "COMPARE_NEAR_K", DEFAULT_NEAR_K)
+    value = NEAR_K.get(_settings(settings))
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise PanglossInitialisationError(
             "COMPARE_NEAR_K is a whole number of 1 or more (how many near entities each identifying entity of a "
@@ -216,7 +240,7 @@ def near_k(settings: Any = None) -> int:
 
 def near_floor(settings: Any = None) -> float:
     """`COMPARE_NEAR`: the least score of a near entity (0.6)"""
-    value = getattr(_settings(settings), "COMPARE_NEAR", DEFAULT_NEAR)
+    value = NEAR.get(_settings(settings))
     if (
         isinstance(value, bool)
         or not isinstance(value, (int, float))

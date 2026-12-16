@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { render } from "@solidjs/web";
-import { createSignal, flush } from "solid-js";
+import { createSignal, flush, Show } from "solid-js";
 import { expect, test } from "vitest";
 import { ModelsProvider, NavExpandedProvider, TranslationsProvider } from "../context";
 import type { ModelDefinition, ModelDefinitions, TranslationBundle } from "../types";
-import { NavModelList } from "./NavModelList";
+import { NavModelList, NavPartLink, NavPartSection } from "./NavModelList";
 
 const definitions: ModelDefinitions = {
   models: {},
@@ -253,4 +253,90 @@ test("and only for someone logged in", () => {
   goTo(list, "Person");
   list.press("new");
   expect(list.made).toEqual([]);
+});
+
+// (a module's part of the bar, `slots.nav`, with a link that is there only while `shown`)
+function withPart() {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const opened: (string | null)[] = [];
+  host.addEventListener("click", (event) => {
+    event.preventDefault();
+    opened.push((event.target as HTMLElement).closest("a")!.getAttribute("href"));
+  });
+  const [filter, setFilter] = createSignal("");
+  const [shown, setShown] = createSignal(true);
+  let key: (key: "next" | "previous" | "open" | "new") => void = () => {};
+  render(
+    () => (
+      <ModelsProvider definitions={allowed}>
+        <NavExpandedProvider>
+          <NavModelList loggedIn filter={filter()} selecting keys={(given) => (key = given)}>
+            <Show when={shown()}>
+              <NavPartSection title="Admin" data-testid="part">
+                <NavPartLink href="/broken" label="Descriptions out of date">
+                  <span>Descriptions out of date</span> <span>3</span>
+                </NavPartLink>
+              </NavPartSection>
+            </Show>
+          </NavModelList>
+        </NavExpandedProvider>
+      </ModelsProvider>
+    ),
+    host,
+  );
+  const press = (name: "next" | "previous" | "open" | "new") => {
+    key(name);
+    flush();
+  };
+  const current = () => host.querySelector("a[aria-current='true']")?.getAttribute("href");
+  const hrefs = () => [...host.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+  return { host, opened, press, current, hrefs, setFilter, setShown };
+}
+
+const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+test("a module's link in the bar is matched by the filter, by its label, and reached by the keys after the types", async () => {
+  const list = withPart();
+  await settled();
+  flush();
+  expect(list.hrefs().at(-1)).toBe("/broken");
+  // (reached after the types and the app's links)
+  for (const _ of list.hrefs()) list.press("next");
+  expect(list.current()).toBe("/broken");
+  list.press("open");
+  expect(list.opened).toEqual(["/broken"]);
+  // (filtered: only what matches, the module's link with its section's title; no "No types match")
+  list.setFilter("out of date");
+  flush();
+  expect(list.hrefs()).toEqual(["/broken"]);
+  expect(list.current()).toBe("/broken");
+  expect(list.host.textContent).not.toContain("No types match");
+  expect(list.host.querySelector('[data-testid="part"]')!.classList.contains("hidden")).toBe(false);
+  // (a filter it does not match: neither the link nor its title)
+  list.setFilter("pla");
+  flush();
+  expect(list.hrefs()).toEqual(["/Place"]);
+  expect(list.host.querySelector('[data-testid="part"]')!.classList.contains("hidden")).toBe(true);
+});
+
+test("a module's link that is not drawn is neither matched nor reached", async () => {
+  const list = withPart();
+  await settled();
+  list.setShown(false);
+  flush();
+  await settled();
+  flush();
+  list.setFilter("out of date");
+  flush();
+  expect(list.hrefs()).toEqual([]);
+  expect(list.host.textContent).toContain("No types match");
+  list.press("open");
+  expect(list.opened).toEqual([]);
+  // (drawn again: matched again)
+  list.setShown(true);
+  flush();
+  await settled();
+  flush();
+  expect(list.hrefs()).toEqual(["/broken"]);
 });

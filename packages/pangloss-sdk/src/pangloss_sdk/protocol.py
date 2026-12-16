@@ -99,6 +99,15 @@ def message_of(response: Any, body: dict) -> str:
     detail = body.get("detail")
     if isinstance(detail, str):
         return detail
+    if (
+        body.get("error")
+        and isinstance(detail, list)
+        and detail
+        and isinstance(detail[0], dict)
+        and "msg" in detail[0]
+    ):
+        # (one of Pangloss's errors, said at its place in the body: its words are the message)
+        return str(detail[0]["msg"])
     if detail is not None:
         return str(detail)
     return response.text[:300] or f"HTTP {response.status_code}"

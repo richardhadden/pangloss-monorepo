@@ -148,6 +148,22 @@ RESERVED_PROPERTIES = frozenset(
 )
 
 
+def check_declared_settings() -> None:
+    """The project's settings read and check what the installed apps declare (`pangloss_core.app_settings`), once: a
+    value of the wrong type, or a setting two apps declare differently, refuses `initialise()`"""
+    from pangloss_core import settings as core_settings
+
+    declared = getattr(
+        core_settings.__dict__.get("SETTINGS"), "declared_settings", None
+    )
+    if declared is None:
+        return
+    try:
+        declared()
+    except core_settings.PanglossSettingsError as error:
+        raise PanglossInitialisationError(str(error)) from None
+
+
 def refusing_unless_created_directly(create: Callable) -> Callable:
     """`create` (sync or async), refusing first a document that cannot be made on its own"""
 
@@ -447,6 +463,9 @@ class ModelRegistry:
         3. Attach the database functions (`get`, `save`, ...), which needs the settings to be loaded;
            `bind_database=False` makes the models alone, without them
         """
+
+        # (the settings the installed apps declare, read and checked first: a value of the wrong type stops here)
+        check_declared_settings()
 
         for before in cls.before_finalise:
             before()

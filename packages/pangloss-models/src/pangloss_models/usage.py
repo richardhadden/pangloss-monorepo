@@ -13,13 +13,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from pangloss_models.exceptions import PanglossMetaError
+from pangloss_models.meta_options import MetaOptions
 from pangloss_models.meta_slots import register_meta_slot
 
 SLOT = "_usage_meta"
 
 
 @dataclass(frozen=True)
-class Usage:
+class Usage(MetaOptions):
     include_only_when_referenced: bool | Callable[[type], bool]
     """True, False to turn off a parent's, or a function of the class (the subclass's own, when it is asked)"""
 

@@ -405,7 +405,9 @@ def _unknown(definition: FieldDefinition) -> None:
 
 
 def users_exposed() -> bool:
-    return bool(getattr(get_settings(), "RDF_EXPOSE_USERS", True))
+    from pangloss_rdf.settings import EXPOSE_USERS
+
+    return bool(EXPOSE_USERS.get(get_settings()))
 
 
 def provenance(item: Any, head: IRI) -> Iterator[Quad]:

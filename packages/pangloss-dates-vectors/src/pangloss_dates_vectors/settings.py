@@ -1,5 +1,5 @@
-"""The settings of `pangloss-dates-vectors`, read from the project's settings object with their defaults
-(implementation_docs/similarity-build-plan.md, "9.2 as built"):
+"""The settings of `pangloss-dates-vectors`, declared here (`pangloss_core.Setting`) and read from the project's
+settings object with these defaults (implementation_docs/similarity-build-plan.md, "9.2 as built"):
 
 - `DATES_VECTOR_DIMENSION` (128): the length of the time part's vectors, the places of the ring the years go round.
   A whole number from 8 to 2048.
@@ -13,15 +13,26 @@ a rebuild of the time part due.
 
 from typing import TYPE_CHECKING, Any
 
+from pangloss_core import Setting
 from pangloss_models import ModelRegistry
 from pangloss_models.exceptions import PanglossInitialisationError
 
 if TYPE_CHECKING:
     from pangloss_dates_vectors.maths import Ring
 
-DEFAULT_DIMENSION = 128
+DIMENSION = Setting(
+    "DATES_VECTOR_DIMENSION",
+    int,
+    128,
+    "The length of the time part's vectors, the places of the ring the years go round, from 8 to 2048",
+)
 DIMENSIONS = (8, 2048)
-DEFAULT_WIDTH = 2
+WIDTH = Setting(
+    "DATES_VECTOR_WIDTH",
+    float,
+    2,
+    "The years between two places of the time part's ring, and the spread of a date's bump, above 0 and at most 100",
+)
 # (years: from a hundredth of one, as a date is worked out at a centre every width of its span, to this)
 NARROWEST = 0.01
 WIDEST = 100
@@ -41,7 +52,7 @@ def _settings(settings: Any) -> Any:
 
 def dimension(settings: Any = None) -> int:
     """`DATES_VECTOR_DIMENSION`: the length of the time part's vectors (128)"""
-    value = getattr(_settings(settings), "DATES_VECTOR_DIMENSION", DEFAULT_DIMENSION)
+    value = DIMENSION.get(_settings(settings))
     low, high = DIMENSIONS
     if (
         isinstance(value, bool)
@@ -57,7 +68,7 @@ def dimension(settings: Any = None) -> int:
 
 def width(settings: Any = None) -> float:
     """`DATES_VECTOR_WIDTH`: the years between two places of the ring (2)"""
-    value = getattr(_settings(settings), "DATES_VECTOR_WIDTH", DEFAULT_WIDTH)
+    value = WIDTH.get(_settings(settings))
     if (
         isinstance(value, bool)
         or not isinstance(value, (int, float))

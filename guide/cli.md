@@ -52,12 +52,13 @@ In the tables, `[x]` is optional and `A | B` is a choice.
 | `pangloss run [--host H] [--port P]` | Starts the API server (`127.0.0.1:8000`). Will not start with migrations pending |
 | `pangloss dev [--host H] [--port P]` | The same, starting again when the code or the settings change |
 | `pangloss setup-database` | Makes what the database needs: indexes, constraints and so on. Safe to repeat |
+| `pangloss settings [--json] [--markdown]` | Lists every setting of the project: the core's, the database's, each installed app's and the project's own, with its type, the default the core or the app declares, the app and what it is. Shows no value of the project's. `--json` for tools, `--markdown` a table. See [Settings](settings/README.md) |
 
 ### Models
 
 | Command | What it does |
 |---|---|
-| `pangloss check [--json] [--write-stubs]` | Says what is wrong with the models, at the file and line, without a database; warns of changes not yet in a migration. Exits with 1 on an error. `--json` is for tools (the language server reads it); `--write-stubs` writes the stubs too if the models are sound |
+| `pangloss check [--json] [--write-stubs]` | Says what is wrong with the models, at the file and line, without a database; warns of changes not yet in a migration; and of the settings, what is wrong (an installed app's setting given a value of the wrong type) and what nothing reads (a name in `.env` or the environment that looks like a setting and that no one declares). Exits with 1 on an error. `--json` is for tools (the language server reads it); `--write-stubs` writes the stubs too if the models are sound |
 | `pangloss make-stubs [--force]` | Writes a type stub (`.pyi`) beside each module that declares models, so that an editor can complete `Person.Create(...)`. Run it again when the models change. `--force` writes over a `.pyi` it did not make |
 
 ### Migrations

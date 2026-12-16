@@ -15,6 +15,7 @@ from pangloss_models import (
     hooks,
     initialise,
 )
+from pangloss_models.exceptions import PanglossMetaError
 
 from pangloss_derived.status import walked_nodes
 from pangloss_derived import (
@@ -372,9 +373,11 @@ def test_a_meta_that_is_not_a_meta_is_refused_when_the_class_is_declared():
 
 @no_type_check
 def test_the_old_meta_options_are_gone():
-    with pytest.raises(TypeError):
+    with pytest.raises(PanglossMetaError, match="DerivedConfig has no option 'ends'"):
         DerivedEdge.Meta(ends=("a", "b"))
-    with pytest.raises(TypeError):
+    with pytest.raises(
+        PanglossMetaError, match="DerivedConfig has no option 'reverse_names'"
+    ):
         DerivedEdge.Meta(reverse_names={"a": "b"})
     import pangloss_derived
 

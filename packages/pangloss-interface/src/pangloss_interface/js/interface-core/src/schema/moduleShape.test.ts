@@ -81,14 +81,16 @@ test("a value of the wrong kind says what it is and what it should be", () => {
   ]);
 });
 
-test("a console action is a loader, or an object with loggedIn and load, checked as such", () => {
+test("a console action is a loader, or an object with load (and loggedIn, applies), checked as such", () => {
   expect(said({ name: "app", components: {}, consoleActions: { A: { loggedIn: true, lod: loader } } })).toEqual([
     "consoleActions.A.load: is missing: it should be a loader (() => import(\"./…\"))",
-    "consoleActions.A.lod: is not known here (it takes: loggedIn, load)",
+    "consoleActions.A.lod: is not known here (it takes: loggedIn, load, applies)",
   ]);
   expect(said({ name: "app", components: {}, consoleActions: { A: "x" } })).toEqual([
-    'consoleActions.A: is a string ("x"), where it should be a loader (() => import("./…")), or an object with loggedIn, load',
+    'consoleActions.A: is a string ("x"), where it should be a loader (() => import("./…")), or an object with loggedIn, load, applies',
   ]);
+  expect(said({ name: "app", components: {}, consoleActions: { A: { load: loader, applies: () => true } } })).toEqual([]);
+  expect(said({ name: "app", components: {}, consoleActions: { A: { load: loader, applies: true } } })).toHaveLength(1);
 });
 
 test("the parts offered to a named place are by name", () => {

@@ -342,9 +342,12 @@ not, as given, and the classes), and is written as `models.resolved` names it (t
 `fields`: the first of the two classes that has it, by the name `reading.Known.shape` gives it, an identifying or
 narrowing field by the name it counts as, any other by its own; one named twice once). So `field2` comes back to a
 `field_2`, `sourceUrl` or `source_URL` to a `source_URL`, `pictureMade` to `made`. What a citation does not name by
-an id (a cited basis), or names that is not there, is left to the citation's own check; with no class to read (a
-statement made in the same write), the names are only made Python's by pydantic's `to_snake` where they have a
-capital, and are not checked.
+an id (a cited basis), or names that is not there, is left to the citation's own check. For a statement made
+earlier in the same `create_heads` (not stored when the `@before_create`s run) the class its citation names
+(`target_type`) is read instead (`models._named_classes`); the write itself then refuses a `target_type` that is
+neither the statement's class nor a parent class of it (`pangloss_cypher.citations`, a `PanglossReferenceError`,
+2026-12-16), so a wrong class cannot let through a field of neither statement. With no class to read at all, the
+names are only made Python's by pydantic's `to_snake` where they have a capital, and are not checked.
 
 **No class holds a judgement as a part of it** (`check_judgements_not_held`, at `initialise()`): a relation of any
 class to a class of judgement as a document it contains (directly, in a list, or behind a wrapper's parameter, a

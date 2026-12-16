@@ -31,13 +31,15 @@ from pydantic.alias_generators import to_camel
 
 from pangloss_models import stored_path
 
+from pangloss_library.settings import CLUSTER_WARNING
+
 MAX_STEPS = 10
 """How far from the entity a cluster is followed: a member is at most this many claims away"""
 
 MAX_MEMBERS = 200
 """The most members read: a cluster is a few entities, and one of hundreds is a mistake in the data"""
 
-DEFAULT_WARNING_SIZE = 5
+DEFAULT_WARNING_SIZE = CLUSTER_WARNING.default
 """From more members than this on, a cluster is `large` (the setting `IDENTITY_CLUSTER_WARNING`)"""
 
 type Steps = Literal["all", "one"]
@@ -143,10 +145,8 @@ def claim_fields() -> dict[str, set[str]]:
 
 
 def warning_size() -> int:
-    from pangloss_core import settings as core_settings
-
-    settings = core_settings.__dict__.get("SETTINGS")
-    return int(getattr(settings, "IDENTITY_CLUSTER_WARNING", DEFAULT_WARNING_SIZE))
+    """`IDENTITY_CLUSTER_WARNING`"""
+    return int(CLUSTER_WARNING.get())
 
 
 # ---------------------------------------------------------------------------

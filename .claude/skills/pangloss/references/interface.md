@@ -85,6 +85,10 @@ Components run on the server as well as in the browser, and Solid 2.0's developm
 production build lets through.
 
 - Never destructure props; read `props.x` where it is used. A snapshot of a prop in a component body needs `untrack`.
+  **An event handler reads props inside itself**: `onBeforeInput={(event) => allowOnly(props.allowed)(event)}`, not
+  `onBeforeInput={allowOnly(props.allowed)}` or `onX={props.kind === "a" ? f : undefined}`, which read the prop where
+  the handler is given, outside any tracking scope: `[STRICT_READ_UNTRACKED]` on the development server (a component
+  prop as `onRemove={...}` of a child component is not a handler of an element, and is fine).
 - No `window`, `document` or `localStorage` outside an effect or `onSettled`. No per-request state at module level.
 - Choose between elements with `<Show when fallback>`, never a ternary or `&&` in JSX. Conditional classes use the
   object form, one class per key; a ternary is only for a plain attribute value.
@@ -117,7 +121,12 @@ production build lets through.
 - **A page's reads that do not need each other's answers start together**: one memo with `Promise.all` of them,
   not a memo keyed on another's answer. Each read that waits for another is a pass of the server's render, which the
   development build reports as `[SSR_BOUNDARY_WATERFALL]` (comparison's page of two was four passes before it did: the
-  statements waited for the comparison to name their classes). Hard-load a new page on the dev server several times and
+  statements waited for the comparison to name their classes). In the browser, three reads one after another are
+  `[ASYNC_WATERFALL]`: a section that is read again on login (`useSessionKey`) waits for the page's read of the item
+  again, as its `props.type`/`props.id` come from it; "Similar" asks at once with the type and id the item had
+  (`isPending(read) ? latest(read) : read()`, only when the session changed) and hands a read made again with the same
+  of everything the one already made (no second request). A read that needs another's answer (the labels of a list)
+  follows it: two in a row is said only as `info`. Hard-load a new page on the dev server several times and
   read its log (`server_reports` in `e2e/test_dev_mode.py` holds a test to its own pages).
 - A module-level memo that depends on who is logged in reads `useSessionKey()`, so it is fetched again on login and
   logout. **A read that is made again while the old answer stays on show** (a login, a version counter bumped after
@@ -283,7 +292,7 @@ export default defineModule({
 | Its own list page, item page, view card or edit card for a model | `InterfaceMeta(list_page="app:Name", item_page=…, view_card=…, edit_card=…)` on the model |
 | A page not about one type (a month, a tree, a queue) | `routes` in the manifest |
 | Links and sections in the navigation bar | `<app>/interface_config.py`: `config = InterfaceConfig(nav=[NavModel(...), NavLink(...)], sections=[...])` |
-| A button or panel in the console of a page | `consoleActions` (`{ loggedIn: true, load }` if only for someone logged in: no one else fetches its code). The console draws the two kinds apart, whatever the order of the modules: the plain ones, which show the item another way (network, RDF, timeline), together; a small space; then those for someone logged in, which do something to it (review, history, merge), with Delete and Edit last. An icon alone, no word, unless the action matters enough to say (`text`) |
+| A button or panel in the console of a page | `consoleActions` (`{ loggedIn: true, load }` if only for someone logged in: no one else fetches its code; `applies: (model) => boolean` if only for some classes, decided by what the export says of the class, `model.extras` from `hooks.definition_extras`: on any other class's page and form its code is not fetched and nothing of it runs, as Zotero's link action, `extras.zoteroTarget`). The console draws the two kinds apart, whatever the order of the modules: the plain ones, which show the item another way (network, RDF, timeline), together; a small space; then those for someone logged in, which do something to it (review, history, merge), with Delete and Edit last. An icon alone, no word, unless the action matters enough to say (`text`) |
 | A button on the form of a new item that fills it in, or sends it another way | `newItemActions` (`NewItemForm`: `get`, `set`, `sendBy`) |
 | A row among the fields of a new item's form (page and relation dialog), with the same powers | `newItemFields` (draw a `FieldRow`) |
 | Fields a form must not edit (kept up to date by the package) | `Protection(read_only=...)` on the model: exported as `readOnly`, left off every form |
@@ -306,7 +315,7 @@ export default defineModule({
 | Entities the search of a relation does not offer on the form of an item that exists (`pangloss_typology`: the types above and below a type, as its type) | `notOffered` (a function of the item and the path of the field: a promise of ids, or nothing at once where it has nothing to say) |
 | Labels on the items another module lists (each statement "Similar" lists labelled with its relation, by `pangloss_compare`) | `listLabels: { Name: { lists: ["similar"], applies(model), component } }` (`ListLabeller`): drawn by the list in the browser after itself, a boundary per labeller and item, it tells the list `{of, label(id)}` by `onRead` (`of` the id it was given); the list keeps their place from the start where one `applies`, and shows a read only while `of` is its own item |
 | A control in the console of every list that narrows the list (review's status button, users' "by me" and menu of people) | `listFilters: { Name: { params: ["by"], loggedIn: true, component: loader } }` (`ListFilterControl`): the list page keeps each parameter in the address and sends it with every read, to the list's route and to `POST /api/search`, so the API must take it in both. The component gets `values` and `set` (`ListFilterProps`) and draws `ConsoleButton`s; a menu there is `MenuSelect` with `over` (the bar clips what is inside it). Read who is logged in in the component's body, never in a click |
-| A part of a page that another module draws (`/admin`; review's reconcile dialog, `reconcileCandidates`, which `pangloss_reconcile` fills; the panel of a selected line of a network graph, `networkEdge`, which `pangloss_derived` fills; the navigation bar, `nav`, drawn while it is open, each part deciding whom it shows to: criteria's link for an admin) | `slots: { place: { Name: loader } }`, read with `useModules().slot("place")`; no change to core for a new place. A module cannot import the module that offers the place: it declares the props it is given itself |
+| A part of a page that another module draws (`/admin`; review's reconcile dialog, `reconcileCandidates`, which `pangloss_reconcile` fills; the panel of a selected line of a network graph, `networkEdge`, which `pangloss_derived` fills; the navigation bar, `nav`, drawn while it is open, each part deciding whom it shows to: criteria's link for an admin) | `slots: { place: { Name: loader } }`, read with `useModules().slot("place")`; no change to core for a new place. A module cannot import the module that offers the place: it declares the props it is given itself. In `nav`, a link is core's `NavPartLink` (`label`, `href`) under a `NavPartSection` (`title`): the bar's filter matches it by its label and the arrow keys reach it, only while it is drawn (a plain `NavRowButton` is neither) |
 | A rule for folding a wrapper into the one thing it holds | `collapseRules`, named from `InterfaceMeta(collapse="app:rule")` |
 
 Other `InterfaceMeta` options: `list_used_only` (an Entity's list shows what something refers to until *Show all*, each with a count; `True`, `False`, or a function of the class; unset, the class's `Usage`), `colour`, `nav_section`, `collapse=True | Collapse(...)`, `headless=True` (a reified
