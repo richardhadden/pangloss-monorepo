@@ -37,7 +37,7 @@ def declare() -> Any:
     class Person(Entity):
         _meta = Entity.Meta(
             create_with_id=True,
-            create_inline=True,
+            create_on_reference=True,
             accept_url_as_id=True,
             merge=MergeRules(label_into="aliases"),
         )

@@ -350,7 +350,7 @@ Storage only: nothing reads the new index yet, and no worker writes `search_arri
   `write_plan.get_node_fields_as_writable_dict` adds it from the instance (`search_text.own_text_of`, which asks
   `pangloss_models.search_text.own_text` of the class's own fields). Every write of model nodes goes through it: a
   create, an update (the head and everything below it), `create_heads` and companions, `checked_create`, an entity a
-  write makes (`create_inline`), a change of class, the rewrite helpers, and both backends' bulk loads (which write
+  write makes (`create_on_reference`), a change of class, the rewrite helpers, and both backends' bulk loads (which write
   with the models). A class with no marked field, or fields with no words, gives no property; an update replaces a
   head's properties (`SET head = ...`) and writes the nodes below anew, so emptied fields leave nothing behind.
 - It is not part of a node's computed basis (`computed._NOT_SAID`) nor of a citation's normal form, so adding a marker

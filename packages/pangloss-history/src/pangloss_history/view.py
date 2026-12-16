@@ -16,7 +16,7 @@ from pydantic.alias_generators import to_camel
 from pangloss_history.restore import called
 
 # Only in the write form: what the graph works out when it is written (`context_path`), and the flag of an entity
-# written inline
+# a document names to be made (`create_on_reference`)
 WRITE_ONLY = {"create_new", "context_path", "db_labels", "semantic_spaces"}
 
 Labels = dict[str, str | None]

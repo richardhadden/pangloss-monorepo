@@ -38,7 +38,7 @@ async def test_the_whole_life_of_a_document_and_the_entity_it_made_is_recorded(
     path, use_settings = history
 
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         text: str

@@ -104,7 +104,7 @@ def named_entities(
 ) -> list[str]:
     """The ids of the entities a resolved plan refers to, and of those written in it that exist; not by a relation
     from a node of a class of `guesses` (`hooks.unconfirmed_classes()`), or below one (`guessed`)"""
-    from pangloss_cypher.write_plan import InlineEntity, ReferenceToExisting
+    from pangloss_cypher.write_plan import EntityOnReference, ReferenceToExisting
 
     found: set[str] = set()
     left_out = guessed(plan, guesses)
@@ -116,7 +116,7 @@ def named_entities(
             found.add(
                 urls.get(target.value, target.value) if target.is_url else target.value
             )
-        elif isinstance(target, InlineEntity) and target.key in existing:
+        elif isinstance(target, EntityOnReference) and target.key in existing:
             found.add(str(existing[target.key].id))
     return sorted(found)
 

@@ -90,7 +90,7 @@ page, where each statement is a chip. `check_demo.py` asks for the data of each 
 |---|---|---|---|
 | **Core modelling** | | | |
 | Documents nested; entities referred to | `Factoid` → `Statement`s; `Person`, `Group`, `Place`, `Source`, `Office` | `/Factoid`, `/Person`, ... | About 55 factoids of 13 sources |
-| Ids that are URLs; entities made in the write that names them | `Person`, `Source` (`create_with_id`, `create_inline`) | `/Person/https://example.org/demo/person/charlemagne` | Every named person; the Annales Sancti Amandi and Sturmi, made by the factoid that names them |
+| Ids that are URLs; entities made in the write that names them | `Person`, `Source` (`create_with_id`, `create_on_reference`) | `/Person/https://example.org/demo/person/charlemagne` | Every named person; the Annales Sancti Amandi and Sturmi, made by the factoid that names them |
 | Subclasses, an abstract base, a field narrowed | `Statement` → `Activity`, `Transfer` → `Grant`; `carried_out_by` narrows `involves` | A person's page: each statement under its most exact field | Every kind of statement has one |
 | A semantic trait; a plain trait; a non-heritable trait | `Agent`; `Dedicated`; `HasNote` | A search of `Dedicated` finds the monastery and the monks | Saint-Denis, Fulda, the monks of Saint-Denis; the annals' editorial note |
 | A class that is also another (`Fulfils`) | `Coronation` is a `PresenceAt` | `/PresenceAt` lists the coronations | Charlemagne's and Louis's coronations |
@@ -154,7 +154,7 @@ Making the demo of 2026-12-03 showed these, not fixed in the demo:
 
 - *Mended 2026-12-07 (a1f1c3b2, `tagged_union.py`).* A factoid whose source is a `Source` could not be written
   again from what a read gives: the reference view of an entity with `reference_view_extra_fields` (`siglum`) that
-  can be made inline was taken as its `Create` in the update's union, and refused. `populate.py` now writes its
+  a document may name to be made (`create_on_reference`) was taken as its `Create` in the update's union, and refused. `populate.py` now writes its
   updates from the read as it is (its workaround, `for_update`, is gone). The factoids that wait for "This is..."
   and the reconcile worker still cite a `Letter` (`Alcuini epistolae`), as they did when that was needed: the data
   was left as it is.

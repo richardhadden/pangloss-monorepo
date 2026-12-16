@@ -4,7 +4,7 @@ initialised and compared with the stored snapshot (`test_generated_models_snapsh
 It is the demo project's models, plus what the demo does not use: `Fulfils`, a
 `NonHeritableTrait`, a `ReifiedRelationDocument`, relations to generic wrappers *with* an edge model,
 bindings on embedded and annotated values, `DBField`, a document with no label, and an entity with
-a URL for an id but no `create_inline`.
+a URL for an id but no `create_on_reference`.
 
 The classes are made inside a function, because the registry is emptied before every test.
 """
@@ -97,7 +97,7 @@ def declare() -> None:
         """A trait whose fields are not inherited indirectly"""
 
     class Person(Entity, Agent):
-        _meta = Entity.Meta(create_with_id=True, create_inline=True)
+        _meta = Entity.Meta(create_with_id=True, create_on_reference=True)
 
         known_as: WithCertainty[str]
         born: Date
@@ -137,7 +137,7 @@ def declare() -> None:
         coordinates: Coordinates | None = None
 
     class Source(Entity):
-        _meta = Entity.Meta(create_with_id=True, create_inline=True)
+        _meta = Entity.Meta(create_with_id=True, create_on_reference=True)
 
         author: str | None = None
         written: datetime.date | None = None

@@ -1230,7 +1230,7 @@ so an undo brings back an entity that does not validate.
 
 **How.** A write naming B should name A (decided 3). Any path that skips this makes a new edge to B. B is hidden, so
 what the edge says disappears from every page and search, without an error. The likely places: the analytical bulk
-load (it writes with the checks off), hand-written data migrations, add-ons with their own Cypher, `create_inline`
+load (it writes with the checks off), hand-written data migrations, add-ons with their own Cypher, `create_on_reference`
 naming B by UUID, relink itself (typology's merge into a type that is merged), and the review package's
 reconciliation.
 
@@ -1244,7 +1244,7 @@ reconciliation.
 - **A data check**, `pangloss check-data` (a command; also a job on `/admin`): every edge to a merged entity, other than
   `KeepOnMerge()` fields, is reported, with the head it is in, and can be moved to the survivor (each such head gets a
   version). This is what finds the paths no one thought of, including a project's own Cypher.
-- Tests: a reference to B by UUID, by URL and with `create_inline` resolves to A; the bulk load does too.
+- Tests: a reference to B by UUID, by URL and with `create_on_reference` resolves to A; the bulk load does too.
 
 ### 4. An incomplete record makes an undo partial without anyone knowing
 
@@ -1420,7 +1420,7 @@ that were plainly wrong have been corrected in place.
 - B's URLs move before A's fields are written, in the same transaction: `replace_urls` refuses a URL another entity
   has.
 - The resolution follows chains (X merged into B, B into A). It is added where references are checked
-  (`check_references_exist`) as well as where the entities written in a payload are found (`find_existing_entities`).
+  (`check_references_exist`) as well as where the entities a payload names to be made are found (`find_existing_entities`).
 - The hash has a version, so that a change of codec or of the normal form recomputes it; the normal form has each
   entity of a list once, so a collapse changes no hash.
 - `PGCitation` is a kind of node that the tree read, history's diffs, the export and migrations know.
@@ -1623,7 +1623,7 @@ compare canonical ids.
 | Lists, counts, "search everything" (`list_query`, `fragments.visible`) | Leave out merged entities (`canonical_id = id`). The `visible` fragment gains it, so most queries get it for free |
 | Autocomplete (`autocomplete_query`) | A hit on B's label gives A (deduplicated by canonical id), marked "(merged: …)" |
 | Lookups by URL (`lookup`, review's `uris.py`) | A URL of B finds B; resolve to canonical. Whose URLs a merged entity "has": A's and its members' |
-| Writes (`validate_write`, `find_existing_entities`, `create_inline`) | A reference to B is **valid** (B is live data, an alias); the API's resolution to A (decided 3) is for new references. The type check: does A's class fit the field? (the merge already checked it for B's references) |
+| Writes (`validate_write`, `find_existing_entities`, `create_on_reference`) | A reference to B is **valid** (B is live data, an alias); the API's resolution to A (decided 3) is for new references. The type check: does A's class fit the field? (the merge already checked it for B's references) |
 | Structured search (`search_query`) | `is`/`is_any` compare `canonical_id`. **A nested pattern on an entity's fields** (`a person born after 1300`) needs the hop, or it tests B's dormant `born`. `$mentions` and `$incoming` the same. The largest single piece of work, and where a missed hop gives wrong results silently |
 | Delete and `/deletable` (`delete_node`, `fragments.uses_of`) | Uses counted over the members. Deleting B while merged: refused (undo first). Deleting A: refused while it has members, or deletes the cluster (decide) |
 | `pangloss-derived` | Patterns reach B through documents: the fact must be about A, so the compiled pattern hops to canonical before the entity's class and fields are tested, and the fact's edges go to the canonical node; the fact's key uses canonical ids, so "A member of G" and "B member of G" are one fact. A merge or undo marks every head that refers to a member as pending (a count of heads, not a write to each). `read` by entity: `{canonical_id}`. `derived_visible`: a fact whose entity has been merged since it was derived is stale until the worker runs (hide it, as for a deleted entity) |

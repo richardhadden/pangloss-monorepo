@@ -41,7 +41,7 @@ Made with the CLI as a user would (`pangloss new-project smoketest_site`, `new-a
 
 - **Apps:** every package. `pangloss_memgraph` (or `pangloss_neo4j`), users, api, dates, calendar, typology,
   review, derived, library, interface, history, sdk_server, zotero, and `smoke`.
-- **Entities (26 classes + 2 typologies):** Person (an `Agent` trait, URL ids, `create_inline`, `WithCertainty`
+- **Entities (26 classes + 2 typologies):** Person (an `Agent` trait, URL ids, `create_on_reference`, `WithCertainty`
   name, `Date` born, `Typed[OccupationTypology]`); Group and 8 subclasses (Family, Guild, ReligiousOrder, Army,
   TradingCompany, University, Monastery, Court); Place, Settlement, Region, Building; PhysicalObject, Ship,
   Manuscript, Artwork, Painting, Sculpture; Book (`ZoteroBacked`, URL ids); Commodity, Currency, Office (typed by
@@ -186,8 +186,8 @@ All on Memgraph with ~200-337k nodes, one API worker, unless it says Neo4j.
 - **Users:** wrong logins all 401; non-admins get 403 on user routes; read-scope tokens cannot write; refresh and
   revoke work; a disabled user is refused; logout-all ends sessions but not personal tokens; a password change ends
   sessions; a short password is refused.
-- **`create_inline`** makes a person from inside a factoid; the same URL again reuses it; a class without
-  `create_inline` is refused.
+- **`create_on_reference`** makes a person from inside a factoid; the same URL again reuses it; a class without
+  `create_on_reference` is refused.
 - **Field binding** works on the server, through 30 nested Orders, and every level records its spaces.
 - **Review:** unpublished factoids are hidden from anonymous readers; `checked` publishes; `errors_found`
   unpublishes and queues the factoid; comments on parts (422 for a part not in the document); resolve;

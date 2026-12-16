@@ -1,5 +1,5 @@
 """`checked_create` (`pangloss_cypher.write_functions`, among a Cypher backend's operations): what a create does before
-it writes, and nothing after. It gives the model for the database, its plan and the entities written in it that exist;
+it writes, and nothing after. It gives the model for the database, its plan and the entities it names to be made that exist;
 it writes nothing, announces nothing, marks nothing; and it refuses what the create of the same payload refuses, with
 the same error."""
 
@@ -10,7 +10,7 @@ from uuid import uuid4, uuid7
 import pytest
 from pangloss_core import storage_of
 from pangloss_cypher.write_plan import (
-    InlineEntity,
+    EntityOnReference,
     PlannedNode,
     ReferenceToExisting,
     WritePlan,
@@ -51,7 +51,7 @@ def events():
 @no_type_check
 def models():
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Remark(Document):
         _meta = Document.Meta(create_directly=False)
@@ -115,7 +115,7 @@ def shape(plan: WritePlan, existing) -> tuple:
             return ("node", node.type, node.labels, stable(node.properties), node.urls)
         if isinstance(node, ReferenceToExisting):
             return ("reference", node.value, node.is_url, node.allowed_types)
-        assert isinstance(node, InlineEntity)
+        assert isinstance(node, EntityOnReference)
         return ("entity", node.key, node.type, node.allowed_types)
 
     return (
@@ -191,18 +191,18 @@ async def test_a_create_that_would_pass_writes_announces_and_marks_nothing_and_p
     assert counts(db_driver)[2] > before[2]
 
     # An entity that the document writes and that exists is given as existing
-    inline = Statement.Create(
+    naming = Statement.Create(
         label="Of Bob",
         text="said",
         about={"type": "Person", "id": url, "create_new": True, "label": "Bob"},
         remarks=[],
     )
-    _, plan, existing = await checked_create(inline)
+    _, plan, existing = await checked_create(naming)
     assert [found.id for found in existing.values()] == [str(bob.id)]
     assert [
         first
         for _, relation, first in plan.walk(existing)
-        if isinstance(relation.target, InlineEntity)
+        if isinstance(relation.target, EntityOnReference)
     ] == [True]
 
 

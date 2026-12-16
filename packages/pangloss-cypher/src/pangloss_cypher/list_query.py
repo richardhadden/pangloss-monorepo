@@ -122,20 +122,7 @@ def _deep_page(d: Dialect) -> str:
       // (a head without a record of its creation is listed all the same, with no creator)
       OPTIONAL MATCH (headnode)<-[:is_creation_of]-(creation:PGCreation)
 
-      WITH collect(n{{.*, meta: {{
-          created_by: {fragments.creators("creation")},
-          uploaded_by: creation.uploaded_by,
-          created_when: creation.created_when,
-          updated_by: null,
-          updated_when: null,
-          semantic_spaces: coalesce({d.meta_property("n", "semantic_spaces")}, []),
-          {d.meta_entry("n", "path")},
-          head_node_id: n.head_node_id,
-          head_node_type: n.head_node_type,
-          is_head_node: n:HeadNode,
-          published: coalesce(headnode.published, true),
-          review_status: headnode.review_status
-      }}}}) AS pagedResults
+      WITH collect(n{{.*, meta: {fragments.reference_meta(d, "n", "headnode", "creation")}}}) AS pagedResults
       RETURN pagedResults
     }}
 
@@ -357,20 +344,7 @@ def search_list_query(
                 OPTIONAL MATCH (hn:HeadNode {{id: n.head_node_id}})
                 WITH n, coalesce(hn, n) AS headnode
                 OPTIONAL MATCH (headnode)<-[:is_creation_of]-(creation:PGCreation)
-                RETURN collect(n{{.*, meta: {{
-                    created_by: {fragments.creators("creation")},
-                    uploaded_by: creation.uploaded_by,
-                    created_when: creation.created_when,
-                    updated_by: null,
-                    updated_when: null,
-                    semantic_spaces: coalesce({d.meta_property("n", "semantic_spaces")}, []),
-                    {d.meta_entry("n", "path")},
-                    head_node_id: n.head_node_id,
-                    head_node_type: n.head_node_type,
-                    is_head_node: n:HeadNode,
-                    published: coalesce(headnode.published, true),
-                    review_status: headnode.review_status
-                }}}}) AS items
+                RETURN collect(n{{.*, meta: {fragments.reference_meta(d, "n", "headnode", "creation")}}}) AS items
             }}
             RETURN {{
                 results: items,
@@ -420,20 +394,7 @@ def _text_list_query(d: Dialect, used_only: bool, by: bool) -> LiteralString:
                 OPTIONAL MATCH (hn:HeadNode {{id: n.head_node_id}})
                 WITH n, inLabel, coalesce(hn, n) AS headnode
                 OPTIONAL MATCH (headnode)<-[:is_creation_of]-(creation:PGCreation)
-                RETURN collect(n{{.*, meta: {{
-                    created_by: {fragments.creators("creation")},
-                    uploaded_by: creation.uploaded_by,
-                    created_when: creation.created_when,
-                    updated_by: null,
-                    updated_when: null,
-                    semantic_spaces: coalesce({d.meta_property("n", "semantic_spaces")}, []),
-                    {d.meta_entry("n", "path")},
-                    head_node_id: n.head_node_id,
-                    head_node_type: n.head_node_type,
-                    is_head_node: n:HeadNode,
-                    published: coalesce(headnode.published, true),
-                    review_status: headnode.review_status
-                }}}}) AS items,
+                RETURN collect(n{{.*, meta: {fragments.reference_meta(d, "n", "headnode", "creation")}}}) AS items,
                 collect(CASE WHEN inLabel THEN null ELSE {{id: n.id, text: {search_text.visible_text("n")}}} END) AS found
             }}
             RETURN {{
@@ -560,20 +521,7 @@ def _plain_items(d: Dialect) -> str:
                         // The page, as one row: the facets are of the entities the whole page refers
                         // to (computed for each node they were one row each, and a page of
                         // documents that refer to entities came back as many rows)
-                        WITH collect(n{{.*, meta: {{
-                            created_by: {fragments.creators("creation")},
-                            uploaded_by: creation.uploaded_by,
-                            created_when: creation.created_when,
-                            updated_by: null,
-                            updated_when: null,
-                            semantic_spaces: coalesce({d.meta_property("n", "semantic_spaces")}, []),
-                            {d.meta_entry("n", "path")},
-                            head_node_id: n.head_node_id,
-                            head_node_type: n.head_node_type,
-                            is_head_node: n:HeadNode,
-                            published: coalesce(headnode.published, true),
-                            review_status: headnode.review_status
-                        }}}}) AS items, collect(n) AS page_nodes, total,
+                        WITH collect(n{{.*, meta: {fragments.reference_meta(d, "n", "headnode", "creation")}}}) AS items, collect(n) AS page_nodes, total,
                         toInteger(ceil(toFloat(total) / $page_size)) AS totalPages
 
                         CALL {{

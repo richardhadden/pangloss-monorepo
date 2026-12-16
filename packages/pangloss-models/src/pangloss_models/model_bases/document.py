@@ -156,6 +156,11 @@ class _DocumentUpdateDBBase(_UpdateDBBase):
 
 
 class _DocumentReferenceViewAPIMeta(_BaseObject):
+    """The `meta` of a reference view, of a document and of an entity, the same wherever it is made
+    (implementation_docs/models.md, "What a reference's `meta` holds"): `is_head_node` true for a head; `head_node_id`
+    and `head_node_type` that head's for what is nested in one, null for a head; the rest what the read had, and null
+    (or empty) where nothing was read: no default says "now"."""
+
     is_head_node: bool = False
     head_node_id: UUID | None = None
     head_node_type: str | None = None
@@ -163,15 +168,12 @@ class _DocumentReferenceViewAPIMeta(_BaseObject):
     path: list[PathEntry] = Field(default_factory=list)
     created_by: list[Creator] = Field(default_factory=list)
     uploaded_by: str | None = None
-    # (None for a head that has no record of its creation: bulk data, or a migration that stopped part of the way)
-    created_when: datetime.datetime | None = Field(
-        default_factory=lambda: datetime.datetime.now(datetime.UTC)
-    )
+    # (None where nothing was read, and for a head that has no record of its creation: bulk data, or a migration that
+    # stopped part of the way)
+    created_when: datetime.datetime | None = None
     updated_by: str | None = None
     updated_with: list[str] = Field(default_factory=list)
-    updated_when: datetime.datetime | None = Field(
-        default_factory=lambda: datetime.datetime.now(datetime.UTC)
-    )
+    updated_when: datetime.datetime | None = None
     # As in the meta of a head view: False if it is not published, and the status if `pangloss-review` keeps one
     published: bool = True
     review_status: str | None = None

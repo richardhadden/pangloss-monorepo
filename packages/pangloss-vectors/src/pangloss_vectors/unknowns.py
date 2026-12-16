@@ -35,19 +35,19 @@ def _entity_class(name: Any) -> bool:
 def unknowns_of(plan: Any) -> list[Unknown]:
     """The unknowns of a write plan (`pangloss_cypher.write_plan.WritePlan`), in the order of the plan (`walk`): the
     nodes below its head, at any depth, whose class is (or is below) the document of a stand-in that names its type,
-    with a label and a class of entities under that property. A node inside an entity written in the document is
+    with a label and a class of entities under that property. A node inside an entity the document names to be made is
     none: it is the entity's, not the document's"""
-    from pangloss_cypher.write_plan import InlineEntity, PlannedNode
+    from pangloss_cypher.write_plan import EntityOnReference, PlannedNode
 
     named = _named_types()
     if not named:
         return []
     found: list[Unknown] = []
-    # (the nodes of the entities written in the document, and everything below them)
+    # (the nodes of the entities the document names to be made, and everything below them)
     inside: set[str] = set()
     for source, relation, first in plan.walk():
         target = relation.target
-        if isinstance(target, InlineEntity):
+        if isinstance(target, EntityOnReference):
             if first and target.node is not None:
                 inside.add(target.node.id)
             continue

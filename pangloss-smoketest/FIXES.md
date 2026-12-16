@@ -692,8 +692,8 @@ page (#23).
   chain the embedded models were made early enough by chance. So: an embedded model reached, through an abstract
   class, by a model whose name sorts before it.
 - **Fix.** `embedded_annotation` (`pangloss_models/initialise_models/builder.py`) makes the embedded model's class
-  for the kind if it is not there yet (`initialise_model`, as `entity_types` already does for an entity that may
-  be named inline), and the main loop gives it its fields in its turn. The schemas are all forgotten and made again
+  for the kind if it is not there yet (`initialise_model`, as `entity_types` already does for an entity that a
+  document may name to be made, `create_on_reference`), and the main loop gives it its fields in its turn. The schemas are all forgotten and made again
   at the end of `_initialise_models` anyway, so the early, fieldless one is not kept.
 - **Test.** `pangloss-models/tests/generated_models/test_embedded_reached_through_a_binding.py` (the abstract class
   is called `Act` so that it sorts before `Seal` in the test module, which is what shows the bug; failed before,

@@ -209,11 +209,11 @@ def test_a_document_that_requires_no_label_has_no_label_to_refer_to_it_by():
 @no_type_check
 def test_a_fulfilling_class_with_a_relation_to_an_entity_that_can_be_named_can_be_written():
     """`ensure_id` of the database model of an entity was given a model, not a dict, when a union tried
-    the entity itself (`create_inline`) on a reference to it: `AttributeError: ... has no attribute
+    the entity itself (`create_on_reference`) on a reference to it: `AttributeError: ... has no attribute
     'get'`, which pydantic does not take as that member not fitting"""
 
     class Person(Entity):
-        _meta = Entity.Meta(create_with_id=True, create_inline=True)
+        _meta = Entity.Meta(create_with_id=True, create_on_reference=True)
 
     class Office(Entity):
         pass
@@ -799,7 +799,7 @@ def test_the_update_of_a_generic_has_its_own_fields_not_those_of_create():
 @no_type_check
 def test_create_new_without_an_id_is_refused():
     class Person(Entity):
-        _meta = Entity.Meta(create_with_id=True, create_inline=True)
+        _meta = Entity.Meta(create_with_id=True, create_on_reference=True)
 
     initialise()
 
@@ -817,7 +817,7 @@ def test_the_db_model_makes_an_id_when_none_is_given():
     `initialise_create_db_model` is never reached)"""
 
     class Person(Entity):
-        _meta = Entity.Meta(create_with_id=True, create_inline=True)
+        _meta = Entity.Meta(create_with_id=True, create_on_reference=True)
 
     initialise()
 

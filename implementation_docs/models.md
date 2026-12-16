@@ -61,12 +61,12 @@ Database-bound methods, available after `initialise()`:
 ## Entity
 
 > **There are no "inline entities".** An entity is never part of a document, however it came to exist.
-> `create_inline` only lets a document's *payload* name an entity that may not exist yet, by a UUID or URL
+> `create_on_reference` only lets a document's *payload* name an entity that may not exist yet, by a UUID or URL
 > that the sender supplies (with `create_new`), so that data from other sources can be **uploaded in batches**
 > without first creating every entity it mentions. If the entity exists it is used as it is; if not, it is created
 > exactly as `Entity.Create(...).save()` would create it: a separate head node, with its own history, joined to
 > the document only by the relation. Do not describe it as embedded, nested or "inline" in the document
-> (see [Creating an entity from a document's payload](#creating-an-entity-from-a-documents-payload-create_inline)).
+> (see [Creating an entity from a document's payload](#creating-an-entity-from-a-documents-payload-create_on_reference)).
 
 A real-world thing that documents refer to: a person, place, group, or organisation. Documents refer to entities rather than containing them: the relation field accepts an `EntityName.ReferenceSet` (`{"type": "Person", "id": ...}`).
 
@@ -80,14 +80,14 @@ class Person(Entity):
 | Option | Default | Meaning |
 |--------|---------|---------|
 | `accept_url_as_id` | `True` | Accept a URL as `id`. `CreateDB` then generates a UUID, and the URL is stored as a node belonging to the entity (unique: no two entities have the same URL) |
-| `create_inline` | `False` | Allow the entity to be written in the payload of a document that needs it (with `create_new`), so that a document and the entities it needs can be created in one go. Requires `create_with_id=True` (checked; otherwise `PanglossMetaError`). See below |
+| `create_on_reference` | `False` | Allow a document's payload to name the entity by a UUID or URL (with `create_new`), to be made if it does not exist, so that a document and the entities it needs can be created in one go. Requires `create_with_id=True` (checked; otherwise `PanglossMetaError`). See below |
 | `companions` | `[]` | Documents the interface offers with a new entity of the class, written with it in one transaction if anything in them is filled in (a factoid of a new person's naming): `Companion(name=, document=, field=, parts=[CompanionPart(type=, entity_field=)], copies=[CopyFromOuter(field=)], offered=[Within(heads=...), Standalone()])`. Inherited (`[]` on a subclass for none); not data. `Entity.Create(...).save_with_companions({name: document})` in Python. See [companion documents](companion-documents.md) |
 
 Database-bound methods: `Entity.Create(...).save()` ✅, `Entity.Update(id=..., ...).save()` ✅, `await Person.get(id)` ✅ (by id or URL; `None` if not found), `await Person.list(...)` ✅ and `await Person.delete(id)` ✅ (see [Deleting](#deleting)).
 
-### Creating an entity from a document's payload (`create_inline`)
+### Creating an entity from a document's payload (`create_on_reference`)
 
-With `create_inline`, a document's payload can name the entity, with the identifier it should have, instead of only referring to one that exists: `{"type": "Person", "id": <UUID or URL>, "label": "...", "create_new": True}`. This is only a convenience. The entity is **not part of the document**:
+With `create_on_reference`, a document's payload can name the entity, with the identifier it should have, instead of only referring to one that exists: `{"type": "Person", "id": <UUID or URL>, "label": "...", "create_new": True}`. This is only a convenience. The entity is **not part of the document**:
 
 - It is looked up by its UUID, or its URL. If it exists it is used as it is (the rest of the payload is ignored, and nothing is changed). If it does not, it is created exactly as `Person.Create(...).save()` would create it: a head node with its own record of creation, and no connection to the document other than the relation. A URL given in several documents is one entity.
 - It has nothing of the document's context: not its head node, nor the semantic space the document is in.
@@ -120,20 +120,42 @@ to the document without the edge's values, where a wrapped one gives them.
 
 A relation that a subclass narrows is shown only under the narrower name. If `Action` is a `Statement`, and its `carried_out_by` subclasses `Statement.concerns_person`, then an `Action` appears under `carried_out_by_reverse` and not under `concerns_person_reverse`, although both are stored in the graph. (This follows the incoming relations that the models define for the entity, so a document type that is not a possible source of a relation is left out of that field.)
 
+### What a reference's `meta` holds ✅
+
+The `meta` of a `ReferenceView` (`_DocumentReferenceViewAPIMeta`, the one model for documents and entities) follows one
+rule wherever it is made (decided 2026-12-15; conformance `test_document_reference_meta.py`,
+`test_entity_reference_meta.py`):
+
+- `is_head_node` is true for a head (a head document, every entity) and false for a document nested in one;
+- `head_node_id` and `head_node_type` are null for a head, and the head's id and type for what is nested in one;
+- `published` and `review_status` are those of the head;
+- the rest is what the read had: nothing the read did not have is filled in. No default says "now": `created_when` and
+  `updated_when` are null where they were not read (the model's defaults; a client never sees a time that changes from
+  one read to the next).
+
+Lists, structured searches and "Similar" build it with one fragment, `pangloss_cypher.fragments.reference_meta`; what
+refers to an entity with `read_incoming.holder_meta`, by the same rule; `save()` with `write_functions._created_meta`
+(and the update's own). What each place has read:
+
+| Where | `meta` |
+|---|---|
+| `save()` (create) | a head, made by those it names (or the user of the write), at the time of the save; `updated_*` null |
+| `save()` (update) | a head, its record of creation as the update read it (no `uploaded_by`), who changed it and when (the time of the save) |
+| a list (plain, in an order, searched by words, deep), a structured search (heads only), the similar items (`pangloss-vectors`) | the record of creation of its head (`created_by`, `uploaded_by`, `created_when`); `updated_*` null |
+| what refers to an entity (`Person.about_reverse`, `Place.lives_in_reverse`) | the record of creation and the latest update of its head; a nested document's own record of its creation where it has one (the time it was first written into its head) |
+| a reference to an entity in a document's or an entity's read (`Statement.about`) | nothing read: `is_head_node` true, no creator, `created_when` and `updated_when` null. Reading the records would read more nodes for each reference |
+
+Not yet the same: `save()` does not read `published` or `review_status`, and gives `true` and null whatever
+`pangloss-review` made of the write (a new document of a reviewed class is `unchecked`; a list says so). A client that
+needs them reads the item.
+
 ### An entity's `ReferenceView` ✅
 
 `id`, `type`, `label`, the `reference_view_extra_fields`, `merged_into`, and `meta`: the same model as the `meta` of a
 document's `ReferenceView` (`is_head_node`, `head_node_id`, `head_node_type`, `semantic_spaces`, `path`, `created_by`,
 `uploaded_by`, `created_when`, `updated_by`, `updated_with`, `updated_when`, `published`, `review_status`), so that a
-client has one shape for both (decided 2026-12-15). An entity's `is_head_node` is always true. What is in it is what the
-read has of the entity:
-
-| Where | `meta` |
-|---|---|
-| `save()` (create, update) | as for a document: who made it, and of an update who changed it and when |
-| a list, a list searched by words (deep too), a structured search, the similar items (`pangloss-vectors`) | its record of creation (`created_by`, `uploaded_by`, `created_when`); `updated_*` null, as for a document there |
-| an entity that refers to an entity (`Place.lives_in_reverse`) | its record of creation and of its latest update, as for a document there (`head_node_id` there is its own id) |
-| a reference in a document's or an entity's read (`Statement.about`) | nothing read: `is_head_node` true, no creator, `created_when` and `updated_when` null. Reading the records would read more nodes for each reference |
+client has one shape for both (decided 2026-12-15). An entity is a head: its `is_head_node` is always true and its
+`head_node_id` null. What is in it is what the read has of the entity, by the rule above.
 
 A reference sent back as it was read, `meta` and all, is taken as the reference (`meta` is left out, as every key a
 `ReferenceView` shows beyond the `ReferenceSet`). Autocomplete, `search-everything` and `/api/references` give no

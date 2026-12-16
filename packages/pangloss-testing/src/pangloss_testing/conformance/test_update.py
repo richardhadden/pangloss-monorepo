@@ -819,9 +819,11 @@ async def test_update_keeps_reverse_marker_with_edge_properties(
 
 
 @no_type_check
-async def test_update_never_deletes_inline_entities(db_driver, clear_database):
+async def test_update_never_deletes_entities_created_on_reference(
+    db_driver, clear_database
+):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_people: list[Person]
@@ -859,9 +861,9 @@ async def test_update_never_deletes_inline_entities(db_driver, clear_database):
 
 
 @no_type_check
-async def test_update_can_create_inline_entities(db_driver, clear_database):
+async def test_update_can_create_entities_on_reference(db_driver, clear_database):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_people: list[Person]

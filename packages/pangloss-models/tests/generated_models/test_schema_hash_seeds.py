@@ -24,7 +24,7 @@ SCRIPT = textwrap.dedent(
 
 
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
 
     class Group(Entity):

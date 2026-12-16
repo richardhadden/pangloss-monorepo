@@ -146,7 +146,7 @@ class TitleTypology(Typology):
 class Person(Entity, Agent):
     """A person"""
 
-    _meta = Entity.Meta(create_with_id=True, create_inline=True)
+    _meta = Entity.Meta(create_with_id=True, create_on_reference=True)
 
     known_as: WithCertainty[str]
     gender: Gender
@@ -251,7 +251,7 @@ class Sculpture(Artwork):
 class Book(PhysicalObject, ZoteroBacked):
     """A printed book (a Zotero item made a Book by hand)"""
 
-    _meta = Entity.Meta(create_with_id=True, create_inline=True, accept_url_as_id=True)
+    _meta = Entity.Meta(create_with_id=True, create_on_reference=True, accept_url_as_id=True)
 
 
 class Commodity(Entity):

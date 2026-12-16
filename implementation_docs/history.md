@@ -554,13 +554,13 @@ Known limits:
 (`pangloss run`) against its Memgraph. Through the HTTP API and the command line:
 
 - **Worked as designed:** create, update, delete, undelete and restore of an entity (`Person`) and of a nested
-  document (`Factoid`, with statements, an `AtPage` relation and a source written inline); the listing, a version, the
+  document (`Factoid`, with statements, an `AtPage` relation and a source named in its payload to be made); the listing, a version, the
   diff, the draft; `428` without `If-Match`; `401` without a login; `pangloss history list|show|diff|restore` (the
   restore from the command line is itself recorded, as the command imports the models and drains the queue on exit);
   the history file made at `.pangloss/history.sqlite3` of the project (now in the demo's `.gitignore`); the queue
-  drained when the server is stopped; the source written inline in the factoid had its own `create` record.
-- **Found, and fixed:** (1) the factoid's snapshot held the *whole* inline entity (its fields, `create_new`), so a diff
-  between its creation and its update showed the entity's fields as removed. Now an entity written in a document is
+  drained when the server is stopped; the source the factoid named to be made had its own `create` record.
+- **Found, and fixed:** (1) the factoid's snapshot held the *whole* entity it named to be made (its fields, `create_new`), so a diff
+  between its creation and its update showed the entity's fields as removed. Now an entity a document names to be made is
   kept there as the reference to it (`{id, type, label: null}`, with `edge_properties` if it has them), and its own
   record has the content, as the design said. (2) A diff between a creation and an update showed `create_new`,
   `context_labels` and `db_labels`, which are only the bookkeeping of the write form: they are left out of a diff.

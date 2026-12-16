@@ -73,7 +73,7 @@ from pangloss_cypher.transactions import (
 from pangloss_cypher.validate_write import (
     ExistingHead,
     check_ids_available,
-    check_inline_entities,
+    check_entities_on_reference,
     check_references_exist,
     check_urls_available,
     check_user_exists,
@@ -85,7 +85,7 @@ from pangloss_cypher.validate_write import (
 from pangloss_cypher.visibility import unpublished_visible
 from pangloss_cypher.write_plan import (
     ExistingEntity,
-    InlineEntityKey,
+    EntityOnReferenceKey,
     PlannedNode,
     WritePlan,
     get_node_fields_as_writable_dict,
@@ -273,9 +273,9 @@ async def _check_writer(tx: Transaction) -> None:
 
 async def _check_new_head(
     tx: Transaction, db_instance: _DocumentCreateDBBase
-) -> tuple[WritePlan, dict[InlineEntityKey, ExistingEntity]]:
+) -> tuple[WritePlan, dict[EntityOnReferenceKey, ExistingEntity]]:
     """The plan of a new head, and the checks made of it before anything is written (the create's, and
-    `checked_create`'s): reads only. Gives the plan and the entities written in it that exist"""
+    `checked_create`'s): reads only. Gives the plan and the entities it names to be made that exist"""
     plan = plan_create(db_instance)
     if has_computed():
         computed.give_bases(
@@ -333,14 +333,14 @@ async def write_head_nodes(
 
 async def checked_plan(
     tx: Transaction, plan: WritePlan
-) -> dict[InlineEntityKey, ExistingEntity]:
-    """Check that a write can be made, before anything is written: the entities written in it are the ones there are,
-    if they exist; what it refers to exists; no id or URL it gives is taken. Gives the entities written in it that
+) -> dict[EntityOnReferenceKey, ExistingEntity]:
+    """Check that a write can be made, before anything is written: the entities it names to be made are the ones there are,
+    if they exist; what it refers to exists; no id or URL it gives is taken. Gives the entities it names to be made that
     exist (the query is different for them)"""
-    existing: dict[InlineEntityKey, ExistingEntity] = {}
-    if plan.inline_entities:
-        existing = await find_existing_entities(tx, plan.inline_entities)
-        check_inline_entities(plan.inline_entities, existing)
+    existing: dict[EntityOnReferenceKey, ExistingEntity] = {}
+    if plan.entities_on_reference:
+        existing = await find_existing_entities(tx, plan.entities_on_reference)
+        check_entities_on_reference(plan.entities_on_reference, existing)
     await check_references_exist(tx, plan, existing)
     await check_ids_available(tx, plan, existing)
     await check_urls_available(tx, plan, existing)
@@ -457,6 +457,20 @@ def _asking(
         yield
 
 
+def _created_meta(
+    creators: Sequence[Creator] | None,
+) -> _DocumentReferenceViewAPIMeta:
+    """The `meta` of the reference view a create gives (the rule: implementation_docs/models.md, "What a reference's
+    `meta` holds"): a head, made by those it names or the user of the write, at the time of the save (the server's
+    clock, as the record of its creation has it, within the write); never updated"""
+    return _DocumentReferenceViewAPIMeta(
+        is_head_node=True,
+        created_by=creators or current_request_username.get(),
+        uploaded_by=current_request_username.get() if creators else None,
+        created_when=datetime.datetime.now(datetime.UTC),
+    )
+
+
 async def create_head_node(
     instance: _DocumentCreateBase,
     detail: bool = False,
@@ -494,13 +508,7 @@ async def create_head_node(
     announce("create", owner, db_instance.id, 1, db_instance, created_entities)
     if detail:
         return await _get_head_view(owner, db_instance.id)
-    return owner.ReferenceView(
-        **db_instance.model_dump(),
-        meta=_DocumentReferenceViewAPIMeta(
-            created_by=creators or current_request_username.get(),
-            uploaded_by=current_request_username.get() if creators else None,
-        ),
-    )
+    return owner.ReferenceView(**db_instance.model_dump(), meta=_created_meta(creators))
 
 
 async def checked_create(
@@ -512,9 +520,11 @@ async def checked_create(
     review_status: str | None = None,
     review_assigned_to: str | None = None,
     instructions: Mapping[str, Any] | None = None,
-) -> tuple[_DocumentCreateDBBase, WritePlan, dict[InlineEntityKey, ExistingEntity]]:
+) -> tuple[
+    _DocumentCreateDBBase, WritePlan, dict[EntityOnReferenceKey, ExistingEntity]
+]:
     """What a create (`instance.save(...)`, with these options) does before it writes, and nothing after: the model
-    for the database, its plan, and the entities written in it that exist. Raises what the create would raise, by
+    for the database, its plan, and the entities it names to be made that exist. Raises what the create would raise, by
     the same code. Nothing is written, nothing is announced, nothing is marked: for a package that must refuse a
     payload as a write would, and then works from its plan.
 
@@ -547,7 +557,7 @@ async def checked_create(
 @read_transaction
 async def _checked_new_head(
     tx: Transaction, db_instance: _DocumentCreateDBBase
-) -> tuple[WritePlan, dict[InlineEntityKey, ExistingEntity]]:
+) -> tuple[WritePlan, dict[EntityOnReferenceKey, ExistingEntity]]:
     """(`checked_create`) the checks of the transaction of a create, in a read transaction"""
     # (a write is refused while a migration runs, before anything else: `Database.run_write`)
     if not current().bulk_loading:
@@ -639,13 +649,7 @@ async def create_heads(
         else:
             made.append(
                 owner.ReferenceView(
-                    **db_instance.model_dump(),
-                    meta=_DocumentReferenceViewAPIMeta(
-                        created_by=creators or current_request_username.get(),
-                        uploaded_by=current_request_username.get()
-                        if creators
-                        else None,
-                    ),
+                    **db_instance.model_dump(), meta=_created_meta(creators)
                 )
             )
     return made
@@ -984,6 +988,7 @@ async def update_head_node(
     return owner.ReferenceView(
         **db_instance.model_dump(),
         meta=_DocumentReferenceViewAPIMeta(
+            is_head_node=True,
             created_by=existing_head.created_by,
             created_when=existing_head.created_when,
             updated_by=made_by,

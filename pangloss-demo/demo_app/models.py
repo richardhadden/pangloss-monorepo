@@ -10,7 +10,7 @@ demo-setup.md` says where to see it.
 | **Core modelling** (`pangloss-models`) | |
 | Documents, nested (a Factoid contains Statements) | `Factoid`, `Statement` |
 | Entities, referred to by documents | `Person`, `Group`, `Place`, `Source`, `Office` |
-| Entity ids that are URLs, and entities named by id in a batch before they exist (`create_with_id`, `create_inline`) | `Source`, `Person` |
+| Entity ids that are URLs, and entities named by id in a batch before they exist (`create_with_id`, `create_on_reference`) | `Source`, `Person` |
 | Subclassing a document; an abstract base | `Statement` -> `Activity`, `Transfer` -> `Grant`; `AbstractFactoid` |
 | A document that is only ever part of another (`create_directly=False`, inherited) | `Statement` |
 | A semantic trait: "any of these entities" | `Agent` (`Person` or `Group`) |
@@ -402,7 +402,7 @@ class Person(Entity, Agent, E21_Person):
     # A person merged into another leaves their label in the other's `aliases` (`MergeRules`)
     _meta = Entity.Meta(
         create_with_id=True,
-        create_inline=True,
+        create_on_reference=True,
         merge=MergeRules(label_into="aliases"),
         companions=[
             Companion(
@@ -512,7 +512,7 @@ class Source(Entity, HasNote):
 
     _meta = Entity.Meta(
         create_with_id=True,
-        create_inline=True,
+        create_on_reference=True,
         indexes=["siglum"],
         reference_view_extra_fields=["siglum"],
     )
@@ -619,7 +619,7 @@ async def _refuse_a_taken_siglum(source) -> None:
 class Letter(ZoteroBacked):
     """A letter (Alcuin's, Einhard's). Zotero items of the type "letter" come in as these"""
 
-    _meta = Entity.Meta(create_with_id=True, create_inline=True, accept_url_as_id=True)
+    _meta = Entity.Meta(create_with_id=True, create_on_reference=True, accept_url_as_id=True)
     _zotero_meta = ZoteroMeta(item_types=["letter"])
 
 
@@ -1259,7 +1259,7 @@ class Book(PhysicalObject, ZoteroBacked):
     """A book. It may be a Zotero item: no Zotero type is claimed, so an item comes in as a `ZoteroObject`, and a
     person makes it a `Book` by hand (or makes a `Book` and links it to an item)"""
 
-    _meta = Entity.Meta(create_with_id=True, create_inline=True, accept_url_as_id=True)
+    _meta = Entity.Meta(create_with_id=True, create_on_reference=True, accept_url_as_id=True)
 
 
 class Artwork(PhysicalObject):

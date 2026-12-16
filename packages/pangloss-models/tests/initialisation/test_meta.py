@@ -1,5 +1,6 @@
 import datetime
 
+import pytest
 from pangloss_models import Document, Embedded
 from pangloss_models.model_bases.document import DocumentMeta
 from pangloss_models.model_bases.embedded import EmbeddedMeta
@@ -64,12 +65,24 @@ def test_meta_inheritance_of_abstract_on_embedded():
     assert SpecialDate._meta.abstract is False
 
 
+def test_the_old_name_create_inline_is_refused():
+    """`create_inline` was renamed `create_on_reference`, with no alias: the old name is an error, not ignored"""
+    from pangloss_models import Entity
+    from pangloss_models.exceptions import PanglossMetaError
+
+    with pytest.raises(PanglossMetaError, match="has no option 'create_inline'"):
+        Entity.Meta(create_inline=True, create_with_id=True)  # ty: ignore[unknown-argument]
+    assert Entity.Meta(
+        create_on_reference=True, create_with_id=True
+    ).create_on_reference
+
+
 def test_an_entity_inherits_the_meta_of_its_parent():
     from pangloss_models import Entity
 
     class Base(Entity):
         _meta = Entity.Meta(
-            create_with_id=True, create_inline=True, view_extra_fields=["a"]
+            create_with_id=True, create_on_reference=True, view_extra_fields=["a"]
         )
 
     class Child(Base):
@@ -82,9 +95,9 @@ def test_an_entity_inherits_the_meta_of_its_parent():
         pass
 
     # (a value is inherited, and a list is added to)
-    assert (Child._meta.create_with_id, Child._meta.create_inline) == (True, True)
+    assert (Child._meta.create_with_id, Child._meta.create_on_reference) == (True, True)
     assert Child._meta.view_extra_fields == ["a"]
-    assert (Grandchild._meta.create_with_id, Grandchild._meta.create_inline) == (
+    assert (Grandchild._meta.create_with_id, Grandchild._meta.create_on_reference) == (
         True,
         True,
     )

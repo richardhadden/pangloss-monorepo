@@ -107,13 +107,13 @@ class ModelKind:
     # --- entities ---------------------------------------------------------------------------------
     reference: str
     """What an entity is referred to by: `ReferenceSet` (to write) or `ReferenceView` (to read)"""
-    inline: str
-    """The model of an entity that is made when a document names it (`create_inline`)"""
-    inline_plain: bool
+    on_reference: str
+    """The model of an entity that is made when a document names it (`create_on_reference`)"""
+    on_reference_plain: bool
     """Whether it is offered for a relation with no edge model"""
-    inline_with_edge: frozenset[Site]
+    on_reference_with_edge: frozenset[Site]
     """The sites where it is offered for a relation with an edge model"""
-    inline_first: frozenset[tuple[Site, bool]]
+    on_reference_first: frozenset[tuple[Site, bool]]
     """Where it comes before the reference in the union, as (site, has an edge model). The database
     models put it first so that a new entity is not taken for a reference to an existing one.
     quirk: the order is not the same at every site, nor in every model"""
@@ -243,10 +243,10 @@ CREATE = ModelKind(
     bases=bases_for("Create"),
     offers=("Create",),
     reference="ReferenceSet",
-    inline="Create",
-    inline_plain=True,
-    inline_with_edge=frozenset({"field", "typevar", "direct"}),
-    inline_first=frozenset(),
+    on_reference="Create",
+    on_reference_plain=True,
+    on_reference_with_edge=frozenset({"field", "typevar", "direct"}),
+    on_reference_first=frozenset(),
     bound_suffix="Create",
     id_fields=True,
     bound_id_fields=True,
@@ -272,10 +272,10 @@ UPDATE = ModelKind(
     bases=bases_for("Update"),
     offers=("Update", "Create"),
     reference="ReferenceSet",
-    inline="Create",
-    inline_plain=True,
-    inline_with_edge=frozenset({"field", "typevar", "direct"}),
-    inline_first=frozenset(),
+    on_reference="Create",
+    on_reference_plain=True,
+    on_reference_with_edge=frozenset({"field", "typevar", "direct"}),
+    on_reference_first=frozenset(),
     document_typevar=("Create", "Update"),
     bound_suffix="",
     generic_validators=True,
@@ -298,10 +298,10 @@ CREATE_DB = ModelKind(
     bases=bases_for("CreateDB"),
     offers=("CreateDB",),
     reference="ReferenceSet",
-    inline="CreateDB",
-    inline_plain=True,
-    inline_with_edge=frozenset({"field", "typevar", "direct"}),
-    inline_first=frozenset(
+    on_reference="CreateDB",
+    on_reference_plain=True,
+    on_reference_with_edge=frozenset({"field", "typevar", "direct"}),
+    on_reference_first=frozenset(
         {
             ("field", False),
             ("field", True),
@@ -328,10 +328,10 @@ UPDATE_DB = ModelKind(
     bases=bases_for("UpdateDB"),
     offers=("UpdateDB", "CreateDB"),
     reference="ReferenceSet",
-    inline="CreateDB",
-    inline_plain=True,
-    inline_with_edge=frozenset({"field", "typevar", "direct"}),
-    inline_first=frozenset(
+    on_reference="CreateDB",
+    on_reference_plain=True,
+    on_reference_with_edge=frozenset({"field", "typevar", "direct"}),
+    on_reference_first=frozenset(
         {
             ("field", False),
             ("field", True),
@@ -354,10 +354,10 @@ VIEW = ModelKind(
     bases=bases_for("View"),
     offers=("View",),
     reference="ReferenceView",
-    inline="View",
-    inline_plain=False,
-    inline_with_edge=frozenset({"direct"}),
-    inline_first=frozenset(),
+    on_reference="View",
+    on_reference_plain=False,
+    on_reference_with_edge=frozenset({"direct"}),
+    on_reference_first=frozenset(),
     bound_suffix="View",
     applies_bindings=True,
     skip_db_fields=True,

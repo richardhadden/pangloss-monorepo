@@ -19,7 +19,7 @@ runs a query and gives the records as dicts.
 ## The conformance suite
 
 `src/pangloss_testing/conformance/` has the tests of the models on a real database that every backend passes: create, read,
-update, delete, list, search, autocomplete, inline entities, versions, users, review, history, the API and the SDK over it,
+update, delete, list, search, autocomplete, entities made on reference, versions, users, review, history, the API and the SDK over it,
 and the migrations through the CLI functions. They were the tests of `pangloss-memgraph` and `pangloss-neo4j`, each a copy
 of the other; now there is one copy. `./run_tests.sh` runs them on Memgraph (in the run of the packages) and on Neo4j
 (`PANGLOSS_TEST_BACKEND=neo4j uv run pytest packages/pangloss-testing/src/pangloss_testing/conformance`).

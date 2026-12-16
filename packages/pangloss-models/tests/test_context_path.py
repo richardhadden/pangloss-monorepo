@@ -394,7 +394,7 @@ def test_an_entity_made_with_a_document_has_an_empty_path_and_holds_from_itself(
         pass
 
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
         born: At[Place]
 
     class Not[T](SemanticSpace[T]):

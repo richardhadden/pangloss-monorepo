@@ -494,7 +494,7 @@ entity merged into one that is not a `Poet` raises `PanglossMergedIntoOtherClass
 - Publishing to PyPI (a project can put the wheel on its own index; the builder only produces files).
 - Access to history through the SDK (`pangloss-history`'s `/history` routes): the same pattern would carry it
   (`Person.history(id)`), as another module of the client. Later.
-- Realtime and bulk endpoints: `create_inline` is the batch-upload convenience today; a bulk route would be a
+- Realtime and bulk endpoints: `create_on_reference` is the batch-upload convenience today; a bulk route would be a
   server feature first.
 
 

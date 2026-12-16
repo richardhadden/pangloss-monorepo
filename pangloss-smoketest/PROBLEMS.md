@@ -341,7 +341,7 @@ too big: items 5, 15, 21, 22.)
   exactly. Stale edit in the form: "Someone has saved this item since you opened it. Nothing was overwritten".
   History panel and restore with a "what will change" confirmation: version 3 with the old label. Delete explains
   what refers to an item. Search-by-fields form shows the new field after the migration.
-- 10 racing updates on one version: exactly one 200, nine 412. `create_inline` makes a person by URL from inside a
+- 10 racing updates on one version: exactly one 200, nine 412. `create_on_reference` makes a person by URL from inside a
   factoid; a second `create_new` with the same URL reuses it; an entity class without it is refused (422).
 - Field binding is filled in on the server (the ordered Gift's `given_by` is the Order's `ordered_to`), through
   30 nested Orders; every level records its spaces.

@@ -449,7 +449,7 @@ A part the backend cannot build is said to be unavailable, and is never due.
 nested in another (a statement in a factoid), and so may the results. What the reader may see is as for
 `GET /api/NAME/{id}`, a nested document's by its head: an item that is not there, is deleted, or is unpublished to a
 reader who is not logged in is a 404, and such items are never among the results. A nested document's reference view
-is the one the core's search gives a nested node (`pangloss_cypher.list_query`): `meta.isHeadNode` false,
+is the one the core's lists give a nested node (`pangloss_cypher.fragments.reference_meta`): `meta.isHeadNode` false,
 `meta.headNodeId` and `meta.headNodeType` of its head, and the head's creators, `published` and `reviewStatus`; a
 head's has `isHeadNode` true and no `headNodeId`. `profile` defaults to `default` (an unknown one is a 422);
 `type` is any class of documents or entities, meaning its concrete classes (it and those below it that are not

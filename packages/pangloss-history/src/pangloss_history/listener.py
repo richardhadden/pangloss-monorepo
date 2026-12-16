@@ -40,7 +40,7 @@ def reset_recorder() -> None:
 
 
 def as_reference(node: dict[str, Any]) -> dict[str, Any]:
-    """An entity written in a document (`create_new`) as a reference to it: the entity is a head
+    """An entity a document names to be made (`create_new`) as a reference to it: the entity is a head
     node with its own history, and the document holds only the reference (which is also what an
     update of it holds)"""
     return {
@@ -67,7 +67,7 @@ def references_to_written_entities(value: Any) -> Any:
 
 def serialise(payload: Any) -> str:
     """The write form as JSON. (Done now, so that what is kept is what was written, even if
-    the caller changes the object afterwards.) An entity written inside a document is kept as the
+    the caller changes the object afterwards.) An entity a document names to be made is kept as the
     reference to it; the entity itself has its own record. (A head node that is an entity has
     `create_new` itself, and is kept whole.)"""
     data = json.loads(payload.model_dump_json())

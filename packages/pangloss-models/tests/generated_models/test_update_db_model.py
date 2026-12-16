@@ -1184,12 +1184,12 @@ def test_document_update_db_in_semantic_spaces_propagated():
 
 
 @no_type_check
-def test_inline_entity_in_update_is_a_new_entity_not_a_reference():
+def test_entity_created_on_reference_in_update_is_a_new_entity_not_a_reference():
     """A new entity (with `create_new`) given in an update must become a CreateDB
     model, not be mistaken for a reference to an existing entity"""
 
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         one: Person

@@ -70,7 +70,10 @@ class ZoteroBacked(Entity):
     none of it. Build your class on this: `class TextObject(ZoteroBacked)`."""
 
     _meta = Entity.Meta(
-        abstract=True, create_with_id=True, create_inline=True, accept_url_as_id=True
+        abstract=True,
+        create_with_id=True,
+        create_on_reference=True,
+        accept_url_as_id=True,
     )
     _protect_meta = Protection(
         read_only=(*OWNED_FIELDS, "removed_from_zotero"),
@@ -118,7 +121,7 @@ class ZoteroObject(ZoteroBacked):
     _meta = Entity.Meta(
         abstract=False,
         create_with_id=True,
-        create_inline=True,
+        create_on_reference=True,
         accept_url_as_id=True,
         global_search=False,
     )

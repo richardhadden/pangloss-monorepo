@@ -723,7 +723,7 @@ one person** ("two of Maximilian's secretaries witnessed it"). Identity has to b
 - **Resolving** puts the chosen person in every place at once.
 
 Rejected: a hidden list of the document's unknowns at the head, with places pointing into it (one node reached
-along several edges of one tree, which the read does not allow, and close to an "inline entity"); and counting
+along several edges of one tree, which the read does not allow, and close to making an entity part of a document, which it never is); and counting
 equal criteria in one document as one person (wrong for "two secretaries").
 
 ## Shared descriptions

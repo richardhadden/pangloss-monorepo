@@ -134,7 +134,7 @@ def test_an_entity_written_in_a_document_is_kept_there_only_as_a_reference(histo
     import json
 
     doc, person = uuid7(), uuid7()
-    inline = {
+    named = {
         "type": "Person",
         "id": str(person),
         "create_new": True,
@@ -143,11 +143,11 @@ def test_an_entity_written_in_a_document_is_kept_there_only_as_a_reference(histo
         "edge_properties": {"level": 3},
     }
 
-    class WithInline(Statement):
+    class WithNamed(Statement):
         about: dict
         nested: list
 
-    payload = WithInline(id=doc, text="s", about=inline, nested=[inline])
+    payload = WithNamed(id=doc, text="s", about=named, nested=[named])
     emit_write_event(
         event(payload=payload, id=doc, created=[Person(id=person, text="p")])
     )

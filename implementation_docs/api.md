@@ -145,8 +145,10 @@ A summary (a `ReferenceView`: the items of a list or a search, what a create or 
 entity, and a reference in a document) has `id`, `type`, `label` and `meta`, of one shape for a document and an
 entity (`isHeadNode`, `headNodeId`, `headNodeType`, `semanticSpaces`, `path`, `createdBy`, `uploadedBy`,
 `createdWhen`, `updatedBy`, `updatedWith`, `updatedWhen`, `published`, `reviewStatus`); an entity's also has
-`mergedInto`. A reference in a document is read without the referred entity's records, so its `meta` has no creator
-and no times ([models](models.md#an-entitys-referenceview-)).
+`mergedInto`. The same rule everywhere: `isHeadNode` true and `headNodeId`/`headNodeType` null for a head, the head's
+for what is nested in one, `published` and `reviewStatus` the head's, and what was not read null, never "now" (a
+reference in a document is read without the referred entity's records, so its `meta` has no creator and no times;
+`save()` does not read `published` or `reviewStatus`) ([models](models.md#what-a-references-meta-holds-)).
 
 **Query parameters** ✅ are read in either case too (`?pageSize=100` is `?page_size=100`; the docs write `snake_case`), on every route of the API and of the installed apps: a middleware (`pangloss_api.query.QueryNames`) puts the names in `snake_case` before the request is routed, and never changes a value. A parameter a route does not have is a 422 that names it and lists those the route has (`Unknown query parameter 'pagesize'. This route has: deep, page, page_size, published, q, review_status`): ignored, a misspelt name gave the default with no word of why. The one exception is an entity read at one of its URLs (below): the query string is then the URL's, so nothing in it is renamed or refused. A route of an app that reads parameters it does not declare (`/api/derived/{Class}?family=<id>`: any field of the class) is marked `@checks_own_parameters` and calls `refuse_unknown_parameters(request, also=...)` with what it reads (both from `pangloss_api`).
 

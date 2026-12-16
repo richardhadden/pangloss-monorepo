@@ -239,12 +239,15 @@ def build_fetch_incoming_query(
             AS chain_edge_properties,
         {{
             created_by: {fragments.creators("creation")},
+            uploaded_by: creation.uploaded_by,
             created_when: creation.created_when,
             updated_by: updated_by,
             updated_with: updated_with,
             updated_when: updated_when,
             head_node_type: headnode.type,
-            head_node_id: headnode.id
+            head_node_id: headnode.id,
+            published: {fragments.published("headnode")},
+            review_status: headnode.review_status
         }} AS creation_meta
     """
     return query, params

@@ -66,7 +66,7 @@ def instructed():
 def declare():
     class Person(Entity):
         _meta = Entity.Meta(
-            create_inline=True,
+            create_on_reference=True,
             create_with_id=True,
             companions=[
                 Companion(name="naming", document="Naming", entity_field="named")

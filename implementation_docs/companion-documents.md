@@ -45,9 +45,9 @@ bindings and label templates are.
   transaction (`checked_plan`), so a second plan written in the same transaction after a first sees the entity the
   first wrote. What is missing is an operation that does this, and labels for references to something not yet
   committed (`read_labels` reads the database before the transaction).
-- **`create_inline`** writes an entity named in a document's payload in the same transaction. It could carry this
+- **`create_on_reference`** writes an entity named in a document's payload in the same transaction. It could carry this
   feature (post the companion with the person as `create_new`), but only for entities with `create_with_id` and
-  `create_inline`, which most should not need. Not used: *(decided: Q3)*.
+  `create_on_reference`, which most should not need. Not used: *(decided: Q3)*.
 - **`newItemFields`** lets an interface module add rows to the new-item form, in the dialog too. It is the wrong hook
   for this (a companion is declared in the models, not by a module), but the dialog already draws module rows, so the
   companion section goes beside them.
@@ -276,7 +276,7 @@ Steps 1â€“4 can be finished, tested and committed before any interface work; 5â€
   form with the parts and the person filled in. (Cheap once `startCompanion` exists: a console action.)
 - Companions of a document made in a dialog (`createTypes` of `PickOrCreate`), not only of entities.
 - Writing the companion when the outer document is saved instead of with the entity (Q2, if the answer changes).
-- Bulk-load and `create_inline` do not offer companions: they write what the file says.
+- Bulk-load and `create_on_reference` do not offer companions: they write what the file says.
 
 ## Decisions (2026-11-12)
 
@@ -292,7 +292,7 @@ action). The questions as they were asked:
    person made without their naming if the outer one is abandoned).
 3. **How it is written.** (a) A new operation for several heads in one transaction, and the route above; (b) no new
    backend operation: the interface posts the companion with the entity in it as `create_new` (atomic, but only for
-   entities with `create_with_id` and `create_inline`); (c) two requests, the entity and then the companion (not
+   entities with `create_with_id` and `create_on_reference`); (c) two requests, the entity and then the companion (not
    atomic: a failed second leaves a person without their naming).
 4. **The copied values (the source) in the dialog.** (a) Shown, filled in, editable; (b) shown, locked; (c) not shown.
 5. **The parts.** (a) Exactly the declared ones, once each; (b) the declared ones to start with, and the user may add

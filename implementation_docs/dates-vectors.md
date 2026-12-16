@@ -191,8 +191,8 @@ time, and so its vector indexes: `pangloss makemigrations` and `pangloss migrate
   `items.below_query`, as for the other parts.
 - **An overlay** of a write plan gives the vectors its head and the documents in it would have, from the planned nodes
   of its dates (a planned node with the label `Date`, its bounds the `DBField`s the date's validator worked out, held
-  by the planned node whose relation it is), by the same rule; nothing is written. An entity written in the document
-  (`create_inline`) is a head of its own and is not walked.
+  by the planned node whose relation it is), by the same rule; nothing is written. An entity the document names to be made
+  (`create_on_reference`) is a head of its own and is not walked.
 
 The part is `local` (a write changes only the vectors of what it wrote) and at **weight 0**: installing the package
 changes no profile and no result until `VECTORS_PROFILES` weighs it.

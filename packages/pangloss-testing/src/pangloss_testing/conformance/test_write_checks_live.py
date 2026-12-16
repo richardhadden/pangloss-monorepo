@@ -277,7 +277,7 @@ async def test_an_entity_made_in_a_document_is_checked_as_a_new_one(
     from uuid import uuid7
 
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
         @before_create
         async def not_anonymous(self):

@@ -20,6 +20,7 @@ a reader looks through.
 
 import dataclasses
 import re
+import typing
 
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -59,6 +60,35 @@ def creators(creation: str) -> str:
         "kind: coalesce(maker.kind, 'user'), version: made_by.version, date: made_by.date, "
         "position: coalesce(made_by.position, 0)}]"
     )
+
+
+def reference_meta(dialect: typing.Any, node: str, head: str, creation: str) -> str:
+    """A map expression: the `meta` of the reference view of `node` (`_DocumentReferenceViewAPIMeta`), as every list,
+    search and "Similar" gives it, the one rule (implementation_docs/models.md, "What a reference's `meta` holds"):
+
+    - `is_head_node`: whether `node` is a head (a head document, an entity);
+    - `head_node_id`, `head_node_type`: of a node nested in a head, that head's; null for a head;
+    - `created_by`, `uploaded_by`, `created_when`: from `creation`, the record of creation of `head` (the variable of
+      the head of `node`, or `node` itself if it is one), found by an `OPTIONAL MATCH` of its `PGCreation` (null if
+      there is none);
+    - `updated_*`: null (no update is read);
+    - `published`, `review_status`: of `head`.
+
+    `dialect`: the backend's (`meta_property`, `meta_entry`), as `backend.current().dialect` for an add-on"""
+    return f"""{{
+        created_by: {creators(creation)},
+        uploaded_by: {creation}.uploaded_by,
+        created_when: {creation}.created_when,
+        updated_by: null,
+        updated_when: null,
+        semantic_spaces: coalesce({dialect.meta_property(node, "semantic_spaces")}, []),
+        {dialect.meta_entry(node, "path")},
+        is_head_node: {node}:HeadNode,
+        head_node_id: CASE WHEN {node}:HeadNode THEN null ELSE {node}.head_node_id END,
+        head_node_type: CASE WHEN {node}:HeadNode THEN null ELSE {node}.head_node_type END,
+        published: {published(head)},
+        review_status: {head}.review_status
+    }}"""
 
 
 def contributors(update: str) -> str:

@@ -42,7 +42,7 @@ async def users(db_driver) -> None:
 
 def models():
     class Person(Entity):
-        _meta = Entity.Meta(create_with_id=True, create_inline=True)
+        _meta = Entity.Meta(create_with_id=True, create_on_reference=True)
 
     class Note(Document):
         text: str

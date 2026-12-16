@@ -39,7 +39,7 @@ def tagged_unions(field) -> list[TaggedUnion]:
 @no_type_check
 def test_a_union_of_models_is_a_tagged_union_in_every_kind():
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Dude(Person):
         pass
@@ -59,7 +59,7 @@ def test_a_union_of_models_is_a_tagged_union_in_every_kind():
 @no_type_check
 def test_reference_new_and_update_are_told_apart_though_they_have_one_type():
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         one: Person
@@ -316,13 +316,13 @@ def test_a_mistake_far_down_is_found_and_said_where_it_is():
 
 @no_type_check
 def test_a_reference_as_a_read_gives_it_is_a_reference_and_not_a_new_entity():
-    """A reference to an entity that a document may also make (`create_inline`), sent back as a read gave it: with
+    """A reference to an entity that a document may also make (`create_on_reference`), sent back as a read gave it: with
     the fields its `ReferenceView` shows, which the new entity has too, and `merged_into` and `meta`, which it has
     not"""
 
     class Source(Entity):
         _meta = Entity.Meta(
-            create_inline=True,
+            create_on_reference=True,
             create_with_id=True,
             reference_view_extra_fields=["siglum"],
         )

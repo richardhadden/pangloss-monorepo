@@ -415,7 +415,7 @@ def overlay_rows(plan: Any) -> list[Row]:
     """The dates of a write plan (`pangloss_cypher.write_plan.WritePlan`), each as the row a query would give it once
     written (`_row`): the bounds and the precision are on the planned node of the date (its properties, as written:
     the `DBField`s the date's validator worked out); what holds it is the planned node whose relation it is the target
-    of; its head is the plan's head; its path is the one the plan writes in its `meta`. An entity written in the document (`InlineEntity`) is a head of its own and is
+    of; its head is the plan's head; its path is the one the plan writes in its `meta`. An entity the document names to be made (`EntityOnReference`) is a head of its own and is
     not walked, nor is a reference to an existing node"""
     from pangloss_cypher.write_plan import PlannedNode
     from pangloss_vectors.class_part import KINDS, left_out

@@ -25,7 +25,7 @@ Constraints from how Pangloss stores things (all checked in the code and docs, n
 2. **A relation to a class accepts its subclasses**, and a relation to a trait accepts any class that has it.
 3. **An entity can be given a URL as its id**, which is a node (`PGUrl`) with a uniqueness constraint, and a
    document's payload can *name* an entity by that URL and have it created if it does not exist yet
-   (`create_inline` with `create_new`: a convenience for uploading data in batches; the entity is still its own
+   (`create_on_reference` with `create_new`: a convenience for uploading data in batches; the entity is still its own
    head node, not part of the document). So an entity can exist before its data does.
 4. **An update replaces the whole tree under the head node** and writes a new version. Anything written to an
    entity by something other than the user is overwritten by the user's next update unless it is in what they

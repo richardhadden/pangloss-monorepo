@@ -282,7 +282,7 @@ Found, and now tested:
   - embedded objects;
   - annotated values (one, and a list);
   - generic wrappers whose type variable the field gives (`Proxy[Place] | Identification[Person]`);
-  - `KeepOnMerge` on a reference and on an entity written in a document;
+  - `KeepOnMerge` on a reference and on an entity a document names to be made;
   - the `meta` of a nested node (who made it, who updated it, when, kept on an update);
   - what installed apps put on a new head node, with the review status the document asks for;
   - an entity's URLs, in order;

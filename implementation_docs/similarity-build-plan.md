@@ -531,7 +531,7 @@ package to). 3.1 and 3.2 need nothing of phase 2 and are built beside it.
   - `pangloss_vectors.store.remove_vectors(part, ids)` is new: the vectors of one part, the profiles recombined
     (`delete_for` takes every part's, which would drop the class vector of an item merely joined to nothing).
   - `similar_models.declare(reviewed=True)` gives `Factoid` a review, for the unpublished cases.
-  - *Not tested*: an overlay with an entity written by a payload (`create_inline`) or named by a URL.
+  - *Not tested*: an overlay with an entity written by a payload (`create_on_reference`) or named by a URL.
 - **3.4**, as built: with `pangloss_fastrp` installed the default profile is graph 1 and class 0.1. The planted
   live test (40 people in 4 families through `InRole` and `Identification[WeightedAlternative[Person]]`): a
   person's five nearest people are of the family in 200 places of 200 on both backends; a factoid's nearest
@@ -1994,7 +1994,7 @@ so no row in `e2e/COVERAGE.md` yet.
   until 10.2b.
 - **`pangloss_cypher.write_functions.checked_create(instance, *, created_by, toolchain, published, review_status,
   review_assigned_to)`** (among the backend's operations; no method of a model) gives the database model, its plan
-  and the entities written in it that exist, and raises what the create raises, **by the same code**: the create
+  and the entities it names to be made that exist, and raises what the create raises, **by the same code**: the create
   and it now share `_prepare_create` (citations resolved, the database model made as the creators, labels filled,
   `@before_create`), `_asking` (what the transaction runs under), `_check_writer` and `_check_new_head` (the plan,
   `checked_plan`, `citations.check_before`), the last two in a read transaction. The create's queries are what
@@ -2026,7 +2026,7 @@ so no row in `e2e/COVERAGE.md` yet.
   over, what a part raises is raised; an unknown whose class has no vectors is not asked about).
   **`pangloss_vectors.unknowns.unknowns_of(plan)`**: the nodes below the head, at any depth, in the order of the
   plan, whose class is (or is below) the document of a stand-in with a `named_type`, with a label that is not
-  blank and the name of a class of entities; not a node inside an entity written in the document.
+  blank and the name of a class of entities; not a node inside an entity the document names to be made.
 - **The class part**: the vector of the unknown's class (an abstract class has one too: as near each class below
   it). **The name part**: the vector of the label by the kept table and the variants, where `label` is a name
   field of the class (of any concrete class below an abstract one). **The time part**: no `unknown`.

@@ -18,8 +18,8 @@ from pangloss_models.model_bases.labels import has_allowed_label
 
 from pangloss_cypher.write_plan import (
     ExistingEntity,
-    InlineEntity,
-    InlineEntityKey,
+    EntityOnReference,
+    EntityOnReferenceKey,
     PlannedNode,
     ReferenceToExisting,
     WritePlan,
@@ -123,12 +123,12 @@ def resolve_references(plan: WritePlan, survivors: dict[str, str]) -> None:
 async def check_references_exist(
     tx: Transaction,
     plan: WritePlan,
-    existing: dict[InlineEntityKey, ExistingEntity] | None = None,
+    existing: dict[EntityOnReferenceKey, ExistingEntity] | None = None,
     *,
     resolved: bool = False,
 ) -> None:
     """Check that every existing entity referred to exists and is of an allowed type (`existing`: which of the
-    entities written in the document exist, whose own references are not written).
+    entities the document names to be made exist, whose own references are not written).
 
     A reference to an entity that was merged into another is made a reference to its survivor first, in the plan
     (`resolve_references`), unless its field keeps what it names (`KeepOnMerge()`); what is checked is the survivor."""
@@ -213,14 +213,14 @@ async def check_references_exist(
 
 
 async def find_existing_entities(
-    tx: Transaction, inline_entities: list[InlineEntity]
-) -> dict[InlineEntityKey, ExistingEntity]:
-    """Which of the entities written in a document (by their id or URL) exist. One that was merged into another is
+    tx: Transaction, entities_on_reference: list[EntityOnReference]
+) -> dict[EntityOnReferenceKey, ExistingEntity]:
+    """Which of the entities a document names to be made (by their id or URL) exist. One that was merged into another is
     found as its survivor (unless the field it is written in keeps what it names: `KeepOnMerge()`)"""
-    ids = sorted({e.key[1] for e in inline_entities if e.key[0] == "id"})
-    urls = sorted({e.key[1] for e in inline_entities if e.key[0] == "url"})
-    existing: dict[InlineEntityKey, ExistingEntity] = {}
-    merged: dict[InlineEntityKey, str] = {}
+    ids = sorted({e.key[1] for e in entities_on_reference if e.key[0] == "id"})
+    urls = sorted({e.key[1] for e in entities_on_reference if e.key[0] == "url"})
+    existing: dict[EntityOnReferenceKey, ExistingEntity] = {}
+    merged: dict[EntityOnReferenceKey, str] = {}
 
     for kind, values, query in (
         (
@@ -258,7 +258,7 @@ async def find_existing_entities(
             if merged_into is not None:
                 merged[(kind, value)] = id
 
-    kept = {e.key for e in inline_entities if e.keep_on_merge}
+    kept = {e.key for e in entities_on_reference if e.keep_on_merge}
     to_resolve = {key: id for key, id in merged.items() if key not in kept}
     if to_resolve:
         survivors = await survivors_of(tx, to_resolve.values())
@@ -282,14 +282,14 @@ async def find_existing_entities(
     return existing
 
 
-def check_inline_entities(
-    inline_entities: list[InlineEntity],
-    existing: dict[InlineEntityKey, ExistingEntity],
+def check_entities_on_reference(
+    entities_on_reference: list[EntityOnReference],
+    existing: dict[EntityOnReferenceKey, ExistingEntity],
 ) -> None:
-    """Check that an entity written in a document, if it exists, can be the one the
+    """Check that an entity a document names to be made, if it exists, can be the one the
     document means: it is an entity, of an allowed type, that has not been deleted"""
     problems = []
-    for entity in inline_entities:
+    for entity in entities_on_reference:
         found = existing.get(entity.key)
         if found is None:
             continue
@@ -312,7 +312,7 @@ def check_inline_entities(
 async def check_urls_available(
     tx: Transaction,
     plan: WritePlan,
-    existing: dict[InlineEntityKey, ExistingEntity] | None = None,
+    existing: dict[EntityOnReferenceKey, ExistingEntity] | None = None,
 ) -> None:
     """Check that no URL of a new entity is already the URL of an entity"""
     urls = plan.urls_to_write(existing)
@@ -330,13 +330,13 @@ async def check_urls_available(
 async def check_ids_available(
     tx: Transaction,
     plan: WritePlan,
-    existing: dict[InlineEntityKey, ExistingEntity] | None = None,
+    existing: dict[EntityOnReferenceKey, ExistingEntity] | None = None,
 ) -> None:
     """Check that no id given for a new node is already used.
 
     When updating, nodes already below the head node being updated may be given
     again (they are replaced), but nodes belonging to anything else may not.
-    Entities written inline are not checked: one that exists is left as it is."""
+    Entities a document names to be made (`create_on_reference`) are not checked: one that exists is left as it is."""
 
     is_update = plan.is_update
     ids = {str(plan.head_id)}
@@ -440,15 +440,15 @@ RETURN value, node.id AS id
 
 async def resolved_plan(
     tx: Transaction, plan: WritePlan
-) -> tuple[WritePlan, dict[InlineEntityKey, ExistingEntity], dict[str, str]]:
+) -> tuple[WritePlan, dict[EntityOnReferenceKey, ExistingEntity], dict[str, str]]:
     """A copy of the plan with its references as the write would make them (to the survivor of a merged entity), the
-    entities written in it that exist, and the ids of the URLs it names; reads only. Refuses what the write would
+    entities it names to be made that exist, and the ids of the URLs it names; reads only. Refuses what the write would
     refuse of them (`PanglossReferenceError`). For what reads a plan without writing it: the graph part's lay-out
     (`pangloss-fastrp`) and the reasons of reconciliation (`pangloss-reconcile`)"""
     plan = copy.deepcopy(plan)
     existing = (
-        await find_existing_entities(tx, plan.inline_entities)
-        if plan.inline_entities
+        await find_existing_entities(tx, plan.entities_on_reference)
+        if plan.entities_on_reference
         else {}
     )
     await check_references_exist(tx, plan, existing)

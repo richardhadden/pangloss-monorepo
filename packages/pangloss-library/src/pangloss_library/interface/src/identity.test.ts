@@ -186,7 +186,8 @@ describe("a claim that is a document's own relation", () => {
   });
 
   it("is its own document when it is a head, and links to its own page", () => {
-    const head = { ...listed, meta: { headNodeId: "s1", headNodeType: "SameAs", semanticSpaces: [] } };
+    // (a head's reference has no head: isHeadNode true, headNodeId and headNodeType null)
+    const head = { ...listed, meta: { isHeadNode: true, headNodeId: null, headNodeType: null, semanticSpaces: [] } };
     const [claim] = claimDirect(head, read, "a", DEFINITIONS);
     expect(claim!.head).toEqual({ id: "s1", type: "SameAs", label: "A is C" });
     expect(claimHref(claim!)).toBe("/SameAs/s1");

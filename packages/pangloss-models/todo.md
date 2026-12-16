@@ -114,7 +114,7 @@ Items below marked `[x]` are fixed (with a test); `[x] not a bug` were suspected
 
   *Differences that look real (the single builder must keep them):*
   - which model is made (`Create`, `CreateDB`, `Update`, `UpdateDB`, `View`) and its base class;
-  - how a reference to an entity is spelled: `ReferenceSet` (+ the inline `Create` if `create_inline`) in
+  - how a reference to an entity is spelled: `ReferenceSet` (+ the entity's own `Create` if `create_on_reference`) in
     `Create`/`Update`; `ReferenceSet` + `CreateDB` in `CreateDB`/`UpdateDB`; `ReferenceView` in `View`;
   - a nested document in `Update` may be new or existing, so the union holds both `Create` and `Update`
     members; the others hold one;
@@ -126,10 +126,10 @@ Items below marked `[x]` are fixed (with a test); `[x] not a bug` were suspected
   - `Update` bound generics: bindings dropped (result assigned to an unused name) and `Create`'s fields copied
     onto the `Update` model (see "Bugs");
   - the `RelationToGeneric` case adds the plain variant even when there is an edge model (all five);
-  - order of `ReferenceSet` and the inline `Create` in a union differs between branches, and pydantic's smart
+  - order of `ReferenceSet` and the entity's own `Create` in a union differs between branches, and pydantic's smart
     union can choose differently by order;
   - `CreateDB` optional literals: `default=None` with a non-optional annotation (the others use `X | None`);
-  - `View` does not add the inline `View` for a `create_inline` entity in the non-edge branch, but does in the
+  - `View` does not add the entity's own `View` for a `create_on_reference` entity in the non-edge branch, but does in the
     edge-model branch;
   - `getattr(model._meta, "create_with_id", False)`-style lookups that hide a mistyped option.
 
@@ -171,7 +171,7 @@ These were code that **no test reached**. Done ones are marked; the snapshot (`t
   `get_relation_annotation_types` (the `.apply_edge_model(...)` lines). One parametrised test over the five model
   kinds (`Create`, `CreateDB`, `Update`, `UpdateDB`, `View`) would cover them. **Done (`test_initialisation_gaps.py`, all five models).**
 - [x] **Generic relations whose own fields are `Entity` / `Document` relations (not a TypeVar):** the
-  `RelationToEntity` / `RelationToDocument` branches after the TypeVar loop (with and without `create_inline`, with
+  `RelationToEntity` / `RelationToDocument` branches after the TypeVar loop (with and without `create_on_reference`, with
   and without bindings) in `create`, `update`, `view`, `create_db`, `update_db`. **Done.**
 - [x] **Field bindings on embedded values and annotated values** (`annotation | None` and `default = None` for
   `Embedded` and `AnnotatedValue` fields with inherited bindings): `create`, `update`, `view`. **Done.**
@@ -209,8 +209,8 @@ These were code that **no test reached**. Done ones are marked; the snapshot (`t
 ## Meta inheritance (2026-10-23)
 
 Found while checking the `pydantic-meta-kit` fixes: the hooks of the kinds never called `super()`, so a model never inherited its
-parent's `_meta` (`create_with_id`, `create_inline`, `require_label`, accumulated `view_extra_fields`...), though the metas are written
+parent's `_meta` (`create_with_id`, `create_on_reference`, `require_label`, accumulated `view_extra_fields`...), though the metas are written
 to. Now one hook in `_DeclaredClass` (`base_models.py`) lets `WithMeta` merge, sets the owner and registers; every kind except the traits
 is `WithMeta[...]` (traits are not, so that a document may also implement one), with `field_definitions` marked `DO_NOT_INHERIT`.
-**Behaviour change:** settings now inherit; check projects that relied on a child *not* having its parent's `create_inline` etc.
+**Behaviour change:** settings now inherit; check projects that relied on a child *not* having its parent's `create_on_reference` etc.
 Tested in `tests/initialisation/test_meta.py`. Left: the `# type: ignore` on the `_meta: ClassVar` overrides.

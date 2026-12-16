@@ -373,7 +373,7 @@ def laid_out(
     `walk` (the second part): each node is given the weight the walk says of the path the plan writes in its `meta`
     (`pangloss_cypher.write_plan`: every node below the head has it), the head that of its class"""
     from pangloss_cypher.write_plan import (
-        InlineEntity,
+        EntityOnReference,
         PlannedNode,
         ReferenceToExisting,
     )
@@ -417,7 +417,11 @@ def laid_out(
         if source.id in cut:
             if isinstance(target, PlannedNode):
                 cut.add(target.id)
-            elif isinstance(target, InlineEntity) and target.node is not None and first:
+            elif (
+                isinstance(target, EntityOnReference)
+                and target.node is not None
+                and first
+            ):
                 cut.add(target.node.id)
             continue
         if isinstance(target, PlannedNode):
@@ -429,7 +433,7 @@ def laid_out(
                 urls.get(target.value, target.value) if target.is_url else target.value
             )
         else:
-            assert isinstance(target, InlineEntity)
+            assert isinstance(target, EntityOnReference)
             if target.key in existing:
                 end = existing[target.key].id
             else:

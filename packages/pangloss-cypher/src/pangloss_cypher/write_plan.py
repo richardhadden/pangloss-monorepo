@@ -1,10 +1,10 @@
 """What a write of a document or an entity does, worked out from its `CreateDB` or `UpdateDB` instance with no database
 and no query language: the nodes, with their labels and their properties; the relations between them; the existing
-nodes referred to; the entities written in it; the URLs.
+nodes referred to; the entities it names to be made; the URLs.
 
 A `WritePlan` is a tree, in the order the instance is walked: a node has its relations, in the order of its fields, and
-each goes to a node of the document, to an existing node (`ReferenceToExisting`), or to an entity written in the
-document (`InlineEntity`). A relation is the names of its edges, forward and backward (the field's, and those of the
+each goes to a node of the document, to an existing node (`ReferenceToExisting`), or to an entity the document
+names to be made (`EntityOnReference`). A relation is the names of its edges, forward and backward (the field's, and those of the
 parent fields it subclasses): how a relation is stored, as two edges or otherwise, is for the renderer to say. So are the
 records of creation and update, the user, and the encoding of the properties.
 
@@ -86,19 +86,19 @@ class ReferenceToExisting:
 
 @dataclasses.dataclass(frozen=True)
 class NodeToWrite:
-    """A node that will be written below a head node (the document's, or that of an entity written in it)"""
+    """A node that will be written below a head node (the document's, or that of an entity it names to be made)"""
 
     id: str
 
 
 # How an entity that a document creates is looked up: by the URL it is given,
 # or else by its id
-type InlineEntityKey = tuple[str, str]
+type EntityOnReferenceKey = tuple[str, str]
 
 
 @dataclasses.dataclass(frozen=True)
 class ExistingEntity:
-    """What the database has for an `InlineEntity` that exists"""
+    """What the database has for an `EntityOnReference` that exists"""
 
     id: str
     labels: frozenset[str]
@@ -110,7 +110,7 @@ class ExistingEntity:
 
 @dataclasses.dataclass
 class PlannedNode:
-    """A node to write: a head node, a node of the document below it, or an entity written in the document"""
+    """A node to write: a head node, a node of the document below it, or an entity the document names to be made"""
 
     id: str
     type: str
@@ -124,12 +124,12 @@ class PlannedNode:
 
 
 @dataclasses.dataclass(frozen=True)
-class InlineEntity:
-    """An entity written in a document, with an id or URL of its own (a `create_new`
+class EntityOnReference:
+    """An entity a document names to be made, with an id or URL of its own (a `create_new`
     entity). It is an entity like any other, found if it exists, and created as
     one if it does not"""
 
-    key: InlineEntityKey
+    key: EntityOnReferenceKey
     type: str
     field_name: str
     allowed_types: tuple[str, ...]
@@ -150,7 +150,7 @@ class Relation:
 
     edges: tuple[tuple[str, str], ...]
     edge_properties: dict[str, typing.Any] | None
-    target: "PlannedNode | ReferenceToExisting | InlineEntity"
+    target: "PlannedNode | ReferenceToExisting | EntityOnReference"
 
 
 @dataclasses.dataclass
@@ -167,19 +167,19 @@ class WritePlan:
         return uuid.UUID(self.head.id)
 
     def walk(
-        self, existing: Mapping[InlineEntityKey, ExistingEntity] | None = None
+        self, existing: Mapping[EntityOnReferenceKey, ExistingEntity] | None = None
     ) -> Iterator[tuple[PlannedNode, Relation, bool]]:
         """Each relation that is written, with the node it is from, in the order of the plan, and whether its target is
-        written for the first time here. An entity written in the document is written (with what is below it) at its
+        written for the first time here. An entity the document names to be made is written (with what is below it) at its
         first place, and only if it does not exist (`existing`); a reference to the same node twice is matched once"""
         existing = existing or {}
-        seen_entities: set[InlineEntityKey] = set()
+        seen_entities: set[EntityOnReferenceKey] = set()
         seen_references: set[tuple[str, tuple[str, ...]]] = set()
 
         def below(node: PlannedNode) -> Iterator[tuple[PlannedNode, Relation, bool]]:
             for relation in node.relations:
                 target = relation.target
-                if isinstance(target, InlineEntity):
+                if isinstance(target, EntityOnReference):
                     first = target.key not in seen_entities
                     seen_entities.add(target.key)
                     yield node, relation, first
@@ -197,17 +197,17 @@ class WritePlan:
         yield from below(self.head)
 
     @property
-    def inline_entities(self) -> list[InlineEntity]:
-        """The entities written in the document, each time one is given (to be looked up before the plan is rendered:
+    def entities_on_reference(self) -> list[EntityOnReference]:
+        """The entities the document names to be made, each time one is given (to be looked up before the plan is rendered:
         the query differs for those that exist)"""
         return [
             relation.target
             for _, relation, _ in self.walk()
-            if isinstance(relation.target, InlineEntity)
+            if isinstance(relation.target, EntityOnReference)
         ]
 
     def references(
-        self, existing: Mapping[InlineEntityKey, ExistingEntity] | None = None
+        self, existing: Mapping[EntityOnReferenceKey, ExistingEntity] | None = None
     ) -> list[ReferenceToExisting]:
         return [
             relation.target
@@ -216,9 +216,9 @@ class WritePlan:
         ]
 
     def nodes_to_write(
-        self, existing: Mapping[InlineEntityKey, ExistingEntity] | None = None
+        self, existing: Mapping[EntityOnReferenceKey, ExistingEntity] | None = None
     ) -> list[NodeToWrite]:
-        """The nodes written below a head node (the head node's, or an entity's written in the document)"""
+        """The nodes written below a head node (the head node's, or that of an entity the document names to be made)"""
         return [
             NodeToWrite(id=relation.target.id)
             for _, relation, _ in self.walk(existing)
@@ -226,19 +226,19 @@ class WritePlan:
         ]
 
     def created_entities(
-        self, existing: Mapping[InlineEntityKey, ExistingEntity] | None = None
+        self, existing: Mapping[EntityOnReferenceKey, ExistingEntity] | None = None
     ) -> tuple[typing.Any, ...]:
-        """The entities that the write makes: written in the document, and not there already (`CreateDB` instances, one
+        """The entities that the write makes: named in the document to be made, and not there already (`CreateDB` instances, one
         for each)"""
         existing = existing or {}
-        created: dict[InlineEntityKey, typing.Any] = {}
-        for entity in self.inline_entities:
+        created: dict[EntityOnReferenceKey, typing.Any] = {}
+        for entity in self.entities_on_reference:
             if entity.key not in existing:
                 created.setdefault(entity.key, entity.instance)
         return tuple(created.values())
 
     def urls_to_write(
-        self, existing: Mapping[InlineEntityKey, ExistingEntity] | None = None
+        self, existing: Mapping[EntityOnReferenceKey, ExistingEntity] | None = None
     ) -> list[str]:
         """The URLs of the entities the write makes (the head node's, if it is a new entity)"""
         existing = existing or {}
@@ -246,7 +246,7 @@ class WritePlan:
         for _, relation, first in self.walk(existing):
             target = relation.target
             if (
-                isinstance(target, InlineEntity)
+                isinstance(target, EntityOnReference)
                 and first
                 and target.key not in existing
                 and target.node
@@ -263,7 +263,7 @@ def sorted_urls(instance: typing.Any) -> tuple[str, ...]:
     return tuple(sorted(str(url) for url in getattr(instance, "urls", None) or ()))
 
 
-def inline_entity_key(instance: _EntityCreateDBBase) -> InlineEntityKey:
+def entity_on_reference_key(instance: _EntityCreateDBBase) -> EntityOnReferenceKey:
     if urls := sorted_urls(instance):
         return ("url", urls[0])
     return ("id", str(instance.id))
@@ -482,7 +482,7 @@ class _Planner:
                         item.__metatype__ == "Entity"
                     ):
                         # (an entity of its own, not part of this document)
-                        target = self.inline_entity(
+                        target = self.entity_on_reference(
                             typing.cast("_EntityCreateDBBase", item),
                             field_name,
                             type_options,
@@ -558,13 +558,13 @@ class _Planner:
         )
         return node
 
-    def inline_entity(
+    def entity_on_reference(
         self,
         instance: _EntityCreateDBBase,
         field_name: str,
         type_options: TypeOptions,
         keep_on_merge: bool,
-    ) -> InlineEntity:
+    ) -> EntityOnReference:
         """An entity given in a document, with an id or URL of its own.
 
         It is not part of the document. If it exists, it is just related to, like any
@@ -582,8 +582,8 @@ class _Planner:
         node.relations = self.relations_of(
             typing.cast(_AllCreateDBModels, instance), instance.type, instance.id
         )
-        return InlineEntity(
-            key=inline_entity_key(instance),
+        return EntityOnReference(
+            key=entity_on_reference_key(instance),
             type=instance.type,
             field_name=field_name,
             allowed_types=tuple(allowed_type_names(type_options)),

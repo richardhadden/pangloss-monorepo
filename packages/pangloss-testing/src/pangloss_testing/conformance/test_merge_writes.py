@@ -87,7 +87,7 @@ async def test_an_entity_written_in_a_document_by_the_id_of_an_absorbed_one_is_i
 
     by_id = await make(
         m.Mention,
-        "Inline by id",
+        "Made on reference by id",
         of={
             "type": "Person",
             "id": b.id,
@@ -98,7 +98,7 @@ async def test_an_entity_written_in_a_document_by_the_id_of_an_absorbed_one_is_i
     )
     by_url = await make(
         m.Mention,
-        "Inline by URL",
+        "Made on reference by URL",
         of={
             "type": "Person",
             "id": AnyHttpUrl(URL),

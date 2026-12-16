@@ -333,10 +333,10 @@ async def test_a_change_of_class_keeps_what_the_worker_wrote_and_writes_its_own_
 async def test_an_entity_a_document_makes_has_its_search_text(
     db_driver, clear_database
 ):
-    """(`create_inline`: the entity is a head of its own, written by the document's write)"""
+    """(`create_on_reference`: the entity is a head of its own, written by the document's write)"""
 
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
         aliases: Annotated[list[str], Searchable()] = []
 
     class Note(Document):

@@ -50,7 +50,7 @@ These are the facts that most mistakes come from not knowing.
    `pangloss make-stubs` is for, and why `pyproject.toml` relaxes `ty` for tests and model-making code.
 2. **Documents contain; entities are referred to.** A `Document` is a unit of research data and nests other documents,
    which are written with it and belong to it. An `Entity` is a real-world thing that documents point at by
-   `{"type", "id"}`. An entity is **never part of a document**. There are no "inline entities": `create_inline` only
+   `{"type", "id"}`. An entity is **never part of a document**. There are no "inline entities": `create_on_reference` only
    lets a payload name an entity by a UUID or URL so that batches can be uploaded; the entity is still its own head
    node with its own history. Do not write "inline", "embedded" or "nested" of an entity.
    A document names another document without containing it only by **citing** it: `evidence: list[Cites[Statement]]`

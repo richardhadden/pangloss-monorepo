@@ -107,9 +107,9 @@ def test_create_model_for_document_with_id_allowed():
 
 
 @no_type_check
-def test_inline_create_is_converted_to_db_model():
+def test_create_on_reference_is_converted_to_db_model():
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person
@@ -171,16 +171,16 @@ def test_create_model_for_entity():
 
 
 @no_type_check
-def test_entity_meta_requires_create_id_if_create_inline():
+def test_entity_meta_requires_create_id_if_create_on_reference():
     with pytest.raises(PanglossMetaError):
 
         class Fails(Entity):
-            _meta = Entity.Meta(create_inline=True)
+            _meta = Entity.Meta(create_on_reference=True)
 
         initialise()
 
     class Works(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     initialise()
 

@@ -64,10 +64,10 @@ def models():
         signed_by: list[Official]
 
     class Source(Entity):
-        """A source a document may also make (`create_inline`), whose reference shows its siglum"""
+        """A source a document may also make (`create_on_reference`), whose reference shows its siglum"""
 
         _meta = Entity.Meta(
-            create_inline=True,
+            create_on_reference=True,
             create_with_id=True,
             reference_view_extra_fields=["siglum"],
         )
@@ -196,7 +196,7 @@ async def test_a_reference_beside_the_description_is_written_again_as_a_referenc
     client, clear_database
 ):
     """The document is written again from what was read: a reference that shows a field of its entity (a source's
-    siglum), to an entity the document could also make (`create_inline`), is still a reference"""
+    siglum), to an entity the document could also make (`create_on_reference`), is still a reference"""
     admin = await bearer(client)
     ids = await people(client, admin)
     source = str(uuid.uuid7())

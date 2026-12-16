@@ -41,7 +41,7 @@ class EntityMeta(BaseMeta, DeclaredClassMeta):
     label_template: LabelTemplateOption = None
     abstract: Annotated[bool, MetaRules.DO_NOT_INHERIT] = False
     create_with_id: bool | InheritValue = False
-    create_inline: bool | InheritValue = False
+    create_on_reference: bool | InheritValue = False
     accept_url_as_id: bool | InheritValue = True
     # Documents offered with a new one, and written with it if they are filled in (implementation_docs/companion-documents.md).
     # Inherited; `companions=[]` on a subclass has none. Not data
@@ -76,11 +76,20 @@ class EntityMeta(BaseMeta, DeclaredClassMeta):
             return self.field_definitions.fields
         raise Exception(f"{self.__class__.__name__}.field_definition missing")
 
+    @model_validator(mode="before")
+    @classmethod
+    def refuse_create_inline(cls, data: Any) -> Any:
+        # (the option's old name: refused, not ignored as another unknown key would be, so that a model that still
+        # says it does not quietly lose the option)
+        if isinstance(data, dict) and "create_inline" in data:
+            raise PanglossMetaError("EntityMeta has no option 'create_inline'")
+        return data
+
     @model_validator(mode="after")
-    def check_create_with_id_set_with_create_inline(self) -> Self:
-        if self.create_inline and not self.create_with_id:
+    def check_create_with_id_set_with_create_on_reference(self) -> Self:
+        if self.create_on_reference and not self.create_with_id:
             raise PanglossMetaError(
-                "If EntityMeta.create_inline=True, EntityMeta.create_with_id must also be set to True"
+                "If EntityMeta.create_on_reference=True, EntityMeta.create_with_id must also be set to True"
             )
         return self
 
@@ -128,10 +137,8 @@ class _EntityReferenceSetBase(_ReferenceSetBase):
 
 def _entity_reference_meta() -> _DocumentReferenceViewAPIMeta:
     """The `meta` of an entity's reference read where nothing of it was read (a reference in a document): an entity
-    is a head node, and when it was made is not known (not "now", as the document's default has it)"""
-    return _DocumentReferenceViewAPIMeta(
-        is_head_node=True, created_when=None, updated_when=None
-    )
+    is a head node, and when it was made is not known"""
+    return _DocumentReferenceViewAPIMeta(is_head_node=True)
 
 
 class _EntityReferenceViewBase(_ReferenceViewBase):
@@ -146,7 +153,7 @@ class _EntityReferenceViewBase(_ReferenceViewBase):
 
     @model_validator(mode="after")
     def an_entity_is_a_head_node(self) -> Self:
-        # (always: what made the meta may not have said so, `save()`'s)
+        # (always: a meta made without saying so, as in a test, still says it)
         if not self.meta.is_head_node:
             self.meta = self.meta.model_copy(update={"is_head_node": True})
         return self

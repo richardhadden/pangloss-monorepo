@@ -273,7 +273,8 @@ own graph, like the calendar's days, or a query the models cannot express):
   `$see_unpublished`), `not_deleted`, `head_of`, and `label(name)` / `field_edge(field)` for names. For what a
   reader looks through (a list, a search, what refers to an entity) use `fragments.listed(node)`, which also leaves
   out an entity merged into another; `visible` is for what a document shows. Copies of the
-  visibility rule have gone wrong before.
+  visibility rule have gone wrong before. Likewise a query that gives reference views builds their `meta` with
+  `fragments.reference_meta(dialect, node, head, creation)`: copies of it said different things of a head.
 - **A read that follows an edge that may be computed says `fragments.seen(edge)`** (nothing unless some model has a
   computed relation; otherwise `edge_visible`: an edge may say `seen_by: "logged_in"`). `visible` judges nodes only.
 - **A query that counts or moves references says `fragments.asserted(edge)`** (or `fragments.reference(edge)`, which

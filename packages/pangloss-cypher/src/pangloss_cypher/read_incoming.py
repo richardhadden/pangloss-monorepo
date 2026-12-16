@@ -160,20 +160,26 @@ class UnrepresentableChain(Exception):
 
 
 def holder_meta(holder: dict, creation_meta: dict) -> dict:
-    """The `meta` of a `ReferenceView`: the node's own record of who created it, if
-    it has one (a nested node), otherwise that of the document it is the head of"""
+    """The `meta` of a `ReferenceView`, by the rule every reference view follows (`fragments.reference_meta`;
+    implementation_docs/models.md): `head_node_id` and `head_node_type` its head's for a nested node and null for a
+    head, whether its head is published and its review status. Here also the latest update of its head; and the node's
+    own record of who created it, if it has one (a nested node), otherwise that of the document it is the head of"""
     own_meta = holder.get("meta") or {}
+    is_head = "HeadNode" in holder["_labels"]
     return {
-        "is_head_node": "HeadNode" in holder["_labels"],
-        "head_node_id": creation_meta["head_node_id"],
-        "head_node_type": creation_meta["head_node_type"],
+        "is_head_node": is_head,
+        "head_node_id": None if is_head else creation_meta["head_node_id"],
+        "head_node_type": None if is_head else creation_meta["head_node_type"],
         "semantic_spaces": own_meta.get("semantic_spaces") or [],
         "path": own_meta.get("path") or [],
         "created_by": own_meta.get("created_by") or creation_meta["created_by"],
+        "uploaded_by": creation_meta.get("uploaded_by"),
         "created_when": own_meta.get("created_when") or creation_meta["created_when"],
         "updated_by": creation_meta["updated_by"],
         "updated_with": creation_meta.get("updated_with"),
         "updated_when": creation_meta["updated_when"],
+        "published": creation_meta.get("published"),
+        "review_status": creation_meta.get("review_status"),
     }
 
 

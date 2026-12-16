@@ -23,16 +23,16 @@ from .helpers import count_nodes, labels_of, run
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 
-def person_payload(id, label="Inline Person", **fields) -> dict:
+def person_payload(id, label="Person made on reference", **fields) -> dict:
     return {"type": "Person", "id": id, "label": label, "create_new": True, **fields}
 
 
 @no_type_check
-async def test_an_inline_entity_is_created_like_any_other_entity(
+async def test_an_entity_created_on_reference_is_created_like_any_other_entity(
     db_driver, clear_database
 ):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person
@@ -64,7 +64,7 @@ async def test_an_inline_entity_is_created_like_any_other_entity(
     # ... and nothing to do with the statement
     node = run(db_driver, "MATCH (p:Person) RETURN p")[0]["p"]
     assert node["id"] == str(person_id)
-    assert node["label"] == "Inline Person"
+    assert node["label"] == "Person made on reference"
     for field in ("head_node_id", "head_node_type", "meta", "semantic_spaces"):
         assert field not in node, field
 
@@ -78,9 +78,11 @@ async def test_an_inline_entity_is_created_like_any_other_entity(
 
 
 @no_type_check
-async def test_an_inline_entity_can_be_updated_as_an_entity(db_driver, clear_database):
+async def test_an_entity_created_on_reference_can_be_updated_as_an_entity(
+    db_driver, clear_database
+):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person
@@ -102,14 +104,14 @@ async def test_an_inline_entity_can_be_updated_as_an_entity(db_driver, clear_dat
 
 
 @no_type_check
-async def test_an_inline_entity_has_nothing_of_the_semantic_space_it_is_written_in(
+async def test_an_entity_created_on_reference_has_nothing_of_the_semantic_space_it_is_written_in(
     db_driver, clear_database
 ):
     class Negative[T](SemanticSpace[T]):
         pass
 
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person
@@ -147,9 +149,11 @@ async def test_an_inline_entity_has_nothing_of_the_semantic_space_it_is_written_
 
 
 @no_type_check
-async def test_an_inline_entity_in_a_nested_document(db_driver, clear_database):
+async def test_an_entity_created_on_reference_in_a_nested_document(
+    db_driver, clear_database
+):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Action(Document):
         carried_out_by: Person
@@ -175,14 +179,14 @@ async def test_an_inline_entity_in_a_nested_document(db_driver, clear_database):
 
 
 @no_type_check
-async def test_an_inline_entity_can_have_relations_of_its_own(
+async def test_an_entity_created_on_reference_can_have_relations_of_its_own(
     db_driver, clear_database
 ):
     class Place(Entity):
         pass
 
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
         lives_in: list[Place]
 
     class Statement(Document):
@@ -212,11 +216,11 @@ async def test_an_inline_entity_can_have_relations_of_its_own(
 
 
 @no_type_check
-async def test_an_inline_entity_given_by_url_is_found_when_it_exists(
+async def test_an_entity_created_on_reference_given_by_url_is_found_when_it_exists(
     db_driver, clear_database
 ):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person
@@ -244,11 +248,11 @@ async def test_an_inline_entity_given_by_url_is_found_when_it_exists(
 
 
 @no_type_check
-async def test_an_inline_entity_given_by_url_that_exists_already(
+async def test_an_entity_created_on_reference_given_by_url_that_exists_already(
     db_driver, clear_database
 ):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person
@@ -269,11 +273,11 @@ async def test_an_inline_entity_given_by_url_that_exists_already(
 
 
 @no_type_check
-async def test_the_same_inline_entity_twice_in_a_document_is_one_entity(
+async def test_the_same_entity_created_on_reference_twice_in_a_document_is_one_entity(
     db_driver, clear_database
 ):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Order(Document):
         order_given_by: Person
@@ -314,11 +318,11 @@ async def test_the_same_inline_entity_twice_in_a_document_is_one_entity(
 
 
 @no_type_check
-async def test_an_inline_entity_given_by_id_that_exists_is_not_changed(
+async def test_an_entity_created_on_reference_given_by_id_that_exists_is_not_changed(
     db_driver, clear_database
 ):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person
@@ -338,11 +342,11 @@ async def test_an_inline_entity_given_by_id_that_exists_is_not_changed(
 
 
 @no_type_check
-async def test_an_inline_entity_in_an_update_is_found_or_created(
+async def test_an_entity_created_on_reference_in_an_update_is_found_or_created(
     db_driver, clear_database
 ):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: list[Person]
@@ -367,11 +371,11 @@ async def test_an_inline_entity_in_an_update_is_found_or_created(
 
 
 @no_type_check
-async def test_an_inline_entity_cannot_be_the_id_of_something_that_is_not_an_entity(
+async def test_an_entity_created_on_reference_cannot_be_the_id_of_something_that_is_not_an_entity(
     db_driver, clear_database
 ):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Note(Document):
         pass
@@ -393,9 +397,11 @@ async def test_an_inline_entity_cannot_be_the_id_of_something_that_is_not_an_ent
 
 
 @no_type_check
-async def test_an_inline_entity_cannot_be_a_deleted_entity(db_driver, clear_database):
+async def test_an_entity_created_on_reference_cannot_be_a_deleted_entity(
+    db_driver, clear_database
+):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person
@@ -414,14 +420,14 @@ async def test_an_inline_entity_cannot_be_a_deleted_entity(db_driver, clear_data
 
 
 @no_type_check
-async def test_an_inline_entity_must_be_of_an_allowed_type_if_it_exists(
+async def test_an_entity_created_on_reference_must_be_of_an_allowed_type_if_it_exists(
     db_driver, clear_database
 ):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Place(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person
@@ -448,7 +454,7 @@ async def test_the_same_url_in_a_list_in_different_fields_and_nested_documents(
     db_driver, clear_database
 ):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Action(Document):
         carried_out_by: Person
@@ -503,7 +509,7 @@ async def test_the_same_url_by_a_uuid_and_a_url_are_different_things(
     """An entity written with a UUID has no URL: it is not the entity of any URL"""
 
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Order(Document):
         order_given_by: Person
@@ -524,7 +530,7 @@ async def test_the_same_url_by_a_uuid_and_a_url_are_different_things(
 @no_type_check
 async def test_a_url_is_a_node_the_entity_has(db_driver, clear_database):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person
@@ -572,7 +578,7 @@ async def test_a_url_cannot_be_the_url_of_two_entities(db_driver, clear_database
 @no_type_check
 async def test_the_url_of_a_deleted_entity_stays_taken(db_driver, clear_database):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person
@@ -600,7 +606,7 @@ async def test_documents_written_at_the_same_time_with_the_same_new_url(
     (`WRITE_ATTEMPTS = 1`, and no retry of a check's conflict), some of the writes failed as a conflict)"""
 
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person
@@ -633,7 +639,7 @@ async def test_documents_written_at_the_same_time_with_the_same_new_id(
     """(Shown 2026-11-01 on both backends: with one attempt, some of the writes failed as a conflict)"""
 
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person

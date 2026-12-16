@@ -12,7 +12,7 @@ How the plan is stored is said here:
 - an existing node is matched by its id (or by a URL it has), and must have one of the allowed labels.
 
 A plan is written as **a few statements, each over a list of rows** (`UNWIND $rows`), run one after another in the
-write's transaction: the head; the nodes of the document; the entities written in it; their URLs; the edges. Usually
+write's transaction: the head; the nodes of the document; the entities it names to be made; their URLs; the edges. Usually
 three. What differs from one write to the next is in the parameters: the classes of the nodes are a list in each row,
 and the text of the statement for the edges depends only on which relations the write has (a part for each pair of
 names: a database cannot take the type of an edge from a row), so the database plans a text once (Memgraph keeps the
@@ -43,8 +43,8 @@ from pangloss_cypher.transactions import dialect
 from pangloss_cypher.values import convert_type_for_writing
 from pangloss_cypher.write_plan import (
     ExistingEntity,
-    InlineEntity,
-    InlineEntityKey,
+    EntityOnReference,
+    EntityOnReferenceKey,
     PlannedNode,
     ReferenceToExisting,
     Relation,
@@ -240,7 +240,7 @@ def tree_nodes_statement(rows: list[dict]) -> Statement:
     )
 
 
-# $rows: {labels, properties, creation}. The entities written in the document that were not there: head nodes of
+# $rows: {labels, properties, creation}. The entities the document names to be made that were not there: head nodes of
 # their own, made by the user who makes the write
 def entities_statement(rows: list[dict], username: str) -> Statement:
     creators = creation_creators(username)
@@ -312,7 +312,7 @@ def edges_statement(
 class _Renderer:
     """Walks a plan, gathering the rows of each statement"""
 
-    def __init__(self, existing: Mapping[InlineEntityKey, ExistingEntity] | None):
+    def __init__(self, existing: Mapping[EntityOnReferenceKey, ExistingEntity] | None):
         self.existing = existing or {}
         # The rows of the nodes of the document, of the new entities, and of their URLs
         self.tree_nodes: list[dict] = []
@@ -322,8 +322,8 @@ class _Renderer:
         # by a URL
         self.edge_rows: dict[bool, list[dict]] = {False: [], True: []}
         self.edge_pairs: dict[bool, set[tuple[str, str]]] = {False: set(), True: set()}
-        # The ids of the entities written in the document, so that one that is written twice is one
-        self.inline_entity_ids: dict[InlineEntityKey, str] = {}
+        # The ids of the entities the document names to be made, so that one that is written twice is one
+        self.entity_on_reference_ids: dict[EntityOnReferenceKey, str] = {}
 
     def relations(self, node: PlannedNode) -> None:
         # (the values of a field are in the plan in the order of its list: each has its place in it)
@@ -333,8 +333,10 @@ class _Renderer:
             position = positions.get(field, 0)
             positions[field] = position + 1
             target = relation.target
-            if isinstance(target, InlineEntity):
-                self.edges(relation, node.id, self.inline_entity(target), position)
+            if isinstance(target, EntityOnReference):
+                self.edges(
+                    relation, node.id, self.entity_on_reference(target), position
+                )
             elif isinstance(target, ReferenceToExisting):
                 # (an entity can be referred to by a URL, as well as by its id)
                 self.edges(
@@ -391,17 +393,17 @@ class _Renderer:
                 }
             )
 
-    def inline_entity(self, entity: InlineEntity) -> str:
-        """The id of an entity written in the document: the one there is, or a new head node of its own"""
+    def entity_on_reference(self, entity: EntityOnReference) -> str:
+        """The id of an entity the document names to be made: the one there is, or a new head node of its own"""
         key = entity.key
-        if key in self.inline_entity_ids:
-            return self.inline_entity_ids[key]
+        if key in self.entity_on_reference_ids:
+            return self.entity_on_reference_ids[key]
         if key in self.existing:
-            self.inline_entity_ids[key] = self.existing[key].id
+            self.entity_on_reference_ids[key] = self.existing[key].id
             return self.existing[key].id
         node = entity.node
         assert node is not None
-        self.inline_entity_ids[key] = node.id
+        self.entity_on_reference_ids[key] = node.id
         self.entities.append(
             {
                 "labels": list(node.labels),
@@ -438,10 +440,10 @@ class _Renderer:
 
 def render(
     plan: WritePlan,
-    existing: Mapping[InlineEntityKey, ExistingEntity] | None = None,
+    existing: Mapping[EntityOnReferenceKey, ExistingEntity] | None = None,
 ) -> list[Statement]:
-    """The statements that make the write of `plan`, in the order to run them, given which of the entities written in
-    it exist (`existing`, found by `validate_write.find_existing_entities`)"""
+    """The statements that make the write of `plan`, in the order to run them, given which of the entities it names to
+    be made exist (`existing`, found by `validate_write.find_existing_entities`)"""
     head = plan.head
     username = current_request_username.get()
     renderer = _Renderer(existing)
@@ -476,7 +478,7 @@ def render(
 
 def build_head_create_query(
     instance: typing.Any,
-    existing_entities: Mapping[InlineEntityKey, ExistingEntity] | None = None,
+    existing_entities: Mapping[EntityOnReferenceKey, ExistingEntity] | None = None,
 ) -> list[Statement]:
     """The statements that create a document or an entity (`plan_create`, rendered)"""
     return render(plan_create(instance), existing_entities)

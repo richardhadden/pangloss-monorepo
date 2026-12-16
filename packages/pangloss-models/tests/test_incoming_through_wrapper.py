@@ -10,8 +10,8 @@ WRAPPER = "01a1c564-7def-70f0-bd21-410a35c82ab4"
 
 META = {
     "is_head_node": True,
-    "head_node_id": SIGHTING,
-    "head_node_type": "Sighting",
+    "head_node_id": None,
+    "head_node_type": None,
     "semantic_spaces": [],
     "created_by": [{"username": "ann", "kind": "user"}],
     "created_when": "2026-11-19T10:00:00Z",

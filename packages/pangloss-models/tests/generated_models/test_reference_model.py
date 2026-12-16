@@ -288,6 +288,22 @@ def test_an_entity_reference_read_with_no_meta_is_a_head_with_no_times():
 
 
 @no_type_check
+def test_a_document_reference_made_with_nothing_read_says_no_time():
+    """No default of a reference's `meta` says "now": what was not read is null (the same model as an entity's)"""
+
+    class Statement(Document):
+        pass
+
+    initialise()
+
+    meta = Statement.ReferenceView(id=uuid7(), label="S").meta
+    assert meta.created_when is None
+    assert meta.updated_when is None
+    assert meta.created_by == []
+    assert meta.head_node_id is None
+
+
+@no_type_check
 def test_an_entity_reference_meta_as_a_list_reads_it():
     """The `meta` a list gives (`list_query`: the record of creation, `is_head_node` from the node's labels) is kept,
     and an entity is a head node whatever made the meta said (`save()` gives one without it)"""

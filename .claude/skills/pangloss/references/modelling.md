@@ -175,7 +175,7 @@ Check `implementation_docs/status.md` ("Not implemented") before telling a user 
 | `merge=MergeRules(label_into="aliases")` (entities) | Where the label of an entity merged into this one goes by default |
 | `create_with_id=True` | The client may supply the `id` (with `create_new`) |
 | `accept_url_as_id` | An http URL as the id (entities: on by default; the entity still gets a UUID, and the URL is kept as a unique node) |
-| `create_inline=True` (entities; needs `create_with_id`) | A document's payload may name an entity that does not exist yet, to be made as its own head node. For batch uploads. Not "inline entities" |
+| `create_on_reference=True` (entities; needs `create_with_id`) | A document's payload may name an entity that does not exist yet, to be made as its own head node. For batch uploads. Not "inline entities" |
 | `create_directly=False` (documents) | Only ever part of another document: no `POST` route, `save()` refuses, no "New" button |
 | `global_search=False` | Left out of "search everything" (the homepage's box); not inherited, not data |
 | `require_label=False` | No label needed |
@@ -249,7 +249,7 @@ A slot is inherited; a subclass's value replaces its parent's. A value of the wr
 | `HeadView` | A top-level read: fields, `meta`, and for an entity its reverse relations |
 | `EditView` (entities) | A `HeadView` without reverse relations: what is sent back as an `Update` |
 | `ReferenceSet` (entities) | `{type, id}`: how a payload points at one |
-| `ReferenceView` | `{type, id, label, …}`: a summary, in lists and nested reads; a document's and an entity's have `meta`, of one shape (a reference in a document reads none of the entity's records: `implementation_docs/models.md`) |
+| `ReferenceView` | `{type, id, label, …}`: a summary, in lists and nested reads; a document's and an entity's have `meta`, of one shape and one rule wherever it is made (`is_head_node` true and `head_node_id` null for a head; what was not read is null, never "now"; a reference in a document reads none of the entity's records: `implementation_docs/models.md`) |
 | `Where` | A typed search pattern |
 
 After `initialise()`, on a `Document` or `Entity`, all async: `Create(...).save(detail=False)`,

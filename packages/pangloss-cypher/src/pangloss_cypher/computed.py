@@ -53,7 +53,7 @@ from pangloss_cypher.transaction import Transaction
 from pangloss_cypher.transactions import dialect, write_transaction
 from pangloss_cypher.values import convert_type_for_writing
 from pangloss_cypher.write_plan import (
-    InlineEntity,
+    EntityOnReference,
     PlannedNode,
     WritePlan,
     get_node_fields_as_writable_dict,
@@ -127,7 +127,9 @@ def give_bases(plan: WritePlan, head_fields: dict[str, Any]) -> dict[str, str]:
         for relation in node.relations:
             if isinstance(relation.target, PlannedNode):
                 visit(relation.target)
-            elif isinstance(relation.target, InlineEntity) and relation.target.node:
+            elif (
+                isinstance(relation.target, EntityOnReference) and relation.target.node
+            ):
                 # (an entity the document names and makes: a head of its own)
                 visit(relation.target.node)
 

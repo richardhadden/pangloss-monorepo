@@ -124,6 +124,36 @@ check against.
   is declared by no one gets the warning. Also gives `pangloss check` and the docs a list of every setting.
 - [ ] Leave the environment unchecked; `.env` is where the mistakes are made.
 
+## 13. `save()` says `published: true` for a class under review
+
+Found while building question 2. Every other place now gives the head's `published` and `review_status`;
+`save()` still answers `true` and null, so a create of a reviewed class says published while the next list says
+unpublished and unchecked. An update's `save()` also gives no `uploaded_by`. Mending it means reading the head's
+state back after the write.
+
+- [ ] **Mend it (recommended):** `save()` gives what the write stored (`published`, `review_status`,
+  `uploaded_by`), with conformance tests. A save should not contradict the next read.
+- [ ] Leave it and record it.
+
+## 14. An unknown option in a model's `Meta` is accepted silently
+
+Found during the rename to `create_on_reference`. `Entity.Meta(bogus_option=True)` raises nothing (pydantic's
+default, extra keys ignored), which is against "fail early and loudly"; a misspelt option does nothing and says
+nothing. For the rename, only the old name `create_inline` is refused, by a validator of its own.
+
+- [ ] **Refuse every unknown option (recommended):** `extra="forbid"` on the base of every meta class, core and
+  add-ons, the error naming the class and the option; the validator for `create_inline` then goes.
+- [ ] Keep it as it is: only `create_inline` is refused.
+
+## 15. A change of `create_on_reference` and the migration planner
+
+`implementation_docs/migrations.md` says a change of this option is detected ("meta differs"). The planner does
+not list it among the options it compares, so a change plans nothing. Nothing stored depends on it.
+
+- [ ] **Correct the doc (recommended):** the option is not data, so it is no migration, like the interface
+  settings.
+- [ ] Make the planner detect it.
+
 ## Decided today, here for the record
 
 - **Julian and Gregorian date families:** opt-in. A project turns a family on and the family ships its own

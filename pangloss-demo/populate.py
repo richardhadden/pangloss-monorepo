@@ -657,9 +657,9 @@ async def events() -> None:
                    transfer("Ansgar's deputy was to bring the silver to Pope Leo", exact(803, 4),
                             "silver, in talents", "2", leo)]}}),
     ])  # fmt: skip
-    # (a factoid whose source and person are made in the same write, by their URLs: `create_inline`)
+    # (a factoid whose source and person are made in the same write, by their URLs: `create_on_reference`)
     await factoid(
-        "inline",
+        "made_on_reference",
         {"type": "Source", "id": url("source", "annales-sancti-amandi"), "create_new": True,
          "label": "Annales Sancti Amandi", "kind": "annals"},
         "s.a. 772",

@@ -96,7 +96,7 @@ async def test_the_entities_that_a_write_made_are_given_and_those_that_existed_a
     db_driver, clear_database, events
 ):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         about: Person

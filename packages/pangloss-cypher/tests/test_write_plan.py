@@ -12,7 +12,7 @@ from pangloss_core import BaseSettings, DatabaseSettings
 from pangloss_core import settings as core_settings
 from pangloss_cypher.write_plan import (
     ExistingEntity,
-    InlineEntity,
+    EntityOnReference,
     PlannedNode,
     ReferenceToExisting,
     WritePlan,
@@ -248,14 +248,14 @@ def test_a_node_that_fulfils_a_class_has_its_labels():
 @no_type_check
 def test_an_entity_written_in_a_document_is_planned_once_and_created_only_if_it_is_not_there():
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns: list[Person]
 
     initialise()
 
-    person = {"type": "Person", "id": U(7), "label": "Inline", "create_new": True}
+    person = {"type": "Person", "id": U(7), "label": "Made", "create_new": True}
     by_url = {
         "type": "Person",
         "id": "http://example.com/people/1",
@@ -266,13 +266,13 @@ def test_an_entity_written_in_a_document_is_planned_once_and_created_only_if_it_
         Statement.Create(label="S", concerns=[person, by_url, person])._to_db_model()
     )
 
-    entities = plan.inline_entities
+    entities = plan.entities_on_reference
     assert [e.key for e in entities] == [
         ("id", str(U(7))),
         ("url", "http://example.com/people/1"),
         ("id", str(U(7))),
     ]
-    assert all(isinstance(e, InlineEntity) for e in entities)
+    assert all(isinstance(e, EntityOnReference) for e in entities)
     assert "HeadNode" not in entities[0].node.labels  # (the renderer adds it)
     assert "head_node_id" not in entities[0].node.properties  # (it is a head node)
     assert plan.urls_to_write() == ["http://example.com/people/1"]
@@ -591,7 +591,7 @@ def test_a_generic_wrapper_points_at_what_the_field_gives_its_type_variable():
 @no_type_check
 def test_a_relation_marked_keep_on_merge_says_so_for_a_reference_and_an_entity_written_in_it():
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         kept: Annotated[list[Person], KeepOnMerge()]
@@ -660,7 +660,7 @@ def test_an_entity_written_in_a_document_has_its_own_tree_written_only_where_it_
         pass
 
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
         born: Date
         born_in: list[Place]
 
@@ -686,7 +686,7 @@ def test_an_entity_written_in_a_document_has_its_own_tree_written_only_where_it_
         )._to_db_model()
     )
 
-    first, again, second = plan.inline_entities
+    first, again, second = plan.entities_on_reference
     assert first.key == ("url", "http://example.com/a")
     assert first.node.urls == ("http://example.com/a", "http://example.com/z")
     assert first.node.id == str(U(7)) and first.node.type == "Person"

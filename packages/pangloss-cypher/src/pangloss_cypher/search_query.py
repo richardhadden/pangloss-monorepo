@@ -753,16 +753,8 @@ def build_search_query(
         WITH pageNodes
         UNWIND pageNodes AS n
         OPTIONAL MATCH {compiler.CREATION}
-        RETURN collect(n{{.*, meta: {{
-            created_by: {fragments.creators("creation")},
-            uploaded_by: creation.uploaded_by,
-            created_when: creation.created_when,
-            updated_by: null,
-            updated_when: null,
-            semantic_spaces: n.semantic_spaces,
-            published: coalesce(n.published, true),
-            review_status: n.review_status
-        }}}}) AS items
+        // (what is found is a head: its own record of creation, whether it is published)
+        RETURN collect(n{{.*, meta: {fragments.reference_meta(dialect(), "n", "n", "creation")}}}) AS items
     }}
     RETURN {{
         results: items,

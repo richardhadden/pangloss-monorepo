@@ -68,7 +68,7 @@ hand), and **background tasks** in the API (below).
 ## Models
 
 ```python
-class ZoteroBacked(Entity):                  # abstract; create_with_id, create_inline, URLs as ids
+class ZoteroBacked(Entity):                  # abstract; create_with_id, create_on_reference, URLs as ids
     zotero_url: str | None                   # the Zotero address, which is also the id: https://www.zotero.org/groups/2556736/items/ABCD1234
     zotero_library: str | None               # "groups/2556736"
     zotero_key: str | None                   # "ABCD1234" (unique in a library)

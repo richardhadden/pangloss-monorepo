@@ -582,9 +582,9 @@ async def test_an_entity_referred_to_by_another_entity_is_in_use(
 
 
 @no_type_check
-async def test_entity_created_inline_by_a_document(db_driver, clear_database):
+async def test_entity_created_on_reference_by_a_document(db_driver, clear_database):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person

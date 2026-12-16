@@ -1,4 +1,4 @@
-"""Edge cases over the API: racing updates, entities written in a factoid's payload, a very big factoid, deep nesting,
+"""Edge cases over the API: racing updates, entities a factoid's payload names to be made, a very big factoid, deep nesting,
 deletes and what they do to derived facts and marked entities
 
     ../.venv/bin/python smoke_scripts/edge_checks.py          # from pangloss-smoketest/
@@ -63,25 +63,25 @@ def main():
     c = httpx.Client(headers=H, timeout=300)
     asyncio.run(race(H))
 
-    # --- an entity written in the payload of a factoid (create_inline): a person and a book that do not exist yet
-    url = f"https://example.org/smoke/person/inline-{int(time.time())}"
+    # --- an entity a factoid names to be made (create_on_reference): a person and a book that do not exist yet
+    url = f"https://example.org/smoke/person/on-reference-{int(time.time())}"
     burial = {"type": "Burial", "label": "b", "text": "He was buried there.", "date": {"type": "ExactDate", "year": 1530},
-              "places": [], "buried": {"type": "Person", "id": url, "create_new": True, "label": "Inline Ignatius",
+              "places": [], "buried": {"type": "Person", "id": url, "create_new": True, "label": "Ignatius made on reference",
                                        "known_as": {"value": "Ignatius", "certainty": 2}, "gender": "male",
                                        "born": {"type": "UnknownDate"}, "aliases": [], "has_type": []}}
-    r = c.post(f"{API}/Factoid", params={"detail": "true"}, json={"label": "Inline person", "source": SRC, "statements": [burial]})
-    check("a factoid makes a new person named by URL (create_inline)", r.status_code == 201, f"{r.status_code} {r.text[:200]}")
+    r = c.post(f"{API}/Factoid", params={"detail": "true"}, json={"label": "Person made on reference", "source": SRC, "statements": [burial]})
+    check("a factoid makes a new person named by URL (create_on_reference)", r.status_code == 201, f"{r.status_code} {r.text[:200]}")
     p = c.get(f"{API}/Person/{url}")
-    check("the inline person is its own entity, found at its URL", p.status_code == 200 and p.json()["label"] == "Inline Ignatius",
+    check("the person made on reference is its own entity, found at its URL", p.status_code == 200 and p.json()["label"] == "Ignatius made on reference",
           f"{p.status_code}")
-    r = c.post(f"{API}/Factoid", json={"label": "Inline person again", "source": SRC, "statements": [burial]})
+    r = c.post(f"{API}/Factoid", json={"label": "Person made on reference again", "source": SRC, "statements": [burial]})
     note("the same create_new URL a second time", f"{r.status_code} {r.text[:200]}")
-    # an entity without create_inline (Settlement) cannot be written in a payload
+    # an entity without create_on_reference (Settlement) cannot be named in a payload to be made
     death = {"type": "Death", "label": "d", "text": "He died there.", "date": {"type": "ExactDate", "year": 1530},
              "places": [{"type": "Settlement", "id": "https://example.org/x", "create_new": True, "label": "Nowhere"}],
              "deceased": {"type": "Person", "id": entities["Person"][0]}}
-    r = c.post(f"{API}/Factoid", json={"label": "Inline settlement", "source": SRC, "statements": [death]})
-    check("an entity without create_inline cannot be made in a payload (422)", r.status_code == 422, f"{r.status_code} {r.text[:200]}")
+    r = c.post(f"{API}/Factoid", json={"label": "Settlement made on reference", "source": SRC, "statements": [death]})
+    check("an entity without create_on_reference cannot be made in a payload (422)", r.status_code == 422, f"{r.status_code} {r.text[:200]}")
 
     # --- a very big factoid: 200 statements
     pool = statements.Pool(entities, [{"type": "Book", "id": entities["Book"][3]}])

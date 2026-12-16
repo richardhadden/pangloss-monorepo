@@ -142,16 +142,16 @@ def test_create_model_for_entity():
 
 
 @no_type_check
-def test_entity_meta_requires_create_id_if_create_inline():
+def test_entity_meta_requires_create_id_if_create_on_reference():
     with pytest.raises(PanglossMetaError):
 
         class Fails(Entity):
-            _meta = Entity.Meta(create_inline=True)
+            _meta = Entity.Meta(create_on_reference=True)
 
         initialise()
 
     class Works(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     initialise()
 
@@ -195,7 +195,7 @@ def test_build_base_create_model_for_reified_relation():
 @no_type_check
 def test_create_with_a_created_subobject():
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person
@@ -216,7 +216,7 @@ def test_create_with_a_created_subobject():
 
 
 @no_type_check
-def test_an_inline_entity_declared_after_what_refers_to_it():
+def test_an_entity_created_on_reference_declared_after_what_refers_to_it():
     class AtPage[T](ReifiedRelation[T]):
         page: str
 
@@ -228,10 +228,10 @@ def test_an_inline_entity_declared_after_what_refers_to_it():
         pass
 
     class Source(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Person(Entity, Agent):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     initialise()
 

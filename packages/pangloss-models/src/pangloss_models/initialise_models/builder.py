@@ -343,18 +343,20 @@ def with_edge(types: list[type], edge_model: Any) -> list[type]:
 
 def entity_types(kind: ModelKind, option: RelationToEntity, site: Site) -> list[type]:
     """What may be given for a relation to an entity: a reference to it and, if it is named by the
-    document that needs it (`create_inline`), the entity itself"""
+    document that needs it (`create_on_reference`), the entity itself"""
     entity = option.annotated_type
-    offer_inline = entity._meta.create_inline and (
-        kind.inline_plain if not option.edge_model else site in kind.inline_with_edge
+    offer_on_reference = entity._meta.create_on_reference and (
+        kind.on_reference_plain
+        if not option.edge_model
+        else site in kind.on_reference_with_edge
     )
     types = [getattr(entity, kind.reference)]
-    if offer_inline:
+    if offer_on_reference:
         # (the entity may come after the model with the relation to it)
-        initialise_model(KINDS[kind.inline], entity)
-        inline = getattr(entity, kind.inline)
-        first = (site, bool(option.edge_model)) in kind.inline_first
-        types = [inline, *types] if first else [*types, inline]
+        initialise_model(KINDS[kind.on_reference], entity)
+        made = getattr(entity, kind.on_reference)
+        first = (site, bool(option.edge_model)) in kind.on_reference_first
+        types = [made, *types] if first else [*types, made]
     return with_edge(types, option.edge_model)
 
 

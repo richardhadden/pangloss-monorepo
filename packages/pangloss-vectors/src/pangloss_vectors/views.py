@@ -3,9 +3,9 @@ reference views of the items found, all in one query (as the core's lists give t
 the `ReferenceView` of each one's class).
 
 An item may be a document nested in another (a statement in a factoid): what the reader may see of it is decided by
-its head, and its reference view is the one the core's search gives a nested node
-(`pangloss_cypher.list_query`): the meta of its head (who made it, whether it is published) with `head_node_id`,
-`head_node_type` and `is_head_node: false`, by which the interface links it to the page of its head."""
+its head, and its reference view is the one the core's lists give a nested node (`fragments.reference_meta`, the one
+rule): the meta of its head (who made it, whether it is published) with `head_node_id`, `head_node_type` and
+`is_head_node: false`, by which the interface links it to the page of its head; a head's are null and true."""
 
 from collections.abc import Sequence
 from typing import Any, NamedTuple
@@ -89,20 +89,7 @@ def _views_query(fragments: Any, dialect: Any) -> str:
         AND {fragments.listed("n", head)}
         WITH n, {head} AS headnode
         OPTIONAL MATCH (headnode)<-[:is_creation_of]-(creation:PGCreation)
-        RETURN n{{.*, meta: {{
-            created_by: {fragments.creators("creation")},
-            uploaded_by: creation.uploaded_by,
-            created_when: creation.created_when,
-            updated_by: null,
-            updated_when: null,
-            semantic_spaces: coalesce({dialect.meta_property("n", "semantic_spaces")}, []),
-            {dialect.meta_entry("n", "path")},
-            head_node_id: n.head_node_id,
-            head_node_type: n.head_node_type,
-            is_head_node: n:HeadNode,
-            published: coalesce(headnode.published, true),
-            review_status: headnode.review_status
-        }}}} AS item
+        RETURN n{{.*, meta: {fragments.reference_meta(dialect, "n", "headnode", "creation")}}} AS item
     """
 
 

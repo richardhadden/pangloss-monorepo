@@ -10,7 +10,7 @@ Requirements: a Memgraph server with text search (the `text_search` module), sta
 |--------|------|
 | `database.py` | `Database` class: holds settings and a `neo4j.AsyncDriver`; provides `read_transaction` and `write_transaction` decorators |
 | `exposed_functions.py` | The functions bound to the models (`Storage.operations`): `pangloss_cypher.operations`, re-exported. The reads are in `pangloss_cypher.read_functions` (`list_items`, `search`, `autocomplete`, `get_document`, `get_entity`), the writes in `write_functions` |
-| `write_plan.py`, `render_write.py` (in `pangloss-cypher`, since 2026-11-01) | A `CreateDB` (or `UpdateDB`) instance becomes a `WritePlan` (`plan_create`, `plan_update`: nodes, relations, references, inline entities, URLs; no database, no Cypher), and the plan a few Cypher statements, each over a list of rows (`render`: the head, the nodes of the document, the edges; since 2026-11-06, see [large data](large-data.md#writing-a-large-document)). It replaced `build_create_query.py` |
+| `write_plan.py`, `render_write.py` (in `pangloss-cypher`, since 2026-11-01) | A `CreateDB` (or `UpdateDB`) instance becomes a `WritePlan` (`plan_create`, `plan_update`: nodes, relations, references, entities made on reference, URLs; no database, no Cypher), and the plan a few Cypher statements, each over a list of rows (`render`: the head, the nodes of the document, the edges; since 2026-11-06, see [large data](large-data.md#writing-a-large-document)). It replaced `build_create_query.py` |
 | `build_update_query.py` | The queries for an update: find the head node, collect `meta` of its tree, replace the head node and delete its tree, (the new version is written by `write_plan.plan_update`, in `write_functions.py`) |
 | `read_incoming.py` (in `pangloss-cypher`) | Reads the relations *to* an entity, for `get_entity` |
 | `delete_node.py` | Deleting (flagging) a head document or an entity, or marking an entity that is referred to |
@@ -113,7 +113,7 @@ Called by `.save()`. Converts the `Create` instance to `CreateDB`, builds the st
 
 - **Existing nodes** are matched on `id`, or, if the reference gives a URL, through the `PGUrl` node of the URL. A write is all-or-nothing: if anything it refers to is missing, nothing is written, and the error says which reference.
 - **Generic wrappers** (reified relations, semantic spaces, conjunctions): the allowed types of their contents (such as `target: list[T]`) come from the field that uses the wrapper, e.g. `Proxy[Person]`.
-- **Entities written in the document** (with `create_new`) are entities of their own. Before the query is built, those that exist are looked up (by `id`, or by `PGUrl`, if given a URL) in the same transaction, and the query is built again: an existing one is `MATCH`ed like a reference, and a new one is `CREATE`d as `Entity.Create` creates it (head node, `PGCreation` record, its own relations). One that appears twice in a document is one entity. A conflict with what exists raises `PanglossConflictError`. A URL, like an id, has a uniqueness constraint. If another write creates the entity at the same moment, after this one checked that it was not there, this one fails when it commits and is run again (up to 3 times): it then finds the entity and uses it. For something that cannot be shared, such as a document id, the second attempt reports a `PanglossConflictError`.
+- **Entities the document names to be made** (with `create_new`) are entities of their own. Before the query is built, those that exist are looked up (by `id`, or by `PGUrl`, if given a URL) in the same transaction, and the query is built again: an existing one is `MATCH`ed like a reference, and a new one is `CREATE`d as `Entity.Create` creates it (head node, `PGCreation` record, its own relations). One that appears twice in a document is one entity. A conflict with what exists raises `PanglossConflictError`. A URL, like an id, has a uniqueness constraint. If another write creates the entity at the same moment, after this one checked that it was not there, this one fails when it commits and is run again (up to 3 times): it then finds the entity and uses it. For something that cannot be shared, such as a document id, the second attempt reports a `PanglossConflictError`.
 
 - By default `.save()` returns the `ReferenceView` straight from the in-memory object, with `meta.created_by` set from `current_request_username` (or those the write names: a list of creators).
 - `detail=True` re-reads the node and returns the full `HeadView` (`get_document` or `get_entity`).
@@ -123,7 +123,7 @@ Called by `.save()`. Converts the `Create` instance to `CreateDB`, builds the st
 What a create does before it writes, and nothing after: for a package that is given a `Create` payload, must refuse
 it exactly as a write would, and then works from its plan without writing (reconciliation, `similarity-build-plan.md`
 10.2). A function of the operations (`storage_of().operations.checked_create`), not a method of the models. It gives
-the `CreateDB`, its `WritePlan` and the entities written in it that exist, and raises what the create of the same
+the `CreateDB`, its `WritePlan` and the entities it names to be made that exist, and raises what the create of the same
 payload with the same options raises, by the same code: the create and it share the part before the transaction
 (`_prepare_create`: `citations.resolve`, the model for the database as its creators, the templated labels, the
 `@before_create`s), the context the transaction runs under (`_asking`: the review status and reviewer asked for,
@@ -174,7 +174,7 @@ Restore a deleted head document or entity (`undelete` in `delete_node.py`), in o
 - the user exists;
 - each reference to an existing entity exists, and has one of the types allowed in that field;
 - the URLs of new entities are not taken (`check_urls_available`);
-- the ids of new nodes are free: for a creation, the head id and the ids of all nested documents; for an update, they may also belong to the document being updated, but not to any other node. (Entities written in the document are not checked here: they are found by id or URL, or created.)
+- the ids of new nodes are free: for a creation, the head id and the ids of all nested documents; for an update, they may also belong to the document being updated, but not to any other node. (Entities the document names to be made are not checked here: they are found by id or URL, or created.)
 
 ### `get_entity(cls, id)` ✅
 

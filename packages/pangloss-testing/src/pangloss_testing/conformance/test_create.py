@@ -125,7 +125,7 @@ async def test_write_entity_that_can_be_given_an_id_without_one(clear_database):
     """`create_with_id` allows an id to be given; it does not require one"""
 
     class Person(Entity):
-        _meta = Entity.Meta(create_with_id=True, create_inline=True)
+        _meta = Entity.Meta(create_with_id=True, create_on_reference=True)
 
     class Note(Document):
         _meta = Document.Meta(create_with_id=True)
@@ -209,7 +209,7 @@ async def test_write_existing_related_entity(db_driver, clear_database):
 @no_type_check
 async def test_write_with_relation_to_new_entity(db_driver, clear_database):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person
@@ -399,7 +399,7 @@ async def test_massive_write(db_driver, clear_database):
         action_carried_out_by: list[Person]
 
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     initialise()
 
@@ -439,7 +439,7 @@ async def test_massive_nested_write(clear_database):
         thing_ordered: list[Action]
 
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     initialise()
 
@@ -2133,9 +2133,11 @@ async def test_relation_to_union_of_documents_and_entities(db_driver, clear_data
 
 
 @no_type_check
-async def test_nested_document_with_inline_created_entity(db_driver, clear_database):
+async def test_nested_document_with_entity_created_on_reference(
+    db_driver, clear_database
+):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Action(Document):
         carried_out_by: Person
@@ -2169,11 +2171,11 @@ async def test_nested_document_with_inline_created_entity(db_driver, clear_datab
 
 
 @no_type_check
-async def test_inline_entity_with_existing_id_is_not_duplicated(
+async def test_entity_created_on_reference_with_existing_id_is_not_duplicated(
     db_driver, clear_database
 ):
     class Person(Entity):
-        _meta = Entity.Meta(create_inline=True, create_with_id=True)
+        _meta = Entity.Meta(create_on_reference=True, create_with_id=True)
 
     class Statement(Document):
         concerns_person: Person

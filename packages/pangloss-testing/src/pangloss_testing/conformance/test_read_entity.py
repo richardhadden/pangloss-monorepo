@@ -164,7 +164,8 @@ async def test_incoming_relation_from_documents(clear_database):
         assert item.type == "Statement"
         assert item.label in ("First", "Second")
         assert item.meta.is_head_node is True
-        assert item.meta.head_node_id == item.id
+        # (a head has no head: implementation_docs/models.md, "What a reference's `meta` holds")
+        assert item.meta.head_node_id is None
         assert [c.username for c in item.meta.created_by] == ["pangloss_default_user"]
         assert item.meta.created_when is not None
 

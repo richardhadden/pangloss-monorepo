@@ -124,7 +124,7 @@ Hence a general hook, with no knowledge of `pangloss-dates` in the core:
 
   The interface always sends `labelAuto`.
 - **Where it is worked out:** in the write path after the pydantic checks and before the write plan, in the same way
-  for create, update, `create_inline` batches and `bulk-load`.
+  for create, update, `create_on_reference` batches and `bulk-load`.
 - **Labels of references.** A `ReferenceSet` sends `{type, id}`; its `label` is dropped (`remove_label`). The server
   therefore reads the labels of every entity and document the template names, in **one query per write**: a new
   backend operation `labels_of(ids)` in `pangloss-cypher`, with a conformance test on both backends. A `create_new`
