@@ -531,6 +531,36 @@ def test_an_annotated_value_is_written_as_a_map_and_a_list_of_them_as_a_list_of_
 
 
 @no_type_check
+def test_an_optional_annotated_value_that_is_none_is_no_property_and_one_given_is_a_map():
+    class WithCertainty[T](AnnotatedValue[T]):
+        certainty: int
+
+    class Action(Document):
+        nickname: WithCertainty[str] | None = None
+
+    class Order(Document):
+        thing: list[Action]
+
+    initialise()
+
+    given = {"value": "Jo", "certainty": 2}
+    for nickname in (None, given):
+        action = {"type": "Action", "label": "A", "nickname": nickname}
+        [node] = targets(
+            plan_create(Order.Create(label="O", thing=[action])._to_db_model()).head
+        )
+        head = plan_create(Action.Create(**action)._to_db_model()).head
+        for properties in (node.properties, head.properties):
+            if nickname is None:
+                assert "nickname" not in properties
+            else:
+                assert properties["nickname"] == given
+    # (left out, as none)
+    head = plan_create(Action.Create(label="A")._to_db_model()).head
+    assert "nickname" not in head.properties
+
+
+@no_type_check
 def test_a_label_worked_out_by_a_template_is_marked_so():
     class Person(Entity):
         _meta = Entity.Meta(label_template=LabelTemplate("{name}"))

@@ -7,13 +7,15 @@ What there is for:
 
     models   name, plural, description, help;  fields:   name, plural, help,
              and values (of a field that is one of a few fixed texts, `Literal["a", "b"]`): name;
-             incoming (relations from other models): name, plural, help
+             incoming (relations from other models): name, plural, help;
+             companions (of an entity, `Entity.Meta(companions=...)`, where declared): text
     enums    name, plural, description, help;  members:  name
 
 Where a text comes from: the name is the verbose name (`Field(title=...)`) if there is one, else the
 name in the code, written as words ("BirthRecord" is "Birth record"); the description is the
 docstring; the help of a field is `Field(description=...)`; a plural and the help of a model are empty
-(an empty plural means: use the singular).
+(an empty plural means: use the singular). A companion's text, the line over its section in the form of a new entity,
+is empty (the interface's general line is used) until a person writes one.
 
 An installed app can add models of its own (`hooks.translatable_models`: `pangloss-derived` adds its derived classes).
 """
@@ -60,6 +62,8 @@ class Extracted:
     field_chain: dict[str, dict[str, list[str]]] = field(default_factory=dict)
     # model -> its kind ("Entity", "Document", ...)
     kinds: dict[str, str] = field(default_factory=dict)
+    # entity -> {companion name: the model that declares it, whose texts it has (see `companion_owner`)}
+    companion_owner: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def entities(self, app: str | None = None) -> list[tuple[str, str]]:
         return [key for key, owner in self.apps.items() if app in (None, owner)]
@@ -105,6 +109,22 @@ def field_chain(
     if base_most and base_most[-1] not in chain:
         chain.append(base_most[-1])
     return chain or [model.__name__]
+
+
+def companion_owner(model: type, name: str, apps: list[str], known: set[str]) -> str:
+    """The model whose texts a companion (`Entity.Meta(companions=...)`) of `model` has: the base-most of those above
+    it (in an installed app, among the models) that have the same companion, as a subclass inherits its parent's"""
+    from pangloss_models.companions import companion_named
+
+    own = companion_named(model, name)
+    owners = [
+        cls.__name__
+        for cls in model.__mro__
+        if cls.__name__ in known
+        and app_of_module(cls.__module__, apps) is not None
+        and companion_named(cls, name) == own
+    ]
+    return owners[-1] if owners else model.__name__
 
 
 def verbose_name(definition: Any) -> str | None:
@@ -172,6 +192,7 @@ def extract(exported: dict[str, Any], apps: list[str]) -> Extracted:
     the interface's file, `owner_of_model`)"""
     result = Extracted()
     registry = ModelRegistry.all_models()
+    known = set(exported["models"])
 
     for name, entry in sorted(exported["models"].items()):
         model = registry.get(name)
@@ -216,6 +237,13 @@ def extract(exported: dict[str, Any], apps: list[str]) -> Extracted:
             result.texts[(*item, "name")] = words(incoming["name"])
             result.texts[(*item, "plural")] = ""
             result.texts[(*item, "help")] = ""
+
+        # (a companion's own line for its section, said where it is declared: empty, the interface's general line)
+        for companion in entry.get("companions") or []:
+            owner = companion_owner(model, companion["name"], apps, known)
+            result.companion_owner.setdefault(name, {})[companion["name"]] = owner
+            if owner == name:
+                result.texts[(*key, "companions", companion["name"], "text")] = ""
 
     for extra in (m for function in hooks.translatable_models for m in function()):
         app = app_of_module(extra.module, apps)

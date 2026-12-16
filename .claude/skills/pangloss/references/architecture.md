@@ -61,6 +61,11 @@ default: the query finds the rows, drops what the models do not show, sorts, cou
 properties (reading them is what costs). `?incoming_limit=` and `GET /api/NAME/{id}/incoming/{field}` read some of it
 (`operations.get_entity_with_some`, `get_incoming`: for the API, not bound to the models).
 
+A key added to `export_models()` is in the migrations' snapshot: say in `pangloss_models.migrations.snapshot.KEYS`
+whether it is data (then `diff` must find a change of it, which `state.replay` makes again) or not, or
+`test_migration_snapshot_keys.py` fails. A key for the interface alone goes in `export_definitions()` (or
+`hooks.definition_extras`), which the snapshot does not have.
+
 Tests reset the registry before each test (`ModelRegistry._reset()`), so classes declared inside a test do not leak.
 Do the same in a scratch script that declares classes twice.
 
@@ -138,8 +143,8 @@ tested there. A backend's own `tests/` are for what only it has.
   subclass, with `Content-Location`.
 - `POST /api/NAME/with-companions` (an entity with companions): it and its companion documents in one transaction,
   through `pangloss_models.create_heads`, which writes several heads in order, each able to refer to those before;
-  `POST /api/create-heads` the same for any heads (at most 100, each with the id the request gives it, if any), which
-  the SDK's `create_heads` sends (`implementation_docs/companion-documents.md`).
+  `POST /api/create-heads` the same for any heads (at most 100, each with the id the request gives it, if any: an id
+  beside an item only from an admin, 403 otherwise), which the SDK's `create_heads` sends (`implementation_docs/companion-documents.md`).
 - Merging two entities (`pangloss_api/routes/merges.py`): `POST /api/NAME/{id}/merge` (and `/merge/preview`,
   `/merge/propose`), `GET /api/merges`, `POST /api/merges/{merge}/verify|reject|undo`. Who merges alone is the
   setting `MERGE_DIRECTLY` (admins by default); everyone else proposes and a different user verifies, a rule the

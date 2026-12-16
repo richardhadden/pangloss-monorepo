@@ -66,10 +66,46 @@ def structure_id(change: c.Change) -> str:
 
 
 def checksum_of(changes: Iterable[c.Change]) -> str:
-    canonical = json.dumps(
-        [change.to_dict() for change in changes], sort_keys=True, default=str
+    """Of what the changes are, without how safe each is rated (`safety`, written in the file for a reader): a rating
+    corrected later does not make an applied migration look edited"""
+    return _digest([_without_safety(change.to_dict()) for change in changes])
+
+
+def checksums_of(changes: Iterable[c.Change]) -> tuple[str, str]:
+    """`checksum_of`, and the checksum that the record of a migration applied before 2026-12-16 has: of the changes
+    with their ratings of then (`RATED_BEFORE`), which were part of it"""
+    changes = list(changes)
+    return checksum_of(changes), _digest(
+        [_rated_before(change.to_dict()) for change in changes]
     )
+
+
+# The ratings that were part of the checksum until 2026-12-16, of the changes whose rating has been corrected since
+RATED_BEFORE: dict[str, Any] = {
+    "RemoveEnum": lambda data: "transforming",
+    "AlterEdgeModel": lambda data: "additive" if data.get("new") else "lossy",
+}
+
+
+def _digest(data: list) -> str:
+    canonical = json.dumps(data, sort_keys=True, default=str)
     return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def _without_safety(data: dict[str, Any]) -> dict[str, Any]:
+    data = {key: value for key, value in data.items() if key != "safety"}
+    if isinstance(data.get("changes"), list):  # (a `StateOnly`)
+        data["changes"] = [_without_safety(inner) for inner in data["changes"]]
+    return data
+
+
+def _rated_before(data: dict[str, Any]) -> dict[str, Any]:
+    data = dict(data)
+    if data.get("change") in RATED_BEFORE:
+        data["safety"] = RATED_BEFORE[data["change"]](data)
+    if isinstance(data.get("changes"), list):
+        data["changes"] = [_rated_before(inner) for inner in data["changes"]]
+    return data
 
 
 @dataclass(frozen=True)
@@ -107,6 +143,11 @@ class Migration:
     @property
     def checksum(self) -> str:
         return checksum_of(self.changes)
+
+    @property
+    def checksums(self) -> tuple[str, str]:
+        """The checksums a record of it may have: `checksum`, and that of one applied before 2026-12-16"""
+        return checksums_of(self.changes)
 
     def __str__(self) -> str:
         return f"{self.app}.{self.name}"

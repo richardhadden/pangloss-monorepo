@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from conftest import forget
-from helpers import box, hydrated, outside_similar, pick
+from helpers import add_filter, box, hydrated, outside_similar, pick
 from playwright.sync_api import Page, expect
 
 
@@ -126,6 +126,20 @@ def test_two_said_to_be_the_same_are_merged_from_the_section_and_the_claims_stil
     assert status == 200
     assert [entity["id"] for entity in ledger["entries"][0]["target"]] == [claims.maximilian, claims.charles]
     assert ledger["entries"][0]["target"][1]["mergedInto"] == claims.maximilian
+    # ... and its page says so beside Charles's chip: "merged into" and the chip of Maximilian, a link to him; the form
+    # too, where the chip of Charles is still his to remove
+    page.goto(f"/Ledger/{claims.first}")
+    hydrated(page)
+    mark = page.locator("main").get_by_test_id("merged-into").first
+    expect(mark).to_have_attribute("data-id", claims.maximilian)
+    expect(mark).to_contain_text("merged into")
+    expect(mark.get_by_role("link", name=re.compile("Maximilian"))).to_have_attribute("href", f"/Person/{claims.maximilian}")
+    expect(page.locator("main").get_by_test_id("merged-into")).to_have_count(2)  # (in the denial too)
+    page.goto(f"/Ledger/{claims.first}/edit")
+    hydrated(page)
+    form_mark = page.locator("main").get_by_test_id("merged-into").first
+    expect(form_mark.get_by_role("link", name=re.compile("Maximilian"))).to_be_visible()
+    expect(page.get_by_role("button", name="Remove Charles the Bold").first).to_be_visible()
 
 
 @pytest.fixture
@@ -249,3 +263,33 @@ def test_a_large_cluster_is_warned_of(page: Page, chain):
     expect(cluster.get_by_test_id("identity-further")).to_have_count(4)
     # (the furthest, with the whole way to it)
     expect(cluster.locator(f"[data-testid='identity-further'][data-id='{last}']").get_by_role("link")).to_have_count(5)
+
+
+def test_the_search_form_finds_what_names_any_recorded_as_the_same(page: Page, claims):
+    """`$same_as` in the search form (the library's key, offered for a class a claim of identity can name): beside the
+    entities picked for a relation, "or any recorded as the same" finds what names any of their cluster too, is kept in
+    the address, and is read back from it"""
+    from test_search_form import form_in_address, open_form, results
+
+    open_form(page, "Statement")
+    add_filter(page, "about")
+    page.get_by_role("combobox", name=re.compile("^Find")).fill("Maxim")
+    page.get_by_role("option", name="Person Maximilian").click()
+    # (the court is held by Marie, whom an alias says is Maximilian: not found by him alone)
+    expect(results(page)).to_have_count(0)
+    widen = page.get_by_role("button", name="or any recorded as the same")
+    expect(widen).to_have_attribute("aria-pressed", "false")
+    widen.click()
+    expect(results(page)).to_have_count(1)
+    expect(page.get_by_role("link", name="Court at Ghent")).to_be_visible()
+    expect(widen).to_have_attribute("aria-pressed", "true")
+    assert form_in_address(page)["fields"]["about"]["widen"] == "$same_as"
+    # (the address read again: the form as it was)
+    page.reload()
+    hydrated(page)
+    expect(results(page)).to_have_count(1)
+    expect(page.get_by_role("button", name="or any recorded as the same")).to_have_attribute("aria-pressed", "true")
+    # (a relation to a class no claim names is offered nothing of the kind: a role)
+    open_form(page, "Person")
+    add_filter(page, "has role")
+    expect(page.get_by_role("button", name="or any recorded as the same")).to_have_count(0)

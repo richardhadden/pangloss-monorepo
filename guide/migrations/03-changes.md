@@ -41,10 +41,10 @@ These conversions are understood:
 |------|----|
 | `str` | `int`, `float`, `bool` (`true` / `false`), `Decimal`, `date` (ISO text), an enum (the text must be the value of a member) |
 | `int` | `float`, `str`, `Decimal`, `bool` (non-zero is true) |
-| `float` | `int`, `str`, `Decimal` |
+| `float` | `int`, `str`, `Decimal` (the text Python writes, `1e+20`, `3.0`; on Neo4j only: Memgraph cannot write a float's text exactly, so there `str` and `Decimal` are refused) |
 | `bool` | `str`, `int` |
 | `Decimal` | `str`, `float`, `int` |
-| `date`, `datetime`, `time`, `timedelta` | `str` |
+| `date`, `datetime`, `time`, `timedelta` | `str` (the text Python writes: `2024-01-02T03:04:05`, `03:04:05.250000`, `P1DT2H`, on both databases) |
 | `UUID`, a URL, an email address, a path, a `Literal` of strings | `str`, and back: nothing to convert (the same text is stored; the migration says `StateOnly`) |
 | an enum | `str` (the member's value as text), another enum (by member name, or by `mapping` of member names) |
 
@@ -88,7 +88,8 @@ An *annotated value* is a value with extra fields of its own (for example a colo
 |------------|--------------|--------|
 | A plain field becomes an annotated value | The value is wrapped. **Asked** for the extra required fields, for the values that exist | transforming |
 | An annotated value becomes a plain field | The value is taken out; the extra fields are dropped | **lossy** |
-| The annotated value's class gains or loses a field, or a field takes another annotated class or value type (`WithCertainty[str]` to `WithCertainty[int]`) | **Not done yet**: a migration is written, but the stored values are left as they were. Those the new models cannot read are listed by `check-data`; move them with a hand-written migration ([chapter 6](06-by-hand.md)) | |
+| The annotated value's class gains, loses or renames a field, or a field of it takes another type or becomes optional or required | Every stored value of that class is changed, in single fields and in lists, as a node's field would be: a new required field is **asked** for its value (refused if left out and values exist), a type is converted as for a plain field (`on_failure`, `default`) | as for a node's field |
+| A field takes another annotated class (`WithCertainty[str]` to `WithSource[str]`) or value type (`WithCertainty[str]` to `WithCertainty[int]`) | Each stored value keeps the fields both classes have and loses those only the old one has; the value is converted to the new type (`on_failure`, `default`). **Asked** for the required fields only the new class has, for the values that exist (may be left out: it then fails if any exist). Refused when a field both classes have is of another type in each | transforming |
 
 ## Relations
 
@@ -134,7 +135,7 @@ Values on the edges (an edge model) are kept when a relation is wrapped, unwrapp
 | An embedded object becomes plain fields | The values are copied out and the node deleted; its other fields are lost | **lossy** |
 | Add an embedded object (not made of fields that were there) | A node of it is made for each owner that exists. **Asked** for the values of its required fields (they may be left out: nothing is needed if no owner exists). Refused when it could be any of several kinds (which one is not known) and an owner exists | additive |
 | A subclass of the embedded class is declared (in your app, or by an app you install, such as the Julian dates) | Nothing to the field: it holds the subclass too | safe |
-| The field no longer allows a class it did (`ExactDate \| UnknownDate` to `ExactDate`) | Marked **`[LOSES DATA]`**, but **not done yet**: the nodes of that class are left. `check-data` lists them; remove or convert them by hand | |
+| The field no longer allows a class it did (`ExactDate \| UnknownDate` to `ExactDate`) | Fails while any node of the field is of that class, saying how many; with `on_narrowing: 'remove'` in the file, they are deleted with what they own | **lossy** |
 
 ## `Fulfils`
 
@@ -155,7 +156,8 @@ Pangloss itself needs some indexes and uniqueness constraints. They are migratio
 - wrapping in a **conjunction**;
 - adding an **embedded object** that could be of several kinds (which one to make is not known), when the model has nodes;
 - adding a **required field** whose value was left out, when the model has nodes;
-- a **type conversion** Pangloss does not know (see the table above).
+- a **type conversion** Pangloss does not know (see the table above);
+- another **annotated class** for a field, when a field both classes have is of another type in each.
 
 ## Editing the answers in the file
 
@@ -165,10 +167,10 @@ The questions `makemigrations` asks are answered in the file for you. The other 
 |-------|----|--------|
 | `default` | add a required field; make a field required; convert with `on_failure: 'default'` | a value of the field's type |
 | `defaults` | wrapping; changing a wrapper; annotated values; edge models; embedded objects | `{'field_name': value, ...}` |
-| `on_failure` | change of type | `'fail'` (the default), `'null'`, `'default'` |
+| `on_failure` | change of type (of a field, or of an annotated value) | `'fail'` (the default), `'null'`, `'default'` |
 | `mapping` | enum to enum | `{'OLD': 'NEW', ...}` |
 | `keep` | list to single value | `'first'` or `'fail'` |
-| `on_narrowing` | a relation that may point to less | `'fail'` or `'remove'` |
+| `on_narrowing` | a relation that may point to less; an embedded field that allows fewer classes | `'fail'` or `'remove'` |
 | `replacement` | removing an enum member | the member name to give the values |
 
 Dates are written as ISO text (`'2024-05-01'`), and decimals as text (`'3.14'`).

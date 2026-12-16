@@ -261,7 +261,9 @@ CREATE = ModelKind(
     literal=CLIENT_LITERAL,
     embedded=rule({"optional", "bound", "fulfil"}, {"optional", "bound", "fulfil"}),
     relation=rule({"optional", "bound", "fulfil"}, {"optional", "bound", "fulfil"}),
-    annotated_value=rule({"bound", "fulfil"}, {"bound", "fulfil"}),
+    annotated_value=rule(
+        {"optional", "bound", "fulfil"}, {"optional", "bound", "fulfil"}
+    ),
 )
 
 UPDATE = ModelKind(
@@ -288,7 +290,9 @@ UPDATE = ModelKind(
     literal=CLIENT_LITERAL,
     embedded=rule({"optional", "bound", "fulfil"}, {"optional", "bound", "fulfil"}),
     relation=rule({"optional", "bound", "fulfil"}, {"optional", "bound", "fulfil"}),
-    annotated_value=rule({"bound", "fulfil"}, {"bound", "fulfil"}),
+    annotated_value=rule(
+        {"optional", "bound", "fulfil"}, {"optional", "bound", "fulfil"}
+    ),
 )
 
 CREATE_DB = ModelKind(
@@ -318,7 +322,7 @@ CREATE_DB = ModelKind(
     literal=rule({"optional", "fulfil"}, {"fulfil", "optional"}),
     embedded=rule({"optional", "fulfil"}, {"optional", "fulfil"}),
     relation=rule({"optional", "fulfil"}, {"optional", "fulfil"}),
-    annotated_value=rule({"fulfil"}, {"fulfil"}),
+    annotated_value=rule({"optional", "fulfil"}, {"optional", "fulfil"}),
 )
 
 UPDATE_DB = ModelKind(
@@ -346,7 +350,7 @@ UPDATE_DB = ModelKind(
     literal=rule({"optional", "fulfil"}, {"optional", "fulfil"}),
     embedded=rule({"optional", "fulfil"}, {"optional", "fulfil"}),
     relation=rule({"optional", "fulfil"}, {"optional", "fulfil"}),
-    annotated_value=rule({"fulfil"}, {"fulfil"}),
+    annotated_value=rule({"optional", "fulfil"}, {"optional", "fulfil"}),
 )
 
 VIEW = ModelKind(
@@ -369,7 +373,9 @@ VIEW = ModelKind(
     literal=CLIENT_LITERAL,
     embedded=rule({"optional", "bound", "fulfil"}, {"optional", "bound", "fulfil"}),
     relation=rule({"optional", "bound", "fulfil"}, {"optional", "bound", "fulfil"}),
-    annotated_value=rule({"bound", "fulfil"}, {"bound", "fulfil"}),
+    annotated_value=rule(
+        {"optional", "bound", "fulfil"}, {"optional", "bound", "fulfil"}
+    ),
 )
 
 KINDS: dict[str, ModelKind] = {

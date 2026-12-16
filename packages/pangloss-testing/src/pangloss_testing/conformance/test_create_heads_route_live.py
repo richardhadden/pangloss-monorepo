@@ -2,7 +2,7 @@
 the API"): written in the order sent, in one transaction, a later one naming an earlier one by the id the request gives
 it; what one of them does not pass is refused at its place in the body (`["body", "items", i, "item", ...]`) and
 nothing is written; a head is refused as its own create would be (a class with no create of its own, a field kept by
-something else); at most `MOST_HEADS`; logged in only"""
+something else); at most `MOST_HEADS`; logged in only; an id beside an item only from an admin"""
 
 from typing import no_type_check
 from uuid import uuid4, uuid7
@@ -67,9 +67,11 @@ def client_for(app) -> httpx.AsyncClient:
     )
 
 
-async def logged_in(client, username="john") -> dict:
+async def logged_in(client, username="john", admin=False) -> dict:
     if await service.get_user(username) is None:
-        await service.create_user(username, f"{username}@example.com", PASSWORD)
+        await service.create_user(
+            username, f"{username}@example.com", PASSWORD, admin=admin
+        )
     response = await client.post(
         "/api/users/token", data={"username": username, "password": PASSWORD}
     )
@@ -97,7 +99,8 @@ async def test_the_heads_are_made_in_order_and_a_later_one_names_an_earlier_one_
     }
     async with client_for(create_app()) as client:
         assert (await client.post(PATH, json=body)).status_code == 401
-        john = await logged_in(client)
+        # (an id beside an item: an admin's)
+        john = await logged_in(client, "admin", admin=True)
         response = await client.post(
             PATH, json=body, params={"detail": "true"}, headers=john
         )
@@ -142,7 +145,7 @@ async def test_what_one_head_does_not_pass_is_refused_at_its_place_and_nothing_i
         }
 
     async with client_for(create_app()) as client:
-        john = await logged_in(client)
+        john = await logged_in(client, "admin", admin=True)
 
         async def sent(*items, **extra):
             return await client.post(
@@ -233,3 +236,69 @@ async def test_an_admin_names_who_made_them_and_others_may_not(
     assert made.status_code == 201, made.text
     (person,) = made.json()["items"]
     assert [c["username"] for c in person["meta"]["createdBy"]] == ["bea"]
+
+
+@no_type_check
+async def test_only_an_admin_gives_an_id_beside_an_item_and_anyone_may_give_one_a_create_with_id_class_takes(
+    db_driver, clear_database
+):
+    """Decided 2026-12-16 (QUESTIONS.md 19): an id beside an item is an admin's; anyone else is refused with a 403 at
+    that item, and nothing is written. An id inside the item, of a class with `create_with_id`, is allowed to anyone
+    logged in, as `POST /api/NAME` allows it"""
+
+    class Person(Entity):
+        pass
+
+    class Place(Entity):
+        _meta = Entity.Meta(create_with_id=True)
+
+    initialise()
+    given = uuid7()
+    with_id_beside = {
+        "items": [
+            {"item": {"type": "Person", "label": "Ada"}},
+            {"item": {"type": "Person", "label": "Bo"}, "id": str(given)},
+        ]
+    }
+    place_id = uuid7()
+    with_id_inside = {
+        "items": [
+            {
+                "item": {
+                    "type": "Place",
+                    "label": "Kent",
+                    "id": str(place_id),
+                    "create_new": True,
+                }
+            }
+        ]
+    }
+    async with client_for(create_app()) as client:
+        john = await logged_in(client)
+        refused = await client.post(PATH, json=with_id_beside, headers=john)
+        inside = await client.post(PATH, json=with_id_inside, headers=john)
+        # (the same id inside the item by a single create, for the same user)
+        single = await client.post(
+            "/api/Place",
+            json={
+                "type": "Place",
+                "label": "Sussex",
+                "id": str(uuid7()),
+                "create_new": True,
+            },
+            headers=john,
+        )
+        admin = await logged_in(client, "admin", admin=True)
+        made = await client.post(PATH, json=with_id_beside, headers=admin)
+
+    assert refused.status_code == 403, refused.text
+    (problem,) = refused.json()["detail"]
+    assert problem["loc"] == ["body", "items", 1, "id"]
+    assert "only an admin" in problem["msg"]
+    assert inside.status_code == 201, inside.text
+    assert inside.json()["items"][0]["id"] == str(place_id)
+    assert single.status_code == 201, single.text
+    assert made.status_code == 201, made.text
+    assert made.json()["items"][1]["id"] == str(given)
+    # (the refused request wrote nothing: one Ada, the admin's)
+    assert heads(db_driver) == ["Ada", "Bo", "Kent", "Sussex"]

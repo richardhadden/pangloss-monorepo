@@ -1360,16 +1360,8 @@ def define_field(
 ) -> FieldDefinition | None:
     """The definition of a field, by what its type is. None if the type is not one that is supported."""
     if optional := optional_object(field_info.annotation):
-        if isclass(optional) and issubclass(optional, AnnotatedValue):
-            # (the models of an annotated value have no rule for its being left out: refused, not made required)
-            raise PanglossModelError(
-                f"{model.__name__}.{field_name}: an optional annotated value is not supported: "
-                f"`{short_name(optional)} | None`. Declare it as `{short_name(optional)}`, or as "
-                f"`list[{short_name(optional)}]`, which may be empty",
-                fix="drop_optional",
-            )
-        # `Person | None`, `Date | None`: a single relation or embedded object that may be absent, defined as the
-        # single one is, and marked optional
+        # `Person | None`, `Date | None`, `WithCertainty[str] | None`: a single relation, embedded object or annotated
+        # value that may be absent, defined as the single one is, and marked optional
         field_info = copy(field_info)
         field_info.annotation = optional
         definition = define_field(
@@ -1453,8 +1445,8 @@ SUPPORTED_TYPES = (
 
 
 def optional_object(annotation: Any) -> Any:
-    """`Person | None` (or `Person | Place | None`, `Date | None`) as `Person`; None if the annotation is not a single
-    relation or embedded object made optional"""
+    """`Person | None` (or `Person | Place | None`, `Date | None`, `WithCertainty[str] | None`) as `Person`; None if the
+    annotation is not a single relation, embedded object or annotated value made optional"""
     if not annotation_is_optional(annotation):
         return None
     members = [member for member in get_args(annotation) if member is not NoneType]
@@ -1478,8 +1470,14 @@ def unsupported_error(
     where = f"{model.__name__}.{field_name}"
     inner = literals.without_none(annotation)
     if annotation_is_optional(annotation) and is_list_relatable(inner):
+        item = get_args(inner)[0]
+        what = (
+            "annotated values"
+            if isclass(item) and issubclass(item, AnnotatedValue)
+            else "relations"
+        )
         return PanglossModelError(
-            f"{where}: an optional list of relations is not supported: `list[{short_name(get_args(inner)[0])}]` "
+            f"{where}: an optional list of {what} is not supported: `list[{short_name(item)}]` "
             "already may be empty (`[]`); declare the field as that",
             fix="drop_optional",
         )

@@ -44,3 +44,23 @@ pangloss-testing = { workspace = true }
 pangloss-core = { workspace = true }
 pangloss-sdk = { workspace = true }
 pangloss-models = { workspace = true }
+
+# Mutation testing, by hand (implementation_docs/mutation-testing.md, "How to run it"): from this directory,
+# `rm -rf mutants && ../../.venv/bin/mutmut run --max-children 8`. Not run by `run_tests.sh`.
+# The pure modules, against the tests that need no database (the live run of `rules.py` and `query.py` is in the doc)
+[tool.mutmut]
+source_paths = ["src"]
+only_mutate = [
+    "src/pangloss_dates/julian/__init__.py",
+    "src/pangloss_dates/julian/models.py",
+    "src/pangloss_dates/gregorian/__init__.py",
+    "src/pangloss_dates/gregorian/models.py",
+    "src/pangloss_dates/easter.py",
+    "src/pangloss_dates/bounds.py",
+    "src/pangloss_dates/calendar.py",
+    "src/pangloss_dates/recurrence.py",
+    "src/pangloss_dates/edtf.py",
+    "src/pangloss_dates/labels.py",
+]
+pytest_add_cli_args_test_selection = ["tests"]
+pytest_add_cli_args = ["--ignore=tests/live", "-p", "no:cacheprovider", "-q"]

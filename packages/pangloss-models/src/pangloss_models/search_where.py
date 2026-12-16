@@ -732,7 +732,9 @@ def value_type(base: Any) -> dict[str, Any]:
 def export_search_patterns(models: Iterable[Any]) -> dict[str, Any]:
     """For each model with a `Where`: its kind (`document`, `entity`, `embedded`), the fields of its `Where` (the
     operators each takes, the type of its values, and for a relation the classes it can point at), and what a
-    search of it can be ordered by. (What the interface makes its TypeScript types of patterns from.)"""
+    search of it can be ordered by; and the keys of installed apps offered for it, `flags` (a yes or a no) and
+    `widens` (an entity's id, finding others with it). (What the interface makes its TypeScript types of patterns
+    from.)"""
     patterns: dict[str, Any] = {}
     for model in sorted(models, key=lambda m: m.__name__):
         where = vars(model).get("Where")
@@ -757,6 +759,17 @@ def export_search_patterns(models: Iterable[Any]) -> dict[str, Any]:
         ]
         if flags:
             patterns[model.__name__]["flags"] = sorted(flags)
+        # (the keys an installed app adds that take an entity's id and find others with it, `$same_as`: offered beside
+        # the entities picked for a relation to the class)
+        widens = [
+            extension.key
+            for extension in search_extensions().values()
+            if extension.widens
+            and kind in extension.kinds
+            and (extension.offered_for is None or extension.offered_for(model))
+        ]
+        if widens:
+            patterns[model.__name__]["widens"] = sorted(widens)
     return patterns
 
 

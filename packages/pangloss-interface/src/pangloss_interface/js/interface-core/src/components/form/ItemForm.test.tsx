@@ -243,10 +243,10 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function show(client: ApiClient, props: Partial<Parameters<typeof ItemForm>[0]> = {}) {
+function show(client: ApiClient, props: Partial<Parameters<typeof ItemForm>[0]> = {}, into?: HTMLElement) {
   const saved: unknown[] = [];
-  const container = document.createElement("div");
-  document.body.append(container);
+  const container = into ?? document.createElement("div");
+  if (!into) document.body.append(container);
   const form = () => (
     <EitherWay
       type="Factoid"
@@ -330,6 +330,21 @@ test("Cmd/Ctrl+S saves, and is kept from the browser even with nothing to save",
   press();
   await settle();
   expect(saved).toEqual([{ id: "f1", type: "Factoid", label: "F" }]);
+});
+
+test("a new item's label takes the cursor once it is in the document, if the form was settled before it was", async () => {
+  // (as on a page reached by a link while the page before is still on show: the new page is drawn, and settled, before
+  // it is put in the document)
+  const { client } = fakeClient(() => ({}));
+  const container = document.createElement("div");
+  show(client, {}, container);
+  await settle(20);
+  const label = container.querySelector('[aria-label="Label"]');
+  expect(label).not.toBeNull();
+  expect(document.activeElement).not.toBe(label);
+  document.body.append(container);
+  await settle(100);
+  expect(document.activeElement).toBe(byLabel("Label"));
 });
 
 test("a new item starts with the cursor in its label, and one being edited does not", async () => {

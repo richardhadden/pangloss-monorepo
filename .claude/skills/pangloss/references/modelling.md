@@ -50,7 +50,7 @@ initialisation and each use gets its own generated models. Docstrings of classes
 | `str`, `int`, `float`, `bool`, `date`, `datetime`, `time`, `timedelta`, `Decimal`, `UUID`, the URL, email, IP and path types, `re.Pattern`, `Fraction`, an `Enum`, a `Literal[...]`, a `TypedDict`; `list`/`set`/`tuple` of these; any as `X \| None` | literal | A property of the node. `Decimal`, `UUID`, a URL and the like are strings (the export says the format). An enum is the member's *value* (so renaming a member changes nothing; changing its value is a migration). `None` is not written; falsy values (`0`, `""`, `[]`) are. The list of types is `pangloss_models.literals`; a package may add a codec |
 | Another declared class, a union, a `list[...]` of them, a trait, a generic wrapper | relation | Nodes and edge pairs (below) |
 | An `Embedded` class, or a union of them | embedded | A node, joined like a relation |
-| An `AnnotatedValue[...]` | annotated value | A map property |
+| An `AnnotatedValue[...]`, a `list[...]` of them; a single one as `X \| None` | annotated value | A map property (a list of maps; `None`: no property) |
 | `Annotated[T, DBField]` | database-side field | In `CreateDB`, not in `Create`: filled by a validator or `to_db`, not by the user |
 | `Annotated[T, Computed()] = ...` | computed field (a literal, a list of them, or a relation to entities) | Read with the model (`View`, `HeadView`), in no `Create`, `Update` or database model: written by the backend's `set_computed` alone, with no new version. Must be able to be empty (a default, a list, or `X \| None`). A computed relation is no reference |
 
@@ -154,8 +154,9 @@ lets one payload make a node that is also an `Other`, with its labels. See `impl
 
 Each of these raises at `initialise()`:
 
-- an optional list of relations (`list[Person] | None`): `list[Person]` may already be empty (a single relation or
-  embedded object may be optional: `Person | None`, `Date | None`);
+- an optional list of relations or annotated values (`list[Person] | None`): `list[Person]` may already be empty (a
+  single relation, embedded object or annotated value may be optional: `Person | None`, `Date | None`,
+  `WithCertainty[str] | None`);
 - a list of embedded objects (a list of annotated values, `list[WithCertainty[str]]`, is allowed: a list of maps; to
   give one certainty to a whole list, `WithCertainty[list[str]]`);
 - a plain `dict` (use a `TypedDict`), `bytes`, `complex`, a pydantic model or dataclass (use an `Embedded` or a

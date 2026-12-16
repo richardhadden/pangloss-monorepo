@@ -264,7 +264,7 @@ class Hypothetical[T](SemanticSpace[T]):
   TypeScript types are in `interface-core/src/types/models.ts` (`Veridical`, `SpaceFit`, `DegreeStep`, `SpaceLogical`,
   `FieldAttribution`). The interface's port of the walk reads them (`schema/spaces.ts`, `spaceFacts`, step 7.3).
 - **Not data**: none of this changes what is stored. The migrations' snapshot leaves the five keys out of a semantic
-  space's entry and `attribution` out of a field's (`migrations/snapshot.py`, `SPACE_KEYS`, `FIELD_KEYS`), so a change
+  space's entry and `attribution` out of a field's (`migrations/snapshot.py`, `KEYS`), so a change
   of any of them makes no migration and leaves the hash as it was. The lengths of `contents` are validators, which are
   not in the hash either.
 
@@ -364,7 +364,7 @@ only, so a value of the wrong type is refused where it is written. It is given a
   "record"}`. No other kind has one. The TypeScript types are `GroundDefinition` and `Standing` in
   `interface-core/src/types/models.ts`.
 - **Not data**: nothing stored changes. The migrations' snapshot leaves `ground` out of a model's entry
-  (`migrations/snapshot.py`, `HEAD_KEYS`), so a change of it makes no migration and leaves the hash as it was.
+  (`migrations/snapshot.py`, `KEYS`), so a change of it makes no migration and leaves the hash as it was.
 
 ## The walk: what a path says of a node ✅
 

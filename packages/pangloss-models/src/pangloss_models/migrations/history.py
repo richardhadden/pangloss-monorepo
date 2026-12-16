@@ -41,7 +41,7 @@ def problems(
             continue
         if record.get("status") == "applied" and record.get("checksum") not in (
             None,
-            graph.migrations[key].checksum,
+            *graph.migrations[key].checksums,
         ):
             found.append(
                 f"{name} was applied, and has been changed since (a fix is a new migration)"

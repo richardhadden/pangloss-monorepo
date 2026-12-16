@@ -20,6 +20,7 @@ const english: TranslationBundle = {
         seal: { name: "Seal", plural: "", help: "", values: { red_lead: "Red lead", wax: "Wax" } },
       },
       incoming: { carried_out: { name: "Carried out", plural: "", help: "" } },
+      companions: { naming: { text: "What the source says of the name" }, plain: { text: "" } },
     },
   },
   enums: { Colour: { name: "Colour", plural: "Colours", members: { RED: { name: "Red" } } } },
@@ -37,6 +38,7 @@ const german: TranslationBundle = {
         seal: { name: "Siegel", plural: "", help: "", values: { red_lead: "Rotes Blei", wax: "Wachs" } },
       },
       incoming: { carried_out: { name: "Ausgeführt", plural: "", help: "" } },
+      companions: { naming: { text: "Was die Quelle über den Namen sagt" }, plain: { text: "" } },
     },
   },
   enums: { Colour: { name: "Farbe", plural: "Farben", members: { RED: { name: "Rot" } } } },
@@ -88,6 +90,11 @@ test("the default language is there without loading anything", () => {
   expect(tr.valueName("Person", "seal", "gold_leaf")).toBe("Gold leaf");
   expect(tr.valueName(undefined, undefined, "not_said")).toBe("Not said");
   expect(tr.valueName("Person", "seal", "it's so")).toBe("it's so");
+  // (a companion's own line; empty where it has none, of an entity or a companion not known too)
+  expect(tr.companionText("Person", "naming")).toBe("What the source says of the name");
+  expect(tr.companionText("Person", "plain")).toBe("");
+  expect(tr.companionText("Person", "other")).toBe("");
+  expect(tr.companionText("Place", "naming")).toBe("");
   expect(load).not.toHaveBeenCalled();
 });
 
@@ -114,6 +121,7 @@ test("another language is loaded when it is chosen, once, and the page keeps the
   expect(tr.enumName("Colour", true)).toBe("Farben");
   expect(tr.memberName("Colour", "RED")).toBe("Rot");
   expect(tr.valueName("Person", "seal", "red_lead")).toBe("Rotes Blei");
+  expect(tr.companionText("Person", "naming")).toBe("Was die Quelle über den Namen sagt");
   expect(document.documentElement.lang).toBe("de");
   expect(localStorage.getItem("pangloss.language")).toBe("de");
   // back to English, and to German again: nothing is fetched twice

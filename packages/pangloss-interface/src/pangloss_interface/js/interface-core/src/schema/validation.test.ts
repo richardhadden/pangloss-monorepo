@@ -69,6 +69,7 @@ const definitions = {
         embedded("when", ["Day"]),
         { ...base, name: "named", key: "named", kind: "annotatedValue", model: "WithCertainty", valueType: { type: "str" } },
         { ...base, name: "nicknames", key: "nicknames", kind: "annotatedValue", model: "WithCertainty", valueType: { type: "str" }, many: true },
+        { ...base, name: "byname", key: "byname", kind: "annotatedValue", model: "WithCertainty", valueType: { type: "str" }, nullable: true },
         { ...base, name: "odd", key: "odd", kind: "unknown" },
       ],
     }),
@@ -248,6 +249,16 @@ test("an annotated value has its value, of the field's type, and the fields of i
     ["named.certainty", "required", {}],
     ["named.value", "wrong_type", { expected: "string" }],
   ]);
+});
+
+test("an optional annotated value with nothing in any part is none; one partly given is checked", () => {
+  expect(problems(factoid({ byname: { value: "", certainty: undefined } }))).toEqual([]);
+  expect(problems(factoid({ byname: { value: null } }))).toEqual([]);
+  expect(problems(factoid({ byname: {} }))).toEqual([]);
+  expect(problems(factoid({ byname: { value: "Ro", certainty: 1 } }))).toEqual([]);
+  expect(problems(factoid({ byname: { value: "", certainty: 2 } }))).toEqual([["byname.value", "required", {}]]);
+  // (a required one with nothing in it is told so)
+  expect(problems(factoid({ named: { value: "" } }))).toEqual([["named.certainty", "required", {}], ["named.value", "required", {}]]);
 });
 
 test("a list of annotated values has each one checked, at its place in the list", () => {

@@ -16,9 +16,12 @@
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspace interface-app",
     "dev": "npm run dev --workspace interface-app",
-    "start": "npm run start --workspace interface-app"
+    "start": "npm run start --workspace interface-app",
+    "mutation": "stryker run stryker.config.json"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "dependency-cruiser": "^18.7.0",
     "typescript": "^5.9.2"
   }

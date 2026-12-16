@@ -248,6 +248,43 @@ test("what is sent has no meta and no incoming fields, references are only type 
   });
 });
 
+test("an optional annotated value left empty is not sent; a required one, and one partly given, are", () => {
+  const annotated = (key: string, extra: Record<string, unknown>) => ({
+    name: key,
+    key,
+    kind: "annotatedValue",
+    model: "WithCertainty",
+    valueType: { type: "str" },
+    ...extra,
+  });
+  const withAnnotated = {
+    ...definitions,
+    models: {
+      ...definitions.models,
+      Naming: model("Naming", {
+        fields: [
+          annotated("nickname", { required: false, nullable: true }),
+          annotated("name", { required: true, nullable: false }),
+          annotated("aliases", { required: true, nullable: false, many: true }),
+        ] as never,
+      }),
+    },
+  } as unknown as ModelDefinitions;
+  // (the value cleared, nothing else given)
+  expect(cleanForSave(withAnnotated, { type: "Naming", nickname: { value: "" }, name: { value: "" }, aliases: [] })).toEqual(
+    { type: "Naming", name: {}, aliases: [] },
+  );
+  // (a certainty without its value is sent, for the form's check and the API to refuse: nothing given is dropped)
+  expect(cleanForSave(withAnnotated, { type: "Naming", nickname: { value: "", certainty: 2 } })).toEqual({
+    type: "Naming",
+    nickname: { certainty: 2 },
+  });
+  expect(cleanForSave(withAnnotated, { type: "Naming", nickname: { value: "Jo", certainty: 2 } })).toEqual({
+    type: "Naming",
+    nickname: { value: "Jo", certainty: 2 },
+  });
+});
+
 test("nothing inside a new node is sent with an id, but references to entities keep theirs", () => {
   // (a statement cut and pasted, with its ids, into a new semantic space of the same document)
   const moved = { type: "Transfer", id: "t1", label: "Gift", date: { type: "Note", id: "d1" }, to: { type: "Person", id: "p1" } };

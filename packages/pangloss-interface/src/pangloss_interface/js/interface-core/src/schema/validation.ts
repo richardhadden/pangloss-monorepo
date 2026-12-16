@@ -58,6 +58,11 @@ export function isBlank(definitions: ModelDefinitions, value: unknown): boolean 
   );
 }
 
+/** Whether an annotated value (`{value, certainty}`) has nothing in any part of it: an optional one is then none */
+export function emptyAnnotated(definitions: ModelDefinitions, value: unknown): boolean {
+  return isBlank(definitions, value) || (isObject(value) && Object.values(value).every((part) => isBlank(definitions, part)));
+}
+
 const numberOf = (validator: Validator, key: string) =>
   typeof validator[key] === "number" ? (validator[key] as number) : undefined;
 
@@ -278,13 +283,18 @@ export class ItemSchemas {
           listOf(this.definitions, valueSchema(this.definitions, field.item, field.itemValidators), field.validators),
           required,
         );
-      case "annotatedValue":
-        return this.entry(
+      case "annotatedValue": {
+        const schema = this.entry(
           field.many
             ? listOf(this.definitions, this.annotated(field.model, field.valueType), [])
             : this.annotated(field.model, field.valueType),
           required,
         );
+        // (an optional one with every part of it left empty is none, as `cleanForSave` sends it: not checked)
+        return field.many || !field.nullable
+          ? schema
+          : v.optional(v.lazy((input) => (emptyAnnotated(this.definitions, input) ? v.unknown() : schema)));
+      }
       case "embedded":
         return this.entry(this.oneOf(field.types.map((type) => [type, () => this.model(type, {})])), required);
       case "relation": {

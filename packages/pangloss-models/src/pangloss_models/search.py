@@ -167,13 +167,19 @@ class Extension:
 
     `flag`: its value is `true` or `false`, and the search form offers it as a filter of its own ("derived: yes /
     no"), for the classes `offered_for` says (all of its kinds, if not given): the export of the search patterns
-    names it for each (`flags`)"""
+    names it for each (`flags`).
+
+    `widens`: its value is the id of an entity, and it finds that entity or others it stands for (`$same_as` of
+    `pangloss-library`: those recorded as the same). The search form offers it beside the entities picked for a
+    relation to one of the classes `offered_for` says, and writes `{"where": {key: id}}` for each entity picked: the
+    export of the search patterns names it for each (`widens`)"""
 
     key: str
     check: Callable[[type, Any, bool, str], Checked]
     kinds: tuple[str, ...] = ("entity", "document")
     flag: bool = False
     offered_for: Callable[[type], bool] | None = None
+    widens: bool = False
 
 
 extensions: dict[str, Extension] = {}

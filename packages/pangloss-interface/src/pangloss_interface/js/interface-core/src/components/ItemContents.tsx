@@ -375,6 +375,7 @@ function ObjectValue(props: {
               href={`/${type()}/${props.value.id}`}
               spaces={trail()}
               path={props.asChip ? storedPath() : undefined}
+              mergedInto={typeof props.value.mergedInto === "string" ? props.value.mergedInto : undefined}
               edgeProperties={
                 isObject(props.value.edgeProperties)
                   ? props.value.edgeProperties

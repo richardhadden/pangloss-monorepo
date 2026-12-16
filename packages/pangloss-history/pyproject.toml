@@ -31,3 +31,19 @@ pangloss-api = { workspace = true }
 pangloss-core = { workspace = true }
 pangloss-models = { workspace = true }
 pangloss-users = { workspace = true }
+
+# Mutation testing, by hand (implementation_docs/mutation-testing.md, "How to run it"): from this directory,
+# `rm -rf mutants && ../../.venv/bin/mutmut run --max-children 8`. Not run by `run_tests.sh`.
+[tool.mutmut]
+source_paths = ["src"]
+only_mutate = [
+    "src/pangloss_history/upgrade.py",
+    "src/pangloss_history/diff.py",
+    "src/pangloss_history/draft.py",
+    "src/pangloss_history/summary.py",
+    "src/pangloss_history/view.py",
+    "src/pangloss_history/restore.py",
+    "src/pangloss_history/store.py",
+]
+pytest_add_cli_args_test_selection = ["tests"]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "-q", "-m", "not database"]

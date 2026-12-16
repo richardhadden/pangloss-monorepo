@@ -48,10 +48,12 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 PASSWORD = "correct horse"
 
 
-async def sdk_for(app, username="sdkuser"):
+async def sdk_for(app, username="sdkuser", admin=False):
     """The SDK's client, connected to the app in-process (the models' settings are kept)"""
     if await service.get_user(username) is None:
-        await service.create_user(username, f"{username}@example.com", PASSWORD)
+        await service.create_user(
+            username, f"{username}@example.com", PASSWORD, admin=admin
+        )
     server_settings = core_settings.SETTINGS
     try:
         settings = SdkSettings(
@@ -70,9 +72,9 @@ async def sdk_for(app, username="sdkuser"):
 async def through_the_api(clear_database):
     clients = []
 
-    async def connect(app):
-        clients.append(await sdk_for(app))
-        return clients[0]
+    async def connect(app, username="sdkuser", admin=False):
+        clients.append(await sdk_for(app, username, admin))
+        return clients[-1]
 
     yield connect
     for client in clients:
@@ -320,9 +322,11 @@ async def test_several_heads_are_made_in_one_transaction_through_the_api(
     through_the_api,
 ):
     """`create_heads` over the SDK (`POST /api/create-heads`): a `CreateDB` made of a `Create` is sent with its id, so a
-    later head names it; what is made reads as the database module reads it; a refusal is raised again, by its class,
+    later head names it (only an admin may give the id: anyone else is refused, as `PanglossPermissionError`, and
+    nothing is written); what is made reads as the database module reads it; a refusal is raised again, by its class,
     and leaves nothing"""
     from pangloss_models import PanglossReferenceError
+    from pangloss_sdk import PanglossPermissionError
 
     class Person(Entity):
         pass
@@ -333,9 +337,15 @@ async def test_several_heads_are_made_in_one_transaction_through_the_api(
         _meta = Document.Meta(label_template="{named} named {first_name}")
 
     initialise()
-    await through_the_api(create_app())
+    app = create_app()
+    await through_the_api(app)
 
     person = Person.Create(label="Ada")._to_db_model()  # type: ignore[attr-defined]
+    with pytest.raises(PanglossPermissionError, match=r"items\[0\]: only an admin"):
+        await sdk.create_heads(person)
+    assert (await Person.list()).results == []  # type: ignore[attr-defined]
+
+    await through_the_api(app, "sdkadmin", admin=True)
     made = await sdk.create_heads(
         person,
         Naming.Create(  # type: ignore[attr-defined]

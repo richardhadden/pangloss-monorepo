@@ -49,3 +49,20 @@ dev = [
     "pytest>=9.0.3",
     "pytest-asyncio>=1.4.0",
 ]
+
+# Mutation testing, by hand (implementation_docs/mutation-testing.md, "How to run it"): from this directory,
+# `rm -rf mutants && ../../.venv/bin/mutmut run --max-children 8`. Not run by `run_tests.sh`.
+[tool.mutmut]
+source_paths = ["src"]
+only_mutate = [
+    "src/pangloss_rdf/convert.py",
+    "src/pangloss_rdf/uris.py",
+    "src/pangloss_rdf/literals.py",
+    "src/pangloss_rdf/ontology.py",
+    "src/pangloss_rdf/resolve.py",
+    "src/pangloss_rdf/negotiate.py",
+    "src/pangloss_rdf/terms.py",
+    "src/pangloss_rdf/fields.py",
+]
+pytest_add_cli_args_test_selection = ["tests"]
+pytest_add_cli_args = ["--ignore=tests/live", "-p", "no:cacheprovider", "-q"]

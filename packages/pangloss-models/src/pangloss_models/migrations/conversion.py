@@ -4,12 +4,57 @@ for what is kept outside the graph's properties: a version in history (`pangloss
 stored search pattern compares (`patterns`).
 
 The types are those of a snapshot (`{"type": "int"}`, `{"type": "enum", "enum": "Colour"}`), and `enums` the
-snapshot's enums.
+snapshot's enums. A type is taken as it is stored first (`literals.storage_descriptor`: a `UUID` is a `str`, a
+`Literal` of strings a `str`), as the Cypher does.
+
+`CONVERSIONS` are the pairs of scalar types converted, the same as the Cypher's (`test_history_conversions.py` holds
+them to it); an enum is converted from a string, to a string, and to another enum. A date, a datetime, a time, a
+duration or a float becomes the text Python writes for it (`isoformat()`, an ISO 8601 duration as pydantic writes one,
+`P1DT2H`, a float's `str`), which is how a version in history keeps it; the Cypher builds the same text on both
+databases (or, on Memgraph, refuses a float: `pangloss_cypher.migrations.conversion`;
+`conformance/test_history_upgrade.py` compares them).
 """
 
 import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
+
+from pydantic import TypeAdapter
+
+from pangloss_models.literals import storage_descriptor
+
+# The pairs of scalar types (`old`, `new`) a value is converted between
+CONVERSIONS = frozenset(
+    {
+        ("str", "int"),
+        ("str", "float"),
+        ("str", "bool"),
+        ("str", "decimal"),
+        ("str", "date"),
+        ("int", "float"),
+        ("int", "str"),
+        ("int", "decimal"),
+        ("int", "bool"),
+        ("float", "int"),
+        ("float", "str"),
+        ("float", "decimal"),
+        ("bool", "str"),
+        ("bool", "int"),
+        ("decimal", "str"),
+        ("decimal", "float"),
+        ("decimal", "int"),
+        ("date", "str"),
+        ("datetime", "str"),
+        ("time", "str"),
+        ("duration", "str"),
+    }
+)
+_TEMPORAL: dict[str, TypeAdapter] = {
+    "date": TypeAdapter(datetime.date),
+    "datetime": TypeAdapter(datetime.datetime),
+    "time": TypeAdapter(datetime.time),
+    "duration": TypeAdapter(datetime.timedelta),
+}
 
 
 class Unconvertible(Exception):
@@ -21,6 +66,7 @@ def convert_value(
 ) -> Any:
     """What a stored value is as another type, as the Cypher of the migration makes it
     (`conversion.py`). Raises `Unconvertible` if it cannot be"""
+    old, new = storage_descriptor(old), storage_descriptor(new)
     old_type, new_type = old["type"], new["type"]
     if old_type == new_type and (old_type != "enum" or old["enum"] == new["enum"]):
         return value
@@ -31,6 +77,13 @@ def convert_value(
             if new_type == "str":
                 return str(value)
             raise Unconvertible(f"enum to {new_type} is not supported")
+        if (old_type, new_type) not in CONVERSIONS:
+            raise Unconvertible(f"{old_type} to {new_type} is not supported")
+        if old_type in _TEMPORAL and new_type == "str":
+            adapter = _TEMPORAL[old_type]
+            return adapter.dump_python(
+                adapter.validate_python(value, strict=False), mode="json"
+            )
         match (old_type, new_type):
             case ("str", "int"):
                 return int(str(value).strip())
@@ -60,11 +113,15 @@ def convert_value(
                 return "true" if value else "false"
             case ("bool", "int"):
                 return 1 if value else 0
-            case ("decimal", "str") | ("date", "str"):
+            case ("decimal", "str"):
                 return str(value)
             case ("decimal", "float"):
                 return float(value)
-    except (ValueError, TypeError, InvalidOperation) as error:
+    except (
+        ValueError,
+        TypeError,
+        InvalidOperation,
+    ) as error:  # (pydantic's ValidationError is a ValueError)
         raise Unconvertible(str(error)) from error
     raise Unconvertible(f"{old_type} to {new_type} is not supported")
 
@@ -93,4 +150,4 @@ def to_enum(old: dict, new: dict, value: Any, enums: dict, mapping: dict | None)
     return pairs[text]
 
 
-__all__ = ["Unconvertible", "convert_value", "to_enum"]
+__all__ = ["CONVERSIONS", "Unconvertible", "convert_value", "to_enum"]

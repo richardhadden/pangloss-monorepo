@@ -1,6 +1,6 @@
 import { createContext, createSignal, onSettled, useContext } from "solid-js";
 import type { Accessor, ParentProps } from "solid-js";
-import { useSessionPending } from "./session";
+import { usePagePending } from "./session";
 
 interface NavExpanded {
   /** Whether the navigation bar is expanded */
@@ -71,8 +71,9 @@ export function useNavExpanded(): NavExpanded {
  */
 export function PageFrame(props: ParentProps) {
   const { navPinned } = useNavExpanded();
-  // (greyed, and busy to a screen reader, while the page is read again as a new session: `useSessionPending`)
-  const reading = useSessionPending();
+  // (greyed, and busy to a screen reader, while the page is read again as a new session or a navigation to another
+  // page is held: `usePagePending`)
+  const reading = usePagePending();
   return (
     <main
       aria-busy={reading() ? "true" : undefined}

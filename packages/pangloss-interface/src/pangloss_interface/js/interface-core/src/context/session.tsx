@@ -68,3 +68,34 @@ export function useSessionPending(): Accessor<boolean> {
   }
   return () => (user ? isPending(user) : false);
 }
+
+const NavigationPendingContext = createContext<Accessor<boolean>>(() => false);
+
+/**
+ * Says, to everything below, whether a navigation to another page is held while the page before stays on show (the
+ * new page's reads are not in yet). The application gives it from its router (core has none): what is on show then
+ * greys itself and says it is busy, as `PageFrame` does through `usePagePending`. The accessor should read where the
+ * router is going (`latest` of the location) whatever it answers, so that the wait of any navigation has a reader on
+ * screen. While one is held, the next page may be drawn and settled before it is put in the document: what it does in
+ * `onSettled` to the document (the focus) waits until it is there.
+ */
+export function NavigationPendingProvider(props: ParentProps<{ pending: Accessor<boolean> }>) {
+  return <NavigationPendingContext value={props.pending}>{props.children}</NavigationPendingContext>;
+}
+
+/**
+ * Whether the page on show is waiting for what replaces it: who is logged in is being read again
+ * (`useSessionPending`), or a navigation to another page is held (`NavigationPendingProvider`). A page's `main`
+ * greys itself and sets `aria-busy` by it, as `PageFrame` does; a page that draws its own `main` reads this.
+ * Without a reader of it the wait is a silent hold (`[SILENT_HOLD]` in the development build).
+ */
+export function usePagePending(): Accessor<boolean> {
+  const session = useSessionPending();
+  const navigation = useContext(NavigationPendingContext);
+  // (both are read each time, so that each wait has its reader, whichever answers yes)
+  return () => {
+    const reading = session();
+    const navigating = navigation();
+    return reading || navigating;
+  };
+}

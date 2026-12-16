@@ -219,7 +219,7 @@ Where it differs from the plan, or what the plan did not say:
   round a node, which looked like references).
 - **The labels of references** are read by a plain function in `pangloss_cypher.write_functions` (`read_labels`, one
   `UNWIND` query), not a new backend operation; references by URL get no label. **Not measured** on 640k nodes.
-- **`labelTemplate` is not data:** it is in the migration planner's `NOT_DATA_KEYS`. (Without that, the `Formatter` on
+- **`labelTemplate` is not data:** it is not data in the migrations' `snapshot.KEYS`. (Without that, the `Formatter` on
   `Date` broke `makemigrations` of a project with the Julian calendar.) The export leaves the key out for a model
   without a template, so no export snapshot changed; `test_models_match_typescript.py` now lets optional keys of a
   model be left out, as it already did for fields.

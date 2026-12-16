@@ -4464,6 +4464,11 @@
             "plural": "",
             "help": ""
           }
+        },
+        "companions": {
+          "naming_and_gender": {
+            "text": "Optional: what the source says of the person's name and gender"
+          }
         }
       },
       "de": {
@@ -4690,6 +4695,12 @@
             "plural": "",
             "help": ""
           }
+        },
+        "companions": {
+          "naming_and_gender": {
+            // en: Optional: what the source says of the person's name and gender
+            "text": "Freiwillig: was die Quelle über Namen und Geschlecht der Person sagt"
+          }
         }
       },
       "fr": {
@@ -4912,6 +4923,12 @@
             "name": "A été témoin de",
             "plural": "",
             "help": ""
+          }
+        },
+        "companions": {
+          "naming_and_gender": {
+            // en: Optional: what the source says of the person's name and gender
+            "text": "Facultatif : ce que la source dit du nom et du genre de la personne"
           }
         }
       }

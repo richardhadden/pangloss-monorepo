@@ -14,6 +14,7 @@ It is `export_models()` (what the interface reads), with what a migration needs 
 import copy
 import hashlib
 import json
+from collections.abc import Iterator
 from typing import Any
 
 from pangloss_models.export import export_models
@@ -28,43 +29,125 @@ from pangloss_models.model_registry import ModelRegistry
 
 SNAPSHOT_VERSION = 1
 
-# Not part of what is stored, or derived from other parts: a change of these is not a change
-# of the data, and is not in the hash
-NOT_DATA_KEYS = {
-    "module",  # where the class is (for which app a change belongs to)
-    "description",  # documentation
-    "validators",  # checked when writing; see `check-data`
-    "itemValidators",
-    "dbField",  # only whether it is in `CreateDB`
-    "computed",  # who writes it (`Computed()`): how it is stored is in its `storage`, as any field's
-    "required",  # whether it has a default
-    "default",  # the default the class declares: a value the generated models fill in, not one that is stored
-    "concreteTypes",  # follows from the models that exist
-    "incoming",  # follows from the fields of the other models
-    "traits",  # the labels say it
-    "semanticTraits",  # which of the traits mean something as a class: the labels are the same
-    "subclasses",  # the fields a relation stands for: in its `storage`, as their edges
-    "defaultReifiedType",  # what the interface offers first
-    "bindings",  # a value given to the fields of what a relation holds when it is written (they are stored as given)
-    "markers",  # what an embedded field's values are given when written (a sort day), shown by the interface
-    "createDirectly",  # whether one can be made on its own, or only as part of another document
-    "globalSearch",  # whether "search everything" finds it
-    "companions",  # documents offered with a new entity, and written with it as documents of their own
-    "labelTemplate",  # how a label is worked out when it is written (implementation_docs/label-templates.md): the label is stored as given
-    "cites",  # the classes a citation may be of: checked when one is written
-    "app",  # the app an index or constraint is for (which migration makes it)
+# Every key the snapshot can have, at each place in it, and whether it is data: `None` for what is stored (and is
+# compared by `diff`, which finds a change of it that `state.replay` makes again), else why it is not. What is not data is
+# left out of `data_view`, so a change of it is no change of the data, makes no migration and is not in the hash. A key
+# is looked up at its place only, never wherever it is met: a `TypedDict`'s field may be called `description` or
+# `default`, and a type is compared whole. A key at a place it is not listed for is kept, as data (so a key the export
+# gains is seen as a difference, and `differences` names it), and `unclassified` lists it: the tests
+# (`test_migration_snapshot_keys.py`) fail until it is put here. (`pangloss_interface.meta.export_definitions` adds keys
+# of its own to `export_models()`, which a snapshot does not have: `extras`, `interfaceMeta`, `readOnly`, ...)
+#
+# The places: `snapshot` (the whole), `model` (an entry of `models`), `field` (of a model's `fields`), `option` (what a
+# relation can be to, also inside a parameter), `parameter` (a wrapper option's `params`, by type variable),
+# `fulfilment` (an entry of a model's `fulfils`), `enum`, `member` (of an enum), `structure` (an index or a
+# constraint). A key not walked into (a field's `type`, `storage`, a model's `labels`) is compared whole.
+KEYS: dict[str, dict[str, str | None]] = {
+    "snapshot": {
+        "version": "the version of the snapshot's own format",
+        "models": None,
+        "enums": None,
+        "indexes": None,
+        "constraints": None,
+    },
+    "model": {
+        "name": None,  # (what it is matched by: the key it is under in `models`)
+        "kind": None,
+        "abstract": None,
+        "parent": None,
+        "typeParameters": None,
+        "createWithId": None,
+        "acceptUrlAsId": None,
+        "requireLabel": None,
+        "useInSemanticSpaceLabel": None,
+        "labels": None,
+        "fields": None,
+        "fulfils": None,
+        "module": "where the class is (for which app a change belongs to)",
+        "description": "documentation",
+        "concreteTypes": "follows from the models that exist",
+        "incoming": "follows from the fields of the other models",
+        "traits": "the labels say it",
+        "semanticTraits": "which of the traits mean something as a class: the labels are the same",
+        "createDirectly": "whether one can be made on its own, or only as part of another document",
+        "writtenByPeople": "whether people write its items (`hooks.not_written_by_people`): what the API and the "
+        "interface offer, not what is stored",
+        "globalSearch": 'whether "search everything" finds it',
+        "companions": "documents offered with a new entity, and written with it as documents of their own",
+        "labelTemplate": "how a label is worked out when it is written: the label is stored as given",
+        "searchText": "worked out from the markers of fields (`Searchable`), which are not data",
+        "ground": "what a head class says of what it holds outside any space: of the class, not stored",
+        # (what a semantic space says of its contents, `export.export_space`: of the class, not stored on its nodes)
+        "veridical": "what a semantic space says of its contents: of the class",
+        "fit": "what a semantic space says of its contents: of the class",
+        "logical": "what a semantic space says of its contents: of the class",
+        "unary": "what a semantic space says of its contents: of the class",
+        "degree": "what a semantic space says of its contents: of the class",
+    },
+    "field": {
+        "name": None,  # (what it is matched by)
+        "key": "its name in JSON: follows from the name",
+        "kind": None,
+        "nullable": None,
+        "storage": None,
+        "type": None,
+        "item": None,
+        "model": None,
+        "valueType": None,
+        "many": None,
+        "types": None,
+        "reverseName": None,
+        "options": None,
+        "typeVar": "which type parameter of its class it is: what is stored is the values of the class's uses, whose "
+        "parameters are compared where it is used",
+        "description": "documentation",
+        "dbField": "only whether it is in `CreateDB`",
+        "computed": "who writes it (`Computed()`): how it is stored is in its `storage`, as any field's",
+        "required": "whether it has a default",
+        "default": "the default the class declares: a value the generated models fill in, not one that is stored",
+        "validators": "checked when writing; see `check-data`",
+        "itemValidators": "checked when writing; see `check-data`",
+        "markers": "what the server or the interface does with the value (`Searchable`, `SortDefault`, `KeepOnMerge`)",
+        "subclasses": "the fields a relation stands for: in its `storage`, as their edges",
+        "defaultReifiedType": "what the interface offers first",
+        "bindings": "a value given to the fields of what a relation holds when it is written (they are stored as given)",
+        "attribution": "whose a space held through it is (`Attribution`): of the class, not stored",
+    },
+    "option": {
+        "kind": None,
+        "type": None,
+        "name": None,  # (a type variable's)
+        "edgeModel": None,
+        "params": None,
+        "standsInFor": "the entities a stand-in document is given in place of: checked when one is written",
+        "cites": "the classes a citation may be of: checked when one is written",
+        "protects": "whether a citation protects what it cites: follows from its class (`PGUnprotectedCitation`), "
+        "which `type` says",
+    },
+    "parameter": {
+        "options": None,
+        "typeVar": "the name it is under in `params`",
+    },
+    "fulfilment": {"class": None, "fields": None},
+    "enum": {"name": None, "members": None},
+    "member": {"name": None, "value": None},
+    "structure": {
+        "app": "the app an index or constraint is for (which migration makes it)",
+        # (the rest of an index or constraint is what it is, compared whole: `state.same_structure`)
+        "kind": None,
+        "label": None,
+        "properties": None,
+        "name": None,
+        "dimension": None,
+        "metric": None,
+        "capacity": None,
+        "quantization": None,
+    },
 }
-# What a semantic space says of its contents (`export.export_space`): of the class, not stored on its nodes. Left out of
-# a model only, not wherever the key is met (as `NOT_DATA_KEYS` are), since a `TypedDict` may have a field `degree`
-SPACE_KEYS = {"veridical", "fit", "logical", "unary", "degree"}
-# Of a model's field, and not stored: whose a space held through it is (`Attribution`, `export.export_attribution`).
-# Left out of a field's entry only: a `TypedDict` may have a field `attribution`
-FIELD_KEYS = {"attribution"}
-# The ground of a head class (`export.export_ground`): of the class, not stored. Left out of a model only
-HEAD_KEYS = {"ground"}
-# Of a class, worked out from the markers of fields (`Searchable`, `export`'s `searchText`), which are not data. Left out
-# of a model only
-CLASS_KEYS = {"searchText"}
+# Every key that is not data, wherever it is (for a reader: `data_view` goes by `KEYS`, at each place)
+NOT_DATA_KEYS = {
+    key for keys in KEYS.values() for key, why in keys.items() if why is not None
+}
 
 
 def field_storage(definition: FieldDefinition) -> dict[str, Any]:
@@ -147,44 +230,224 @@ def build_snapshot(structure: dict[str, Any] | None = None) -> dict[str, Any]:
 
 
 def data_view(snapshot: Any) -> Any:
-    """The snapshot without what is not stored (documentation, validators, what is
-    derived): what a hash and a comparison are of"""
-    if isinstance(snapshot, dict):
-        view = {
-            key: data_view(value)
-            for key, value in snapshot.items()
-            if key not in NOT_DATA_KEYS
+    """The snapshot without what is not stored (documentation, validators, what is derived: `KEYS`), in an order of
+    its own (the order things were declared in is not stored): what a hash and a comparison are of"""
+    view = _kept(snapshot, "snapshot")
+    models = {
+        name: _model_view(model) for name, model in view.get("models", {}).items()
+    }
+    for model in models.values():
+        for entry in model.get("fields", ()):
+            if entry.get("kind") == "embedded" and "types" in entry:
+                entry["types"] = named_types(entry["types"], models)
+    view["models"] = models
+    view["enums"] = {
+        name: _enum_view(enum) for name, enum in view.get("enums", {}).items()
+    }
+    for key in ("indexes", "constraints"):
+        view[key] = sorted(
+            (_kept(entry, "structure") for entry in view.get(key) or []),
+            key=lambda e: json.dumps(e, sort_keys=True),
+        )
+    return view
+
+
+def _kept(entry: Any, place: str) -> Any:
+    """A copy of an entry of a place, without its keys that are not data"""
+    if not isinstance(entry, dict):
+        return copy.deepcopy(entry)
+    keys = KEYS[place]
+    return {
+        key: copy.deepcopy(value)
+        for key, value in entry.items()
+        if key not in keys or keys[key] is None
+    }
+
+
+def _model_view(model: dict) -> dict:
+    view = _kept(model, "model")
+    if isinstance(view.get("fields"), list):
+        view["fields"] = sorted(
+            (_field_view(entry) for entry in view["fields"]), key=lambda f: f["name"]
+        )
+    if isinstance(view.get("labels"), list):
+        view["labels"] = sorted(view["labels"])
+    if isinstance(view.get("fulfils"), list):
+        view["fulfils"] = [_kept(entry, "fulfilment") for entry in view["fulfils"]]
+    return view
+
+
+def _field_view(entry: dict) -> dict:
+    view = _kept(entry, "field")
+    if isinstance(view.get("options"), list):
+        view["options"] = [_option_view(option) for option in view["options"]]
+    return view
+
+
+def _option_view(option: dict) -> dict:
+    view = _kept(option, "option")
+    if isinstance(view.get("params"), dict):
+        view["params"] = {
+            name: _parameter_view(parameter)
+            for name, parameter in view["params"].items()
         }
-        # (the order they were declared in is not stored)
-        if isinstance(view.get("fields"), list):
-            view["fields"] = sorted(view["fields"], key=lambda f: f["name"])
-        if isinstance(view.get("labels"), list):
-            view["labels"] = sorted(view["labels"])
-        if "models" in view:  # (the snapshot as a whole)
-            for model in view["models"].values():
-                for field in model.get("fields", ()):
-                    if field.get("kind") == "embedded" and "types" in field:
-                        field["types"] = named_types(field["types"], view["models"])
-                if model.get("kind") == "SemanticSpace":
-                    for key in SPACE_KEYS:
-                        model.pop(key, None)
-                for key in HEAD_KEYS | CLASS_KEYS:
-                    model.pop(key, None)
-                for field in model.get("fields", ()):
-                    for key in FIELD_KEYS:
-                        field.pop(key, None)
-            for key in ("indexes", "constraints"):
-                view[key] = sorted(
-                    view.get(key, []), key=lambda e: json.dumps(e, sort_keys=True)
+    return view
+
+
+def _parameter_view(parameter: dict) -> dict:
+    view = _kept(parameter, "parameter")
+    if isinstance(view.get("options"), list):
+        view["options"] = [_option_view(option) for option in view["options"]]
+    return view
+
+
+def _enum_view(enum: dict) -> dict:
+    view = _kept(enum, "enum")
+    if isinstance(view.get("members"), list):
+        view["members"] = sorted(
+            (_kept(member, "member") for member in view["members"]),
+            key=lambda m: str(m.get("name") if isinstance(m, dict) else m),
+        )
+    return view
+
+
+def places(snapshot: dict) -> Iterator[tuple[str, str, dict]]:
+    """Each entry of the snapshot with its place (of `KEYS`) and where it is, for a person: `("field", "Person.born",
+    {...})`"""
+    yield "snapshot", "the snapshot", snapshot
+    for name, model in (snapshot.get("models") or {}).items():
+        yield "model", name, model
+        for entry in model.get("fields") or []:
+            where = f"{name}.{entry.get('name')}"
+            yield "field", where, entry
+            for option in entry.get("options") or []:
+                yield from _option_places(option, where)
+        for fulfilment in model.get("fulfils") or []:
+            yield "fulfilment", f"{name} (fulfils)", fulfilment
+    for name, enum in (snapshot.get("enums") or {}).items():
+        yield "enum", name, enum
+        for member in enum.get("members") or []:
+            yield "member", f"{name}.{member.get('name')}", member
+    for key in ("indexes", "constraints"):
+        for entry in snapshot.get(key) or []:
+            yield "structure", key, entry
+
+
+def _option_places(option: dict, where: str) -> Iterator[tuple[str, str, dict]]:
+    here = f"{where} ({option.get('kind')} {option.get('type') or option.get('name')})"
+    yield "option", here, option
+    for name, parameter in (option.get("params") or {}).items():
+        yield "parameter", f"{here}[{name}]", parameter
+        for inner in parameter.get("options") or []:
+            yield from _option_places(inner, f"{here}[{name}]")
+
+
+def unclassified(snapshot: dict) -> list[tuple[str, str, str]]:
+    """The keys of a snapshot (as `build_snapshot` makes it) that `KEYS` does not say are data or not: `(place, key,
+    where)`, each place and key once"""
+    found: dict[tuple[str, str], str] = {}
+    for place, where, entry in places(snapshot):
+        for key in entry:
+            if key not in KEYS[place]:
+                found.setdefault((place, key), where)
+    return [(place, key, where) for (place, key), where in sorted(found.items())]
+
+
+def differences(old: dict, new: dict, most: int = 10) -> list[str]:
+    """What differs between two snapshots, as sentences that name the model, field, enum or index and the key: for a
+    person told that the models are not what the migrations come to. `old` is what the migrations come to, `new` the
+    models. At most `most`, and a last line saying how many more"""
+    old, new = data_view(old), data_view(new)
+    found: list[str] = []
+
+    def shown(value: Any) -> str:
+        text = json.dumps(value, sort_keys=True, default=str)
+        return text if len(text) <= 80 else text[:77] + "..."
+
+    def compare(a: Any, b: Any, where: str) -> None:
+        if a == b:
+            return
+        if isinstance(a, dict) and isinstance(b, dict):
+            for key in sorted(set(a) | set(b)):
+                if key not in b:
+                    found.append(
+                        f"{where}: '{key}' is {shown(a[key])} in the migrations, and not in the models"
+                    )
+                elif key not in a:
+                    found.append(
+                        f"{where}: '{key}' is {shown(b[key])} in the models, and not in the migrations"
+                    )
+                else:
+                    compare(a[key], b[key], f"{where}, '{key}'")
+            return
+        found.append(f"{where}: {shown(a)} in the migrations, {shown(b)} in the models")
+
+    def by_name(entries: list) -> dict[str, Any]:
+        return {
+            str(e.get("name")) if isinstance(e, dict) else str(e): e for e in entries
+        }
+
+    for name in sorted(set(old["models"]) | set(new["models"])):
+        a, b = old["models"].get(name), new["models"].get(name)
+        if a is None:
+            found.append(
+                f"The model {name} is in the models, and not in the migrations"
+            )
+        elif b is None:
+            found.append(
+                f"The model {name} is in the migrations, and not in the models"
+            )
+        elif a != b:
+            fields_a, fields_b = (
+                by_name(a.get("fields", [])),
+                by_name(b.get("fields", [])),
+            )
+            rest_a = {k: v for k, v in a.items() if k != "fields"}
+            rest_b = {k: v for k, v in b.items() if k != "fields"}
+            compare(rest_a, rest_b, f"The model {name}")
+            for field in sorted(set(fields_a) | set(fields_b)):
+                if field not in fields_b:
+                    found.append(
+                        f"The field {name}.{field} is in the migrations, and not in the models"
+                    )
+                elif field not in fields_a:
+                    found.append(
+                        f"The field {name}.{field} is in the models, and not in the migrations"
+                    )
+                else:
+                    compare(
+                        fields_a[field], fields_b[field], f"The field {name}.{field}"
+                    )
+    for name in sorted(set(old["enums"]) | set(new["enums"])):
+        compare(old["enums"].get(name), new["enums"].get(name), f"The enum {name}")
+    for key in ("indexes", "constraints"):
+        for entry in old.get(key, []):
+            if entry not in new.get(key, []):
+                found.append(
+                    f"{key}: {shown(entry)} is in the migrations, and not in the models"
                 )
-        if isinstance(view.get("members"), list) and all(
-            isinstance(m, dict) and "name" in m for m in view["members"]
-        ):
-            view["members"] = sorted(view["members"], key=lambda m: m["name"])
-        return view
-    if isinstance(snapshot, list):
-        return [data_view(item) for item in snapshot]
-    return copy.deepcopy(snapshot)
+        for entry in new.get(key, []):
+            if entry not in old.get(key, []):
+                found.append(
+                    f"{key}: {shown(entry)} is in the models, and not in the migrations"
+                )
+    rest = {
+        k: v
+        for k, v in old.items()
+        if k not in ("models", "enums", "indexes", "constraints")
+    }
+    compare(
+        rest,
+        {
+            k: v
+            for k, v in new.items()
+            if k not in ("models", "enums", "indexes", "constraints")
+        },
+        "The snapshot",
+    )
+    if len(found) > most:
+        found = [*found[:most], f"and {len(found) - most} more"]
+    return found
 
 
 def named_types(types: list[str], models: dict[str, Any]) -> list[str]:

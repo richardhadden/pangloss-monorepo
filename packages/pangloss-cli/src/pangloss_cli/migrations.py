@@ -50,6 +50,7 @@ from pangloss_models.migrations.questions import (
     with_answer,
 )
 from pangloss_models.migrations.reverse import reverse_changes
+from pangloss_models.migrations.snapshot import differences
 from pangloss_core import storage_of
 from pangloss_models.migrations.startup import migration_backend_of, structure_of
 
@@ -99,6 +100,9 @@ def unmigrated_diagnostics(project: Project) -> list:
         changes = diff(graph.state(), snapshot).changes
     except PanglossMigrationError as error:
         return [Diagnostic("warning", f"The migrations cannot be read: {error}")]
+    if not changes:
+        unfound = unfound_differences(graph, snapshot)
+        return [Diagnostic("warning", unfound)] if unfound else []
     return [
         diagnose_model(
             "warning",
@@ -318,6 +322,11 @@ def makemigrations(
 
         if result.is_empty:
             typer.echo("No changes")
+            unfound = unfound_differences(graph, snapshot)
+            if unfound:
+                typer.secho(unfound, fg="yellow", err=True)
+                if check:
+                    raise typer.Exit(1)
             return
         if app is not None and not with_what_they_need(result.migrations, app):
             typer.echo(f"No changes for {app}")
@@ -682,6 +691,12 @@ def go_backwards(
         )
         return
 
+    # (as going forwards: what is cited and would be removed, said before anything is asked; the citations that point
+    # at nothing afterwards that did not before, said after)
+    lost_before: set[str] | None = None
+    if lossy and not fake:
+        warn_of_cited_classes(project, deleted_classes(undoing))
+        lost_before = citations_lost(project)
     if lossy and not fake and backup is None:
         fail(
             "Some of this loses data: give --backup (take a snapshot first) or --no-backup (you "
@@ -725,6 +740,8 @@ def go_backwards(
     tell_apps_migrated(
         project, undoing, now if fake else before[chosen[-1].key], False, undone=True
     )
+    if lost_before is not None:
+        report_citations_lost(project, lost_before)
     if not fake and not no_check:
         remaining = before[chosen[-1].key]
         changes = [change for migration in undoing for change in migration.changes]
@@ -744,6 +761,10 @@ def go_backwards(
             report_data_check(project, types=affected)
         else:
             typer.echo("Nothing that exists is affected: no data to read")
+    # (as going forwards: undoing a change of data or models leaves the search text stale)
+    if not fake:
+        note_migrated_for_search_text(project, undoing)
+    say_if_search_text_rebuild_due(project)
     warn_if_backup_gone(project, backend, taken)
 
 
@@ -912,15 +933,7 @@ def migrate(
     # afterwards that did not before, said after)
     lost_before: set[str] | None = None
     if lossy and not fake:
-        deleted = sorted(
-            {
-                ch.model
-                for m in todo
-                for ch in m.changes
-                if isinstance(ch, c.DeleteModel)
-            }
-        )
-        warn_of_cited_classes(project, deleted)
+        warn_of_cited_classes(project, deleted_classes(todo))
         lost_before = citations_lost(project)
     if lossy and not fake and backup is None:
         fail(
@@ -999,10 +1012,22 @@ def migrate(
 STRUCTURE_ONLY = (c.AddIndex, c.RemoveIndex, c.AddConstraint, c.RemoveConstraint)
 
 
+def deleted_classes(migrations: list[Migration]) -> list[str]:
+    """The classes whose nodes the migrations delete (going forwards or back), by name"""
+    return sorted(
+        {
+            change.model
+            for migration in migrations
+            for change in migration.changes
+            if isinstance(change, c.DeleteModel)
+        }
+    )
+
+
 def note_migrated_for_search_text(
     project: Project, migrations: list[Migration]
 ) -> None:
-    """After migrations were applied, tell the storage (`search_text_after_migrate`, found by name): it marks its search
+    """After migrations were applied or undone, tell the storage (`search_text_after_migrate`, found by name): it marks its search
     text stale when one of them changes data or models (any change but of indexes and constraints: which moved a marked
     field's values is not told apart), and stores the state of a database with nothing to rebuild. Nothing where the
     storage keeps no search text; a failure is said, and is no failure of the migrate"""
@@ -1053,7 +1078,7 @@ def search_text_rebuild_due(project: Project) -> str | bool | None:
 
 
 def say_if_search_text_rebuild_due(project: Project) -> None:
-    """After migrations are applied: one line when the search text should be rebuilt, and why. It is not run here: a
+    """After migrations are applied or undone: one line when the search text should be rebuilt, and why. It is not run here: a
     rebuild of a large database is the user's to start (implementation_docs/search-text.md)"""
     due = search_text_rebuild_due(project)
     if due:
@@ -1119,11 +1144,27 @@ def warn_if_backup_gone(
 
 def warn_if_models_have_changed(graph: MigrationGraph, snapshot: dict) -> None:
     """The migrations come to the models, or `makemigrations` has something to write"""
-    if graph.state() != data_view(snapshot):
+    state = graph.state()
+    if state != data_view(snapshot):
         typer.secho(
-            "The models have changed since the migrations: run `pangloss makemigrations`",
+            "The models have changed since the migrations: run `pangloss makemigrations`. What differs:\n"
+            + "\n".join(f"  - {line}" for line in differences(state, snapshot)),
             fg="yellow",
         )
+
+
+def unfound_differences(graph: MigrationGraph, snapshot: dict) -> str | None:
+    """When no change is found, but the models are not what the migrations come to (which the start-up check refuses):
+    what differs, by model, field and key. A key that differs and that no change is found for is one that the diff does
+    not compare and `snapshot.KEYS` does not say is not data: a fault of Pangloss, not of the project"""
+    state = graph.state()
+    if state == data_view(snapshot):
+        return None
+    return (
+        "No change was found, but the models are not what the migrations come to, and the server will not start (a "
+        "fault of Pangloss: something the diff does not compare). What differs:\n"
+        + "\n".join(f"  - {line}" for line in differences(state, snapshot))
+    )
 
 
 def showmigrations(ctx: typer.Context) -> None:

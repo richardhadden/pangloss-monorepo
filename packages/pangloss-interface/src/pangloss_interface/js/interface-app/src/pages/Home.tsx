@@ -1,10 +1,10 @@
-import { GlobalSearch, PageTitle, readableName, useModels, useSessionPending } from "@pangloss/interface-core";
+import { GlobalSearch, PageTitle, readableName, useModels, usePagePending } from "@pangloss/interface-core";
 
 // The homepage: the name of the project, and a box that searches everything
 export default function Home() {
   const definitions = useModels();
   // (greyed and busy while the page is read again as a new session, as `PageFrame` is)
-  const reading = useSessionPending();
+  const reading = usePagePending();
   return (
     <main
       aria-busy={reading() ? "true" : undefined}

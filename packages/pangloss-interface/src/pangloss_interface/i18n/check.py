@@ -5,8 +5,9 @@ from dataclasses import dataclass
 from pangloss_interface.i18n.paths import as_text, language_of, without_language
 from pangloss_interface.i18n.resolve import Layers
 
-# A plural is optional (empty is the singular); the other texts are wanted when the default language has one
-WANTED = ("name", "description", "help")
+# A plural is optional (empty is the singular); the other texts are wanted when the default language has one (a
+# companion's `text` too)
+WANTED = ("name", "description", "help", "text")
 
 
 @dataclass(frozen=True)

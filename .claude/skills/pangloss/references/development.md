@@ -84,6 +84,9 @@ uv run pytest e2e
 - The runs have no warnings: fix a new one rather than filter it. `-W default::ResourceWarning` shows what pytest
   hides (a driver, pipe, file or sqlite connection left open). The one filter (`pyproject.toml`) is rdflib's own.
 - Coverage of `pangloss_models` has a floor (`uv run coverage run -m pytest packages && uv run coverage report`).
+- Mutation testing is by hand, never in `run_tests.sh`: mutmut from a package's directory by its `[tool.mutmut]`,
+  Stryker from `pangloss_interface/js` (`npm run mutation`). Delete a package's `mutants/` before `run_tests.sh`
+  (`implementation_docs/mutation-testing.md`, "How to run it", "Traps").
 
 ## Databases and ports
 

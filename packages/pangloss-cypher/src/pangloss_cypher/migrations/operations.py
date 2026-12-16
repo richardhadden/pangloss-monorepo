@@ -491,6 +491,8 @@ async def add_field(
         return (
             None if window is None else []
         )  # (an absent property is none; a relation is empty)
+    if is_annotated_class(state, change.model):
+        return await annotated_class_change(tx, change, state, window)
     if (field["kind"] == "list" or field.get("many")) and change.default is None:
         change = dataclasses.replace(
             change, default=[]
@@ -735,6 +737,8 @@ async def apply_edges(
             return await alter_cardinality(tx, change, state, limit)
         case c.AlterRelationTarget():
             return await alter_relation_target(tx, change, state, limit)
+        case c.AlterEmbedded():
+            return await alter_embedded(tx, change, state, limit)
         case c.AlterParentFields():
             return await alter_parent_fields(tx, change, state, limit)
         case c.AlterEdgeModel():
@@ -750,6 +754,8 @@ async def remove_field(
     if change.absorbed:
         return None  # (its edges are written by the field that narrows it now)
     field = field_of(state, change.model, change.name)
+    if is_annotated_class(state, change.model):
+        return await annotated_class_change(tx, change, state, window)
     if is_edge_model(state, change.model):
         await remove_edge_field(tx, change, state)
         return None if window is None else []
@@ -844,6 +850,8 @@ async def rename_field_data(
     tx: Transaction, change: c.RenameField, state: dict, window: Window | None = None
 ) -> list[str] | None:
     field = field_of(state, change.model, change.old)
+    if is_annotated_class(state, change.model):
+        return await annotated_class_change(tx, change, state, window)
     if is_edge_model(state, change.model):
         await rename_edge_field(tx, change, state)
         return None if window is None else []
@@ -867,6 +875,8 @@ async def alter_nullability(
 ) -> list[str] | None:
     if change.nullable:
         return None if window is None else []
+    if is_annotated_class(state, change.model):
+        return await annotated_class_change(tx, change, state, window)
     if is_edge_model(state, change.model):
         await alter_edge_nullability(tx, change, state)
         return None if window is None else []
@@ -941,12 +951,14 @@ async def convert_property(
     """Convert the values of a field to another type. What does not convert is dealt with as
     `on_failure` says; by default that is to fail, and **before anything is changed** (a count of
     what would fail, once, before the first batch)."""
+    if is_annotated_class(state, change.model):
+        return await annotated_class_change(tx, change, state, window)
     if is_edge_model(state, change.model):
         return await convert_edge_property(tx, change, state, old, new, is_list, window)
     label, prop = ident(change.model), f"n.{ident(change.name)}"
     ref = "x" if is_list else prop
     expression, params = convert_expression(
-        old, new, ref, state["enums"], change.mapping
+        old, new, ref, state["enums"], change.mapping, dialect=migration_dialect()
     )
     if is_list:
         converted = f"[x IN {prop} | {expression}]"
@@ -1085,6 +1097,469 @@ def no_annotated_value_on_edges(
     )
 
 
+# --- an annotated value's own class, and another class in a field: the stored maps ------------------------------------
+#
+# An annotated value is no node: it is a map on the node that holds it (on Neo4j flat properties, and a list of them
+# JSON text), one in a field or a list of them. A change of its class (a field added, removed, renamed, of another
+# type, made required) is found as a change of a field of the class (`AddField(model="WithCertainty")`), and another
+# class or value in a field as `AlterAnnotatedValue`: both are made here on every value stored, by the places that hold
+# them. The values are read as the backend gives them (maps nested again), what they become is worked out by the
+# database with them as parameters (so that a conversion is the very Cypher of a field's, `convert_expression`), and
+# they are written back as the backend stores what the models write (`Dialect.encode_properties`), what a value no
+# longer has taken away.
+
+# (how many nodes' values are read at once, when a change is not made in batches)
+ANNOTATED_PAGE = 500
+
+
+def is_annotated_class(state: dict, model: str) -> bool:
+    return state["models"].get(model, {}).get("kind") == "AnnotatedValue"
+
+
+@dataclasses.dataclass(frozen=True)
+class Holder:
+    """A place annotated values are stored: the field `name` of the nodes with the label `label` (but those of the
+    models `skip`), one value or (`many`) a list of them"""
+
+    label: str
+    name: str
+    many: bool
+    skip: tuple[str, ...] = ()
+
+
+def annotated_holders(state: dict, annotated: str) -> list[Holder]:
+    """Every place the values of an annotated class are stored: each field of a model of nodes that holds it, but one a
+    model has from a model above it (its nodes have that one's label, and are done there). A subclass of the annotated
+    class is a class of its own, with changes of its own"""
+    models = state["models"]
+
+    def holding(entry: dict) -> list[tuple[str, bool]]:
+        return [
+            (f["name"], bool(f.get("many")))
+            for f in entry.get("fields", [])
+            if f["kind"] == "annotatedValue" and f.get("model") == annotated
+        ]
+
+    found = []
+    for name, entry in models.items():
+        if entry.get("kind") in ("EdgeModel", "AnnotatedValue"):
+            continue
+        parents = set(entry.get("labels", [])) - {name}
+        for field, many in holding(entry):
+            if any(
+                p in models and (field, many) in holding(models[p]) for p in parents
+            ):
+                continue
+            found.append(Holder(name, field, many))
+    return sorted(found, key=lambda holder: (holder.label, holder.name))
+
+
+@dataclasses.dataclass
+class Rewrite:
+    """What a change makes of each stored annotated value: `entries`, the keys it has after, each with the expression of
+    its value from the value before (`x`, a map; a key not among them is taken away), with `params`; and `checks`,
+    conditions on `x` that it cannot be made, each with what to raise for how many values meet it, counted over every
+    value before anything is changed"""
+
+    entries: dict[str, str]
+    params: dict[str, Any] = dataclasses.field(default_factory=dict)
+    checks: list[tuple[str, Callable[[int], Exception]]] = dataclasses.field(
+        default_factory=list
+    )
+
+
+def annotated_entry(key: str) -> str:
+    """The value of a key of the value before, in a `Rewrite`"""
+    return f"x.{ident(key)}"
+
+
+def class_keys(state: dict, annotated: str) -> list[str]:
+    return [f["name"] for f in model_of(state, annotated)["fields"]]
+
+
+def stored_key(name: str, many: bool) -> str:
+    """The property a node's annotated value (or list of them) is kept in, as the backend stores it: the one that is
+    there if it has one (Memgraph: `name`; Neo4j: `name.value`, or `name#json` for a list)"""
+    probe: dict[str, Any] = {"value": 0}
+    stored = dialect().encode_properties({name: [probe] if many else probe}, node=False)
+    key = next(iter(stored))
+    if not STORED_NAME.match(key):
+        raise PanglossMigrationError(f"'{key}' cannot be used as a name in a query")
+    return key
+
+
+async def read_decoded(
+    tx: Transaction, query: str, **params: Any
+) -> list[dict[str, Any]]:
+    """The rows of a read, with what the backend keeps flat nested again (`Dialect.wrap_transaction`)"""
+    try:
+        result = await dialect().wrap_transaction(tx).run(query, params)
+        return await result.data()
+    except neo4j.exceptions.Neo4jError as error:
+        raise PanglossMigrationError(
+            f"{error.message}\nin: {' '.join(query.split())}"
+        ) from error
+
+
+async def annotated_page(
+    tx: Transaction,
+    holder: Holder,
+    rewrite: Rewrite,
+    after: str,
+    size: int,
+    write: bool = True,
+) -> tuple[list[str], list[int]]:
+    """The values of the nodes of a holder after `after` (`size` of them, in the order of their ids), rewritten (unless
+    not `write`): the ids of those nodes, and how many values meet each of the rewrite's checks"""
+    key = stored_key(holder.name, holder.many)
+    tie = dialect().tie_break("n")
+    rows = await read_decoded(
+        tx,
+        f"MATCH (n:{ident(holder.label)}) WHERE n.`{key}` IS NOT NULL AND n.id > $_after{not_of(list(holder.skip))} "
+        f"WITH n ORDER BY n.id LIMIT $_size RETURN n.id AS id, {tie} AS key, properties(n) AS properties",
+        _after=after,
+        _size=size,
+    )
+    found = [
+        (row, row["properties"].get(holder.name))
+        for row in rows
+        if row["properties"].get(holder.name) is not None
+    ]
+    if not found:
+        return [row["id"] for row in rows], [0] * len(rewrite.checks)
+    entries = ", ".join(
+        f"{ident(name)}: {expression}" for name, expression in rewrite.entries.items()
+    )
+    counted = "".join(
+        f", size([x IN row.items WHERE {condition}]) AS failed_{index}"
+        for index, (condition, _) in enumerate(rewrite.checks)
+    )
+    made = await run_with(
+        tx,
+        f"UNWIND $_rows AS row RETURN row.key AS key, [x IN row.items | {{{entries}}}] AS items{counted}",
+        {
+            **rewrite.params,
+            "_rows": [
+                {"key": row["key"], "items": value if holder.many else [value]}
+                for row, value in found
+            ],
+        },
+    )
+    failed = [
+        sum(row[f"failed_{index}"] for row in made)
+        for index in range(len(rewrite.checks))
+    ]
+    if write:
+        before = {row["key"]: value for row, value in found}
+        written = []
+        for row in made:
+            value = row["items"] if holder.many else row["items"][0]
+            old = dialect().encode_properties(
+                {holder.name: before[row["key"]]}, node=False
+            )
+            new = dialect().encode_properties({holder.name: value}, node=False)
+            # (what the value no longer has: Neo4j keeps each key of a map as a property of its own)
+            props = {name: None for name in old if name not in new}
+            written.append({"key": row["key"], "props": {**props, **new}})
+        await run(
+            tx,
+            f"UNWIND $_rows AS row MATCH (n) WHERE {tie} = row.key SET n += row.props",
+            _rows=written,
+        )
+    return [row["id"] for row in rows], failed
+
+
+async def rewrite_annotated(
+    tx: Transaction,
+    holders: list[Holder],
+    rewrite: Rewrite,
+    window: Window | None = None,
+) -> list[str] | None:
+    """Make a rewrite of every value the holders have: all of them, or a window of the nodes that hold them, holder
+    after holder (its position is the start of each id given back, `0001:<id>`, so that the next window goes on from
+    the place and the node). What a check finds is counted over them all, and raised, before the first is changed"""
+    if rewrite.checks and (window is None or window.first):
+        failed = [0] * len(rewrite.checks)
+        for holder in holders:
+            after = ""
+            while True:
+                ids, found = await annotated_page(
+                    tx, holder, rewrite, after, ANNOTATED_PAGE, write=False
+                )
+                failed = [a + b for a, b in zip(failed, found, strict=True)]
+                if len(ids) < ANNOTATED_PAGE:
+                    break
+                after = max(ids)
+        for (_, refusal), count in zip(rewrite.checks, failed, strict=True):
+            if count:
+                raise refusal(count)
+    start, after = 0, ""
+    if window is not None and window.after:
+        position, _, after = window.after.partition(":")
+        start = int(position)
+    done: list[str] = []
+    for position in range(start, len(holders)):
+        if position != start:
+            after = ""
+        while True:
+            want = window.size - len(done) if window is not None else ANNOTATED_PAGE
+            ids, _ = await annotated_page(tx, holders[position], rewrite, after, want)
+            done += [f"{position:04d}:{id}" for id in ids]
+            if len(ids) < want:
+                break
+            after = max(ids)
+            if window is not None and len(done) >= window.size:
+                return done
+    return done if window is not None else None
+
+
+def converting(
+    change: Any,
+    old: dict,
+    new: dict,
+    ref: str,
+    is_list: bool,
+    rewrite: Rewrite,
+    enums: dict,
+    tag: str,
+) -> str:
+    """The expression of `ref` (a key of the value before) converted from the type `old` to `new`, as a field's values
+    are (`convert_property`): what does not convert fails (a check of the rewrite), or is null or the `default`, as the
+    change's `on_failure` says"""
+    item = "y" if is_list else ref
+    expression, params = convert_expression(
+        old,
+        new,
+        item,
+        enums,
+        getattr(change, "mapping", None),
+        dialect=migration_dialect(),
+    )
+    for name, value in params.items():
+        expression = expression.replace(f"${name}", f"${name}_{tag}")
+        rewrite.params[f"{name}_{tag}"] = value
+    if is_list:
+        converted = f"[y IN {ref} | {expression}]"
+        failing = f"any(y IN {ref} WHERE {expression} IS NULL)"
+    else:
+        converted, failing = expression, f"{expression} IS NULL"
+    failing = f"{ref} IS NOT NULL AND {failing}"
+    policy = change.on_failure or "fail"
+    where = f"{change.model}.{change.name}"
+    if policy == "default":
+        if change.default is None:
+            rewrite.checks.append(
+                (
+                    failing,
+                    lambda count: PanglossMigrationAnswerNeeded(
+                        f"{change.describe()}: {count} values of {where} do not convert: the value to give them "
+                        "(`default`)"
+                    ),
+                )
+            )
+            return converted
+        fallback = literal_expression(
+            change.default,
+            new if not is_list else {"type": "list", "item": new},
+            rewrite.params,
+            f"fallback_{tag}",
+            enums,
+        )
+        return f"CASE WHEN {failing} THEN {fallback} ELSE {converted} END"
+    if policy == "null":
+        if is_list:
+            return f"[z IN [y IN {ref} | {expression}] WHERE z IS NOT NULL]"
+        return f"CASE WHEN {failing} THEN null ELSE {converted} END"
+    rewrite.checks.append(
+        (
+            failing,
+            lambda count: PanglossMigrationAnswerNeeded(
+                f"{count} values of {where} cannot be converted ({change.describe()}): say what to do with them "
+                "(`on_failure`: 'null' or 'default')"
+            ),
+        )
+    )
+    return converted
+
+
+def class_rewrite(change: c.Change, state: dict) -> Rewrite | None:
+    """What a change of a field of an annotated class makes of its values (None: nothing)"""
+    model: str = change.model  # ty: ignore[unresolved-attribute]
+    keys = class_keys(state, model)
+    enums = state["enums"]
+    match change:
+        case c.AddField():
+            if not change.needs_value:
+                return None
+            field = change.definition
+            rewrite = Rewrite({k: annotated_entry(k) for k in keys})
+            default = change.default
+            if default is None and (field["kind"] == "list" or field.get("many")):
+                default = []
+            if default is None:
+                # (every value counts: one that exists needs the value)
+                rewrite.checks.append(
+                    (
+                        "true",
+                        lambda count: PanglossMigrationAnswerNeeded(
+                            f"{change.describe()}: a value for the {count} values that exist (`default`)"
+                        ),
+                    )
+                )
+                return rewrite
+            expression = literal_expression(
+                default, field_descriptor(field), rewrite.params, "default", enums
+            )
+            rewrite.entries[change.name] = (
+                f"coalesce({annotated_entry(change.name)}, {expression})"
+            )
+            return rewrite
+        case c.RemoveField():
+            return Rewrite({k: annotated_entry(k) for k in keys if k != change.name})
+        case c.RenameField():
+            entries = {k: annotated_entry(k) for k in keys if k != change.old}
+            return Rewrite({**entries, change.new: annotated_entry(change.old)})
+        case c.AlterNullability():
+            if change.nullable:
+                return None
+            field = field_of(state, model, change.name)
+            rewrite = Rewrite({k: annotated_entry(k) for k in keys})
+            if change.default is None:
+                rewrite.checks.append(
+                    (
+                        f"{annotated_entry(change.name)} IS NULL",
+                        lambda count: PanglossMigrationAnswerNeeded(
+                            f"{change.describe()}: {count} values have none: a value to give them (`default`)"
+                        ),
+                    )
+                )
+                return rewrite
+            expression = literal_expression(
+                change.default,
+                field_descriptor(field),
+                rewrite.params,
+                "default",
+                enums,
+            )
+            rewrite.entries[change.name] = (
+                f"coalesce({annotated_entry(change.name)}, {expression})"
+            )
+            return rewrite
+        case c.AlterLiteralType() | c.AlterListItemType():
+            rewrite = Rewrite({k: annotated_entry(k) for k in keys})
+            rewrite.entries[change.name] = converting(
+                change,
+                change.old,
+                change.new,
+                annotated_entry(change.name),
+                isinstance(change, c.AlterListItemType),
+                rewrite,
+                enums,
+                "field",
+            )
+            return rewrite
+    raise PanglossMigrationNotSupported(
+        f"{change.describe()}: a change of this kind to an annotated value's class is not supported: write it by hand"
+    )
+
+
+async def annotated_class_change(
+    tx: Transaction, change: c.Change, state: dict, window: Window | None = None
+) -> list[str] | None:
+    """A field of an annotated class added, removed, renamed, made required or of another type: on every value of the
+    class stored, wherever it is (`annotated_holders`)"""
+    rewrite = class_rewrite(change, state)
+    if rewrite is None:
+        return None if window is None else []
+    holders = annotated_holders(state, change.model)  # ty: ignore[unresolved-attribute]
+    return await rewrite_annotated(tx, holders, rewrite, window)
+
+
+async def alter_annotated_value(
+    tx: Transaction,
+    change: c.AlterAnnotatedValue,
+    state: dict,
+    window: Window | None = None,
+) -> list[str] | None:
+    """A field that holds another annotated class, or values of another type: each value it has keeps the fields the
+    two classes share, loses those the new has not, and is given the `defaults` of those only the new has (one that may
+    be empty is left without); its value is converted to the new type (as a field's, `on_failure` and `default`). Not
+    on the nodes of a model below that still has the field as it was: its own change comes later (`kept_below`)"""
+    field = field_of(state, change.model, change.name)
+    if is_edge_model(state, change.model):
+        raise PanglossMigrationNotSupported(
+            f"{change.describe()}: {change.model} is an edge model, which cannot have an annotated value"
+        )
+    old_model, new_model = change.old_model, change.new_model
+    if old_model is None or new_model is None:
+        raise PanglossMigrationNotSupported(f"{change.describe()}: write it by hand")
+    old_fields = {f["name"]: f for f in model_of(state, old_model)["fields"]}
+    new_fields = {f["name"]: f for f in model_of(state, new_model)["fields"]}
+    rewrite = Rewrite({})
+    defaults = change.defaults or {}
+    missing: list[str] = []
+    for name, entry in new_fields.items():
+        if name == "value":
+            old_type, new_type = change.old_value_type, change.new_value_type
+            rewrite.entries[name] = (
+                converting(
+                    change,
+                    old_type,
+                    new_type,
+                    annotated_entry(name),
+                    False,
+                    rewrite,
+                    state["enums"],
+                    "value",
+                )
+                if old_type and new_type and old_type != new_type
+                else annotated_entry(name)
+            )
+        elif name in old_fields:
+            if field_descriptor_or_none(old_fields[name]) != field_descriptor_or_none(
+                entry
+            ):
+                raise PanglossMigrationNotSupported(
+                    f"{change.describe()}: {name} is a field of both classes, of another type in {new_model}: write "
+                    "it by hand"
+                )
+            rewrite.entries[name] = annotated_entry(name)
+        elif name in defaults:
+            rewrite.entries[name] = literal_expression(
+                defaults[name],
+                field_descriptor(entry),
+                rewrite.params,
+                f"default_{name}",
+                state["enums"],
+            )
+        elif not entry.get("nullable") and entry["kind"] in ("literal", "list"):
+            missing.append(name)
+    if missing:
+        rewrite.checks.append(
+            (
+                "true",
+                lambda count: PanglossMigrationAnswerNeeded(
+                    f"{change.describe()}: values of {', '.join(missing)} for the {count} values that exist "
+                    "(`defaults`)"
+                ),
+            )
+        )
+    holder = Holder(
+        change.model,
+        change.name,
+        bool(field.get("many")),
+        tuple(kept_below(state, change.model, change.name)),
+    )
+    return await rewrite_annotated(tx, [holder], rewrite, window)
+
+
+def field_descriptor_or_none(field: dict) -> dict | None:
+    try:
+        return field_descriptor(field)
+    except PanglossMigrationNotSupported:
+        return None
+
+
 # --- the same, for a field of an edge model: on the edges whose values are of it (`pg_edge_model`) --------------------
 
 
@@ -1137,7 +1612,7 @@ async def convert_edge_property(
     prop = f"e.{ident(change.name)}"
     ref = "x" if is_list else prop
     expression, params = convert_expression(
-        old, new, ref, state["enums"], change.mapping
+        old, new, ref, state["enums"], change.mapping, dialect=migration_dialect()
     )
     if is_list:
         converted = f"[x IN {prop} | {expression}]"
@@ -1401,6 +1876,62 @@ async def narrow_relation_target(
         )
         done = max(done, rows[0]["done"] if rows else 0)
     return done
+
+
+async def alter_embedded(
+    tx: Transaction,
+    change: c.AlterEmbedded,
+    state: dict,
+    limit: int | None = None,
+) -> int:
+    """An embedded field that names other classes: the embedded objects under it of a class it no longer allows (none
+    of whose labels is a class it names now: a subclass of one is allowed) fail the migration, saying how many, unless
+    `on_narrowing` is "remove": then they are deleted, with what they own, `limit` of them at a time (what is done is
+    not there to be found again), as a relation narrowed removes its edges (`narrow_relation_target`). A widening
+    changes nothing. Not on edges of an edge model: an embedded field has none"""
+    if change.safety != "lossy":
+        return 0
+    allowed = list(change.types) or ([change.new_model] if change.new_model else [])
+    if not allowed:
+        raise PanglossMigrationNotSupported(f"{change.describe()}: write it by hand")
+    field = field_of(state, change.model, change.name)
+    forward = [pair_forward for pair_forward, _ in edge_pairs(field)]
+    label = ident(change.model)
+    match = (
+        f"MATCH (n:{label})-[e]->(t) WHERE type(e) IN $forward AND NOT coalesce(e.reverse, false) "
+        "AND NOT any(l IN labels(t) WHERE l IN $allowed)"
+    )
+    if change.on_narrowing != "remove":
+        rows = await run(
+            tx,
+            f"{match} RETURN count(DISTINCT t) AS violations",
+            forward=forward,
+            allowed=allowed,
+        )
+        violations = rows[0]["violations"] if rows else 0
+        if violations:
+            raise PanglossMigrationAnswerNeeded(
+                f"{violations} {change.model}.{change.name} are of a class it no longer allows (it allows "
+                f"{', '.join(allowed)}): say what to do (`on_narrowing`: 'remove', which deletes them)"
+            )
+        return 0
+    window = f"LIMIT {int(limit)} " if limit else ""
+    rows = await run(
+        tx,
+        f"""
+        {match}
+        WITH DISTINCT t {window}
+        OPTIONAL MATCH (t){migration_dialect().owned("owned")}(d)
+        WITH collect(DISTINCT t) AS tops, collect(DISTINCT d) AS below
+        WITH size(tops) AS handled, tops + [x IN below WHERE x IS NOT NULL] AS owned
+        UNWIND owned AS o
+        DETACH DELETE o
+        RETURN max(handled) AS handled
+        """,
+        forward=forward,
+        allowed=allowed,
+    )
+    return (rows[0]["handled"] or 0) if rows else 0
 
 
 async def alter_reverse_name(
@@ -3096,8 +3627,8 @@ DATA_HANDLERS: dict[type, Callable[[Transaction, Any, dict], Awaitable[None]]] =
     c.AlterNullability: alter_nullability,
     c.LiteralToAnnotatedValue: literal_to_annotated,
     c.AnnotatedValueToLiteral: annotated_to_literal,
-    c.AlterAnnotatedValue: nothing,
-    c.AlterEmbedded: nothing,
+    c.AlterAnnotatedValue: alter_annotated_value,
+    c.AlterEmbedded: alter_embedded,
     c.AlterRelationTarget: alter_relation_target,
     c.AlterCardinality: alter_cardinality,
     c.AlterReverseName: alter_reverse_name,
@@ -3139,6 +3670,7 @@ WINDOWED_HANDLERS: dict[type, Callable[..., Awaitable[list[str] | None]]] = {
     c.AlterListItemType: alter_list_item_type,
     c.LiteralToAnnotatedValue: literal_to_annotated,
     c.AnnotatedValueToLiteral: annotated_to_literal,
+    c.AlterAnnotatedValue: alter_annotated_value,
     c.AlterModelLabels: alter_model_labels,
 }
 
@@ -3175,6 +3707,7 @@ def batch_kind(change: c.Change, state: dict) -> str | None:
             c.RecomputeFulfils,
             c.AlterCardinality,
             c.AlterRelationTarget,
+            c.AlterEmbedded,
             c.AlterParentFields,
             c.AlterEdgeModel,
             c.RecordEdgeModels,

@@ -169,6 +169,40 @@ class Upgrader:
     def is_edge_model(self, model: str) -> bool:
         return self.state["models"].get(model, {}).get("kind") == "EdgeModel"
 
+    def is_annotated_class(self, model: str) -> bool:
+        return self.state["models"].get(model, {}).get("kind") == "AnnotatedValue"
+
+    def annotated_values(
+        self, model: str, name: str | None = None
+    ) -> list[tuple[str, dict[str, Any]]]:
+        """Every annotated value of the class `model` the document holds (each a map, in a field or a list of them),
+        with its path; with `name`, only those of the fields of that name of the nodes of `model` instead (a field
+        that holds another annotated class: `AlterAnnotatedValue`)"""
+        found: list[tuple[str, dict[str, Any]]] = []
+        models = self.state["models"]
+        places = (
+            [(path, node, name) for path, node in self.nodes_of(model)]
+            if name is not None
+            else [
+                (path, node, entry["name"])
+                for path, node in self.nodes()
+                for entry in models[node["type"]]["fields"]
+                if entry.get("kind") == "annotatedValue" and entry.get("model") == model
+            ]
+        )
+        for path, node, field in places:
+            value = node.get(field)
+            here = self.at(path, field)
+            if isinstance(value, list):
+                found += [
+                    (f"{here}[{index}]", item)
+                    for index, item in enumerate(value)
+                    if isinstance(item, dict)
+                ]
+            elif isinstance(value, dict):
+                found.append((here, value))
+        return found
+
     def edge_values(self) -> list[tuple[str, str, dict[str, Any]]]:
         """Every value of an edge in the document (the `edge_properties` of what a relation holds: of a reference to
         an entity too, which is not walked further), with its path and the edge model it is of. That is the edge
@@ -240,6 +274,11 @@ class Upgrader:
                 (path, values, edge_model)
                 for path, edge_model, values in self.edge_values()
                 if edge_model == model
+            ]
+        if self.is_annotated_class(model):
+            # (an annotated value is a map in the node that holds it: its class's fields are its keys)
+            return [
+                (path, value, model) for path, value in self.annotated_values(model)
             ]
         return [(path, node, node["type"]) for path, node in self.nodes_of(model)]
 
@@ -718,6 +757,115 @@ class Upgrader:
                         path=f"{here}.{name}",
                     )
 
+    def alter_annotated_value(self, change: c.AlterAnnotatedValue) -> None:
+        """As the database's migration: each value the field holds keeps the fields both classes have, loses those the
+        new class has not (said, not blocking), is given the `defaults` of those only the new has (none if it may be
+        empty, else a problem), and its value converted to the new type, as a field's is"""
+        old_model, new_model = change.old_model or "", change.new_model or ""
+        models = self.state["models"]
+        old = {f["name"] for f in models.get(old_model, {}).get("fields", [])}
+        new = {f["name"]: f for f in models.get(new_model, {}).get("fields", [])}
+        defaults = change.defaults or {}
+        enums = self.state["enums"]
+        for path, value in self.annotated_values(change.model, change.name):
+            if value.get("type") == old_model:
+                value["type"] = new_model
+            for name in sorted(old - set(new) - {"value"}):
+                if name in value:
+                    gone = value.pop(name)
+                    if gone is not None:
+                        self.problem(
+                            "removed-field",
+                            f"{change.model}.{change.name}: {new_model} has no {name} (the value is in history)",
+                            model=change.model,
+                            field=change.name,
+                            path=f"{path}.{name}",
+                            old_value=gone,
+                            blocking=False,
+                        )
+            for name, entry in new.items():
+                if name == "value" or name in old or value.get(name) is not None:
+                    continue
+                if name in defaults:
+                    value[name] = copy.deepcopy(defaults[name])
+                elif entry.get("nullable"):
+                    value[name] = None
+                else:
+                    self.problem(
+                        "missing-required",
+                        f"{change.model}.{change.name}: {new_model}.{name} has no value in this version",
+                        model=change.model,
+                        field=change.name,
+                        path=f"{path}.{name}",
+                    )
+            if (
+                change.old_value_type
+                and change.new_value_type
+                and change.old_value_type != change.new_value_type
+                and value.get("value") is not None
+            ):
+                try:
+                    value["value"] = convert_value(
+                        change.old_value_type,
+                        change.new_value_type,
+                        value["value"],
+                        enums,
+                    )
+                except Unconvertible as error:
+                    if change.on_failure == "null":
+                        value["value"] = None
+                    elif change.on_failure == "default":
+                        value["value"] = change.default
+                    else:
+                        self.problem(
+                            "type-changed",
+                            f"{change.model}.{change.name} holds values of another type, and "
+                            f"{value['value']!r} cannot be converted: {error}",
+                            model=change.model,
+                            field=change.name,
+                            path=f"{path}.value",
+                            old_value=value["value"],
+                        )
+
+    def alter_embedded(self, change: c.AlterEmbedded) -> None:
+        """As the database's migration: an embedded object of a class the field no longer allows (none of its class's
+        labels is one it names) is removed (said, not blocking) when the migration says `on_narrowing: "remove"`, and
+        is a problem otherwise"""
+        if change.safety != "lossy":
+            return
+        allowed = set(change.types) or (
+            {change.new_model} if change.new_model else set()
+        )
+        models = self.state["models"]
+        for path, node in self.nodes_of(change.model):
+            value = node.get(change.name)
+            if not isinstance(value, dict) or not isinstance(value.get("type"), str):
+                continue
+            labels = models.get(value["type"], {}).get("labels") or [value["type"]]
+            if any(label in allowed for label in labels):
+                continue
+            here = self.at(path, change.name)
+            if change.on_narrowing == "remove":
+                node[change.name] = None
+                self.problem(
+                    "removed-field",
+                    f"{change.model}.{change.name} can no longer be a {value['type']}: removed",
+                    model=change.model,
+                    field=change.name,
+                    path=here,
+                    old_value=value,
+                    blocking=False,
+                )
+            else:
+                self.problem(
+                    "reference-not-allowed",
+                    f"{change.model}.{change.name} can no longer be a {value['type']}",
+                    model=change.model,
+                    field=change.name,
+                    path=here,
+                    old_value=value,
+                )
+
     def hand_written(self, change: c.Change) -> None:
         self.problem(
             "hand-written-migration",
@@ -744,6 +892,8 @@ HANDLERS: dict[type, Any] = {
     c.AlterRelationTarget: Upgrader.alter_relation_target,
     c.AlterEdgeModel: Upgrader.alter_edge_model,
     c.AlterCardinality: Upgrader.alter_cardinality,
+    c.AlterAnnotatedValue: Upgrader.alter_annotated_value,
+    c.AlterEmbedded: Upgrader.alter_embedded,
     c.RunCypher: Upgrader.hand_written,
     c.RunPython: Upgrader.hand_written,
     # (an enum is stored as the values of its members, so the name of an enum or of a member, and

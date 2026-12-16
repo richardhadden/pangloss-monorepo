@@ -144,3 +144,28 @@ def test_a_context_is_asserted_where_the_walk_over_its_path_says_so():
     assert not asserted(head, entry("space", "Never"), entry("document", "Service"))
     # (made by hand with spaces and no path, as a converter's test may: not asserted, as before the walk)
     assert not Context(graph, (space,)).asserted
+
+
+def test_an_optional_annotated_value_that_is_none_has_no_quads_and_one_given_has():
+    from pangloss_models import AnnotatedValue
+    from pangloss_rdf.convert import convert as run
+
+    class WithCertainty[T](AnnotatedValue[T]):
+        certainty: int
+
+    class Named(Entity):
+        nickname: WithCertainty[str] | None = None
+
+    initialise()
+
+    def predicates(nickname):
+        value = None if nickname is None else WithCertainty[str](**nickname)
+        view = Named.HeadView.model_construct(
+            id=uuid4(), type="Named", label="n", nickname=value, meta=None
+        )
+        return {q.predicate.value for q in run(view)}
+
+    assert not any("Named.nickname" in p for p in predicates(None))
+    given = predicates({"value": "Jo", "certainty": 2})
+    assert any(p.endswith("Named.nickname") for p in given)
+    assert any("WithCertainty.certainty" in p for p in given)

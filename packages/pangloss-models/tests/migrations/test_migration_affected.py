@@ -284,6 +284,30 @@ def test_what_holds_an_annotated_value_a_union_of_embedded_objects_or_a_wrapped_
 
 
 @no_type_check
+def test_what_holds_an_annotated_value_of_another_class_is_read():
+    from pangloss_models import AnnotatedValue
+
+    def declare(sourced: bool):
+        def models():
+            class WithCertainty[T](AnnotatedValue[T]):
+                certainty: int
+
+            class WithSource[T](AnnotatedValue[T]):
+                source: str | None
+
+            class Person(Entity):
+                name: WithSource[str] if sourced else WithCertainty[str]
+
+            class Place(Entity):
+                name: str
+
+        return models
+
+    # (the values held are changed to the other class's fields)
+    assert affected(declare(False), declare(True)) == {"Person"}
+
+
+@no_type_check
 def test_the_entities_each_changed_relation_is_to_are_read_and_their_subclasses():
     def declare(single: bool):
         def models():

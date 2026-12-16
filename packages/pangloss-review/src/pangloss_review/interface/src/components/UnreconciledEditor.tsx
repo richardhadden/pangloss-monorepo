@@ -89,8 +89,6 @@ export default function UnreconciledEditor(props: EditCardProps) {
       if (!type() && first) set("unreconciledType", first);
     });
   });
-  // (the reader's own once it is drawn: see the skill's note on boxes)
-  const starting = untrack(label);
   const tint = () => kindTint("Document", props.model.interfaceMeta?.colour) || plainTint;
   const rule = () => kindRule("Document", props.model.interfaceMeta?.colour);
   // (in a form several people edit: who else is writing in the mention, or has its dialog open. It is not taken
@@ -127,11 +125,13 @@ export default function UnreconciledEditor(props: EditCardProps) {
                 {modelName(props.type)}
               </span>
               <div class="flex min-w-0 flex-1 items-stretch gap-1 rounded-r-xs border-y-[0.5px] border-r-[0.5px] border-slate-400/70 p-1">
+                {/* (the reader's own once it is drawn, see the skill's note on boxes: what the form has when it is drawn,
+                    which is what was typed if it is drawn again) */}
                 <input
                   class={[inputClass, "min-w-0 flex-1"]}
                   aria-label={t("review_mention_label", "What the source calls it")}
                   placeholder={t("review_mention_label", "What the source calls it")}
-                  value={starting}
+                  value={untrack(label)}
                   onInput={(event) => set("label", event.currentTarget.value)}
                 />
                 <Show when={types().length > 1}>

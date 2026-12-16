@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": { "configFile": "interface-core/vitest.config.ts", "dir": "interface-core" },
+  "mutate": ["interface-core/src/schema/**/*.ts", "!interface-core/src/schema/**/*.test.ts"],
+  "coverageAnalysis": "perTest",
+  "reporters": ["clear-text", "progress"],
+  "tempDirName": "../../.stryker-tmp",
+  "cleanTempDir": true
+}

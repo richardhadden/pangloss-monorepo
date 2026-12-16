@@ -321,7 +321,12 @@ review. **The record is found by an index** on `PGJudgedStatements(expectation)`
 package's migration `0001_initial`, 2026-12-16; until then a scan of the label at each write of an expectation): a
 project that installs `pangloss_fastrp` runs `pangloss migrate` once for it. The live test
 `test_fastrp_judged_index_live.py` checks on both backends that the migration makes it and that both queries of
-`mark_judged` are planned from it.
+`mark_judged` are planned from it. **It is unique** by `expectation` too (decided 2026-12-16, `QUESTIONS.md` 20; in
+the same `0001_initial`, which no database had applied), as reconciliation's like nodes are: a `MERGE` alone lets two
+writes at once make two. With the constraint, on Neo4j the second write waits and finds the first's record; on
+Memgraph one of the two is refused when it commits (a conflict, which the driver may retry), and either way one
+record is left. The same test checks that a second record of one expectation is refused, and that two writes at once
+leave one.
 
 ## Past the cap: groups, then approximate vectors
 

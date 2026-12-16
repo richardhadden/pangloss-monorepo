@@ -231,7 +231,9 @@ Points that need deciding or care:
 - **Several heads at once** ✅ (2026-12-16): `pangloss_models.create_heads(...)` is bound to the storage's
   `create_heads`, which sends `POST /api/create-heads`: each `Create` as it is, a `CreateDB` as the `Create` it was made
   from (`_to_db_model` keeps it, `_made_from`) with its id, so that a later head names it, as in Python on the server
-  ([companion-documents.md](companion-documents.md#several-heads-over-the-api-)). The blocking storage's blocks, so
+  ([companion-documents.md](companion-documents.md#several-heads-over-the-api-)). Only an admin may send an id: for
+  anyone else the server answers 403 and the SDK raises `PanglossPermissionError` (its message names the item), so a
+  script whose heads name each other in one request must run as an admin. The blocking storage's blocks, so
   there `create_heads(...)` is not awaited (`pangloss_models.create_heads` gives what the operation gives).
 - **Users acting for others.** The server records the logged-in user. An admin's create may name its makers
   (`save(created_by=[...], toolchain=ToolchainRun(...))`, sent as `?created_by=&toolchain=&toolchain_version=&toolchain_date=`

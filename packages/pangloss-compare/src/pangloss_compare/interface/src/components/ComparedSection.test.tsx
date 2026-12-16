@@ -455,11 +455,12 @@ describe("ComparedSection when the page's item is read again", () => {
         await settle();
       }
     };
+    const letOne = () => waiting.shift()!.go();
     const asked = () => waiting.map((each) => each.name);
-    return { root, log, asked, letGo, setUser, setId };
+    return { root, log, asked, letGo, letOne, setUser, setId };
   }
 
-  it("on login asks for the comparison beside the item, not once it has come, and each read only once", async () => {
+  it("on login asks for the comparison and the pairs through near entities beside the item, each only once", async () => {
     const page = onItemPage();
     await settle();
     await page.letGo();
@@ -467,15 +468,19 @@ describe("ComparedSection when the page's item is read again", () => {
     page.log.length = 0;
     page.setUser({ username: "ann", admin: false });
     await settle();
-    // (both in the air at once)
-    expect(page.asked().sort()).toEqual(["compared /compare/Baptism/b1", "item b1"]);
+    // (all in the air at once: the pairs through near entities do not wait for the comparison, which was there before)
+    expect(page.asked().sort()).toEqual([
+      "compared /compare/Baptism/b1",
+      "item b1",
+      "near /compare/Baptism/b1",
+    ]);
     await page.letGo();
-    // (then the pairs through near entities, after the comparison, as on the first drawing; nothing asked twice)
+    // (nothing asked twice)
     expect(page.log.sort()).toEqual(["compared /compare/Baptism/b1", "item b1", "near /compare/Baptism/b1"]);
     expect(rows(page.root)).toHaveLength(1);
   });
 
-  it("on a link to another item asks for that item's comparison once it has come", async () => {
+  it("on a link to another item asks for that item's comparison once it has come, and the pairs through near entities beside it", async () => {
     const page = onItemPage();
     await settle();
     await page.letGo();
@@ -483,7 +488,10 @@ describe("ComparedSection when the page's item is read again", () => {
     page.setId("b9");
     await settle();
     expect(page.asked()).toEqual(["item b9"]);
+    page.letOne();
+    await settle();
+    expect(page.asked().sort()).toEqual(["compared /compare/Baptism/b9", "near /compare/Baptism/b9"]);
     await page.letGo();
-    expect(page.log).toEqual(["item b9", "compared /compare/Baptism/b9", "near /compare/Baptism/b9"]);
+    expect(page.log.sort()).toEqual(["compared /compare/Baptism/b9", "item b9", "near /compare/Baptism/b9"]);
   });
 });

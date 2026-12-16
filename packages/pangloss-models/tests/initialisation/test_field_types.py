@@ -288,17 +288,68 @@ def test_an_optional_list_of_relations_is_refused_naming_the_list():
         initialise()
 
 
-def test_an_optional_annotated_value_is_refused_not_made_required():
+def test_an_optional_annotated_value_may_be_left_out_in_every_model():
+    from pydantic import ValidationError
+
     class WithCertainty[T](AnnotatedValue[T]):
         certainty: int
 
     class Naming(Document):
         nickname: WithCertainty[str] | None = None
+        name: WithCertainty[str]
+
+    initialise()
+
+    definition = Naming._meta.fields.annotated_value_fields["nickname"]
+    assert definition.optional and not definition.many
+    assert definition.annotated_type is WithCertainty[str]
+    assert not Naming._meta.fields.annotated_value_fields["name"].optional
+
+    given = {"value": "Bob", "certainty": 2}
+    assert Naming.Create(label="n", name=given).nickname is None
+    assert Naming.Create(label="n", name=given, nickname=None).nickname is None
+    assert Naming.Create(label="n", name=given, nickname=given).nickname.value == "Bob"
+    for kind in ("Create", "Update", "CreateDB", "UpdateDB", "View"):
+        field = getattr(Naming, kind).model_fields["nickname"]
+        assert not field.is_required() and field.default is None, kind
+    # (a required one is still required)
+    with pytest.raises(ValidationError, match=r"name\n  Field required"):
+        Naming.Create(label="n")
+
+    exported = field_of(export_models(), "Naming", "nickname")
+    assert exported["kind"] == "annotatedValue" and "many" not in exported
+    assert (exported["nullable"], exported["required"]) == (True, False)
+    assert field_of(export_models(), "Naming", "name")["nullable"] is False
+    # (not searchable, as a required one is not)
+    assert "nickname" not in Naming.Where.model_fields
+    # (what the language server's hover says of it)
+    from pangloss_models.diagnostics import field_descriptions
+
+    assert field_descriptions()["Naming.nickname"].startswith(
+        "A value with facts about it, or none, stored as a map on the node (none: no map)."
+    )
+    assert "name" not in Naming.Where.model_fields
+    from pangloss_models import Match, PanglossSearchError
+    from pangloss_models.search import check_match
+
+    with pytest.raises(
+        PanglossSearchError,
+        match=r"^nickname: this kind of field cannot be searched yet$",
+    ):
+        check_match(Naming, Match(where={"nickname": {"exists": True}}))
+
+
+def test_an_optional_list_of_annotated_values_is_refused_naming_the_list():
+    class WithCertainty[T](AnnotatedValue[T]):
+        certainty: int
+
+    class Naming(Document):
+        nicknames: list[WithCertainty[str]] | None = None
 
     with pytest.raises(
         PanglossModelError,
-        match=r"^Naming\.nickname: an optional annotated value is not supported: `WithCertainty\[str\] \| None`\. "
-        r"Declare it as `WithCertainty\[str\]`, or as `list\[WithCertainty\[str\]\]`, which may be empty$",
+        match=r"^Naming\.nicknames: an optional list of annotated values is not supported: "
+        r"`list\[WithCertainty\[str\]\]` already may be empty \(`\[\]`\); declare the field as that$",
     ) as raised:
         initialise()
     assert raised.value.fix == "drop_optional"

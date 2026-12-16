@@ -787,7 +787,11 @@ no section: nothing drawn, nothing logged, and the pairs through near entities a
   "N judged two events" (each a button with `aria-expanded` and `aria-controls`, the rows in the element it controls);
   `more` is a line.
 - **The pairs through near entities** are asked by themselves (`?near=true`) in the browser once the rest is drawn, in
-  a boundary of their own, so the rest neither waits nor moves: under "If these are the same {class}", one group for
+  a boundary of their own, so the rest neither waits nor moves (the first time once the comparison has come, and not
+  at all where there is none; read again, on a login or logout or a link to another statement, beside the comparison
+  and not once it has come, if the comparison before was one: otherwise the session or the item, the comparison and
+  these were three reads in a row, `[ASYNC_WATERFALL]`, 2026-12-16. A statement reached so that turns out to have no
+  comparison has no section: the 404 of these too is taken as none, though the browser may log it): under "If these are the same {class}", one group for
   each two entities (X and X′, the pair's first reason, the nearest; an entity whose class was not read, one deleted
   since, makes no group and no link), their chips and score (a bar and the figure, as "Similar" has it), "Compare, or
   merge" (the merge page of `pangloss_interface`, `/:type/:id/merge/:other`) for someone logged in, then the pairs as

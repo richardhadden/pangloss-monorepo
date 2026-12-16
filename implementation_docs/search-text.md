@@ -335,7 +335,7 @@ The model layer only (`pangloss-models`); nothing is stored or searched yet.
 - **The export**: the field's `markers` has `{"name": "Searchable", "searchable": true, "of": {name, key} | null}`.
   A list field now says its `markers` too, when it has any. A class a search of which reads more than labels has
   `searchText: true` (absent for the others); `models.ts` has both. `searchText` is left out of the migrations'
-  snapshot (`migrations.snapshot.CLASS_KEYS`), as `markers` are, so a marker added or taken away is no migration.
+  snapshot (`migrations.snapshot.KEYS`), as `markers` are, so a marker added or taken away is no migration.
 - The kitchen-sink models of the tests have `Person.aliases` and `Transfer.item` marked, so the check of the export
   against the TypeScript types covers both keys.
 
@@ -370,7 +370,7 @@ Storage only: nothing reads the new index yet, and no worker writes `search_arri
   now by its properties too; and Memgraph's `rebuild_text_indexes` (after a bulk load or a restore) made an index
   again of its first property only.
 - **Departure from the plan: the migrations do not fill `search_folded` for stored nodes.** A migration sees the
-  snapshot of the models, which has no markers (a marker is not data, `CLASS_KEYS`), so it cannot tell which fields
+  snapshot of the models, which has no markers (a marker is not data, `snapshot.KEYS`), so it cannot tell which fields
   are marked; and since adding a marker later is no migration either, stored nodes are given their text by step 3's
   `rebuild` in every case. Until then a node written before has none. (Nothing is lost now: no model in the
   repository's packages or the demo has a `Searchable()` field yet.)

@@ -23,6 +23,7 @@ again, and what to check next. The work is on branch `mutmut-test`.
 - Traps
 - What is left in the two modules
 - What to check next
+- The interface, with Stryker
 
 ## In short
 
@@ -59,7 +60,8 @@ again, and what to check next. The work is on branch `mutmut-test`.
     a version referring to a class a relation can no longer be to was restored with no problem reported. Its unit
     tests built the change by hand, with plain class names. Fixed (commit `c60530bc`).
   - **A bug:** `WithCertainty[str] | None` crashed `initialise()` with a `TypeError` (`AnnotatedValueFieldDefinition`
-    has no `optional`). It is now refused with a `PanglossModelError` that says what to write instead.
+    has no `optional`). It was then refused with a `PanglossModelError` that said what to write instead; since
+    2026-12-16, by the user's decision, it is allowed (`implementation_docs/models.md`, "AnnotatedValue").
   - **A wrong message:** `list[str | None]` was told to write `` `list | None` ``. It now says `` `list[str] | None` ``.
   - **A reversal was checked only on the models' state**, which ignores much of what the data operations use. The
     migration tests now check that undoing the undoing gives back the changes found.
@@ -93,75 +95,87 @@ Line coverage says the code ran. Mutation testing says whether a test would noti
 
 ## How to run it
 
-The tool is **mutmut 3.8.1**, installed into `.venv` only (`uv pip install --python .venv/bin/python mutmut`). It is
-not in any `pyproject.toml`, so `uv sync` removes it. It runs on Python 3.15 (it needs `libcst`, which has wheels).
+The tool is **mutmut** (3.10; the trial was on 3.8.1), a dev dependency of the workspace (the root `pyproject.toml`'s
+group `dev`), so `uv sync --all-packages --all-groups --all-extras` installs it. It runs on Python 3.15 (it needs
+`libcst`, which has wheels). It is **not** part of `run_tests.sh`, and is run by hand.
 
-Each package mutated has an untracked `setup.cfg` with its configuration (pangloss-dates, pangloss-models,
-pangloss-cypher). The one of pangloss-models is changed for each group of modules: the groups are below. Run from the package's directory:
+Each package tried has its configuration as `[tool.mutmut]` in its own `pyproject.toml` (pangloss-dates, -models,
+-cypher, -derived, -history, -rdf), in mutmut's current keys: `source_paths = ["src"]` (copied whole into `mutants/`),
+`only_mutate` (the modules mutated), `pytest_add_cli_args_test_selection` (the tests) and `pytest_add_cli_args`. Each
+holds the run with no database (the first of the package's groups below); the others are changed in by hand, from
+this page (mutmut reads one configuration, and takes no file of it on its command line). Run from the package's
+directory:
 
 ```
 rm -rf mutants
 ../../.venv/bin/mutmut run --max-children 8
+../../.venv/bin/mutmut run "pangloss_dates.easter*"     # only some mutants (the run of every test is still made first)
 ../../.venv/bin/mutmut results          # the mutants and what became of each
 ../../.venv/bin/mutmut show <name>      # the change a mutant made
 ../../.venv/bin/mutmut browse           # all of it, interactively
 ```
 
-mutmut copies the package into `mutants/`, changes the copy, and runs pytest there. **Delete `mutants/` before
-running `run_tests.sh`.** ruff and ty would check the mutated copy and fail.
+mutmut copies the package into `mutants/`, changes the copy, and runs pytest there. `mutants/` is ignored by git, by
+ruff and ty (which follow `.gitignore`) and by pytest (`norecursedirs`), but **delete it before running
+`run_tests.sh`** all the same: it is a whole copy of the package.
 
-The configuration of pangloss-dates:
+Tried on 2026-12-16 with mutmut 3.10.0, from `packages/pangloss-dates`: `mutmut run --max-children 8
+"pangloss_dates.easter*"` made 1635 mutants of the ten files configured, ran the 266 tests that need no database once
+(in about 17 s in all), and of the 118 mutants of `easter.py` 115 were killed and 3 survived (among them `(b + 8) //
+25` to `(b + 9) // 25`, which this page counts as equivalent).
 
-```ini
-[mutmut]
-paths_to_mutate=
-    src/pangloss_dates/julian.py
-    src/pangloss_dates/gregorian.py
-    src/pangloss_dates/easter.py
-    src/pangloss_dates/bounds.py
-    src/pangloss_dates/calendar.py
-    src/pangloss_dates/recurrence.py
-    src/pangloss_dates/edtf.py
-    src/pangloss_dates/labels.py
-tests_dir=tests
-pytest_add_cli_args=--ignore=tests/live -p no:cacheprovider -q
-also_copy=
-    src
+The configuration of pangloss-dates (the modules `julian.py` and `gregorian.py` of the trial are now the packages
+`julian/` and `gregorian/`, the opt-in apps of each family):
+
+```toml
+[tool.mutmut]
+source_paths = ["src"]
+only_mutate = [
+    "src/pangloss_dates/julian/__init__.py",
+    "src/pangloss_dates/julian/models.py",
+    "src/pangloss_dates/gregorian/__init__.py",
+    "src/pangloss_dates/gregorian/models.py",
+    "src/pangloss_dates/easter.py",
+    "src/pangloss_dates/bounds.py",
+    "src/pangloss_dates/calendar.py",
+    "src/pangloss_dates/recurrence.py",
+    "src/pangloss_dates/edtf.py",
+    "src/pangloss_dates/labels.py",
+]
+pytest_add_cli_args_test_selection = ["tests"]
+pytest_add_cli_args = ["--ignore=tests/live", "-p", "no:cacheprovider", "-q"]
 ```
 
-The configuration of pangloss-models:
+The runs of the trial that are not the configured ones, to put in place of a package's `[tool.mutmut]` (the keys not
+given stay as they are):
 
-```ini
-[mutmut]
-paths_to_mutate=
-    src/pangloss_models/search.py
-    src/pangloss_models/search_where.py
-    src/pangloss_models/label_templates.py
-tests_dir=
-    tests/test_search_match.py
-    tests/test_search_through.py
-    tests/test_search_where.py
-    tests/test_search_where_models.py
-    tests/test_label_templates.py
-    tests/test_search_incoming.py
-pytest_add_cli_args=-p no:cacheprovider -q
-also_copy=
-    src
-```
+- pangloss-dates, against the database: `only_mutate = ["src/pangloss_dates/rules.py", "src/pangloss_dates/query.py"]`,
+  `pytest_add_cli_args_test_selection = ["tests/live"]`, `pytest_add_cli_args = ["-p", "no:cacheprovider", "-q"]`, run
+  with `--max-children 1`.
+- pangloss-derived, against the database: `only_mutate = ["src/pangloss_derived/compile.py"]`,
+  `pytest_add_cli_args_test_selection = ["tests/live"]`, at `--max-children 1` (and `timeout_multiplier`: see Traps).
+- pangloss-cypher, the search query against the database: `only_mutate = ["src/pangloss_cypher/search_query.py"]`,
+  `also_copy = ["conformance"]` with the symlink below, and `pytest_add_cli_args_test_selection` the files
+  `conformance/test_search_live.py`, `test_search_edges_live.py`, `test_search_incoming_live.py`,
+  `test_search_wrappers_live.py`, `test_search_everything_live.py`, `test_list.py`, `test_optional_objects.py`,
+  `test_literal_types.py`, `test_unpublished_live.py`, `test_published_without_review.py`, `test_query_costs.py`,
+  `test_creators.py`, `test_write_checks_live.py` (each as `conformance/<name>`).
+- pangloss-models, the other groups (literals, merging, write checks, citations; the migrations): `only_mutate` their
+  modules, `pytest_add_cli_args_test_selection` the test folders named in their sections below.
 
 **With tests that need a database.** mutmut does not take a test file by its absolute path (the test ids come out
 as `::test_...` and the run stops at once). To run conformance tests, re-export them from a folder in the package.
 The scratch folder `packages/pangloss-models/mm_live/` (untracked) has a `conftest.py` with
 `from pangloss_testing.conformance.conftest import *` and, for each test file, a `test_mm_<name>.py` with
-`from pangloss_testing.conformance.test_<name> import *`. Add `mm_live` to `also_copy` and the files to `tests_dir`.
+`from pangloss_testing.conformance.test_<name> import *`. Add `mm_live` to `also_copy` and the files to `pytest_add_cli_args_test_selection`.
 
 All mutants then share the one test database, so they must run one at a time (`--max-children 1`). That took an hour
 for the 3427 mutants of pangloss-models. Nothing else may use `:7687` meanwhile: no database tests and no e2e.
 
 **The TypeScript side.** The tests of an interface module (`pangloss_dates/interface`) have no `node_modules` of their
 own. Copy the module to a scratch folder, symlink `node_modules` to `pangloss-demo/.pangloss/interface/node_modules`,
-and run `./node_modules/.bin/vitest run` and `./node_modules/.bin/tsc --noEmit -p tsconfig.json` there. Stryker,
-the mutation tool for TypeScript, has not been tried.
+and run `./node_modules/.bin/vitest run` and `./node_modules/.bin/tsc --noEmit -p tsconfig.json` there. For Stryker,
+see "The interface, with Stryker" below.
 
 **Sorting the survivors.** Hundreds of survivors cannot be read one by one. A short script (it was in `/tmp`, not
 kept) dumped `mutmut show` for each survivor and sorted them into wording-only changes (only a string literal
@@ -437,7 +451,7 @@ keywords (`AND`, `and`), the joins between lines, and which label a head node is
   were recorded with no file (`::test_name`), pytest refused every command mutmut made from them, and **every mutant
   counted as killed**: 630 of 630, in 20 minutes. A score of 100% is a reason to check one harmless mutant by hand.
 - So a symlink, `packages/pangloss-cypher/conformance` → `../pangloss-testing/src/pangloss_testing/conformance`, given
-  in `also_copy` and as `conformance/test_...py` in `tests_dir`. Delete it before `run_tests.sh`, which would collect
+  in `also_copy` and as `conformance/test_...py` in `pytest_add_cli_args_test_selection`. Delete it before `run_tests.sh`, which would collect
   the conformance tests twice.
 - `PYTHONPATH=packages/pangloss-models/tests/support` (absolute), for `kitchen_sink`, which `test_sdk_contract.py`
   imports and the models' own `conftest.py` usually puts on the path.
@@ -574,7 +588,7 @@ write plan, `fragments`, `build_tree`, literals, merging, write checks, citation
 |---|---|---|---|
 | the rest of `search.py` and `search_where.py` | | | the 258 above |
 | the rest of the migrations | | `tests/migrations`, 4 s | `split_app`, and the inverses of the changes made by hand (above) |
-| the interface, with Stryker | | Vitest | `interface-core/src/schema/` (`labelTemplate.ts`, `collapse.ts`, `clipboard.ts`, `fillEmbedded.ts`), the valibot form checks, `pangloss_dates/interface/src/format.ts` and `dating.ts` |
+| the interface, with Stryker (installed: above) | | Vitest | `interface-core/src/schema/` (`labelTemplate.ts`, `collapse.ts`, `clipboard.ts`, `fillEmbedded.ts`), the valibot form checks, `pangloss_dates/interface/src/format.ts` and `dating.ts` |
 
 **Other modules only the live tests reach** (the list query, the write
 and read queries of pangloss-cypher) can be run as `search_query.py` was: the tests linked into the package, one
@@ -582,15 +596,38 @@ mutant at a time. Run `coverage` of the same tests first: the lines they never r
 be, and a test for each is cheaper than reading the mutants. A database for each mutmut child would make them faster: `PANGLOSS_TEST_DATABASE_PER_WORKER` gives
 each xdist worker one, but a mutmut child is not an xdist worker, and that is not built.
 
-**Stryker** (TypeScript) needs `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` in the interface's
-`package.json`. Adding them as dev dependencies has been decided (TODO.md), and not yet done. The interface keeps its
-logic out of components in `schema/` and the modules' `src/`. That is what can be tested this way; the components
-are tested by e2e.
+## The interface, with Stryker
+
+**Stryker** 10 (`@stryker-mutator/core`, `@stryker-mutator/vitest-runner`) is a dev dependency of the interface's
+JavaScript workspace (`pangloss_interface/js/package.json`; installed with the rest by `npm install` there, and so in
+every project's `.pangloss/interface`). The interface keeps its logic out of components in `interface-core/src/schema/`
+and the modules' `src/`. That is what can be tested this way; the components are tested by e2e. It is not part of
+`run_tests.sh`.
+
+Two configurations, in `pangloss_interface/js/`, both with Vitest as the runner, coverage by test and the report in
+the terminal:
+
+- `stryker.config.json`, for `interface-core/src/schema/` (but the tests), **run from `js/`**: `npm run mutation`, or
+  for one file `npx stryker run stryker.config.json --mutate "interface-core/src/schema/collapse.ts"`. Its scratch copy
+  is `packages/pangloss-interface/src/.stryker-tmp/` (`tempDirName: "../../.stryker-tmp"`), removed at the end of a
+  run. **Why there:** Stryker runs the tests in a copy two folders below its `tempDirName`, and `labelTemplate.test.ts`
+  and `spaces.test.ts` read the cases they share with Python (`pangloss-models/tests/label_cases.json`,
+  `space_cases.json`) by a path relative to themselves. With the copy at the depth of the original those paths still
+  reach the files; with the copy inside `interface-core/.stryker-tmp/` the first run of the tests fails ("Something
+  went wrong in the initial test run", `ENOENT`) as soon as one of the two files is mutated. The copy of `js/` also
+  keeps `node_modules` (a link), which the tests resolve from.
+- `stryker.module.config.json`, for a module's `src/` (but the tests). A module has no `node_modules` of its own: run
+  it in a project's working directory of the interface, where the module is a workspace (after `pangloss interface`):
+  from `.pangloss/interface/modules/<app>`, `npx stryker run ../../stryker.module.config.json`. What it mutates is the
+  copy there; a test added goes into the module's package. (Not yet tried.)
+
+`.stryker-tmp/` is ignored by git. Tried on 2026-12-16 (Stryker 10.1.1, Vitest 5): `npx stryker run stryker.config.json
+--mutate "interface-core/src/schema/listOrder.ts"` from `js/` ran the tests of `interface-core` once (620, 49 s), then
+the 39 mutants of `listOrder.ts` in about two seconds: 38 killed, 1 survived (`value ?? ""` to `value ?? "Stryker was
+here!"`, the same: neither text is an order). 5 of the 39 were *static* (made when the module is loaded) and run with
+every test. `npm run mutation -- --dryRunOnly` (the 33 files of `schema/`, no mutant run) ran 1073 tests, those of the
+shared cases among them, and passed.
 
 **Whether to run it regularly.** It is too slow for every commit. On the pure modules it is fast enough to run by
-hand after a change to them (1 to 7 minutes). Two things would make it routine:
-
-- Add `mutmut` to the dev dependencies.
-- Keep the two `setup.cfg` files, or `[tool.mutmut]` sections in the packages' `pyproject.toml`.
-
-Both change what is committed, so they are for the user to decide.
+hand after a change to them (1 to 7 minutes). mutmut and Stryker are dev dependencies, and each package tried has its
+configuration (2026-12-16, the user's decision of 2026-11-18).

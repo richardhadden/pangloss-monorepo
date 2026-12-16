@@ -15,8 +15,10 @@ A backend (its `Storage`, named by `STORAGE`) has a `migration_backend` module w
   snapshot, on the server); returns where it is;
 - `async unapply(migrations, state, fake=False, progress=None) -> state`: undo migrations whose
   `changes` are the changes that undo them (the last applied first), starting from the snapshot
-  after them; the record of each (and of those it `replaces`) is removed. Always in one transaction a migration (so one that
-  fails has changed nothing);
+  after them; the record of each (and of those it `replaces`) is removed. A migration is undone in one transaction (so
+  one that fails has changed nothing, but its indexes and constraints), unless it is made in batches (`batch_size`, or
+  the migration's `batch_size` or `atomic = False`): then each batch is a transaction of its own, and one that stops
+  part way has undone part, and is run again from the start;
 - `async dry_run(migrations, state) -> [MigrationReport]`: what each change would do, tried in a
   transaction that is rolled back (changes to the database's indexes and constraints are not tried);
 - `async apply(migrations, state, fake=False, progress=None) -> state`: apply migrations in

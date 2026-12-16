@@ -77,6 +77,17 @@ class MigrationDialect(Protocol):
         value"""
         ...
 
+    def duration_parts(self, ref: str) -> str:
+        """An expression: the duration `ref` as `[seconds, microseconds]`, whose sum it is (the two of the same sign or
+        not); null if it is not one a Python `timedelta` can be (months in it). For a duration's text
+        (`migrations.conversion.duration_text`)"""
+        ...
+
+    def float_text(self, ref: str) -> str | None:
+        """An expression: the float `ref` as text, as Python's `str` writes it (`1e+20`, `3.0`); null where the backend
+        cannot be sure of it. None if the backend cannot make it at all (a change to text is then refused)"""
+        ...
+
     async def rederive(self, tx: Transaction, labels: list[str] | None) -> None:
         """Write again what the backend derives from a node's `label` (Memgraph's `label_folded`), where it is not what
         the label gives, for the nodes with one of `labels` (with None, every node): after a migration changed labels

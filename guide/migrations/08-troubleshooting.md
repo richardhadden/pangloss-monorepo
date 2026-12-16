@@ -12,10 +12,11 @@ The database and the models do not agree with the migrations:
 The database is behind the code. Run `pangloss migrate`.
 
 ```
-The models are not what the migrations come to: run `pangloss makemigrations`
+The models are not what the migrations come to: run `pangloss makemigrations`. What differs:
+  - The field Person.born is in the models, and not in the migrations
 ```
 
-Someone changed a model and no migration records it. Run `pangloss makemigrations`, review, `migrate`, and commit the file. (Or, if you did not mean to change the model, undo the change in `models.py`.)
+Someone changed a model and no migration records it. Run `pangloss makemigrations`, review, `migrate`, and commit the file. (Or, if you did not mean to change the model, undo the change in `models.py`.) The lines below say what differs, by model, field and key. If `makemigrations` then says `No changes` and names the same difference (`No change was found, but the models are not what the migrations come to`), it is a fault of Pangloss, not of your project: report it with those lines.
 
 ```
 library.0002_… was applied, and has been changed since (a fix is a new migration)

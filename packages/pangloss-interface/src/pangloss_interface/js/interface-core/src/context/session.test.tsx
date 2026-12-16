@@ -1,10 +1,18 @@
 // @vitest-environment happy-dom
 import { render } from "@solidjs/web";
-import { createMemo, createSignal, Loading, Show } from "solid-js";
+import { createMemo, createSignal, isPending, Loading, Show } from "solid-js";
 import { afterEach, expect, test } from "vitest";
 import type { User } from "../api";
 import { NavExpandedProvider, PageFrame } from "./navbar";
-import { SessionProvider, useCurrentUser, userIsLoggedIn, useSessionKey, useSessionPending } from "./session";
+import {
+  NavigationPendingProvider,
+  SessionProvider,
+  useCurrentUser,
+  userIsLoggedIn,
+  useSessionKey,
+  usePagePending,
+  useSessionPending,
+} from "./session";
 
 const demo = { username: "demo", email: "d@example.org", fullName: null, admin: false } as User;
 
@@ -146,5 +154,65 @@ test("with no SessionProvider nothing is pending", () => {
     return null;
   }
   mount(() => <Reader />);
+  expect(pending).toBe(false);
+});
+
+test("a page is greyed and busy while a navigation to another page is held, the page before still on show", async () => {
+  // (as the router does: the page read for an address, and whether that read is held, given by the application)
+  const [address, setAddress] = createSignal("/a");
+  const answers = new Map<string, (text: string) => void>();
+  const page = createMemo(() => {
+    const at = address();
+    return new Promise<string>((resolve) => answers.set(at, resolve));
+  });
+  const navigating = () => isPending(page);
+  function Page() {
+    return <p>{page()}</p>;
+  }
+  const container = mount(() => (
+    <SessionProvider user={() => demo}>
+      <NavigationPendingProvider pending={navigating}>
+        <NavExpandedProvider>
+          <Loading fallback={<p>loading</p>}>
+            <PageFrame>
+              <Page />
+            </PageFrame>
+          </Loading>
+        </NavExpandedProvider>
+      </NavigationPendingProvider>
+    </SessionProvider>
+  ));
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+  const main = () => container.querySelector("main");
+  await settle();
+  answers.get("/a")!("page a");
+  await settle();
+  expect(main()?.textContent).toBe("page a");
+  expect(main()?.getAttribute("aria-busy")).toBeNull();
+  // (a link followed: the page before on show while the next is read, greyed and said to be busy)
+  setAddress("/b");
+  await settle();
+  expect(main()?.textContent).toBe("page a");
+  expect(main()?.getAttribute("aria-busy")).toBe("true");
+  expect(main()?.className).toContain("opacity-50");
+  answers.get("/b")!("page b");
+  await settle();
+  expect(main()?.textContent).toBe("page b");
+  expect(main()?.getAttribute("aria-busy")).toBeNull();
+  expect(main()?.className).not.toContain("opacity-50");
+});
+
+test("with no NavigationPendingProvider a page is pending only while the session is", () => {
+  let pending: boolean | undefined;
+  function Reader() {
+    const reading = usePagePending();
+    pending = reading();
+    return null;
+  }
+  mount(() => (
+    <SessionProvider user={() => demo}>
+      <Reader />
+    </SessionProvider>
+  ));
   expect(pending).toBe(false);
 });

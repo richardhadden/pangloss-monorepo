@@ -14,6 +14,7 @@ import {
   NavExpandedProvider,
   SessionProvider,
   ToastsProvider,
+  TranslationsProvider,
 } from "../../context";
 import type {
   CompanionDefinition,
@@ -22,6 +23,7 @@ import type {
   ModelDefinition,
   ModelDefinitions,
   RelationOption,
+  TranslationBundle,
 } from "../../types";
 import { Modal } from "../../primitives";
 import { ReferenceChip } from "../ReferenceChip";
@@ -315,6 +317,33 @@ test("made on its own, the companion is offered with nothing copied", async () =
   await settle();
   expect(section()).not.toBeNull();
   expect(inputIn(section(), "page")?.value ?? "").toBe("");
+});
+
+test("a companion's section says its own line where models.jsonc gives one, and the general line where not", async () => {
+  const bundle = (text: string): TranslationBundle => ({
+    language: "en",
+    default: "en",
+    languages: ["en"],
+    ui: {},
+    models: { Person: { name: "Person", plural: "People", companions: { naming_and_gender: { text } } } },
+    enums: {},
+  });
+  const line = () => section()!.querySelector("p")!.textContent;
+  for (const [text, shown] of [
+    ["Optional: what the source says of the person's name and gender", "Optional: what the source says of the person's name and gender"],
+    ["", "Also made with the Person, if anything in it is filled in"],
+  ]) {
+    mount(() => (
+      <TranslationsProvider initial={bundle(text!)} load={async () => bundle(text!)}>
+        <NewEntityDialog types={["Person"]} onCreated={() => {}} onClose={() => {}} />
+      </TranslationsProvider>
+    ));
+    await settle();
+    expect(line()).toBe(shown);
+    dispose?.();
+    dispose = undefined;
+    document.body.innerHTML = "";
+  }
 });
 
 test("an entity with no companion offered has none in its dialog", async () => {

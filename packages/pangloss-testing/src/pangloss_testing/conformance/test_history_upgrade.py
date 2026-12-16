@@ -3,16 +3,24 @@ checked against the Cypher operation. The same data is written with the old mode
 (a) migrated in the database and read with the new models, and (b) upgraded as a stored version
 and validated as an `Update` of the new models: both must say the same."""
 
+import datetime
+import decimal
 import json
+import random
 from enum import Enum
 from types import SimpleNamespace as ns
 from typing import no_type_check
 
 import pytest
+from pangloss_core import backend as core_backend
+from pangloss_cypher.migrations.conversion import convert_expression
 from pangloss_history.upgrade import apply_migrations
-from pangloss_models import Document, Entity, hooks
+from pangloss_models import Document, Entity, PanglossMigrationNotSupported, hooks
 from pangloss_models.migrations import Migration, PossibleRename, data_view
+from pangloss_models.migrations.conversion import convert_value
+from pangloss_testing.backends import under_test
 
+from .helpers import DATABASE_NAME
 from .migration_support import declare, migrate, with_answers
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -213,6 +221,206 @@ async def test_a_value_is_converted_as_the_database_converts_it(
     )
     assert problems == []
     assert (await new_models.Person.get(id=saved.id)).age == expected
+
+
+def migration_dialect():
+    return core_backend.current(under_test().storage).dialect.migrations
+
+
+@no_type_check
+@pytest.mark.parametrize(
+    "kind, value",
+    [
+        (datetime.date, datetime.date(800, 12, 25)),
+        (datetime.datetime, datetime.datetime(2024, 1, 2, 3, 4, 5)),
+        (datetime.datetime, datetime.datetime(2024, 1, 2, 3, 4, 5, 250000)),
+        (datetime.datetime, datetime.datetime(2024, 1, 2, 3, 4, 5, 7)),
+        (datetime.time, datetime.time(3, 4, 5)),
+        (datetime.time, datetime.time(3, 4, 5, 250000)),
+        (datetime.timedelta, datetime.timedelta(days=1, hours=2)),
+        (datetime.timedelta, datetime.timedelta(0)),
+        (datetime.timedelta, datetime.timedelta(hours=-1)),
+        (datetime.timedelta, datetime.timedelta(days=400, seconds=3.5)),
+        (bool, True),
+        (int, 42),
+        (float, 1.5),
+        (float, 1e20),
+        (float, 3.0),
+        (decimal.Decimal, decimal.Decimal("1.10")),
+    ],
+)
+async def test_a_value_becomes_the_same_text_in_the_database_and_in_a_version(
+    db_driver, clear_database, written, kind, value
+):
+    """(`pangloss_models.migrations.conversion` and `pangloss_cypher.migrations.conversion`: both write a date, a time,
+    a duration and a float as Python does. Memgraph cannot write a float so: there the change is refused)"""
+
+    def v1():
+        class Thing(Entity):
+            value: kind | None
+
+        return ns(Thing=Thing)
+
+    def v2():
+        class Thing(Entity):
+            value: str | None
+
+        return ns(Thing=Thing)
+
+    old_models, old = declare(v1)
+    saved = await old_models.Thing.Create(label="A thing", value=value).save()
+    new_models, new = declare(v2)
+    if kind is float and migration_dialect().float_text("x") is None:
+        with pytest.raises(PanglossMigrationNotSupported, match="float to str"):
+            await migrate(old, new)
+        return
+    problems = await both_ways(
+        written, old, old_models, new_models, new, saved, "Thing", ["value"]
+    )
+    assert problems == []
+
+
+def values_to_write(kind: str) -> list:
+    """Values of a type, the awkward ones and many made at random (the same each run)"""
+    chance = random.Random(kind)
+    if kind == "datetime":
+        # (Memgraph drops the connection for some datetimes before 1970, as a parameter: not a conversion's fault)
+        return [
+            datetime.datetime(2024, 1, 2, 3, 4, 5),
+            datetime.datetime(2024, 1, 2, 3, 4, 5, 250000),
+            datetime.datetime(2024, 1, 2, 3, 4, 5, 7),
+            datetime.datetime(1, 1, 1),
+            datetime.datetime(800, 12, 25),
+            datetime.datetime(9999, 12, 31, 23, 59, 59, 999999),
+            datetime.datetime(2024, 1, 2, 3, 4, 5, tzinfo=datetime.UTC),
+            datetime.datetime(
+                2024,
+                1,
+                2,
+                3,
+                4,
+                5,
+                120,
+                tzinfo=datetime.timezone(datetime.timedelta(hours=-5, minutes=-30)),
+            ),
+        ] + [
+            datetime.datetime(1970, 1, 1, 0, 0, 1)
+            + datetime.timedelta(microseconds=chance.randrange(4 * 10**15))
+            for _ in range(30)
+        ]
+    if kind == "time":
+        return [
+            datetime.time(3, 4, 5),
+            datetime.time(0, 0),
+            datetime.time(23, 59, 59, 999999),
+            datetime.time(3, 4, 5, 250000),
+        ] + [
+            datetime.time(
+                chance.randrange(24),
+                chance.randrange(60),
+                chance.randrange(60),
+                chance.choice([0, chance.randrange(10**6)]),
+            )
+            for _ in range(30)
+        ]
+    if kind == "duration":
+        return [
+            datetime.timedelta(0),
+            datetime.timedelta(days=1, hours=2),
+            datetime.timedelta(hours=-1),
+            datetime.timedelta(days=400, seconds=3.5),
+            datetime.timedelta(days=-1, seconds=30),
+            datetime.timedelta(microseconds=1),
+            datetime.timedelta(microseconds=-1),
+            datetime.timedelta(days=365),
+            datetime.timedelta(days=-800, microseconds=5),
+            datetime.timedelta(days=100000, seconds=59),
+            datetime.timedelta(seconds=3600.5),
+            datetime.timedelta(days=3, microseconds=-5),
+        ] + [
+            datetime.timedelta(
+                days=chance.randrange(-(10**6), 10**6),
+                seconds=chance.randrange(86400),
+                microseconds=chance.choice([0, chance.randrange(10**6)]),
+            )
+            for _ in range(40)
+        ]
+    if kind == "float":
+        return [
+            1e20,
+            1.5,
+            0.1,
+            1e-7,
+            3.0,
+            -0.0,
+            0.0,
+            0.1 + 0.2,
+            1e300,
+            1.2345678901234567e-300,
+            123456789012345680.0,
+            1e16,
+            1e15,
+            9999999999999998.0,
+            0.0001,
+            1e-5,
+            2e-3,
+            1e7,
+            12345678.9,
+            -1e22,
+            1e23,
+            2.2250738585072014e-308,
+            1.7976931348623157e308,
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+        ] + [chance.random() * 10 ** chance.randrange(-30, 30) for _ in range(60)]
+    return [
+        datetime.date(800, 12, 25),
+        datetime.date(1, 1, 1),
+        datetime.date(9999, 12, 31),
+    ]
+
+
+@pytest.mark.parametrize(
+    "kind, to",
+    [
+        ("date", "str"),
+        ("datetime", "str"),
+        ("time", "str"),
+        ("duration", "str"),
+        ("float", "str"),
+        ("float", "decimal"),
+    ],
+)
+async def test_the_database_makes_the_text_python_makes(db_driver, kind, to):
+    """The very expression of a migration, for many values: the text the database makes is the text Python makes; or
+    the backend refuses the change, or (Neo4j, a subnormal float) says the value does not convert"""
+    dialect = migration_dialect()
+    old, new = {"type": kind}, {"type": to}
+    if kind == "float" and dialect.float_text("x") is None:
+        with pytest.raises(PanglossMigrationNotSupported):
+            convert_expression(old, new, "$value", {}, dialect=dialect)
+        return
+    expression, params = convert_expression(old, new, "$value", {}, dialect=dialect)
+    differ = []
+    for value in values_to_write(kind):
+        records, _, _ = db_driver.execute_query(
+            f"RETURN {expression} AS text",
+            parameters_={**params, "value": value},
+            database_=DATABASE_NAME,
+        )
+        text = records[0]["text"]
+        if text != convert_value(old, new, value, {}):
+            differ.append((value, text, convert_value(old, new, value, {})))
+    assert differ == []
+    subnormal = 5e-324
+    if kind == "float":
+        records, _, _ = db_driver.execute_query(
+            f"RETURN {expression} AS text",
+            parameters_={**params, "value": subnormal},
+            database_=DATABASE_NAME,
+        )
+        assert records[0]["text"] is None
 
 
 @no_type_check

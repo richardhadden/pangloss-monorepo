@@ -899,3 +899,38 @@ test("a form with nothing unsaved gives nothing to a room made again, and says n
   expect(room().snapshot().draft.text).toBe("two");
   ann.close();
 });
+
+test("a part made here is never a saved one while it is typed in, not even between the feed's answer and the store's", async () => {
+  // (the feed's answer that has the part cleared what was made here before the store showed that answer: for a moment
+  // the part was saved, and the review's mention drew its box again, empty, under what was being typed)
+  for (const late of [undefined, () => tick(30)]) {
+    const { open } = server();
+    const ann = await open("ann", late ? { late } : {});
+    const seen: unknown[] = [];
+    const dispose = createRoot((dispose) => {
+      createEffect(
+        () => {
+          const part = ann.state.get(["statements", 2]);
+          return part ? ann.state.isSaved(part) : "none";
+        },
+        (saved) => {
+          seen.push(saved);
+        },
+      );
+      return dispose;
+    });
+    ann.state.set(["statements", 2], { type: "Activity", place: "" });
+    flush();
+    for (let at = 0; at < 12; at += 1) {
+      await tick(5);
+      ann.state.set(["statements", 2, "place"], "York".slice(0, (at % 4) + 1));
+      flush();
+    }
+    await ann.state.settled();
+    await tick(50);
+    expect(seen).not.toContain(true);
+    expect(seen.at(-1)).toBe(false);
+    dispose();
+    ann.close();
+  }
+});

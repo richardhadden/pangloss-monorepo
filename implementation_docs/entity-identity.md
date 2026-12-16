@@ -320,8 +320,10 @@ migrated since the merge, the dialog says so and the undo is asked for a second 
 - ~~The autocomplete does not mark "(merged: B's label)"~~: since 2026-12-08 a field's picker and the quick search
   say "merged: B's label" after the label ([interface-features.md](interface-features.md#why-an-item-was-found-)).
 - What refers to each entity is counts by type, not chips on demand; the entities' own pages list it.
-- A document shown inside the pages that names an absorbed entity under `KeepOnMerge()` has no "merged into A" mark
-  on its chip.
+- ~~A document that names an absorbed entity under `KeepOnMerge()` has no "merged into A" mark on its chip~~: since
+  2026-12-16 the `ReferenceChip` of such an entity (its reference's `mergedInto`) says "merged into" and the survivor's
+  chip, its label read by `/api/references` in the browser, on a document's page and in its form. Not in a module's
+  own `viewCard`, in history's views, nor in what refers to an entity (which leaves merged entities out).
 - The merge pages of an entity whose class has its own `item_page` (a typology's type) are the same generic ones.
 
 **Tests.** `e2e/test_merges.py` (5: merge and undo as an admin; propose, verify, propose an undo and reject it between
@@ -643,7 +645,11 @@ derived rule the key is refused when the rule is compiled (a cluster is not a pa
 - **The merge action does not warn** of a negative claim or a large cluster on the comparison page itself: the
   warnings are in the section the comparison is reached from. (The comparison page is `pangloss_interface`'s, which
   does not know the library.)
-- `$same_as` is not in the interface's search form.
+- ~~`$same_as` is not in the interface's search form~~: since 2026-12-16 an entity condition of the search form has
+  "or any recorded as the same" (`widen: "$same_as"` in the form; `{"$same_as": id}` in the pattern) where the class
+  takes part in identity statements. The library's `Extension` is `widens=True` with
+  `offered_for=takes_part_in_identity`, so the export's search patterns name the key (`widens`) for those classes
+  alone, and the core's form knows nothing of the library ([search-form.md](search-form.md)).
 - A claim that reaches an entity through a wrapper (`entities: list[Person | InRole[Person]]`) is not followed: only
   an edge straight from the claim to the entity.
 - Measured on the large database: "Measured after building".

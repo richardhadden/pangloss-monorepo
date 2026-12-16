@@ -332,14 +332,18 @@ def test_a_book_is_linked_by_the_address_of_the_item(logged_in: Page, items):
     expect(page.locator("main")).to_contain_text("The book E2ETWO")
     expect(page.get_by_role("button", name="Unlink from Zotero")).to_be_visible()
 
-    # (an address that is no item's is refused, and says so)
+    # (an address the API refuses is refused, and says why: one of a library that is not synced, which the API knows
+    # without asking Zotero. An item that is not in a synced library is asked of Zotero's own API, which this suite
+    # does not reach: `pangloss-zotero/tests/live` has that refusal, with a made-up client)
     other = items.api.ok("POST", "/api/Book", {"label": "No such item"})["id"]
     page.goto(f"/Book/{other}")
     hydrated(page)
     page.get_by_role("button", name="Link to Zotero").click()
-    picker.get_by_label("Or the item's Zotero address").fill("https://www.zotero.org/groups/1/items/NOSUCH")
+    picker.get_by_label("Or the item's Zotero address").fill("https://www.zotero.org/groups/2/items/NOSUCH")
     picker.get_by_role("button", name="Link", exact=True).click()
-    expect(page.get_by_role("status", name="Notifications")).to_contain_text("Not linked:")
+    expect(page.get_by_role("status", name="Notifications")).to_contain_text(
+        "Not linked: groups/2 is not one of the libraries that are synced"
+    )
 
 
 def test_a_book_made_in_a_relations_dialog_is_based_on_an_item(

@@ -167,11 +167,19 @@ function cleanObject(definitions: ModelDefinitions, value: FormData, incoming: s
   // (a literal is sent as it is, whatever it holds: a stored search pattern is an object with a `type`, which is not
   // a reference to an entity)
   const literals = new Set((model?.fields ?? []).filter((field) => field.kind === "literal").map((field) => field.key));
+  // (an optional annotated value whose value and fields were all left empty is none, `validation.emptyAnnotated`: not
+  // sent, rather than `{}`, which the API would refuse)
+  const mayBeNone = new Set(
+    (model?.fields ?? [])
+      .filter((field) => field.kind === "annotatedValue" && !field.many && field.nullable)
+      .map((field) => field.key),
+  );
   const out: FormData = {};
   for (const [key, inner] of Object.entries(value)) {
     if (key === "meta" || incoming.includes(key) || inner === undefined || inner === "") continue;
     if (key === "id" && inNew) continue;
     const cleaned = literals.has(key) ? inner : cleanValue(definitions, inner, under);
+    if (mayBeNone.has(key) && isObject(cleaned) && Object.values(cleaned).every((part) => part === null)) continue;
     if (cleaned !== undefined) out[key] = cleaned;
   }
   return out;

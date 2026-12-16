@@ -27,3 +27,20 @@ build-backend = "uv_build"
 pangloss-core = { workspace = true }
 pangloss-models = { workspace = true }
 pangloss-users = { workspace = true }
+
+# Mutation testing, by hand (implementation_docs/mutation-testing.md, "How to run it"): from this directory,
+# `rm -rf mutants && ../../.venv/bin/mutmut run --max-children 8`. Not run by `run_tests.sh`.
+# The write plan, with no database (the run of `search_query.py` against the database is in the doc)
+[tool.mutmut]
+source_paths = ["src"]
+only_mutate = [
+    "src/pangloss_cypher/write_plan.py",
+    "src/pangloss_cypher/fragments.py",
+    "src/pangloss_cypher/build_tree.py",
+]
+pytest_add_cli_args_test_selection = [
+    "tests/test_write_plan.py",
+    "tests/test_fragments.py",
+    "tests/test_build_tree.py",
+]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "-q"]

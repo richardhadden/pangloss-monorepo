@@ -12,7 +12,8 @@ exclude = ["packages/pydantic-meta-kit"]
 
 [tool.pytest.ini_options]
 testpaths = ["packages"]
-norecursedirs = ["pydantic-meta-kit"]
+# (`mutants`: the mutated copy of a package that mutmut makes, implementation_docs/mutation-testing.md)
+norecursedirs = ["pydantic-meta-kit", "mutants"]
 asyncio_default_fixture_loop_scope = "session"
 filterwarnings = [
     # (rdflib 7.6's own TriG, N-Quads and JSON-LD serialisers and parsers call what it has deprecated, `Dataset.contexts`,
@@ -39,6 +40,8 @@ extend-immutable-calls = ["typer.Argument", "typer.Option"]
 [dependency-groups]
 dev = [
     "coverage>=7.14",
+    # mutation testing, run by hand, never by `run_tests.sh` (implementation_docs/mutation-testing.md, "How to run it")
+    "mutmut>=3.10.0",
     "pytest>=9.0.3",
     "pytest-asyncio>=1.4.0",
     "ruff>=0.17.2",

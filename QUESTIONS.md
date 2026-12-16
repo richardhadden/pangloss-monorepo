@@ -209,6 +209,18 @@ like nodes have a unique constraint too, which would stop two writes at once mak
 - [X] **Add the constraint (recommended),** in the same first migration, before anyone has applied it.
 - [ ] The index only.
 
+## 21. Companions of a document made in a dialog
+
+`TODO.md` has "companions of a document made in a dialog, not only of an entity". It is not a small addition:
+companions are declared on `Entity.Meta(companions=...)` only, and a companion names its entity by a relation. A
+document can be named from outside only by a citation, so a companion of a document would have to cite it
+(a `Cites[...]` slot in place of `entity_field`), with `Document.Meta(companions=)`, its checks, export and route.
+
+- [ ] **Park it (recommended):** no project has asked for it; what belongs with a new document is usually
+  contained in it. The item stays in `TODO.md` marked as waiting for a need.
+- [ ] Build it: `Document.Meta(companions=)`, the companion cites the new document.
+- [ ] Drop the item.
+
 ## Decided today, here for the record
 
 - **Julian and Gregorian date families:** opt-in. A project turns a family on and the family ships its own

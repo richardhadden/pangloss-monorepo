@@ -10,6 +10,7 @@ from typing import Any
 import neo4j
 from pangloss_cypher import Transaction
 from pangloss_cypher import folded_label as folding
+from pangloss_cypher.migrations.conversion import python_float_text
 from pangloss_models import PanglossMigrationError, PanglossMigrationNotSupported
 from pangloss_models.migrations import changes as c
 
@@ -225,6 +226,24 @@ class Neo4jMigrations:
         ]
 
     # --- the folded labels ----------------------------------------------------------------------------------------
+
+    # --- values as text (`pangloss_cypher.migrations.conversion`) ---------------------------------------------------
+
+    def duration_parts(self, ref: str) -> str:
+        # (a duration of Neo4j is months, days, seconds and nanoseconds, each of its own sign; a `timedelta` has no
+        # months)
+        return (
+            f"CASE WHEN {ref}.months = 0 THEN [{ref}.days * 86400 + {ref}.seconds, {ref}.nanosecondsOfSecond / 1000] "
+            "ELSE null END"
+        )
+
+    def float_text(self, ref: str) -> str | None:
+        # (Java's text, the shortest digits that are the float again, written again as Python writes them; but of a
+        # subnormal float Java may write two digits where one would do, so that is not converted)
+        return (
+            f"CASE WHEN {ref} <> 0 AND abs({ref}) < 2.2250738585072014e-308 THEN null "
+            f"ELSE {python_float_text(f'toString({ref})')} END"
+        )
 
     async def rederive(self, tx: Transaction, labels: list[str] | None) -> None:
         """The folded labels (`label_folded`, which a list in the order of the labels is ordered by) that are not the

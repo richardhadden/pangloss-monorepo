@@ -11,18 +11,18 @@ Its shape (`ModelsExport`), for each model:
     name, kind, abstract, description, parent, concreteTypes, typeParameters,
     createWithId, acceptUrlAsId, requireLabel, useInSemanticSpaceLabel, fields, incoming, and `searchText: true`
     for a class a search of which reads more than labels (`pangloss_models.search_text.has_search_text`; absent for
-    the others. Not data: the snapshot leaves it out, `migrations.snapshot.CLASS_KEYS`)
+    the others. Not data: the snapshot leaves it out, `migrations.snapshot.KEYS`)
 
 and a semantic space (implementation_docs/semantic-space-fields.md; a parametrisation or a subclass gives what its
 class has, set or inherited) has what it says of its contents: `veridical` (`1`, `0` or `-1`, what holds: set, or what
 `logical` implies), `fit` (`describes` or `prescribes`), `logical` (null, `{"not": true}`, or `{"force", "flavour",
 "ofNot"}`), `unary` (what holds, as `veridical`) and `degree` (one of `DEGREE_STEPS`, or null). They are not data:
-the migrations' snapshot leaves them out (`migrations.snapshot.SPACE_KEYS`).
+the migrations' snapshot leaves them out (`migrations.snapshot.KEYS`).
 
 and a document or an entity has its `ground` (implementation_docs/semantic-spaces.md, "The ground"), what it says as a
 head of what it holds outside any space, as it holds and never null: `{"veridical" (1 or 0), "fit", "degree", "by"
 (the field that says whose it is, `{name, key}`, or null), "standing" ("claim" or "record")}`. Not data: the snapshot
-leaves it out (`migrations.snapshot.HEAD_KEYS`).
+leaves it out (`migrations.snapshot.KEYS`).
 
 and an entity with companions (implementation_docs/companion-documents.md) has `companions`, each: name, document, field,
 parts (type, entityField), entityField, copies (field, to), offered (`within`: heads, fields, holders; `standalone`),
@@ -46,7 +46,7 @@ and each field has a `kind`:
                     markers (what it is annotated with, as an embedded field's: only if it has any),
                     attribution (a relation that holds a semantic space and is marked `Attribution(by=..., to=...)`,
                     and only then: `{"by", "to"}`, each the field it names as `{name, key}`, or null. Not data:
-                    the migrations' snapshot leaves it out of a field, `migrations.snapshot.FIELD_KEYS`)
+                    the migrations' snapshot leaves it out of a field, `migrations.snapshot.KEYS`)
 
 A type is `{"type": "str"}` (also `int`, `float`, `bool`, `decimal`, `date`, `datetime`, `time`,
 `duration`), with a `"format"` when the stored text means something more (`{"type": "str", "format":

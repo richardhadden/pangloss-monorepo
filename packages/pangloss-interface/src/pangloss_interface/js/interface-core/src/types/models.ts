@@ -552,6 +552,11 @@ export interface SearchPatternDefinition {
    * filter of its own in the search form (absent: none)
    */
   flags?: string[];
+  /**
+   * (an entity) The keys an installed app adds whose value is an entity's id and which find others with it
+   * (`$same_as`: those recorded as the same): offered beside the entities picked for a relation to the type (absent: none)
+   */
+  widens?: string[];
 }
 
 export interface ModelDefinitions {

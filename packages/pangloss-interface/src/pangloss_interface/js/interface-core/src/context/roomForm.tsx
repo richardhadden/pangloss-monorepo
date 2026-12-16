@@ -660,7 +660,13 @@ export function createRoomFormState(options: RoomFormOptions): RoomFormState {
     headId: link.first.draft.id as string,
     isSaved: (part) => {
       const id = (part as FormData | null | undefined)?.id;
-      return typeof id === "string" && id !== "" && !view.room.unsaved.includes(id) && !madeHere.has(id);
+      if (typeof id !== "string" || id === "") return false;
+      // (new while the store says so, or the feed's last answer does, or it was made here and the feed may not have
+      // said so yet. The feed's answer clears `madeHere` before the store shows that answer: asked of the store alone
+      // in between, a new part was saved for a moment, and an editor that draws a saved part otherwise drew its box
+      // again, empty, under what was being typed)
+      const unsaved = view.room.unsaved.includes(id);
+      return !unsaved && !lastRoom.unsaved.includes(id) && !madeHere.has(id);
     },
     // (the room takes in what is saved underneath, for everyone: there is nothing for a form to do)
     takeIn: () => ({ merged: copy(mirror), conflicts: [], setAside: [] }),

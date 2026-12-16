@@ -433,10 +433,22 @@ null and nothing is shown.
   stays inside; the focus goes in and comes back; the page behind does not scroll; client-only, so shown after a click.
   Logged in with it, **the dialog goes at once** (its close is committed, `flush()`, before anything is read again),
   and while the session and the page are read again the page's `main` is greyed and `aria-busy`:
-  `useSessionPending()` (`context/session.tsx`, `isPending` of the session) read by `PageFrame`, the homepage, the
-  404 page and a page made by `new-page` (a project's page with its own `main` should read it too). The same shows
-  after a logout or a save, which read the session again. Without it the wait is a silent hold, which the development
-  build reports as `[SILENT_HOLD]` (2026-12-15).
+  `usePagePending()` (`context/session.tsx`: `useSessionPending()`, `isPending` of the session, or a navigation held)
+  read by `PageFrame`, the homepage, the 404 page and a page made by `new-page` (a project's page with its own `main`
+  should read it too). The same shows after a logout or a save, which read the session again. Without it the wait is a
+  silent hold, which the development build reports as `[SILENT_HOLD]` (2026-12-15).
+- **A link followed to another page** (2026-12-16): while the next page's reads are held, the page before stays on
+  show greyed and `aria-busy`, by the same `usePagePending()`. Core has no router, so the app says where the router is
+  going (`NavigationPendingProvider`, `RoutingPending` in `interface-app/src/App.tsx`): only a change of path counts,
+  `latest(() => location.pathname)` against the path on show, so a search or a list's place replaced in the address
+  as it is typed greys nothing; it is read whatever it answers, so the wait of every navigation has a reader on
+  screen. Only a link to a page of the same route is held (`/Statement/a` to `/Person/b`); one to another route
+  (`/Person` to `/Person/b`) shows that page's own spinner at once. Not `useIsRouting()`: its memo is computed at
+  once, and with it a page reached by a link was settled before it was put in the document, so a new form's label
+  (focused in `onSettled`) missed the focus. With any reader of a held navigation the next page may be settled before
+  it is in the document: the label (`TitleBox`) takes the focus once it is there. Tests: Vitest `session.test.tsx`,
+  `ItemForm.test.tsx` (the focus of a form settled before it is in the document); dev build
+  `e2e/test_dev_mode.py::test_a_link_followed_while_the_next_page_is_read_slowly`.
 - **`RequireLogin`**: wraps a page that needs a login (`/:type/new`, `/:type/:id/edit`). No one logged in: none of it
   is shown, the dialog opens, and giving up goes home (`replace`, so Back does not return). The server renders none of
   it for an anonymous visitor.

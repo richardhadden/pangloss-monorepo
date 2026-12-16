@@ -1535,6 +1535,46 @@ def test_the_login_dialog_closes_at_once_while_the_page_is_read_again_slowly(
     assert reported == [], reported
 
 
+def test_a_link_followed_while_the_next_page_is_read_slowly(
+    page: Page, data, dev_url: str, errors: list[str], console_messages: list[str]
+):
+    """A chip on an item's page followed to another item's page (the same route, so the page on show is kept while the
+    next one is read: no spinner) while that item is read slower than Solid's 200 ms for a held write: the page before
+    stays on show, its `main` greyed and `aria-busy` (`usePagePending`, from the address being gone to), so the wait is
+    shown and the development build reports no `[SILENT_HOLD]` (as it did, now and then, for a chip followed under
+    load: `router.location`, `query:item`)"""
+    import time
+
+    # (the person's page once from the server first: the development server makes the code of a page the first time
+    # it is asked for, and that would be another wait, `test_a_derived_document_is_made_someones_own`)
+    page.goto(f"{dev_url}/Person/{data.marie}")
+    hydrated(page)
+    expect(page.get_by_role("heading", level=1, name="Marie of Burgundy")).to_be_visible()
+    page.goto(f"{dev_url}/Statement/{data.statement}")
+    hydrated(page)
+    expect(page.get_by_role("heading", level=1, name="Court at Ghent")).to_be_visible()
+
+    def slowly(route):
+        time.sleep(0.6)
+        route.continue_()
+
+    # (the item the next page reads: its other reads, of what refers to it and so on, follow it at their own pace)
+    reads = re.compile(rf"^https?://[^/]+/api/Person/{data.marie}(\?|$)")
+    page.route(reads, slowly)
+    page.locator(f'main a[href="/Person/{data.marie}"]').first.click()
+    main = page.locator("main")
+    expect(main).to_have_attribute("aria-busy", "true")
+    expect(main).to_have_class(re.compile(r"\bopacity-50\b"))
+    # (the page before, meanwhile)
+    expect(page.get_by_role("heading", level=1, name="Court at Ghent")).to_be_visible()
+    expect(page.get_by_role("heading", level=1, name="Marie of Burgundy")).to_be_visible(timeout=10_000)
+    expect(main).not_to_have_attribute("aria-busy", "true")
+    expect(main).not_to_have_class(re.compile(r"\bopacity-50\b"))
+    page.unroute(reads)
+    assert errors == []
+    reported = [text for text in console_messages if SOLID_ERROR.search(text)]
+    assert reported == [], reported
+
 def test_the_quick_search_popup(page: Page, data, dev_url: str, errors: list[str]):
     """Opening an item in the popup, without an error of the development build"""
     page.goto(f"{dev_url}/Statement")

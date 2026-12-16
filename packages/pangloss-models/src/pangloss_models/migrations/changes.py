@@ -156,8 +156,10 @@ class RemoveEnumMember(Change):
 
 @dataclass(frozen=True, kw_only=True)
 class RemoveEnum(Change):
+    """An enum no field uses any more (the fields that did were removed or changed first): nothing is stored of it, so
+    nothing is done to the data"""
+
     phase: ClassVar[int] = PHASE_REMOVE
-    safety: ClassVar[Safety] = "transforming"
     enum: str
 
     def describe(self) -> str:
@@ -408,6 +410,20 @@ class AlterAnnotatedValue(Change):
     new_model: str | None
     old_value_type: dict[str, Any] | None
     new_value_type: dict[str, Any] | None
+    # Answers, written in the file: the values of the fields only the new class has, for the values that exist
+    # (`defaults`, asked); and for a value that does not convert to the new type, what to do (`on_failure`: "fail",
+    # "null" or "default") and the value for "default"
+    defaults: dict[str, Any] | None = None
+    on_failure: str | None = None
+    default: Any = None
+
+    def to_dict(self) -> dict[str, Any]:
+        data = super().to_dict()
+        for name in ("defaults", "on_failure", "default"):
+            if data[name] is None:
+                # (so that the checksum of a file written before them is the same)
+                del data[name]
+        return data
 
     def describe(self) -> str:
         return f"{self.model}.{self.name}: annotated value {self.old_model} -> {self.new_model}"
@@ -422,6 +438,16 @@ class AlterEmbedded(Change):
     added_types: list[str] = field(default_factory=list)
     removed_types: list[str] = field(default_factory=list)
     types: list[str] = field(default_factory=list)
+    # Answer, written in the file, for a field that no longer allows a class: the embedded objects of it "fail" the
+    # migration (as when not given), or are deleted ("remove"), as `AlterRelationTarget.on_narrowing`
+    on_narrowing: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        data = super().to_dict()
+        if data["on_narrowing"] is None:
+            # (so that the checksum of a file written before it is the same)
+            del data["on_narrowing"]
+        return data
 
     @property
     def safety(self) -> Safety:  # ty: ignore[invalid-property-type-override]
@@ -551,7 +577,9 @@ class AlterEdgeModel(Change):
 
     @property
     def safety(self) -> Safety:  # ty: ignore[invalid-property-type-override]
-        return "additive" if self.new else "lossy"
+        """Lossy when an edge model is taken off: its fields' values go (those it shares by name with a new one are
+        kept, which the change does not know: it is marked lossy all the same)"""
+        return "lossy" if set(self.old) - set(self.new) else "additive"
 
     def to_dict(self) -> dict[str, Any]:
         data = super().to_dict()

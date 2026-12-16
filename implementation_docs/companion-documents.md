@@ -89,7 +89,7 @@ class Person(Entity, Agent):
 | `CopyFromOuter(from_field, to_field=from_field)` | A field of the outer document's head, copied into a field of the companion when there is an outer document. A relation is copied as a value of its own, as a binding copies (a new `AtPage` with the same target and page). A dotted path (`"source.target"`) is allowed on both sides |
 | `offered` | When the companion is offered (any of them). `Within(*head_types, fields=..., holders=...)`: the outer document's head is one of `head_types` (with the types below them, as `allowed_type_names` of a binding), and optionally the relation the entity is made from is one of `fields` (`"Statement.involves"`, matched with the fields that subclass it) on a document of one of `holders`. `Standalone()`: there is no outer document (the entity's own new page; a module's `NewEntityDialog` with no outer form). Also `Not(Within(...))` to exclude. With no `offered`, both `Within` anything and `Standalone` |
 
-The declaration **is not data**: it goes into `NOT_DATA_KEYS`, so changing it is not a migration. Subclasses of the
+The declaration **is not data**: it is not data in `migrations.snapshot.KEYS`, so changing it is not a migration. Subclasses of the
 entity inherit it (a companion declared on `Agent`'s implementors is declared on each; a subclass may set
 `companions=[]` to have none).
 
@@ -187,9 +187,13 @@ for a script that needs several heads at once that are not companions. The body 
 order sent, in one transaction.
 
 - **Ids.** A head has the id the request gives it beside its item (`Create._to_db_model(id=...)`), else a new one, so
-  that a later item names an earlier one: as a caller of `create_heads` in Python gives a `CreateDB` it made. An id
-  given twice in a request is a 422 at `items[i].id`; one some node has already is refused by the write's own check of
-  ids, as any create's is. An item of a class with `create_with_id` may give its id in the item instead, not in both.
+  that a later item names an earlier one: as a caller of `create_heads` in Python gives a `CreateDB` it made. **Only
+  an admin may give an id beside an item** (decided 2026-12-16, `QUESTIONS.md` 19): anyone else is refused with a 403
+  at `["body", "items", i, "id"]`, the first item that has one, and nothing is written. So a script whose heads name
+  each other in one request must run as an admin. An id given twice in a request is a 422 at `items[i].id`; one some
+  node has already is refused by the write's own check of ids, as any create's is. An item of a class with
+  `create_with_id` may give its id in the item instead (anyone logged in may, as `POST /api/NAME` allows it), not in
+  both.
 - **Limits.** 1 to `MOST_HEADS` (100) items, a 422 at `items` otherwise: all of them are checked and planned in the one
   transaction, which is held while they are written. Logged in. Each item is refused as its own `POST /api/NAME`
   would be: of a class with no create of its own (abstract, `create_directly=False`, or written by something other
@@ -204,7 +208,8 @@ order sent, in one transaction.
   instructions of the installed apps. Answers 201 with `{"items": [...]}`, in the order sent.
 - **The SDK**: `create_heads(...)` of `pangloss_models` is bound to its storage's `create_heads`, which sends each
   `Create` as it is and a `CreateDB` as the `Create` it was made from (kept on it by `_to_db_model`, `_made_from`) with
-  its id; a `CreateDB` made otherwise is a `TypeError`. With the blocking storage (`pangloss_sdk.storage:api_sync`)
+  its id (an admin's: for anyone else the 403 is raised as `PanglossPermissionError`, naming the item); a `CreateDB`
+  made otherwise is a `TypeError`. With the blocking storage (`pangloss_sdk.storage:api_sync`)
   `create_heads(...)` is called without `await`, as `save()` is there (`pangloss_models.create_heads` gives what the
   storage's operation gives).
 
@@ -374,8 +379,13 @@ Where it differs from the plan, or what the plan did not say:
   part is a `ReferenceChip` with no link and no buttons, "The new Person" until a label is typed; the parts of a
   companion cannot be added to, removed, cut or retyped (↧/↥). The companion is checked as it is sent, with the entity
   kept in so that a required place for it is met (`useSaveChecks` takes the item to check and where its problems go).
-- **The section's line is one text slot** (`companion_offered`, "Also made with the Person, if anything in it is filled
-  in"), not a slot per companion in `models.jsonc`. A text of each companion's own is for later.
+- **The section's line** is the companion's own text where `models.jsonc` gives one (✅ 2026-12-16), else the general
+  slot `companion_offered` ("Also made with the Person, if anything in it is filled in"). The text is under the entity
+  class that declares the companion: `Person.en.companions.naming_and_gender.text`; a class below it that inherits
+  the companion shares it, and one that declares its own companion of the same name has a text of its own
+  (`i18n/extract.py`, `companion_owner`). `translations check` asks for it; `gather` puts it in the bundle under each
+  class that has the companion, which `useTranslations().companionText(entity, name)` reads. The demo's `Person` gives
+  one, in English, German and French.
 - **A module that sends a new entity its own way** (`NewItemForm.sendBy`) cannot take companions with it: Save says so
   (`companion_not_sent`) and sends nothing, rather than making the entity without them.
 - **The demo** needed two things the plan had foreseen as possible: `Naming` and `Gendering` make the inherited `text`

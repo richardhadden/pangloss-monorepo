@@ -892,6 +892,8 @@ def _what_the_field_is(definition: Any) -> str:
         case "AnnotatedValueFieldDefinition":
             if definition.many:
                 return "A list of values with facts about each, stored as a list of maps on the node."
+            if definition.optional:
+                return "A value with facts about it, or none, stored as a map on the node (none: no map)."
             return "A value with facts about it, stored as a map on the node."
         case "EmbeddedFieldDefinition":
             optional = "Optional embedded" if definition.optional else "Embedded"

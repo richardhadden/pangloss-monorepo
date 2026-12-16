@@ -13,7 +13,7 @@ from typing import Any
 
 from pangloss_models.migrations.files import discover, graph_of
 from pangloss_models.migrations.history import pending, problems
-from pangloss_models.migrations.snapshot import build_snapshot, data_view
+from pangloss_models.migrations.snapshot import build_snapshot, data_view, differences
 
 
 def migration_backend_of(storage: Storage) -> ModuleType | None:
@@ -48,11 +48,21 @@ async def migration_problems(
 
     if snapshot is None:
         snapshot = build_snapshot(structure_of(backend))
-    if not todo and graph.state() != data_view(snapshot):
-        found.append(
-            "The models are not what the migrations come to: run `pangloss makemigrations`"
-        )
+    state = graph.state() if not todo else None
+    if state is not None and state != data_view(snapshot):
+        found.append(not_what_migrations_come_to(state, snapshot))
     return found
+
+
+def not_what_migrations_come_to(state: dict[str, Any], snapshot: dict[str, Any]) -> str:
+    """The sentence of the start-up check when the models are not what the migrations come to (`state`): what differs,
+    by model, field and key (`snapshot.differences`). If `pangloss makemigrations` finds no change of what differs, the
+    key is one that `diff` does not compare and `snapshot.KEYS` does not say is not data: a fault of Pangloss"""
+    lines = "\n".join(f"  - {line}" for line in differences(state, snapshot))
+    return (
+        "The models are not what the migrations come to: run `pangloss makemigrations`. What differs:\n"
+        + lines
+    )
 
 
 # --- migrated since a process started ---------------------------------------------------------------------------

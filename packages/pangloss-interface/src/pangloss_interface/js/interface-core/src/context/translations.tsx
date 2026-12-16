@@ -52,6 +52,11 @@ export interface Translations {
    * translation, or else the value as words ("Ground failed"). Never the value as it is stored
    */
   valueName: (model: string | undefined, field: string | undefined, value: string) => string;
+  /**
+   * The line a companion of an entity (`Entity.Meta(companions=...)`, by its name) has of its own over its section in
+   * the form of a new entity, from `models.jsonc`; empty where it has none (the general line is then shown)
+   */
+  companionText: (entity: string, companion: string) => string;
 }
 
 /** A stored value as words, where it has no name: `ground_failed` is "Ground failed" (what is not a word of
@@ -85,6 +90,7 @@ const untranslated: Translations = {
   enumName: (name) => name,
   memberName: (_name, member) => member,
   valueName: (_model, _field, value) => valueWords(value),
+  companionText: () => "",
 };
 
 const TranslationsContext = createContext<Translations>(untranslated);
@@ -203,6 +209,7 @@ export function TranslationsProvider(
     valueName: (model, field, value) =>
       (model !== undefined && field !== undefined && texts("models", model)?.fields?.[field]?.values?.[value]) ||
       valueWords(value),
+    companionText: (entity, companion) => texts("models", entity)?.companions?.[companion]?.text || "",
   };
   return <TranslationsContext value={value}>{props.children}</TranslationsContext>;
 }

@@ -46,6 +46,11 @@ def required_literals(model: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def is_annotated_class(state: dict[str, Any], model: str) -> bool:
+    """Whether a model is an annotated value's class: its fields are keys of the maps stored where it is held"""
+    return state["models"].get(model, {}).get("kind") == "AnnotatedValue"
+
+
 def is_edge_model(state: dict[str, Any], model: str) -> bool:
     """Whether a model is an edge model: its fields are values of edges, not of nodes"""
     return state["models"].get(model, {}).get("kind") == "EdgeModel"
@@ -130,7 +135,11 @@ def answers_needed(
             where = (
                 f"the edges of {change.model}"
                 if is_edge_model(state, change.model)
-                else "the nodes"
+                else (
+                    f"the values of {change.model} stored"
+                    if is_annotated_class(state, change.model)
+                    else "the nodes"
+                )
             )
             return [
                 Question(
@@ -206,6 +215,29 @@ def answers_needed(
             )
             for f in required_literals(embedded)
             if f["name"] not in change.fields and f["name"] not in have
+        ]
+    if (
+        isinstance(change, c.AlterAnnotatedValue)
+        and change.new_model is not None
+        and change.old_model != change.new_model
+    ):
+        # (the fields only the new class has, for the values that exist: those both have keep their values)
+        old = {
+            f["name"]
+            for f in state["models"].get(change.old_model or "", {}).get("fields", [])
+        }
+        new = state["models"].get(change.new_model, {})
+        have = change.defaults or {}
+        return [
+            Question(
+                f"defaults.{f['name']}",
+                f"{change.new_model}.{f['name']} for the values of {change.model}.{change.name} that exist "
+                "(nothing: it fails if any exist)",
+                field_descriptor(f),
+                optional=True,
+            )
+            for f in required_literals(new)
+            if f["name"] not in old and f["name"] not in have
         ]
     if isinstance(change, c.LiteralToAnnotatedValue):
         annotated = state["models"].get(change.annotated_model) or {}

@@ -135,6 +135,20 @@ offered. **Inside**, on the nested form of what a relation points at, offers the
 pass through, less any it always does (`spaceChoicesOf`), not every space of the project; a nested form not reached
 by a relation (Contains, Referred to by) offers them all. Tests: `searchForm.test.ts`.
 
+## A key of an app that widens an entity (2026-12-16)
+
+An app may register a search key that widens what an entity condition finds, not a condition of its own:
+`Extension(key, check, kinds=("entity",), widens=True, offered_for=...)` (`pangloss_models.search`). The export's
+search patterns then name it for each entity class it is offered for (`widens: ["$same_as"]`, beside `flags`), so the
+form knows nothing of the app. `pangloss_library` registers `$same_as` so, offered where the class takes part in
+identity statements. On a relation to such entities, beside "is any of" and "is all of", a toggle per key (its words
+the app's `search_widen_<key>` string: "or any recorded as the same") sets `FieldSearch.widen`; the pattern is then
+`{"where": {"$same_as": id}}` for one entity, a `$any_of` of those for several ("is any of"), or one such condition
+per entity ("is all of"). `whereToForm` reads those back (`widensOf(definitions, field)` says which keys a field may
+have). Tests: `whereToForm.test.ts`, `SearchFields.test.tsx`; the export:
+`pangloss-models/tests/test_search_where_models.py`, `pangloss-library/tests/test_identity_search_patterns.py`; in a
+browser (written, not yet run): `e2e/test_identity.py::test_the_search_form_finds_what_names_any_recorded_as_the_same`.
+
 ## Not done (yet)
 
 - Saved searches shared between people or browsers (in the database).

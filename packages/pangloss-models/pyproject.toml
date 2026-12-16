@@ -38,3 +38,23 @@ dev = [
     "pytest-xdist>=3.8.0",
     "python-lsp-server>=1.14.0",
 ]
+
+# Mutation testing, by hand (implementation_docs/mutation-testing.md, "How to run it"): from this directory,
+# `rm -rf mutants && ../../.venv/bin/mutmut run --max-children 8`. Not run by `run_tests.sh`.
+# The checking of search patterns and label templates (the other groups of modules tried are in the doc)
+[tool.mutmut]
+source_paths = ["src"]
+only_mutate = [
+    "src/pangloss_models/search.py",
+    "src/pangloss_models/search_where.py",
+    "src/pangloss_models/label_templates.py",
+]
+pytest_add_cli_args_test_selection = [
+    "tests/test_search_match.py",
+    "tests/test_search_through.py",
+    "tests/test_search_where.py",
+    "tests/test_search_where_models.py",
+    "tests/test_label_templates.py",
+    "tests/test_search_incoming.py",
+]
+pytest_add_cli_args = ["-p", "no:cacheprovider", "-q"]

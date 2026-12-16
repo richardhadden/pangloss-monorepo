@@ -24,7 +24,7 @@ MODELS = '''
     from enum import Enum
     from typing import Literal
 
-    from pangloss_models import Cites, Document, EdgeModel, Entity
+    from pangloss_models import Cites, Companion, Document, EdgeModel, Entity
     from pydantic import Field
 
 
@@ -39,6 +39,10 @@ MODELS = '''
         """A person in the sources.
 
         Not a group."""
+
+        _meta = Entity.Meta(
+            companions=[Companion(name="note_about", document="Note", entity_field="by")]
+        )
 
         nickname: str = Field(title="Known as", description="What they were called")
         ink: Colour
@@ -680,6 +684,66 @@ def test_a_model_that_narrows_a_field_can_give_its_own_text_and_falls_back_to_th
     assert (
         gathered["models"]["en"]["Person"]["fields"]["nickname"]["name"] == "Known as"
     )
+
+
+# --- a companion's own line ------------------------------------------------------------------
+
+
+def test_a_companion_has_a_text_of_its_own_where_it_is_declared_and_the_classes_below_share_it(
+    clean, extracted
+):
+    """The line over a companion's section in the form of a new entity (`Entity.Meta(companions=...)`): a text in the
+    file of the model that declares it, empty until someone writes one (the interface then shows its general line),
+    which the classes below that inherit the companion show too; reported missing in a language only once the default
+    language has one"""
+    text = ("models", "Person", "companions", "note_about", "text")
+    assert extracted.texts[text] == ""
+    assert not [p for p in extracted.texts if p[1] == "Student" and "companions" in p]
+    assert extracted.companion_owner["Student"] == {"note_about": "Person"}
+    assert "Note" not in extracted.companion_owner
+
+    run_generate(clean, extracted)
+    written = files.read_models_file(clean.package / "translations").texts
+    assert written[("models", "Person", "en", "companions", "note_about", "text")] == ""
+    assert written[("models", "Person", "de", "companions", "note_about", "text")] == ""
+    missing = lambda: {
+        p.where for p in check(layers_of(clean, extracted)) if p.kind == "missing"
+    }
+    assert "models/Person/companions/note_about/text" not in missing()
+    gathered = gather(layers_of(clean, extracted))
+    assert gathered["models"]["en"]["Student"]["companions"] == {
+        "note_about": {"text": ""}
+    }
+    assert "companions" not in gathered["models"]["en"]["Note"]
+
+    edit_file(
+        clean,
+        {
+            ("models", "Person", "en", "companions", "note_about", "text"): (
+                "Optional: a note about them"
+            )
+        },
+    )
+    assert "models/Person/companions/note_about/text" in missing()
+    gathered = gather(layers_of(clean, extracted))
+    for model in ("Person", "Student", "Teacher"):
+        # (German falls back to the English until it is translated)
+        for language in ("en", "de"):
+            assert gathered["models"][language][model]["companions"]["note_about"] == {
+                "text": "Optional: a note about them"
+            }
+    edit_file(
+        clean,
+        {
+            ("models", "Person", "de", "companions", "note_about", "text"): (
+                "Freiwillig: eine Notiz über sie"
+            )
+        },
+    )
+    assert "models/Person/companions/note_about/text" not in missing()
+    assert gather(layers_of(clean, extracted))["models"]["de"]["Student"]["companions"][
+        "note_about"
+    ] == {"text": "Freiwillig: eine Notiz über sie"}
 
 
 # --- a person's comments ---------------------------------------------------------------------

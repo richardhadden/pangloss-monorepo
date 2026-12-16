@@ -722,6 +722,65 @@ def test_zero_undoes_them_all_and_a_target_ahead_goes_forward(two_migrations: Pa
     ]  # (and not the second)
 
 
+def test_going_back_marks_the_search_text_and_names_the_citations_as_going_forwards_does(
+    two_migrations: Path, monkeypatch
+):
+    """(implementation_docs/migrations.md 7.3) Undoing a change of data tells the storage, as applying does
+    (`search_text_after_migrate`), and says when a rebuild is due; with citations in the project, those that cite
+    nothing after the undoing and did not before are named"""
+    import pangloss_cli.migrations as module
+
+    told: list[tuple[str, ...]] = []
+
+    def noted(project, migrations):
+        told.append(tuple(m.name for m in migrations))
+
+    monkeypatch.setattr(module, "note_migrated_for_search_text", noted)
+    monkeypatch.setattr(module, "search_text_rebuild_due", lambda project: True)
+    pointing_at_nothing = [[]]
+
+    def citation_operation(project, name, *args):
+        if name == "citations_pointing_at_nothing":
+            return pointing_at_nothing[-1]
+        return []
+
+    monkeypatch.setattr(module, "_citation_operation", citation_operation)
+    lost = {
+        "citation": "c1",
+        "type": "Note",
+        "id": "n1",
+        "label": "A note",
+        "target_type": "Person",
+        "target": "p1",
+    }
+    second = migration_files(two_migrations)[1][:-3]
+    fake_backend = backend()
+    original_unapply = fake_backend.unapply
+
+    async def unapply(*args, **kwargs):
+        # (the undoing removes what a citation cites)
+        pointing_at_nothing.append([lost])
+        return await original_unapply(*args, **kwargs)
+
+    monkeypatch.setattr(fake_backend, "unapply", unapply)
+    exit_code, output = invoke("migrate", "fakeapp", "0001", "--no-backup", "--yes")
+
+    assert exit_code == 0, output
+    assert told == [(second,)]
+    assert "run `pangloss search-text rebuild`" in output
+    assert "1 citations cite something these migrations removed" in output
+
+    # (a fake undoing changes no data: nothing told, and no citations looked at)
+    told.clear()
+    assert invoke("migrate")[0] == 0
+    told.clear()
+    exit_code, output = invoke(
+        "migrate", "fakeapp", "0001", "--fake", "--no-backup", "--yes"
+    )
+    assert exit_code == 0, output
+    assert told == []
+
+
 def test_a_target_has_to_be_one_migration_of_an_app(two_migrations: Path):
     exit_code, output = invoke("migrate", "fakeapp", "0009")
     assert exit_code != 0 and "not one migration" in output

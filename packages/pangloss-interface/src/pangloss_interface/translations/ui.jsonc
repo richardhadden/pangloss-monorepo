@@ -78,6 +78,7 @@
   "search_and_condition": { "en": "And another condition on {name}", "de": "Und eine weitere Bedingung für {name}", "fr": "Et une autre condition sur {name}" },
   "search_through": { "en": "through", "de": "über", "fr": "via" },
   "search_through_named": { "en": "Through, for {name}", "de": "Über, für {name}", "fr": "Via, pour {name}" },
+  "search_widen_named": { "en": "Widen the entities, for {name}", "de": "Die Entitäten erweitern, für {name}", "fr": "Élargir les entités, pour {name}" },
   "search_edge_of": { "en": "on the relation itself", "de": "an der Beziehung selbst", "fr": "sur la relation elle-même" },
   "search_add_edge": { "en": "On the relation itself", "de": "An der Beziehung selbst", "fr": "Sur la relation elle-même" },
   "search_add_edge_named": { "en": "Add a condition on the relation itself, for {name}", "de": "Eine Bedingung an der Beziehung selbst hinzufügen, für {name}", "fr": "Ajouter une condition sur la relation elle-même, pour {name}" },
@@ -313,6 +314,7 @@
   "incoming_read_all": { "en": "Read them all", "de": "Alle laden", "fr": "Tout charger" },
   // (what is said of other entities shown with the item: "Said of [Person Karolus]")
   "chip_this_page": { "en": "The page you are on", "de": "Die Seite, auf der Sie sind", "fr": "La page où vous êtes" },
+  "chip_merged_into": { "en": "merged into", "de": "aufgegangen in", "fr": "fusionné dans" },
   "incoming_said_of": { "en": "Said of", "de": "Ausgesagt über", "fr": "Dit de" },
   "incoming_others_failed": { "en": "What is said of these could not be read:", "de": "Was über diese ausgesagt wird, konnte nicht gelesen werden:", "fr": "Ce qui est dit de celles-ci n’a pas pu être lu :" },
   "label_worked_out": { "en": "Worked out from what is filled in", "de": "Aus dem Ausgefüllten gebildet", "fr": "Formé à partir de ce qui est rempli" },

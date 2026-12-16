@@ -22,6 +22,7 @@ import neo4j
 from pangloss_models import PanglossMigrationError
 from pangloss_models.migrations import Migration
 from pangloss_models.migrations import apply_change as apply_to_snapshot
+from pangloss_models.migrations import data_view
 from pangloss_models.migrations.reports import MigrationReport
 from pangloss_users import current_request_username
 
@@ -293,7 +294,8 @@ async def apply(
             )
             await result.consume()
         say(migration, "applied")
-    return state
+    # (as the migrations' replay gives it, `data_view`: what is not data is left out, as of the models' snapshot)
+    return data_view(state)
 
 
 async def unapply(
@@ -354,7 +356,7 @@ async def unapply(
         logger_of(database).info("Undone %s.%s", migration.app, migration.name)
         if progress:
             progress(migration, "undone")
-    return state
+    return data_view(state)
 
 
 async def dry_run(

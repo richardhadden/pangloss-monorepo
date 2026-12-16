@@ -278,8 +278,9 @@ def test_the_search_patterns_have_the_keys_of_their_types(exported, typescript):
     _, types = typescript
     assert exported["searchPatterns"]
     for pattern in exported["searchPatterns"].values():
-        # (`flags` is there only for a class that an installed app offers a yes-or-no filter for)
-        assert set(pattern) | {"flags"} == types["SearchPatternDefinition"]
+        # (`flags` is there only for a class that an installed app offers a yes-or-no filter for, `widens` for one an
+        # app offers a key that widens an entity, `$same_as`)
+        assert set(pattern) | {"flags", "widens"} == types["SearchPatternDefinition"]
         for field in pattern["fields"].values():
             assert set(field) <= types["SearchFieldDefinition"]
     # (the edge models', which the search form offers on a relation's way)

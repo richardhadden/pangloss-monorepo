@@ -80,9 +80,47 @@ def check_same_as(model: type, value: Any, top: bool, path: str) -> Checked:
     return Checked(cypher, "an entity of the cluster", prepare)
 
 
+def claimed_classes() -> list[type]:
+    """The classes of entity that a relation marked `IdentityClaim()` can name, as its options say them"""
+    from pangloss_models import ModelRegistry
+    from pangloss_models.field_definitions import RelationToEntity
+
+    found: list[type] = []
+    for model in ModelRegistry.all_models().values():
+        fields = getattr(getattr(model, "_meta", None), "fields", None)
+        relations = getattr(fields, "relation_fields", None)
+        if not isinstance(model, type) or not relations:
+            continue
+        for definition in relations.values():
+            if any(isinstance(m, IdentityClaim) for m in definition.markers):
+                found.extend(
+                    option.annotated_type
+                    for option in definition.type_options
+                    if isinstance(option, RelationToEntity)
+                )
+    return found
+
+
+def takes_part_in_identity(model: type) -> bool:
+    """Whether a statement may say that an entity of the class is the same as another: a class a claim can name, or
+    one above or below such a class. The search form offers `$same_as` ("or any recorded as the same") only for these"""
+    return any(
+        issubclass(model, claimed) or issubclass(claimed, model)
+        for claimed in claimed_classes()
+    )
+
+
 def install() -> None:
     """(At import) the key of a search, and the `same_as_` field of every entity's `Where`"""
-    register_extension(Extension(KEY, check_same_as, kinds=("entity",)))
+    register_extension(
+        Extension(
+            KEY,
+            check_same_as,
+            kinds=("entity",),
+            widens=True,
+            offered_for=takes_part_in_identity,
+        )
+    )
     if not any(e.name == "same_as_" for e in where_extensions):
         where_extensions.append(
             WhereExtension("same_as_", KEY, UUID | str | dict, ("Entity",))

@@ -47,6 +47,11 @@ export interface FieldSearch {
    * field's `edges`) and conditions on its fields
    */
   via?: NodeSearch[];
+  /**
+   * A relation to entities (`any`, `all`): the key of an installed app that each entity picked stands for others by
+   * (`$same_as`: or any recorded as the same), one of `widensOf` the field
+   */
+  widen?: string;
   /** More conditions on the same field, each of which must hold too */
   and?: FieldSearch[];
 }
@@ -130,6 +135,20 @@ export function targetsEntities(definitions: ModelDefinitions, field: SearchFiel
   const targets = field.targets ?? [];
   return targets.length > 0 && targets.every((type) => searchKindOf(definitions, type) === "entity");
 }
+
+/**
+ * The keys an installed app adds that an entity picked for a relation can be widened by (`$same_as`: or any recorded as
+ * the same), of those the export names for the types the field points at (`widens`), each once: none for a field whose
+ * targets are not all entities
+ */
+export function widensOf(definitions: ModelDefinitions, field: SearchField): string[] {
+  if (!targetsEntities(definitions, field)) return [];
+  const keys = new Set((field.targets ?? []).flatMap((type) => definitions.searchPatterns?.[type]?.widens ?? []));
+  return [...keys].sort();
+}
+
+/** What a key that widens an entity is called where no translation names it: its key in words ("Same as") */
+export const widenWords = (key: string): string => flagWords(key);
 
 /** The operators a field offers, the first being the one it starts with */
 export function operatorsOf(definitions: ModelDefinitions, field: SearchField): SearchOperator[] {
@@ -414,10 +433,18 @@ function conditionParts(name: string, search: FieldSearch): Where[] {
       return [{ [name]: { exists: false } }];
     case "any": {
       const ids = (search.entities ?? []).map((entity) => entity.id);
-      return ids.length > 0 ? [on({ is_any: ids })] : onlyThrough();
+      if (ids.length === 0) return onlyThrough();
+      // (each entity widened, `$same_as`: a pattern of what the relation points at, one of several an alternative)
+      if (search.widen) {
+        const each = ids.map((id) => ({ [search.widen!]: id }));
+        return [on({ where: each.length === 1 ? each[0] : { $any_of: each } })];
+      }
+      return [on({ is_any: ids })];
     }
     case "all": {
-      const all = (search.entities ?? []).map((entity) => on({ is: entity.id }));
+      const all = (search.entities ?? []).map((entity) =>
+        on(search.widen ? { where: { [search.widen]: entity.id } } : { is: entity.id }),
+      );
       return all.length > 0 ? all : onlyThrough();
     }
     case "match": {

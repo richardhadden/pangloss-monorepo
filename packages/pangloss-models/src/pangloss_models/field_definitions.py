@@ -105,6 +105,9 @@ class AnnotatedValueFieldDefinition(FieldDefinition):
     annotated_type: type[AnnotatedValue]
     # A list of them (`list[WithCertainty[str]]`): a list of maps
     many: bool = False
+    optional: bool = False
+    """Declared `WithCertainty[str] | None`: there may be none (no map is stored; `annotated_type` is the class without
+    the `None`)"""
 
 
 type TRelationFieldDefinitionAnnotation = type[

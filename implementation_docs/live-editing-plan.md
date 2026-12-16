@@ -460,6 +460,11 @@ This mends the worker problem by itself, for one editor.
     is new). Review's editor of a mention asked for an id, and drew a new mention as a saved one; it asks
     `isSaved` now. The whole suite found no other, but anything else that asks for an id to mean "saved" is wrong
     in the same way.
+    **2026-12-16:** the feed's answer cleared what this browser made (`madeHere`) before the store showed that
+    answer, so in between a new part was saved for a moment; under load the review's mention was drawn as saved and
+    again as new, its box empty under what was being typed (`e2e/test_reconcile.py`, twice in full runs). `isSaved`
+    now counts the feed's last answer too (`lastRoom.unsaved`), and the mention's box starts from what the form has
+    when it is drawn. Test: `roomForm.test.ts`, "a part made here is never a saved one while it is typed in".
   - **What is typed is also sent when its box is left** (`RoomFormState.flush`, at `focusout` on the document), as
     stage 0 said. Without it a button pressed straight after typing, which moves the part the box is in, read the
     part without the text. A key pressed in the box that does such a thing within the pause would still read it so.

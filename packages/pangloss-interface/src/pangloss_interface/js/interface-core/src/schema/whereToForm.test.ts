@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { ModelDefinition, ModelDefinitions } from "../types";
-import { compileSearch, extraRowsOf, searchFieldsOf } from "./searchForm";
+import { compileSearch, extraRowsOf, searchFieldsOf, widensOf } from "./searchForm";
 import type { NodeSearch } from "./searchForm";
 import { pickedIds, whereToForm, withLabels } from "./whereToForm";
 
@@ -516,4 +516,103 @@ test("an edge model's fields are its own values: no label", () => {
     { name: "heavy", operators: "choice", value: { type: "bool" } },
   ]);
   expect(searchFieldsOf(withEdges, "Letter").find((field) => field.name === "sender")?.edges).toEqual(["Certainty"]);
+});
+
+// (the definitions with `$same_as` offered for a Person, as `pangloss-library` offers it for a class a claim of
+// identity can name; and the edges of the way, which a widened entity keeps)
+const withWidens = {
+  ...withEdges,
+  searchPatterns: {
+    ...withEdges.searchPatterns,
+    Person: { ...withEdges.searchPatterns!.Person!, widens: ["$same_as"] },
+  },
+} as unknown as ModelDefinitions;
+
+const widenCases: [string, NodeSearch][] = [
+  ["any of one, widened", { type: "Letter", fields: { sender: { op: "any", entities: [smith], widen: "$same_as" } } }],
+  ["any of two, widened", { type: "Letter", fields: { sender: { op: "any", entities: [smith, jones], widen: "$same_as" } } }],
+  ["all of two, widened", { type: "Letter", fields: { sender: { op: "all", entities: [smith, jones], widen: "$same_as" } } }],
+  [
+    "not all of two, widened",
+    { type: "Letter", fields: { sender: { op: "all", entities: [smith, jones], widen: "$same_as", not: true } } },
+  ],
+  ["not any, widened", { type: "Letter", fields: { sender: { op: "any", entities: [smith, jones], widen: "$same_as", not: true } } }],
+  [
+    "widened, with through and an edge",
+    { type: "Letter", fields: { sender: { op: "any", entities: [smith], widen: "$same_as", through: ["Negative"], via: [sure(8)] } } },
+  ],
+  [
+    "widened, and another that is not",
+    { type: "Letter", fields: { sender: { op: "any", entities: [smith], widen: "$same_as", and: [{ op: "any", entities: [jones] }] } } },
+  ],
+  ["of an entity's own relation", { type: "Person", fields: { knows: { op: "any", entities: [jones], widen: "$same_as" } } }],
+];
+
+test("an entity picked and widened is a pattern of what the relation points at, one of several an alternative", () => {
+  expect(compileSearch(widenCases[0]![1])).toEqual({ sender: { where: { $same_as: "p1" } } });
+  expect(compileSearch(widenCases[1]![1])).toEqual({
+    sender: { where: { $any_of: [{ $same_as: "p1" }, { $same_as: "p2" }] } },
+  });
+  expect(compileSearch(widenCases[2]![1])).toEqual({
+    sender: { where: { $same_as: "p1" } },
+    $all: [{ sender: { where: { $same_as: "p2" } } }],
+  });
+  expect(compileSearch(widenCases[5]![1])).toEqual({
+    sender: {
+      where: { $same_as: "p1" },
+      through: ["Negative"],
+      via: [{ type: "Certainty", where: { value: { gte: 8 } } }],
+    },
+  });
+  // (nothing picked: no condition, widened or not)
+  expect(compileSearch({ type: "Letter", fields: { sender: { op: "any", entities: [], widen: "$same_as" } } })).toBeUndefined();
+});
+
+test.each(widenCases)("a widened entity read back, as it is stored, keys sorted: %s", (_, form) => {
+  const where = compileSearch(form);
+  for (const given of [where, sorted(where)]) {
+    const read = whereToForm(withWidens, form.type, given as Record<string, unknown>);
+    expect(read).not.toBeNull();
+    expect(compileSearch(read!)).toEqual(where);
+  }
+});
+
+test("read back, a widened entity is as it was, but for its label", () => {
+  const form: NodeSearch = { type: "Letter", fields: { sender: { op: "any", entities: [smith, jones], widen: "$same_as" } } };
+  expect(whereToForm(withWidens, "Letter", compileSearch(form))).toEqual({
+    type: "Letter",
+    fields: {
+      sender: {
+        op: "any",
+        entities: [
+          { type: "Person", id: "p1", label: "" },
+          { type: "Person", id: "p2", label: "" },
+        ],
+        widen: "$same_as",
+      },
+    },
+  });
+});
+
+test("a widening the form does not offer there is no form", () => {
+  const none = (where: Record<string, unknown>, given = withWidens) => expect(whereToForm(given, "Letter", where)).toBeNull();
+  // (not offered for the targets: the library not installed, or a class no claim names)
+  none({ sender: { where: { $same_as: "p1" } } }, withEdges);
+  // (a key no app offers; two keys; a value that is not an id; an alternative of one, which the form never writes)
+  none({ sender: { where: { $alike: "p1" } } });
+  none({ sender: { where: { $same_as: "p1", label: { eq: "x" } } } });
+  none({ sender: { where: { $same_as: { id: "p1", steps: "one" } } } });
+  none({ sender: { where: { $any_of: [{ $same_as: "p1" }] } } });
+  none({ sender: { where: { $any_of: [{ $same_as: "p1" }, { $alike: "p2" }] } } });
+  // (all of two, one widened and one not: not one condition of the form)
+  none({ $not: { $all: [{ sender: { where: { $same_as: "p1" } } }, { sender: { is: "p2" } }] } });
+});
+
+test("a relation to entities is offered what its targets are widened by, and one to documents or values nothing", () => {
+  const field = (type: string, name: string) => searchFieldsOf(withWidens, type).find((each) => each.name === name)!;
+  expect(widensOf(withWidens, field("Letter", "sender"))).toEqual(["$same_as"]);
+  expect(widensOf(withWidens, field("Person", "knows"))).toEqual(["$same_as"]);
+  expect(widensOf(withWidens, field("Letter", "statements"))).toEqual([]);
+  expect(widensOf(withWidens, field("Letter", "year"))).toEqual([]);
+  expect(widensOf(withEdges, field("Letter", "sender"))).toEqual([]);
 });

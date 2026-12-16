@@ -46,7 +46,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function show(props: { initial?: NodeSearch; order?: boolean; invalid?: string[] } = {}) {
+function show(props: { initial?: NodeSearch; order?: boolean; invalid?: string[]; definitions?: ModelDefinitions } = {}) {
   const said: NodeSearch[] = [];
   const held: { control?: SearchFieldsControl } = {};
   const container = document.createElement("div");
@@ -54,7 +54,7 @@ function show(props: { initial?: NodeSearch; order?: boolean; invalid?: string[]
   dispose = render(
     () => (
       <ComponentsProvider components={{ ReferenceChip } as unknown as ComponentMap}>
-        <ModelsProvider definitions={definitions}>
+        <ModelsProvider definitions={props.definitions ?? definitions}>
           <ApiProvider client={client}>
             <SearchFields
               type="Letter"
@@ -190,4 +190,34 @@ test("a form with a `via` is shown with its edges, which can be taken out", asyn
   expect(document.body.querySelector('[data-search-node="Certainty"]')).toBeNull();
   await settle(300);
   expect(compileSearch(said.at(-1))).toEqual({ sender: { exists: true } });
+});
+
+test("an entity picked can be widened by what an installed app offers for its class, and the search says so", async () => {
+  const smith = { type: "Person", id: "p1", label: "Smith" };
+  const initial: NodeSearch = { type: "Letter", fields: { sender: { op: "any", entities: [smith] } } };
+  // (no app offers anything for a Person: no toggle)
+  show({ initial });
+  expect(document.body.querySelector("[data-widen]")).toBeNull();
+  dispose?.();
+  dispose = undefined;
+  document.body.innerHTML = "";
+
+  // (`$same_as`, as `pangloss-library` offers it for a class a claim of identity can name)
+  const widened = {
+    ...definitions,
+    searchPatterns: { ...definitions.searchPatterns, Person: { kind: "entity", fields: {}, orderBy: [], widens: ["$same_as"] } },
+  } as unknown as ModelDefinitions;
+  const { said } = show({ initial, definitions: widened });
+  const toggle = () => document.body.querySelector<HTMLButtonElement>('[data-widen="$same_as"]')!;
+  // (named by its app's words, which a test has none of: the key in words)
+  expect(toggle().textContent).toBe("Same as");
+  expect(toggle().getAttribute("aria-pressed")).toBe("false");
+  click(toggle());
+  expect(toggle().getAttribute("aria-pressed")).toBe("true");
+  await settle(300);
+  expect(compileSearch(said.at(-1))).toEqual({ sender: { where: { $same_as: "p1" } } });
+  // (and off again: the entity alone)
+  click(toggle());
+  await settle(300);
+  expect(compileSearch(said.at(-1))).toEqual({ sender: { is_any: ["p1"] } });
 });

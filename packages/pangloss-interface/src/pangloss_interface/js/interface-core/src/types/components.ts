@@ -347,6 +347,11 @@ export interface ReferenceChipProps {
    * always the default one
    */
   actions?: JSX.Element;
+  /**
+   * The id of the entity this one was merged into (a reference's `mergedInto`: one that a relation left where it was,
+   * `KeepOnMerge()`, still names): "merged into" and that entity's chip are shown beside it
+   */
+  mergedInto?: string;
 }
 
 export interface ItemContentsProps {

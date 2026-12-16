@@ -1535,6 +1535,53 @@ def test_another_annotated_value_class_is_a_change_of_its_model():
     assert change.old_value_type == change.new_value_type == {"type": "str"}
 
 
+def test_another_annotated_value_class_asks_for_the_fields_only_it_has_and_may_go_without():
+    from pangloss_models.migrations.questions import answers_needed
+
+    def literal(name, nullable=False):
+        return {
+            "name": name,
+            "kind": "literal",
+            "type": {"type": "str"},
+            "nullable": nullable,
+            "required": True,
+        }
+
+    def annotated(name, *fields):
+        return {
+            "name": name,
+            "kind": "AnnotatedValue",
+            "fields": [literal("value"), *fields],
+        }
+
+    state = {
+        "models": {
+            "Sure": annotated("Sure", literal("by")),
+            "Sourced": annotated(
+                "Sourced", literal("by"), literal("source"), literal("note", True)
+            ),
+        },
+        "enums": {},
+    }
+    change = AlterAnnotatedValue(
+        model="Person",
+        name="name",
+        old_model="Sure",
+        new_model="Sourced",
+        old_value_type={"type": "str"},
+        new_value_type={"type": "str"},
+    )
+    (question,) = answers_needed(change, state)
+    # (a field both have keeps its values; one that may be empty needs none; with no answer, existing values fail)
+    assert (question.field, question.optional) == ("defaults.source", True)
+    answered = AlterAnnotatedValue(**{**change.__dict__, "defaults": {"source": "x"}})
+    assert answers_needed(answered, state) == []
+    # (an answer is written in the file only when given)
+    assert "defaults" not in change.to_dict() and answered.to_dict()["defaults"] == {
+        "source": "x"
+    }
+
+
 @no_type_check
 def test_the_items_of_a_list_change_type_or_only_their_rule():
     from pangloss_models.migrations import AlterListItemType, StateOnly

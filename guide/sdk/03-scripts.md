@@ -182,6 +182,12 @@ person, factoid = await create_heads(
 )
 ```
 
+**This needs an admin.** Giving a head its id before it is written (`_to_db_model()` above) is allowed only to an
+admin: run as anyone else, the request is refused (`PanglossPermissionError`, naming the item) and nothing is written.
+So a script whose documents and entities name each other in one request must log in as an admin. Heads that name
+nothing made in the same request need no admin. (A class with `create_with_id` takes its id inside its `Create`, as
+`save()` does, from anyone.)
+
 At most 100 at a time; each is checked as its own `save()` would be, and a refusal says which one it was (as a
 422 at `["body", "items", i, "item", ...]`). With the blocking client (`connect(sync=True)`) it is
 `create_heads(...)`, without `await`. (Over HTTP this is `POST /api/create-heads`:

@@ -12,7 +12,7 @@ the nav bar (one call to `/_server`), and kept. While it loads the page sets `da
 change after a reload). `<html lang>` follows the language. The pages not yet connected are listed in
 [interface-strings.md](interface-strings.md). The API is not multilingual (see the last section).
 
-**In components:** `const { t, modelName, fieldName, incomingName, enumName, memberName, valueName, language, setLanguage } = useTranslations()`
+**In components:** `const { t, modelName, fieldName, incomingName, enumName, memberName, valueName, companionText, language, setLanguage } = useTranslations()`
 (`interface-core/src/context/translations.tsx`). `t("new_item", "New {type}", { type })` takes the slot and the English
 to use when there is none; with no `TranslationsProvider` above (a component on its own, a test) the English is what shows.
 `modelName(type, true)` is the plural. A missing text falls back to the default language, then to the name in the code.
@@ -152,6 +152,12 @@ an enum, by the name in code (what is stored is the value, which is not translat
   the API takes is the value, unchanged. A name not translated is reported missing by `check`, as an enum member's
   is. Numbers and other values that are not text are said as they are. The steps of a space's degree (`Degree()`)
   keep their own words, the slots `degree_*`.
+- **A companion's own line** ✅ (2026-12-16). An entity class that declares companions (`Entity.Meta(companions=...)`)
+  has, under its language, `"companions": {"naming_and_gender": {"text": ""}}`: the line over that companion's section
+  in the dialog that makes the entity. Empty, the general `companion_offered` of `ui.jsonc` is said. It is on the class
+  that declares the companion, and a class below it that inherits the companion shares it (`gather` puts it under
+  each); one that declares its own companion of the same name has its own. `check` asks for it in every language once
+  the default language has one, as for `help`. In components: `companionText(entity, name)` (`""` when there is none).
 - The languages are `INTERFACE_LANGUAGES` (the default language is always included).
 - `en` (the default language) is filled from the models. The others are filled with `""`, which means
   *not translated*.
@@ -188,6 +194,7 @@ an enum, by the name in code (what is stored is the value, which is not translat
 | enum `name`, `description` | the class name as words; the docstring |
 | enum member `name` | the member name as words (`RED_WINE` → "Red wine") |
 | a field's value `name` (`Literal["red_lead", ...]`) | the value as words (`red_lead` → "Red lead") |
+| a companion's `text` | `""` (the general `companion_offered` is said) |
 
 There is no verbose-name option on models today. When the [meta slots](meta-slots.md) exist the natural
 place for one is `InterfaceMeta(verbose_name=..., verbose_name_plural=...)`, which the generator would then

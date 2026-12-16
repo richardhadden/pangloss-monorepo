@@ -40,3 +40,6 @@ node_modules/
 
 # the scratch folder of the mutation tests (implementation_docs/mutation-testing.md)
 packages/pangloss-models/mm_live/
+# what mutmut and Stryker make while they run (a copy of the code, mutated: delete `mutants/` before `run_tests.sh`)
+packages/*/mutants/
+.stryker-tmp/

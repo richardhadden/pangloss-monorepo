@@ -1,6 +1,7 @@
-import { children, For, lazy, Loading, Show } from "solid-js";
-import { useModels, useTranslations } from "../context";
-import { kindRule, kindTint } from "../primitives";
+import { children, createMemo, For, lazy, Loading, Show } from "solid-js";
+import { references } from "../api";
+import { useApi, useComponent, useModels, useTranslations } from "../context";
+import { createInBrowser, kindRule, kindTint } from "../primitives";
 import { getModel, itemHref } from "../schema";
 import type { ReferenceChipProps } from "../types";
 import { Customised } from "./Customised";
@@ -156,7 +157,46 @@ export function DefaultReferenceChip(props: ReferenceChipProps) {
             </button>
           </Show>
         </span>
+        {/* (an entity merged into another that a relation still names, `KeepOnMerge()`: said beside it, not in it) */}
+        <Show when={props.mergedInto}>
+          <MergedInto id={props.mergedInto!} />
+        </Show>
       </span>
     </SpaceBands>
+  );
+}
+
+/**
+ * Beside the chip of an entity merged into another (`mergedInto`, which a reference read in a document has where a
+ * relation that a merge leaves where it is, `KeepOnMerge()`, still names it): small and muted, "merged into", then the
+ * chip of the one it was merged into, read in the browser by its id (`/api/references`; until then, and if it is not
+ * found, the words alone)
+ */
+function MergedInto(props: { id: string }) {
+  const { t } = useTranslations();
+  const inBrowser = createInBrowser();
+  return (
+    <span class="inline-flex min-w-0 items-center gap-2" data-testid="merged-into" data-id={props.id}>
+      <span class="shrink-0 text-xs whitespace-nowrap text-slate-500 select-none">{t("chip_merged_into", "merged into")}</span>
+      <Show when={inBrowser()}>
+        <Loading fallback={null}>
+          <Survivor id={props.id} />
+        </Loading>
+      </Show>
+    </span>
+  );
+}
+
+// (the chip of the entity another was merged into, as `/api/references` says it is now)
+function Survivor(props: { id: string }) {
+  const api = useApi();
+  const ReferenceChip = useComponent("ReferenceChip");
+  const found = createMemo(() => references(api, [props.id]).then((all) => all[0] ?? null));
+  return (
+    <Show when={found()}>
+      {(survivor) => (
+        <ReferenceChip type={survivor().type} label={survivor().label} href={itemHref(survivor())} />
+      )}
+    </Show>
   );
 }

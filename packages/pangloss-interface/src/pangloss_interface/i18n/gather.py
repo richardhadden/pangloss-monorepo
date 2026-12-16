@@ -5,7 +5,8 @@
      "models": {"en": {"Person": {"name", "plural", "description", "help",
                                   "fields": {"birth_place": {"name", "plural", "help",
                                                              "values": {"wax": "Wax"}}},
-                                  "incoming": {...}}}, "de": {...}},
+                                  "incoming": {...},
+                                  "companions": {"naming_and_gender": {"text"}}}}, "de": {...}},
      "enums":  {"en": {"Colour": {"name", "plural", "description", "help",
                                   "members": {"RED": {"name"}}}}, "de": {...}}}
 
@@ -119,6 +120,17 @@ def gather(layers: Layers) -> dict[str, Any]:
                 n: item_texts(layers, language, (*entity, "incoming", n))
                 for n in incoming
             }
+            # (each companion's own line, from the model that declares it; empty: the interface's general line)
+            owners = extracted.companion_owner.get(name, {})
+            if owners:
+                entry["companions"] = {
+                    companion: {
+                        "text": layers.final(
+                            language, ("models", owner, "companions", companion, "text")
+                        )
+                    }
+                    for companion, owner in owners.items()
+                }
             models[name] = entry
         result["models"][language] = models
 

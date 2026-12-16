@@ -605,6 +605,7 @@ def diff_field(
         "literal",
         "list",
         "annotatedValue",
+        "typeVar",
         "relation",
         "embedded",
     ) and old.get("nullable") != new.get("nullable"):

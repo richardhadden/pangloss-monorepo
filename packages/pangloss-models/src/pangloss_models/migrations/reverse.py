@@ -245,6 +245,10 @@ def _alter_annotated_value(change: c.AlterAnnotatedValue, before):
         new_model=change.old_model,
         old_value_type=change.new_value_type,
         new_value_type=change.old_value_type,
+        # (the answers were for the way forward: going back asks its own)
+        defaults=None,
+        on_failure=None,
+        default=None,
     )
 
 
@@ -257,6 +261,8 @@ def _alter_embedded(change: c.AlterEmbedded, before):
         added_types=change.removed_types,
         removed_types=change.added_types,
         types=list(entry.get("types", [])),
+        # (narrowing again: the embedded objects of a class that was added fail it, rather than go)
+        on_narrowing="fail" if change.added_types else None,
     )
 
 

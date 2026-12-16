@@ -12,6 +12,7 @@ import {
   logOut,
   useLoginDialog,
   LoginDialogProvider,
+  NavigationPendingProvider,
   NavExpandedProvider,
   useNavExpanded,
   TranslationsProvider,
@@ -30,7 +31,7 @@ import {
   getModel,
   kindPage,
 } from "@pangloss/interface-core";
-import { createEffect, createMemo, Loading, onSettled } from "solid-js";
+import { createEffect, createMemo, latest, Loading, onSettled } from "solid-js";
 import type { ParentProps } from "solid-js";
 import { apiClient, onSessionLost, renewSession } from "./api";
 import { components } from "./components";
@@ -142,6 +143,18 @@ function Frame(props: ParentProps) {
   );
 }
 
+// Whether a navigation to another page is held while the page before is on show, for the page to grey itself and say
+// it is busy (`usePagePending`). Only a change of page counts: a search or a list's place replaced in the address
+// (as it is typed) is not a page being left, and greying the page for each would be wrong. The address being gone to
+// (`latest`) is read whatever the answer, so that the wait of every navigation has a reader on screen. (Not the
+// router's `useIsRouting()`: its memo of whether the routes are pending is computed at once, which made a page reached
+// by a link settle before it was put in the document, and a new form's label miss the focus.)
+function RoutingPending(props: ParentProps) {
+  const location = useLocation();
+  const pending = () => latest(() => location.pathname) !== location.pathname;
+  return <NavigationPendingProvider pending={pending}>{props.children}</NavigationPendingProvider>;
+}
+
 // The page beside the nav bar, clear of the console bar, and of the bar of the clipboard and stash when it is showing
 function Padded(props: ParentProps<{ navPinned: boolean }>) {
   const bottomBar = useBottomBar();
@@ -194,10 +207,10 @@ export default function App() {
                       <SidePanelProvider>
                         <Router>
                           {(props) => (
-                            <>
+                            <RoutingPending>
                               <PageTitle />
                               <Frame>{props.children}</Frame>
-                            </>
+                            </RoutingPending>
                           )}
                         </Router>
                       </SidePanelProvider>

@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { render } from "@solidjs/web";
 import { afterEach, expect, test } from "vitest";
-import { ModelsProvider } from "../context";
-import type { ModelDefinitions } from "../types";
-import { DefaultReferenceChip } from "./ReferenceChip";
+import type { ApiClient } from "../api";
+import { ApiProvider, ComponentsProvider, ModelsProvider } from "../context";
+import type { ComponentMap, ModelDefinitions } from "../types";
+import { DefaultReferenceChip, ReferenceChip } from "./ReferenceChip";
 
 const base = { description: null, dbField: false, readOnly: false, required: false, nullable: false, validators: [] };
 const model = (name: string, kind: string, fields: object[] = []) => ({ name, kind, fields, concreteTypes: [name] });
@@ -58,4 +59,42 @@ test("a value without a unit is said with the name of its field; one not given i
   dispose?.();
   // (no edge model known: the key and the value)
   expect(parts(chip(undefined, { level: 3 })).map((part) => part.textContent)).toEqual(["level 3"]);
+});
+
+test("an entity merged into another is marked beside its chip with the chip of the one it was merged into", async () => {
+  const asked: unknown[] = [];
+  const client = {
+    baseUrl: "/api",
+    post: async (path: string, body: unknown) => {
+      asked.push([path, body]);
+      return { found: [{ type: "Person", id: "a1", label: "Anna of Ghent" }] };
+    },
+  } as unknown as ApiClient;
+  const host = document.createElement("div");
+  document.body.append(host);
+  dispose = render(
+    () => (
+      <ComponentsProvider components={{ ReferenceChip } as unknown as ComponentMap}>
+        <ModelsProvider definitions={definitions}>
+          <ApiProvider client={client}>
+            <DefaultReferenceChip type="Person" label="Anna" href="/Person/b1" mergedInto="a1" />
+            <DefaultReferenceChip type="Person" label="Bertha" href="/Person/b2" />
+          </ApiProvider>
+        </ModelsProvider>
+      </ComponentsProvider>
+    ),
+    host,
+  );
+  const mark = () => host.querySelectorAll<HTMLElement>("[data-testid='merged-into']");
+  expect(mark()).toHaveLength(1);
+  expect(mark()[0]!.textContent).toContain("merged into");
+  // (the survivor read in the browser, by its id: then its chip, a link to it)
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(asked).toEqual([["/references", { ids: ["a1"] }]]);
+  const link = mark()[0]!.querySelector("a")!;
+  expect(link.getAttribute("href")).toBe("/Person/a1");
+  expect(link.textContent).toContain("Anna of Ghent");
+  // (beside the chip, not in its label: the absorbed entity's own link is its own)
+  expect(host.querySelector("a[href='/Person/b1']")!.textContent).toContain("Anna");
+  expect(host.querySelector("a[href='/Person/b1'] [data-testid='merged-into']")).toBeNull();
 });

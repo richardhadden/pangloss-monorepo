@@ -100,13 +100,14 @@ def message_of(response: Any, body: dict) -> str:
     if isinstance(detail, str):
         return detail
     if (
-        body.get("error")
+        (body.get("error") or response.status_code == 403)
         and isinstance(detail, list)
         and detail
         and isinstance(detail[0], dict)
         and "msg" in detail[0]
     ):
-        # (one of Pangloss's errors, said at its place in the body: its words are the message)
+        # (one of Pangloss's errors, or a refusal of what one part of the body asks, said at its place in the
+        # body: its words are the message)
         return str(detail[0]["msg"])
     if detail is not None:
         return str(detail)

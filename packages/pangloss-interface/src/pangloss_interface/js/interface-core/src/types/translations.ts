@@ -8,6 +8,8 @@ export interface ItemTexts {
   fields?: Record<string, { name: string; plural: string; help: string; values?: Record<string, string> }>;
   incoming?: Record<string, { name: string; plural: string; help: string }>;
   members?: Record<string, { name: string }>;
+  /** (an entity) The line over the section of each of its companions, by the companion's name (empty: none of its own) */
+  companions?: Record<string, { text: string }>;
 }
 
 /**

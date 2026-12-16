@@ -194,6 +194,16 @@ class MemgraphMigrations:
         new = rewrite_enum(ref, descriptor, enum, values)
         return [(ref, new)] if new else []
 
+    # --- values as text (`pangloss_cypher.migrations.conversion`) ---------------------------------------------------
+
+    def duration_parts(self, ref: str) -> str:
+        # (`day` is the whole days, `second` and `microsecond` what is left in each unit, all of its sign)
+        return f"[{ref}.day * 86400 + {ref}.second, {ref}.microsecond % 1000000]"
+
+    def float_text(self, ref: str) -> str | None:
+        # (Memgraph's `toString` of a float loses digits: `0.30000000000000004` is `0.3`, `1e-300` is `0`)
+        return None
+
     # --- the folded labels ----------------------------------------------------------------------------------------
 
     async def rederive(self, tx: Transaction, labels: list[str] | None) -> None:

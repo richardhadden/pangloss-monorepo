@@ -15,6 +15,7 @@ import {
   semanticSpacesOf,
   spaceChoicesOf,
   targetsEntities,
+  widensOf,
 } from "./searchForm";
 import type {
   ExtraRow,
@@ -147,11 +148,33 @@ function conditionOf(definitions: ModelDefinitions, place: Place, field: SearchF
     else if (key === "is_any" && isStrings(given) && given.length > 0) {
       search = { op: "any", entities: given.map((id) => picked(id, targets)) };
     } else if (key === "is" && typeof given === "string") search = { op: "all", entities: [picked(given, targets)] };
+    else if (key === "where" && isObject(given)) search = widenedOf(definitions, field, given);
   }
   if (!search || !ops.includes(search.op)) return null;
   if (through !== undefined) search.through = [...(through as string[])];
   if (way !== undefined) search.via = way;
   return search;
+}
+
+/**
+ * Entities picked and widened by a key of an installed app (`$same_as`), from the `where` of a relation's pattern with
+ * no type: `{KEY: id}`, or `{$any_of: [{KEY: id}, ...]}` for several, as `compileSearch` writes them; `null` for any
+ * other pattern, or a key the field does not offer (`widensOf`)
+ */
+function widenedOf(definitions: ModelDefinitions, field: SearchField, where: Where): FieldSearch | null {
+  const offered = widensOf(definitions, field);
+  const targets = field.targets ?? [];
+  if (Object.keys(where).length !== 1) return null;
+  const [key, given] = single(where);
+  if (offered.includes(key) && typeof given === "string") {
+    return { op: "any", entities: [picked(given, targets)], widen: key };
+  }
+  if (key !== "$any_of" || !Array.isArray(given) || given.length < 2) return null;
+  const each = given.map((one) => (isObject(one) && Object.keys(one).length === 1 ? single(one) : null));
+  const widen = each[0]?.[0];
+  if (widen === undefined || !offered.includes(widen)) return null;
+  if (!each.every((one) => one !== null && one[0] === widen && typeof one[1] === "string")) return null;
+  return { op: "any", entities: each.map((one) => picked(one![1] as string, targets)), widen };
 }
 
 /**
@@ -183,14 +206,18 @@ function negatedOf(definitions: ModelDefinitions, place: Place, field: SearchFie
     const search = conditionOf(definitions, place, field, parts[0]![field.name]);
     return search && { ...search, not: true };
   }
-  // (several: all of some entities, a condition for each, as `all` makes them)
-  const each = parts.map((part) => conditionOf(definitions, place, field, part[field.name]));
+  // (several: all of some entities, a condition for each, as `all` makes them; one entity widened is read as `any` of
+  // one, which is `all` of one)
+  const asAll = (one: FieldSearch | null): FieldSearch | null =>
+    one?.widen && one.op === "any" && (one.entities ?? []).length === 1 ? { ...one, op: "all" } : one;
+  const each = parts.map((part) => asAll(conditionOf(definitions, place, field, part[field.name])));
   if (each.some((search) => search?.op !== "all")) return null;
-  const way = (one: FieldSearch | null) => JSON.stringify([one!.through ?? null, one!.via ?? null]);
+  const way = (one: FieldSearch | null) => JSON.stringify([one!.through ?? null, one!.via ?? null, one!.widen ?? null]);
   if (each.some((search) => way(search) !== way(each[0]!))) return null;
   const search: FieldSearch = { op: "all", not: true, entities: each.flatMap((one) => one!.entities ?? []) };
   if (each[0]!.through) search.through = each[0]!.through;
   if (each[0]!.via) search.via = each[0]!.via;
+  if (each[0]!.widen) search.widen = each[0]!.widen;
   return search;
 }
 

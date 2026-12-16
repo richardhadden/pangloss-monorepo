@@ -25,6 +25,8 @@ import {
   throughChoicesOf,
   orderFieldsOf,
   targetsEntities,
+  widensOf,
+  widenWords,
 } from "../../schema";
 import type {
   ExtraRow,
@@ -603,6 +605,8 @@ function ConditionLine(props: {
   const wrappers = createMemo(() =>
     props.field.operators === "relation" ? throughChoicesOf(definitions, props.type, props.field.name) : [],
   );
+  // (what an installed app can widen each entity picked by: `$same_as`, "or any recorded as the same")
+  const widens = createMemo(() => widensOf(definitions, props.field));
   const search = () => form.get(props.path()) as FieldSearch | undefined;
   const op = () => search()?.op ?? ops()[0]!;
   // (of the types the field can point at, those there are, in the nodes that fit the rest of the node's form)
@@ -629,6 +633,7 @@ function ConditionLine(props: {
     if (before?.through) chosen.through = before.through;
     if (before?.via) chosen.via = before.via;
     if (before?.and) chosen.and = before.and;
+    if ((next === "any" || next === "all") && before?.widen) chosen.widen = before.widen;
     const value = carried(before, next);
     if (value !== undefined) chosen.value = value;
     if ((next === "any" || next === "all") && before?.entities) chosen.entities = before.entities;
@@ -674,6 +679,9 @@ function ConditionLine(props: {
           </button>
         </Show>
       </div>
+      <Show when={widens().length > 0 && (op() === "any" || op() === "all")}>
+        <WidenChoice name={props.name} keys={widens()} value={search()?.widen} onChange={(key) => write("widen", key)} />
+      </Show>
       <Show when={wrappers().length > 0 && op() !== "missing"}>
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs font-semibold text-slate-500 uppercase select-none">{t("search_through", "through")}</span>
@@ -699,6 +707,38 @@ function ConditionLine(props: {
           onRetype={(type) => form.set([...props.path(), "node"], { type })}
         />
       </Show>
+    </div>
+  );
+}
+
+/**
+ * What an installed app can widen each entity picked by (`widensOf`: `$same_as`, "or any recorded as the same"), as a
+ * toggle for each, one of them at most: the entities picked, or any its app says they stand for. Each is named by the
+ * slot `search_widen_KEY` of its app's words
+ */
+function WidenChoice(props: {
+  name: string;
+  keys: string[];
+  value: string | undefined;
+  onChange: (key: string | undefined) => void;
+}) {
+  const { t } = useTranslations();
+  const widenName = (key: string) => t(`search_widen_${key.replace(/^\$/, "")}`, widenWords(key));
+  return (
+    <div role="group" aria-label={t("search_widen_named", "Widen, for {name}", { name: props.name })} class={segmentedClass}>
+      <For each={props.keys}>
+        {(key) => (
+          <button
+            type="button"
+            aria-pressed={props.value === key ? "true" : "false"}
+            data-widen={key}
+            class={segmentClass(props.value === key, true)}
+            onClick={() => props.onChange(props.value === key ? undefined : key)}
+          >
+            {widenName(key)}
+          </button>
+        )}
+      </For>
     </div>
   );
 }

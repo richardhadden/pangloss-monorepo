@@ -604,11 +604,22 @@ function TitleBox(props: {
   );
   onSettled(() => {
     fit();
-    // (not a label worked out by its template, which is not typed in)
-    if (props.focus && !props.readOnly) box?.focus();
+    // (not a label worked out by its template, which is not typed in. A page reached by a link may be settled before it
+    // is put in the document, while the page before is still on show (a navigation held, `usePagePending`): the box
+    // takes the focus once it is in the document, a frame or a few later, for up to five seconds)
+    let frame: number | undefined;
+    const until = Date.now() + 5000;
+    const focusWhenShown = () => {
+      frame = undefined;
+      if (!box) return;
+      if (box.isConnected) box.focus();
+      else if (Date.now() < until) frame = requestAnimationFrame(focusWhenShown);
+    };
+    if (props.focus && !props.readOnly) focusWhenShown();
+    const stopFocusing = () => frame !== undefined && cancelAnimationFrame(frame);
     // (again when it is wider or narrower: the window, a dialog laid out, a panel opened beside it. Not when only its
     // height changes, which is this)
-    if (!box || typeof ResizeObserver === "undefined") return;
+    if (!box || typeof ResizeObserver === "undefined") return stopFocusing;
     let width = box.clientWidth;
     const observer = new ResizeObserver(() => {
       if (box?.clientWidth === width) return;
@@ -616,7 +627,10 @@ function TitleBox(props: {
       fit();
     });
     observer.observe(box);
-    return () => observer.disconnect();
+    return () => {
+      stopFocusing();
+      observer.disconnect();
+    };
   });
   return (
     <div class="relative" data-problem={bad() ? "" : undefined}>
@@ -1436,6 +1450,7 @@ function RelationItem(props: {
               <ReferenceChip
                 type={type()}
                 label={label() ?? String(value()?.id)}
+                mergedInto={typeof value()?.mergedInto === "string" ? String(value()!.mergedInto) : undefined}
                 onRemove={props.onRemove}
                 onCopy={clip?.copy}
                 onCut={clip?.cut}
@@ -1859,7 +1874,7 @@ export function useCompanions(
  */
 export function CompanionSections(props: { forms: CompanionForm[]; entity: string }) {
   const definitions = useModels();
-  const { t, modelName } = useTranslations();
+  const { t, modelName, companionText } = useTranslations();
   return (
     <For each={props.forms}>
       {(entry) => {
@@ -1869,15 +1884,17 @@ export function CompanionSections(props: { forms: CompanionForm[]; entity: strin
           const value = entry.state.get(["label"]);
           return typeof value === "string" ? value : undefined;
         };
+        // (the companion's own line, from `models.jsonc`; or else the general one)
+        const line = () =>
+          companionText(props.entity, entry.companion.name) ||
+          t("companion_offered", "Also made with the {entity}, if anything in it is filled in", {
+            entity: modelName(props.entity),
+          });
         return (
           <Show when={model}>
             {/* (set apart from the entity's own fields above it, as something else that is made) */}
             <section class="mt-6 flex flex-col gap-2" data-companion={entry.companion.name}>
-              <p class="text-xs font-semibold text-slate-500 uppercase">
-                {t("companion_offered", "Also made with the {entity}, if anything in it is filled in", {
-                  entity: modelName(props.entity),
-                })}
-              </p>
+              <p class="text-xs font-semibold text-slate-500 uppercase">{line()}</p>
               <ItemFormProvider state={entry.state}>
                 <Head
                   type={entry.companion.document}

@@ -458,6 +458,41 @@ def test_the_yes_or_no_keys_of_an_app_are_named_for_the_classes_they_are_offered
     assert "flags" not in exported["Size"]
 
 
+def test_the_keys_of_an_app_that_widen_an_entity_are_named_for_the_entities_they_are_offered_for():
+    """`Extension(widens=True)` (`$same_as`): offered beside the entities picked for a relation, for each class of
+    entity its `offered_for` says, and none other (not a flag)"""
+    from pangloss_models.search import Extension, extensions, register_extension
+
+    def check(*args):
+        raise AssertionError("not checked here")
+
+    added = [
+        Extension(
+            "$alike",
+            check,
+            kinds=("entity",),
+            widens=True,
+            offered_for=lambda m: m.__name__ == "Person",
+        ),
+        Extension("$also", check, kinds=("entity",), widens=True),
+    ]
+    for extension in added:
+        register_extension(extension)
+    try:
+        exported = export_models()
+    finally:
+        for extension in added:
+            extensions.pop(extension.key)
+    assert exported["Person"]["widens"] == ["$alike", "$also"]
+    assert "flags" not in exported["Person"]
+    assert [
+        name
+        for name, pattern in exported.items()
+        if pattern["kind"] == "entity" and pattern.get("widens") != ["$also"]
+    ] == ["Person"]
+    assert not [p for p in exported.values() if p["kind"] != "entity" and "widens" in p]
+
+
 def test_the_fields_an_app_adds_are_on_the_where_of_their_kinds_with_their_keys():
     from pangloss_models.search_where import WhereExtension, where_extensions
 

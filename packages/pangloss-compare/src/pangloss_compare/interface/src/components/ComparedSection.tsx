@@ -350,14 +350,27 @@ function Compared(props: { type: string; id: string }) {
   const inBrowser = createInBrowser();
   const type = () => props.type;
   const id = () => props.id;
-  const byRule = readOnce((path) => comparisonOrNone(getComparison(api, path)));
+  // (whether the last comparison that came was one: the route had one of the statement)
+  let compared = false;
+  const byRule = readOnce((path) =>
+    comparisonOrNone(getComparison(api, path)).then((found) => {
+      compared = found !== null;
+      return found;
+    }),
+  );
   const answer = createMemo(() => byRule(session(), type, id));
   // (asked by itself in the browser once the rest is drawn: its searches cost far more, and the rest does not wait;
   // not at all where the route has no comparison of the statement)
-  const throughNear = readOnce((path) => getComparison(api, path, true));
+  const throughNear = readOnce((path) => comparisonOrNone(getComparison(api, path, true)));
+  // (the first time, once the comparison has come: not at all where the route has none of the statement. Read again,
+  // on a login or logout or a link to another statement, beside the comparison and not once it has come, which after
+  // the session or the item would be three reads one after another, `[ASYNC_WATERFALL]`: whether there is a comparison
+  // is then what it was a moment ago (`compared`), and a statement the route turns out to have none of (a 404 of the
+  // pairs through near entities too) has no section, as the first time)
   const near = createMemo(() => {
     const who = session();
-    return inBrowser() && answer() ? throughNear(who, type, id) : null;
+    if (!inBrowser() || (!compared && !answer())) return null;
+    return throughNear(who, type, id);
   });
   // (whether the pairs through near entities have come, or failed: a mark for whoever waits for them)
   const [nearSettled, setNearSettled] = createSignal(false);

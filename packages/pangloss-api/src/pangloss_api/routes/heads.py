@@ -77,6 +77,24 @@ def refused_at(index: int, part: str, message: str) -> HTTPException:
     )  # fmt: skip
 
 
+def refuse_ids_given(items: list[HeadSent]) -> None:
+    """An id beside an item is given only by an admin (decided 2026-12-16): anyone else is refused at the first item
+    that has one, before anything is checked or written. (An id inside the item, for a class that may be given one,
+    `create_with_id`, is allowed as `POST /api/NAME` allows it)"""
+    for index, head in enumerate(items):
+        if head.id is not None:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                detail=[
+                    {
+                        "loc": ["body", "items", index, "id"],
+                        "msg": f"items[{index}]: only an admin may give the id of a head beside it",
+                        "type": "forbidden",
+                    }
+                ],
+            )
+
+
 def class_of(index: int, sent: dict[str, Any]) -> Any:
     """The class a head is of, by its `type`: one with a create of its own (`POST /api/NAME`)"""
     name = sent.get("type")
@@ -128,6 +146,8 @@ async def create_heads_route(
         user, created_by, toolchain, toolchain_version, toolchain_date
     )
     await refuse_named_toolchain(creators)
+    if not user.admin:
+        refuse_ids_given(body.items)
     given = [head.id for head in body.items if head.id is not None]
     for index, head in enumerate(body.items):
         if head.id is not None and given.count(head.id) > 1:
