@@ -221,6 +221,18 @@ document can be named from outside only by a citation, so a companion of a docum
 - [ ] Build it: `Document.Meta(companions=)`, the companion cites the new document.
 - [ ] Drop the item.
 
+## 22. Two datetimes that are the same instant at different offsets
+
+Found 2026-12-17. A datetime with a zone is stored with its offset. In a search, on both databases, `03:00+02:00`
+and `01:00Z` are the same instant but are not equal, and an order by such a field goes by the written time, not
+the instant.
+
+- [ ] **Store every aware datetime in UTC, and keep its offset beside it (recommended):** searches and orders
+  go by the instant, and a read gives back the offset it was written with. One more property per aware
+  datetime; a migration for projects with such fields (the demo can be reset).
+- [ ] Store in UTC and drop the offset: simplest, but a read no longer says what offset was written.
+- [ ] Leave it: documented as it is.
+
 ## Decided today, here for the record
 
 - **Julian and Gregorian date families:** opt-in. A project turns a family on and the family ships its own
