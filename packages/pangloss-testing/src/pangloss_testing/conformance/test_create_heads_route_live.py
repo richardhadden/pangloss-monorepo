@@ -2,7 +2,8 @@
 the API"): written in the order sent, in one transaction, a later one naming an earlier one by the id the request gives
 it; what one of them does not pass is refused at its place in the body (`["body", "items", i, "item", ...]`) and
 nothing is written; a head is refused as its own create would be (a class with no create of its own, a field kept by
-something else); at most `MOST_HEADS`; logged in only; an id beside an item only from an admin"""
+something else); at most `CREATE_HEADS_LIMIT` (a core setting); logged in only; an id beside an item only from an
+admin"""
 
 from typing import no_type_check
 from uuid import uuid4, uuid7
@@ -10,7 +11,8 @@ from uuid import uuid4, uuid7
 import httpx2 as httpx
 import pytest
 from pangloss_api import create_app
-from pangloss_api.routes.heads import MOST_HEADS, PATH
+from pangloss_api.routes.heads import PATH
+from pangloss_core.settings import core_setting
 from pangloss_models import (
     Document,
     Entity,
@@ -121,7 +123,8 @@ async def test_the_heads_are_made_in_order_and_a_later_one_names_an_earlier_one_
     assert made[1]["meta"]["version"] == 1
     assert made[1]["named"]["id"] == str(given)
     assert (await Naming.get(made[1]["id"])).named.id == given
-    assert response.headers["ETag"] == '"1"'
+    # (no `ETag`: each head says its version in its own `meta`)
+    assert "ETag" not in response.headers
     assert again.status_code == 409, again.text
     assert again.json()["error"] == "PanglossConflictError"
     assert heads(db_driver) == ["Blanche", "John of Gaunt", "John of Gaunt named John"]
@@ -173,7 +176,7 @@ async def test_what_one_head_does_not_pass_is_refused_at_its_place_and_nothing_i
         many = await sent(
             *[
                 {"item": {"type": "Person", "label": f"P{i}"}}
-                for i in range(MOST_HEADS + 1)
+                for i in range(core_setting("CREATE_HEADS_LIMIT") + 1)
             ]
         )
 
@@ -208,6 +211,7 @@ async def test_what_one_head_does_not_pass_is_refused_at_its_place_and_nothing_i
     assert empty.json()["detail"][0]["loc"] == ["body", "items"]
     assert many.status_code == 422
     assert many.json()["detail"][0]["loc"] == ["body", "items"]
+    assert "CREATE_HEADS_LIMIT" in many.json()["detail"][0]["msg"]
 
     assert heads(db_driver) == []
 

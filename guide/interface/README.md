@@ -157,8 +157,10 @@ nested document, embedded object or reified relation of its model in a form, as 
 unreconciled mentions do). The typology and calendar packages are built this way; the typology's tree page is the best example. How
 modules are found and built into the application is in [Interface modules](../../implementation_docs/interface-modules-implementation.md).
 `pangloss interface check` reports a model that names a component no module has, and a module whose manifest does
-not fit the shape `interface-core` gives it (an unknown part or key, a missing key, a value of the wrong kind), naming
-the module, the place and what is wrong.
+not fit the shape `interface-core` gives it (an unknown part or key, a missing key, a value of the wrong kind, a part
+given to a place whose file cannot be imported or does not compile), naming the module, the place and what is wrong. A
+part that throws as it is loaded outside the application is a warning, unless it is a `live()` feed or server function,
+which work only in the application and are passed over.
 
 **Languages.** The text of the interface (model and field names, help, enum members, the choices of a `Literal[...]` field) is in JSONC files per app and per
 project, kept in step with your models:

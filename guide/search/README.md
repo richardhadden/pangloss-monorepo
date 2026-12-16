@@ -109,9 +109,9 @@ page = await Letter.search(
 | Field is | Written |
 |---|---|
 | text, `label` | `Text(eq=…, in_=[…], contains=…, starts_with=…, exists=…)` |
-| number, date, datetime, `Decimal` | `Compare(gt=…, lte=…, between=(a, b), …)` |
-| `bool`, enum | `Choice(eq=…, in_=[…])` |
-| list of literals | `Items(contains=…, contains_any=[…])` |
+| number, date, datetime, time, `Decimal` | `Compare(gt=…, lte=…, between=(a, b), …)` |
+| `bool`, enum, `Literal[…]`, a duration | `Choice(eq=…, in_=[…])` |
+| list of literals | `Items(contains=…, contains_any=[…], contains_all=[…])` |
 | relation, embedded object | `Rel(is_=…, is_any=[…], exists=…, through=[Negative], edge=Certainty.Where(…), via=[…], match=Person.Where(…))`, or the `Where` alone |
 
 `a | b`, `a & b` and `~a` are `any_of_`, `all_` and `not_` (of two `Where`s of the same class): `Letter.Where(title=
@@ -126,14 +126,14 @@ the two can be mixed.
 
 | Field is | Conditions |
 |---|---|
-| text | `eq`, `ne`, `contains`, `starts_with` (not case-sensitive), `in: [...]`, `exists` |
-| number, date, datetime, `Decimal` | `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `between: [a, b]`, `in`, `exists` |
-| `bool`, enum | `eq`, `ne`, `in`, `exists` (an enum is compared as its value) |
-| list of literals | `contains`, `contains_any`, `contains_all`, `exists` |
-| annotated value | the conditions of its value, and `certainty` |
-| relation to an entity | `{"is": id}`, `{"is_any": [ids]}`, or a nested pattern `{"type": …, "where": …}` |
-| relation to a document | a nested pattern, or `{"exists": true}` |
-| embedded object (a date) | `{"type": "JulianExactDate", "where": {"sort_day": {"between": [a, b]}}}` |
+| text (and what is stored as text: a `UUID`, a URL, an email address, a path) | `eq`, `ne`, `contains`, `starts_with` (not case-sensitive), `in: [...]`, `exists` |
+| number, date, datetime, time, `Decimal` | `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `between: [a, b]`, `in`, `exists` |
+| `bool`, enum, `Literal[...]`, a duration (`timedelta`) | `eq`, `ne`, `in`, `exists` (an enum is compared as its value) |
+| list of literals (of the kinds above) | `contains`, `contains_any`, `contains_all`, `exists` |
+| annotated value (`WithCertainty[str]`), or a list of them | **cannot be searched yet**: a pattern that names one is refused ("this kind of field cannot be searched yet"), and the search form does not offer it |
+| relation to an entity | `{"is": id}`, `{"is_any": [ids]}`, `{"exists": true}`, or a nested pattern `{"type": …, "where": …}`; and `through`, `edge`, `via` (below) |
+| relation to a document | the same: `is`, `is_any`, `exists`, or a nested pattern |
+| embedded object (a date) | a nested pattern, `{"type": "JulianExactDate", "where": {"sort_day": {"between": [a, b]}}}`, or `{"exists": true}` |
 
 Several keys in one `where` must all hold. Combine with `$all`, `$any_of` (lists of `where`) and `$not`.
 

@@ -22,6 +22,7 @@ from pydantic import (
 )
 from pydantic.alias_generators import to_camel
 
+from pangloss_models import literals
 from pangloss_models.creators import Creator, contributors_from, creators_from
 from pangloss_models.hooks import convert_from_database
 from pangloss_models.markers import is_computed
@@ -62,6 +63,14 @@ class _BaseObject(BaseModel):
     model_config = ConfigDict(
         arbitrary_types_allowed=True, alias_generator=to_camel, populate_by_name=True
     )
+
+    @model_validator(mode="after")
+    def _no_time_with_an_offset(self) -> Self:
+        """A `time` with an offset is refused: Memgraph has no such type, and a time is stored the same on every
+        backend (`pangloss_models.literals.refuse_aware_time`). Only the fields whose type has a `time` are looked at"""
+        for name in literals.fields_with_time(type(self)):
+            literals.refuse_aware_time(getattr(self, name, None), type(self), name)
+        return self
 
 
 class DeclaredClassMeta(ABC):

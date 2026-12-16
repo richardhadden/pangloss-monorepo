@@ -11,6 +11,7 @@ from pangloss_cypher.dialect import SearchTerm, carried, index_argument
 from pangloss_cypher.folded_label import FOLDED_LABEL as FOLDED_LABEL, with_folded_label
 from pangloss_cypher.search_query import Compiler, wrapper
 from pangloss_cypher import Transaction
+from pangloss_memgraph.databases.memgraph import temporal
 
 # (The property of a node that the text index is on is its label folded, `FOLDED_LABEL`: kept by the kit,
 # `pangloss_cypher.folded_label`, as on Neo4j)
@@ -29,7 +30,8 @@ class MemgraphDialect:
         return {}
 
     def wrap_transaction(self, tx: Any) -> Any:
-        return tx
+        # (a naive datetime before 1970 is sent as text and made in the query: Memgraph's decoder refuses it, `temporal`)
+        return temporal.TemporalTransaction(tx)
 
     def is_timeout(self, error: Exception) -> bool:
         """(Memgraph reports it as a transient error, which the driver would try again, and the search would take as

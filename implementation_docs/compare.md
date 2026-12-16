@@ -771,9 +771,12 @@ Step 7.4 of [the plan](spaces-and-comparison-plan.md#phase-7-the-interface): the
 after the contents of the page of a statement of a compared class, a head's or a nested one's. Which classes are
 compared the interface learns from the export: the package adds `compared: true` to the `extras` of each such class
 (`meta.definition_extras`, a function of `pangloss_models.hooks.definition_extras`), and the section asks the route of
-those only, so the route's 404 for another class is never asked for. A statement of a compared class the route still
-has no comparison of (a 404: one inside a space whose statements are not compared, `CompareMeta(compared=False)`) has
-no section: nothing drawn, nothing logged, and the pairs through near entities are not asked.
+those only, so the route's 404 for another class is never asked for. A space whose statements are not compared
+(`CompareMeta(compared=False)`) is told to the interface as `compared: false` of its class (2026-12-16), and a statement
+whose `meta.path` passes through one is asked nothing (`comparedPath` in `compared.ts`): no section, and no request, of
+the comparison or of the pairs through near entities, whose 404s the browser logged. One the route still has no
+comparison of (a 404 for another reason) has no section: nothing drawn, and the pairs through near entities are not
+asked. "Similar"'s labels (`?others=`) are not decided by the page's path, and may still be a 404 there.
 
 - **The heading** is "Carried out?" where the route says the statement prescribes (`statement.prescribes`), else
   "Compared".
@@ -791,7 +794,8 @@ no section: nothing drawn, nothing logged, and the pairs through near entities a
   at all where there is none; read again, on a login or logout or a link to another statement, beside the comparison
   and not once it has come, if the comparison before was one: otherwise the session or the item, the comparison and
   these were three reads in a row, `[ASYNC_WATERFALL]`, 2026-12-16. A statement reached so that turns out to have no
-  comparison has no section: the 404 of these too is taken as none, though the browser may log it): under "If these are the same {class}", one group for
+  comparison has no section: the 404 of these too is taken as none, though the browser may log it; one inside a space
+whose statements are not compared is not asked at all, as its path says so): under "If these are the same {class}", one group for
   each two entities (X and X′, the pair's first reason, the nearest; an entity whose class was not read, one deleted
   since, makes no group and no link), their chips and score (a bar and the figure, as "Similar" has it), "Compare, or
   merge" (the merge page of `pangloss_interface`, `/:type/:id/merge/:other`) for someone logged in, then the pairs as

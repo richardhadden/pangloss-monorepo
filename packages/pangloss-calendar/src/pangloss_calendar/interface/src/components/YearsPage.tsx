@@ -1,6 +1,6 @@
 import { tableCellClass, tableClass, tableHeadCellClass, tableHeadRowClass, useApi, useComponent, useSessionKey, useTranslations, firstParam } from "@pangloss/interface-core";
 import { useLocation, useSearchParams } from "@solidjs/router";
-import { createEffect, createMemo, Errored, For, Loading, Show } from "solid-js";
+import { createEffect, createMemo, Errored, For, isPending, Loading, Show } from "solid-js";
 import { getSettings, getYears, isCalendar } from "../api";
 import type { CalendarName, CalendarSettings, YearsReport } from "../api";
 import { monthHref, monthNames, sayCalendar, yearsHref } from "../days";
@@ -123,6 +123,8 @@ function YearsOf(props: { settings: CalendarSettings }) {
     const years = span();
     return years ? getYears(api, calendar(), years.first, years.last) : undefined;
   });
+  // (the years in the other calendar being read, these still on show: greyed, and said to be busy)
+  const pending = () => isPending(report);
   return (
     <CalendarPage>
       <CalendarConsole calendar={calendar()} hrefOf={yearsHref} />
@@ -143,12 +145,18 @@ function YearsOf(props: { settings: CalendarSettings }) {
       >
         <Errored fallback={(error) => <ErrorMessage error={error()} />}>
           <Loading fallback={<p>{t("loading", "Loading…")}</p>}>
-            <Show when={report()}>{(found) => <YearsTable report={found()} current={current()} />}</Show>
-            <Show when={report()?.truncated}>
-              <p class="mt-4 text-xs font-semibold text-red-700 uppercase">
-                {t("calendar_truncated", "More dates were found than are shown")}
-              </p>
-            </Show>
+            <div
+              class={["transition-opacity", { "opacity-50": pending() }]}
+              aria-busy={pending() ? "true" : undefined}
+              data-testid="calendar-years-read"
+            >
+              <Show when={report()}>{(found) => <YearsTable report={found()} current={current()} />}</Show>
+              <Show when={report()?.truncated}>
+                <p class="mt-4 text-xs font-semibold text-red-700 uppercase">
+                  {t("calendar_truncated", "More dates were found than are shown")}
+                </p>
+              </Show>
+            </div>
           </Loading>
         </Errored>
       </Show>

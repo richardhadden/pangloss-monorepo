@@ -17,7 +17,12 @@ const baptism = {
   extras: { compared: true },
 } as unknown as ModelDefinition;
 const account = { name: "Account", kind: "Document", fields: [], incoming: [] } as unknown as ModelDefinition;
-const definitions = { models: { Baptism: baptism, Account: account }, enums: {} } as unknown as ModelDefinitions;
+// (a space whose statements are not compared, `CompareMeta(compared=False)`: the export says so of it)
+const fiction = { name: "Fiction", kind: "SemanticSpace", fields: [], incoming: [], extras: { compared: false } } as unknown as ModelDefinition;
+const definitions = {
+  models: { Baptism: baptism, Account: account, Fiction: fiction },
+  enums: {},
+} as unknown as ModelDefinitions;
 
 const statement = (id: string, changes: object = {}) => ({
   id,
@@ -408,7 +413,7 @@ describe("ComparedSection when the page's item is read again", () => {
    * The section as the item page gives it, whose item is a read of the page made again on login (as `revalidateAll`
    * does) and on a link to another item: every read is held until let go, and what was asked is logged in order
    */
-  function onItemPage() {
+  function onItemPage(pathOf: (id: string) => object[] = () => []) {
     const log: string[] = [];
     const waiting: { name: string; go: () => void }[] = [];
     const hold = <T,>(name: string, value: T) =>
@@ -434,7 +439,7 @@ describe("ComparedSection when the page's item is read again", () => {
                 {(() => {
                   const item = createMemo(() => {
                     user();
-                    return hold(`item ${id()}`, { id: id(), type: "Baptism" });
+                    return hold(`item ${id()}`, { id: id(), type: "Baptism", meta: { path: pathOf(id()) } });
                   });
                   return (
                     <Loading fallback={null}>
@@ -493,5 +498,35 @@ describe("ComparedSection when the page's item is read again", () => {
     expect(page.asked().sort()).toEqual(["compared /compare/Baptism/b9", "near /compare/Baptism/b9"]);
     await page.letGo();
     expect(page.log.sort()).toEqual(["compared /compare/Baptism/b9", "item b9", "near /compare/Baptism/b9"]);
+  });
+
+  it("on a link to a statement inside a space whose statements are not compared asks nothing of it, and has no section", async () => {
+    // (b9 is in a Fiction: the route has no comparison of it, and a request for one, or for the pairs through near
+    // entities, would be a 404 in the browser's console)
+    const page = onItemPage((id) =>
+      id === "b9"
+        ? [
+            { kind: "document", type: "Account", id: "a1", field: "statements" },
+            { kind: "space", type: "Fiction", id: "f1", field: "contents" },
+            { kind: "document", type: "Baptism", id: "b9", field: "" },
+          ]
+        : [],
+    );
+    await settle();
+    await page.letGo();
+    expect(rows(page.root)).toHaveLength(1);
+    page.log.length = 0;
+    page.setId("b9");
+    await settle();
+    await page.letGo();
+    expect(page.log).toEqual(["item b9"]);
+    expect(section(page.root)).toBeNull();
+    // (and back to one that is compared: asked again)
+    page.log.length = 0;
+    page.setId("b1");
+    await settle();
+    await page.letGo();
+    expect(page.log.sort()).toEqual(["compared /compare/Baptism/b1", "item b1", "near /compare/Baptism/b1"]);
+    expect(rows(page.root)).toHaveLength(1);
   });
 });

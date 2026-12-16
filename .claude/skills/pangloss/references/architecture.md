@@ -143,7 +143,7 @@ tested there. A backend's own `tests/` are for what only it has.
   subclass, with `Content-Location`.
 - `POST /api/NAME/with-companions` (an entity with companions): it and its companion documents in one transaction,
   through `pangloss_models.create_heads`, which writes several heads in order, each able to refer to those before;
-  `POST /api/create-heads` the same for any heads (at most 100, each with the id the request gives it, if any: an id
+  `POST /api/create-heads` the same for any heads (at most `CREATE_HEADS_LIMIT`, 100, each with the id the request gives it, if any: an id
   beside an item only from an admin, 403 otherwise), which the SDK's `create_heads` sends (`implementation_docs/companion-documents.md`).
 - Merging two entities (`pangloss_api/routes/merges.py`): `POST /api/NAME/{id}/merge` (and `/merge/preview`,
   `/merge/propose`), `GET /api/merges`, `POST /api/merges/{merge}/verify|reject|undo`. Who merges alone is the

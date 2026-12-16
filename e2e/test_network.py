@@ -193,6 +193,31 @@ def test_the_network_of_one_in_the_graph_is_added_to_it_and_taken_out_again(page
     assert "open=" not in page.url
 
 
+def test_while_a_network_opened_is_read_the_graph_before_is_greyed(page: Page, grouped):
+    """`?open=` changes the address's search, not its path, so the page as a whole is not greyed: the graph and its list
+    are (`network-body`, `aria-busy`) while the added network is read, here held back until the test lets it go"""
+    held: list = []
+    page.goto(f"/network/Person/{grouped.pieter}?hops=1")
+    hydrated(page)
+    expect(graph(page)).to_have_attribute("data-state", "drawn", timeout=20_000)
+    body = page.get_by_test_id("network-body")
+    expect(body).not_to_have_attribute("aria-busy", "true")
+    page.route(f"**/api/network/Person/{grouped.jan}?*", lambda route: held.append(route))
+    row_of(page, "Jan").get_by_role("button", name="Show in the graph").click()
+    page.get_by_test_id("network-panel").get_by_test_id("network-toggle").click()
+    expect(body).to_have_attribute("aria-busy", "true")
+    expect(body).to_have_class(re.compile(r"opacity-50"))
+    # (the graph before still on show meanwhile, and the page itself not greyed)
+    expect(page.get_by_test_id("network-counts")).to_have_text("3 shown, 2 connections")
+    expect(page.locator("main")).not_to_have_attribute("aria-busy", "true")
+    page.wait_for_timeout(300)
+    for route in held:
+        route.continue_()
+    page.unroute(f"**/api/network/Person/{grouped.jan}?*")
+    expect(page.get_by_test_id("network-counts")).to_have_text("28 shown, 328 connections")
+    expect(body).not_to_have_attribute("aria-busy", "true")
+
+
 def test_the_item_itself_is_left_out_of_its_own_network_and_brought_back(page: Page, grouped):
     page.goto(f"/network/Person/{grouped.jan}")
     hydrated(page)

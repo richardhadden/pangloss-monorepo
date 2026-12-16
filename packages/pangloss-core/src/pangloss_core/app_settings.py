@@ -275,15 +275,16 @@ def _text_of(value: typing.Any) -> str | None:
     return value if isinstance(value, str) else str(value)
 
 
-# A value shorter than this is not looked for in what is said (`hide_secrets`): it would be found inside ordinary words
-# ("test", a password of the tests, in "tests/"), and is no secret worth the name
+# A value shorter than this is a short secret (`hide_secrets`): it is looked for only where it stands as a whole token,
+# quoted, or after its setting's name, as it would be found inside ordinary words ("test", a password of the tests, in
+# "tests/")
 SHORTEST_HIDDEN = 8
 
 
 def secret_values(settings: typing.Any) -> dict[str, str]:
     """The values, as text, that nothing said of the settings may show: of each secret setting of the class, of its
     database's, and of the installed apps' (once their declarations are read), and of each name `.env` gives that no
-    one declares. Only those of `SHORTEST_HIDDEN` characters or more"""
+    one declares (an empty one shows nothing)"""
     found: dict[str, typing.Any] = {}
     if settings is None:
         return {}
@@ -303,21 +304,47 @@ def secret_values(settings: typing.Any) -> dict[str, str]:
     for name, value in (private.get("_left_out") or {}).items():
         found.setdefault(name, value)
     texts = {name: _text_of(value) for name, value in found.items()}
-    return {
-        name: text
-        for name, text in texts.items()
-        if text is not None and len(text) >= SHORTEST_HIDDEN
-    }
+    return {name: text for name, text in texts.items() if text}
+
+
+def secret_pattern(name: str, value: str) -> re.Pattern[str]:
+    """Where a secret's value is shown in a text (what is to be kept of a match is its group `kept`). One of
+    `SHORTEST_HIDDEN` characters or more: wherever it is. A shorter one would be found inside ordinary words ("test" in
+    "tests/", "contest"), so only where it stands: quoted (its `repr`, or in double quotes), after its setting's name
+    (`DB_PASSWORD=test`, `DB_PASSWORD: test`, `DB_PASSWORD is test`), or as a whole token, with no letter, digit or `_`
+    against it on either side ("the password test is wrong", "(test)": a short secret that is an ordinary word is
+    hidden where that word stands alone too)"""
+    shown = re.escape(value)
+    quoted = [re.escape(repr(value)), re.escape(f'"{value}"')]
+    if len(value) >= SHORTEST_HIDDEN:
+        return re.compile("|".join([*quoted, shown]))
+    setting = re.escape(name.rsplit(".", 1)[-1])
+    after_name = rf"(?P<kept>\b{setting}(?:\s*[=:]\s*| is )){shown}"
+    alone = rf"(?<!\w){shown}(?!\w)"
+    return re.compile("|".join([*quoted, after_name, alone]))
+
+
+def _patterns(settings: typing.Any) -> list[tuple[str, re.Pattern[str]]]:
+    # (the longest first: a value that holds another is hidden as itself)
+    found = sorted(secret_values(settings).items(), key=lambda item: -len(item[1]))
+    return [(name, secret_pattern(name, value)) for name, value in found]
 
 
 def hide_secrets(text: str, settings: typing.Any) -> str:
-    """`text` with each value of `secret_values` (as it is, and as its `repr`) replaced by the setting's name"""
-    for name, value in sorted(
-        secret_values(settings).items(), key=lambda item: -len(item[1])
-    ):
-        said = f"<{name}: {NOT_SHOWN}>"
-        text = text.replace(repr(value), said).replace(value, said)
+    """`text` with each value of `secret_values`, where it shows (`secret_pattern`), replaced by the setting's name"""
+    for name, pattern in _patterns(settings):
+        text = pattern.sub(_hidden(f"<{name}: {NOT_SHOWN}>"), text)
     return text
+
+
+def _hidden(said: str) -> typing.Callable[[re.Match[str]], str]:
+    """What a match of `secret_pattern` is replaced by: `said`, after what it keeps (the setting's name)"""
+
+    def replace(match: re.Match[str]) -> str:
+        kept = match.groupdict().get("kept")
+        return (kept or "") + said
+
+    return replace
 
 
 def _chain(error: BaseException) -> list[BaseException]:
@@ -343,15 +370,15 @@ def told_without_secrets(
         from pangloss_core import settings as core_settings
 
         settings = core_settings.__dict__.get("SETTINGS")
-    values = list(secret_values(settings).values())
-    if not values:
+    patterns = _patterns(settings)
+    if not patterns:
         return None
     for link in _chain(error):
         try:
             said = f"{link}\n{link!r}"
         except Exception:
             said = ""
-        if any(value in said for value in values):
+        if any(pattern.search(said) for _, pattern in patterns):
             return hide_secrets(str(error), settings)
     return None
 

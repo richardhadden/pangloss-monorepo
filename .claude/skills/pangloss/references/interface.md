@@ -131,7 +131,9 @@ production build lets through.
 - A module-level memo that depends on who is logged in reads `useSessionKey()`, so it is fetched again on login and
   logout. **A read that is made again while the old answer stays on show** (a login, a version counter bumped after
   a write) shows that it is: `isPending(memo)` greys what it drew and sets `aria-busy` (`MonthPage`, `List`,
-  comparison's section and page of two; the whole page after a login, logout or save, or while a link's next page is
+  comparison's section and page of two, and every read that follows the address's search parameters: the calendar's
+  years, the network's view and `?open=`, review's three lists, `/merges`, a user's page; a change of them alone greys
+  nothing else, as it is no change of page; the whole page after a login, logout or save, or while a link's next page is
   read: `usePagePending()` (the session's `useSessionPending()`, or where the router is going, which the app gives by
   `NavigationPendingProvider`), which `PageFrame` reads, so a page with a `main` of its own reads it too). While a
   navigation is held the next page may be settled before it is in the document: what `onSettled` does to the document
@@ -163,7 +165,8 @@ read its output after clicking through what you changed. The browser tests fail 
   said of an item goes beside its chip, never in its label: the words a search found it by (`foundBy`, "found by
   "karolus"", `foundByWords`) are small and muted after the chip, the list's `ResultButton` or a picker's label; an
   entity merged into another but kept where it is named (`mergedInto` of the reference, the chip's prop of that name)
-  has "merged into" and the survivor's chip after its own.
+  has "merged into" and the survivor's chip after its own (after a module's own `viewCard` too: the chip draws it, the
+  card is not told).
 - **A button that stands by itself takes `buttonClass(kind, size)`** (or is a `Button`): `ordinary`, `primary`
   (slate-700: never sky, which is the entities' colour), `danger`, `quiet` (actions in each row of a table), `add`; `sm`
   26px, `md` 32px in a dialog's footer. A button in a bar (a panel's or dialog's head: Close) is as tall as the bar,
@@ -354,11 +357,13 @@ shape in `MODULE_SHAPE`**: `ShapeOf<ModuleManifest>` makes the two fail to type-
 `networkEdge` of pangloss_network; core's own, `CORE_PLACES`, are `nav`). `checkSlots(manifest, placesOf(all))` (same
 file; `read-manifests.mjs` gives it every module's places) fails a place two modules declare (naming both) or that is
 core's, a part given to a place nearly a known one (`admn`: "did you mean"), a part whose loader gives no component, and a
-file not there; a part given to a place no installed module declares is a **warning** (`shapeWarnings`, printed yellow by
-`pangloss interface check`, which does not fail on it), as its module may simply not be installed. In the development
-build `slot(name)` warns in the console of a place no module declares; which module reads a place is not known, nor what a
-part draws (that a `nav` part uses `NavPartLink` under `NavPartSection`), nor a part that throws as it loads outside the
-app (a `live()` feed at the top of its file): that is passed over. A module that draws a new place declares it in `places`.
+part that cannot be imported (a file or package not there, a syntax error); a part given to a place no installed module
+declares is a **warning** (`shapeWarnings`, printed yellow by `pangloss interface check`, which does not fail on it), as
+its module may simply not be installed, and so is a part that throws something else as it runs. `whyNotLoaded` tells
+these apart; what app code throws outside the app (a `live()` feed or server function at the top of its file,
+`OUTSIDE_THE_APP`) is passed over. In the development build `slot(name)` warns in the console of a place no module
+declares; which module reads a place is not known, nor what a part draws (that a `nav` part uses `NavPartLink` under
+`NavPartSection`), nor a name imported that its file does not export (`undefined` in Vite's loader). A module that draws a new place declares it in `places`.
 `pangloss interface modules` lists what is installed.
 
 ## Running it

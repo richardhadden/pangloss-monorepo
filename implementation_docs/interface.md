@@ -257,14 +257,19 @@ manifest first) and core's:
   draws it may be one the project has not installed (pangloss_derived fills `networkEdge`, and pangloss_network is
   optional), which cannot be told apart from a module that does not exist; its parts are then never drawn. The reader
   gives these as `shapeWarnings`, Python as `Manifest.shape_warnings` and `modules.warnings()`, and `pangloss interface
-  check` prints them in yellow, `warning: …`, without failing: it is the check's only kind of warning;
-- each part's loader is called in Vite's server, and what it loads must have a component as its default export; a file
-  that is not there is a problem.
+  check` prints them in yellow, `warning: …`, without failing;
+- each part's loader is called in Vite's server, and what it loads must have a component as its default export;
+- ✅ (2026-12-16) a part that cannot be imported is a problem: its file, or a file or package it imports, is not there,
+  or it does not compile (a syntax error, said with its file). `whyNotLoaded` tells this apart from a part that is
+  imported and throws as it runs: what app code throws outside the application (a `live()` feed or a server function
+  at the top of its file, as the admin sections have: `OUTSIDE_THE_APP`) is passed over, and anything else is a
+  **warning**, as it may work in the application or be wrong. Calling the loaders adds about 0.1 s to reading every
+  module of the repository (0.97 s against 0.88 s, the median of five runs of the test that reads them all).
 Not checked: which module reads a place (`slot(name)` does not know its caller; in Solid's development build it warns in
 the console, once a place, when no installed module declares the place read, nor core), what a part draws (that a part of
 `nav` draws `NavPartLink` under `NavPartSection`, so that the bar's filter and keys reach it, is only seen in a browser),
-whom it shows to, and a part that throws for another reason when loaded outside the application (one that makes a
-`live()` feed at the top of its file does: the admin sections do); that error is passed over. Spec and what is built: [interface-modules-implementation.md](interface-modules-implementation.md).
+whom it shows to, and a name a part imports that its file does not export (Vite's loader gives it as `undefined`, so
+it fails only where it is used). Spec and what is built: [interface-modules-implementation.md](interface-modules-implementation.md).
 
 ## Packaging
 
@@ -449,6 +454,14 @@ null and nothing is shown.
   it is in the document: the label (`TitleBox`) takes the focus once it is there. Tests: Vitest `session.test.tsx`,
   `ItemForm.test.tsx` (the focus of a form settled before it is in the document); dev build
   `e2e/test_dev_mode.py::test_a_link_followed_while_the_next_page_is_read_slowly`.
+- **A change of the address's search parameters alone** (2026-12-16) greys nothing of the page, as above: each read
+  that follows them greys what it drew and sets `aria-busy` (`isPending` of its memo) while the new answer is read,
+  the old one on show. The list page (its filters, order, form and words), the homepage's search (a spinner), the
+  calendar's month and years (`?calendar=`), the network page (`?view=`, `?hops=`, `?kinds=`, `?open=`: the graph and
+  its list, `network-body`), review's documents, reconciliations and identifications, `/merges` and a user's page
+  (`?page=` and their filters). Tests: each page's Vitest, the address changed by the test (`NetworkPage.test.tsx`,
+  `YearsPage.test.tsx`, `ReviewLists.test.tsx`, `MergesPage.test.tsx`, `UserPage.test.tsx`); browser:
+  `e2e/test_network.py::test_while_a_network_opened_is_read_the_graph_before_is_greyed`.
 - **`RequireLogin`**: wraps a page that needs a login (`/:type/new`, `/:type/:id/edit`). No one logged in: none of it
   is shown, the dialog opens, and giving up goes home (`replace`, so Back does not return). The server renders none of
   it for an anonymous visitor.

@@ -120,6 +120,17 @@ def _text(value: Any) -> str:
     return str(value)
 
 
+def _fixed_offset(value: datetime.datetime) -> datetime.datetime:
+    """An aware datetime as it is stored: the instant and its offset, not the name of a zone (`Europe/Berlin`). The
+    same on every backend: Memgraph keeps a zone's name, Neo4j too, but the driver sends a datetime of a `ZoneInfo`
+    an hour out in summer (it asks the zone the offset of its own `DateTime`, which the C `zoneinfo` cannot read;
+    found 2026-12-16), and what is read back is then what the JSON of the value says (`+02:00`)"""
+    offset = value.utcoffset()
+    if offset is None or type(value.tzinfo) is datetime.timezone:
+        return value
+    return value.replace(tzinfo=datetime.timezone(offset))
+
+
 # The natives first, each exact (a `bool` is an `int`, an `IntEnum` is an `int`, a `ByteSize` is an `int`), then the
 # types stored as one of them. The order matters where types are related: the first that matches is the codec.
 NATIVE_CODECS: tuple[LiteralCodec, ...] = (
@@ -128,7 +139,12 @@ NATIVE_CODECS: tuple[LiteralCodec, ...] = (
     LiteralCodec((float,), "float", search_kind="number", exact=True),
     LiteralCodec((str,), "str", search_kind="text", exact=True),
     LiteralCodec((Decimal,), "decimal", search_kind="decimal", to_storage=_text),
-    LiteralCodec((datetime.datetime,), "datetime", search_kind="temporal"),
+    LiteralCodec(
+        (datetime.datetime,),
+        "datetime",
+        search_kind="temporal",
+        to_storage=_fixed_offset,
+    ),
     LiteralCodec((datetime.date,), "date", search_kind="temporal"),
     LiteralCodec((datetime.time,), "time", search_kind="temporal"),
     # (a duration can be compared for equality on both databases; Neo4j does not order them)
@@ -230,6 +246,68 @@ def to_storage(value: Any) -> Any:
 
 
 # --- what a type is --------------------------------------------------------------------------------
+
+
+# --- a time with an offset -------------------------------------------------------------------------
+
+
+class AwareTimeError(ValueError):
+    """A `time` with an offset (a `tzinfo`) given for a field: refused when the model is validated (a pydantic
+    `ValidationError` names it). Memgraph has no time with an offset, only a local time; Neo4j has one, but a value is
+    stored the same on every backend, and the driver cannot send one anyway (it asks the `tzinfo` the offset of the
+    time, which a `timezone` and a `ZoneInfo` take only of a datetime)"""
+
+
+def _has_time(tp: Any, seen: set[int]) -> bool:
+    tp = _plain(tp)
+    if tp is datetime.time:
+        return True
+    if id(tp) in seen or (isinstance(tp, type) and issubclass(tp, pydantic.BaseModel)):
+        # (a model checks its own fields)
+        return False
+    seen.add(id(tp))
+    if is_typeddict(tp):
+        return any(
+            _has_time(member, seen)
+            for member in typing.get_type_hints(tp, include_extras=True).values()
+        )
+    return any(_has_time(arg, seen) for arg in get_args(tp))
+
+
+_TIME_FIELDS: dict[type, tuple[Any, tuple[str, ...]]] = {}
+
+
+def fields_with_time(model: type[pydantic.BaseModel]) -> tuple[str, ...]:
+    """The fields of a model whose type has a `time` in it (kept for the model as it is now: a model made again has
+    its fields looked at again)"""
+    schema = model.__dict__.get("__pydantic_core_schema__")
+    known = _TIME_FIELDS.get(model)
+    if known is not None and known[0] is schema:
+        return known[1]
+    found = tuple(
+        name
+        for name, field in model.model_fields.items()
+        if _has_time(field.annotation, set())
+    )
+    _TIME_FIELDS[model] = (schema, found)
+    return found
+
+
+def refuse_aware_time(value: Any, model: type, name: str) -> None:
+    """Raise `AwareTimeError` if the value of the field `name` has a `time` with an offset in it (in a list, a set, a
+    tuple or a `TypedDict`'s map)"""
+    if isinstance(value, datetime.time) and value.tzinfo is not None:
+        raise AwareTimeError(
+            f"{model.__name__}.{name}: {value.isoformat()} is a time with an offset, which cannot be stored (Memgraph "
+            "has no such type, and a time is stored the same on every backend). Give the time without its tzinfo, "
+            "or a datetime"
+        )
+    if isinstance(value, dict):
+        for item in value.values():
+            refuse_aware_time(item, model, name)
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        for item in value:
+            refuse_aware_time(item, model, name)
 
 
 # What wraps a type without changing what it is: `Annotated[X, ...]`, and in a `TypedDict` `Required[X]`,

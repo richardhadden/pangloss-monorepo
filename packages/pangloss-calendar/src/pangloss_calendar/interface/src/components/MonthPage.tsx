@@ -154,7 +154,7 @@ function MonthOf(props: { calendar: CalendarName; year: number; month: number })
       <Errored fallback={(error) => <ErrorMessage error={error()} />}>
         <Loading fallback={<p>{t("loading", "Loading…")}</p>}>
           {/* (grey while another month is being read, this one still on show) */}
-          <div class={["transition-opacity", { "opacity-50": pending() }]}>
+          <div class={["transition-opacity", { "opacity-50": pending() }]} aria-busy={pending() ? "true" : undefined}>
             <MonthGrid report={report()} onAdd={loggedIn() && types().length > 0 ? setAdding : undefined} />
             <MonthFoot report={report()} />
           </div>

@@ -1,5 +1,6 @@
 """What changed between two versions of the models, and what is asked about it"""
 
+import dataclasses
 import datetime
 import uuid
 from enum import Enum
@@ -691,7 +692,9 @@ def test_type_and_nullability_of_a_literal():
     nullability = one(result, AlterNullability)
     assert nullability.name == "height"
     assert nullability.nullable is False
-    assert nullability.safety == "additive"
+    # (as found it gives nothing yet: `safe`; given the value for the nodes that have none, `additive`)
+    assert nullability.safety == "safe"
+    assert dataclasses.replace(nullability, default=1.0).safety == "additive"
 
 
 @no_type_check
@@ -965,7 +968,9 @@ def test_what_a_relation_can_be_to_widens_and_narrows():
 
     narrow = one(changes(widened, before), AlterRelationTarget)
     assert narrow.removed == ["entity:Group"]
-    assert narrow.safety == "lossy"
+    # (as found it fails where an edge is to a group; with `on_narrowing: "remove"` it removes them)
+    assert narrow.safety == "safe"
+    assert dataclasses.replace(narrow, on_narrowing="remove").safety == "lossy"
 
 
 @no_type_check
@@ -1013,7 +1018,7 @@ def test_a_kind_added_to_what_a_wrapper_holds_is_an_addition_not_a_removal():
     narrow = one(changes(after, before), AlterRelationTarget)
     assert narrow.added == []
     assert narrow.removed == ["document:Death", "semanticSpace:Negative holding Death"]
-    assert narrow.safety == "lossy"
+    assert dataclasses.replace(narrow, on_narrowing="remove").safety == "lossy"
 
 
 @no_type_check
@@ -1037,7 +1042,10 @@ def test_cardinality_and_the_reverse_name():
     assert one(result, AlterCardinality).safety == "safe"
     reverse = one(result, AlterReverseName)
     assert (reverse.old, reverse.new) == ("about_reverse", "is_subject_of")
-    assert one(changes(after, before), AlterCardinality).safety == "lossy"
+    # (one of a list: it fails where a node has several, unless `keep: "first"` removes the others)
+    narrowed = one(changes(after, before), AlterCardinality)
+    assert narrowed.safety == "safe"
+    assert dataclasses.replace(narrowed, keep="first").safety == "lossy"
 
 
 @no_type_check
@@ -1435,14 +1443,12 @@ def test_an_embedded_model_widened_to_a_union_that_has_it_loses_nothing():
         added_types=["UnknownDate"],
         types=["ExactDate", "UnknownDate"],
     )
-    assert widened.safety == "safe"
+    assert widened.safety == "safe" and not widened.narrows
     assert "ExactDate | UnknownDate" in widened.describe()
-    # (another model, or one taken away, is lossy as it was)
-    assert (
-        AlterEmbedded(model="M", name="f", old_model="A", new_model="B").safety
-        == "lossy"
-    )
-    assert (
+    # (another model, or one taken away, narrows it: lossy when what is in the way is removed, `on_narrowing:
+    # "remove"`; otherwise it fails where there is any)
+    for narrowed in (
+        AlterEmbedded(model="M", name="f", old_model="A", new_model="B"),
         AlterEmbedded(
             model="M",
             name="f",
@@ -1451,9 +1457,10 @@ def test_an_embedded_model_widened_to_a_union_that_has_it_loses_nothing():
             types=["B", "C"],
             added_types=["B", "C"],
             removed_types=["A"],
-        ).safety
-        == "lossy"
-    )
+        ),
+    ):
+        assert narrowed.narrows and narrowed.safety == "safe"
+        assert dataclasses.replace(narrowed, on_narrowing="remove").safety == "lossy"
 
 
 # ---------------------------------------------------------------------------

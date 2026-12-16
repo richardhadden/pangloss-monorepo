@@ -5,7 +5,7 @@ from uuid import uuid7
 
 from history_support import record
 from pangloss_history.summary import field_changes, summarise
-from pangloss_history.view import labels_of, to_view
+from pangloss_history.view import Merged, labels_of, to_view
 
 ENTITIES = {"Person", "Place"}
 
@@ -69,6 +69,23 @@ def test_an_entity_deleted_since_has_the_label_it_last_had_and_is_marked():
     assert view["places"] == [
         {"id": "p2", "type": "Place", "label": None, "missing": True}
     ]
+
+
+def test_an_entity_merged_into_another_since_has_its_own_label_and_the_others_id():
+    async def look_up(type_name: str, id: str) -> str | Merged | None:
+        return Merged(label="John Smyth", into="p9") if id == "p1" else "Paris"
+
+    labels = asyncio.run(labels_of([WRITTEN], look_up, ENTITIES))
+    view = to_view(WRITTEN, labels, ENTITIES, WRITTEN)
+    # (as a reference read in a document has it: the interface's chip says "merged into" and the other's chip)
+    assert view["carriedOutBy"] == {
+        "id": "p1",
+        "type": "Person",
+        "label": "John Smyth",
+        "mergedInto": "p9",
+        "edgeProperties": {"howSure": 1},
+    }
+    assert view["places"] == [{"id": "p2", "type": "Place", "label": "Paris"}]
 
 
 def test_an_entity_that_is_there_is_not_looked_back_for():

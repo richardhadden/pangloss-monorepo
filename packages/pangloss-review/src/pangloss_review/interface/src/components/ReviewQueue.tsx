@@ -1,6 +1,6 @@
 import { buttonClass, PageTitle, RequireLogin, tableCellClass, tableClass, tableHeadCellClass, tableHeadRowClass, tableRowClass, useApi, useComponent, useCurrentUser, useToasts, useTranslations, firstParam, PageFrame, Pager, readableTime, useItemName } from "@pangloss/interface-core";
 import { useNavigate, useSearchParams } from "@solidjs/router";
-import { createMemo, createSignal, Errored, For, Loading, Show, untrack } from "solid-js";
+import { createMemo, createSignal, Errored, For, isPending, Loading, Show, untrack } from "solid-js";
 import { assignReview, getQueue, getReviewableTypes, STATUSES } from "../api";
 import type { ReviewStatus } from "../api";
 import { ChoiceFilter, LiveSearch } from "./filters";
@@ -60,8 +60,14 @@ function QueueTable(props: {
         toasts?.show(t("review_take_refused", "Not taken: {reason}", { reason: reasonOf(error) }), "error");
       });
   const pages = () => Math.max(1, Math.ceil(queue().count / QUEUE_PAGE_SIZE));
+  // (another status, type, search or page being read, this one still on show: greyed, and said to be busy)
+  const pending = () => isPending(queue);
   return (
-    <>
+    <div
+      class={["transition-opacity", { "opacity-50": pending() }]}
+      aria-busy={pending() ? "true" : undefined}
+      data-testid="review-queue"
+    >
       <p class="mb-3 text-xs font-semibold text-slate-500 uppercase" data-testid="review-queue-count">
         {t("review_queue_count", "Documents: {count}", { count: String(queue().count) })}
       </p>
@@ -129,7 +135,7 @@ function QueueTable(props: {
         </table>
         <Pager page={props.page} pages={pages()} onPage={props.onPage} />
       </Show>
-    </>
+    </div>
   );
 }
 

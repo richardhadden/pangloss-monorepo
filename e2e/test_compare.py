@@ -611,6 +611,36 @@ def test_a_statement_that_is_not_compared_has_no_section(page: Page, accounts):
     assert not any("near=true" in url for url in asked), asked
 
 
+def test_a_link_to_a_statement_that_is_not_compared_asks_nothing_of_it(page: Page, accounts):
+    """From a compared baptism's page to the one told as a tale (`Fiction`, which the export says is not compared) by a
+    link, the page read in the browser: neither its comparison nor its pairs through near entities are asked (each
+    was a 404 in the browser's console), and it has no section. (`?others=`, the labels of "Similar", is not decided by
+    the item's path: left out here)"""
+    page.goto(f"/Baptism/{accounts.baptism}")
+    hydrated(page)
+    expect(compared_section(page)).to_be_visible()
+    asked: list[str] = []
+    page.on("request", lambda request: asked.append(request.url) if "/api/compare/" in request.url else None)
+    # (a link in the page, which the router follows without loading the page)
+    page.evaluate(
+        """(href) => {
+            const link = document.createElement("a");
+            link.href = href;
+            link.id = "to-the-tale";
+            link.textContent = "The tale";
+            document.querySelector("main").append(link);
+        }""",
+        f"/Baptism/{accounts.fairy}",
+    )
+    page.locator("#to-the-tale").click()
+    page.wait_for_url(re.compile(rf"/Baptism/{accounts.fairy}$"))
+    expect(page.get_by_test_id("similar-section")).to_be_visible()
+    expect(compared_section(page)).to_have_count(0)
+    page.wait_for_timeout(500)
+    of_the_tale = [url for url in asked if f"/api/compare/Baptism/{accounts.fairy}" in url and "?others=" not in url]
+    assert of_the_tale == [], of_the_tale
+
+
 def test_a_refused_judgement_is_said_as_a_refused_save(logged_in: Page, accounts):
     """What the API refuses (a 422, its problems by field, as the judgement's own check gives them): a red toast, and the
     message at the part of the form it is about; nothing listed"""

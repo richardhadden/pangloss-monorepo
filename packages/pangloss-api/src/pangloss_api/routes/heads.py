@@ -1,7 +1,8 @@
 """`POST /api/create-heads`: several Documents and Entities made in one transaction, all of them or none
 (`pangloss_models.create_heads`, implementation_docs/companion-documents.md, "Several heads over the API").
 
-The body is `{"items": [{"item": <NAME.Create>, "id": <uuid, optional>}, ...]}`, at most `MOST_HEADS` of them, written
+The body is `{"items": [{"item": <NAME.Create>, "id": <uuid, optional>}, ...]}`, at most `CREATE_HEADS_LIMIT` (a
+setting of the core's, 100) of them, written
 in that order: a later one may name an earlier one by the id the request gives it. Each is refused as its own create
 would be: of a class that has a `POST /api/NAME` (not abstract, not `create_directly=False`, written by people), its
 fields that something else keeps refused, its checks run. What one of them does not pass is a 422 (or the status of
@@ -17,6 +18,7 @@ from uuid import UUID
 from fastapi import APIRouter, Body, HTTPException, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pangloss_core.settings import core_setting
 from pangloss_models import (
     ModelRegistry,
     PanglossWriteError,
@@ -32,7 +34,6 @@ from pangloss_api.dependencies import CurrentUser
 from pangloss_api.query import checks_own_parameters
 from pangloss_api.routes.models import (
     creatable,
-    etag,
     instructed,
     instruction_parameters,
     instructions_of,
@@ -44,11 +45,6 @@ from pangloss_api.routes.models import (
 
 # Where the route is (`pangloss-review`'s middleware reads a review status on it, as on a model's create)
 PATH = "/api/create-heads"
-
-# The most heads one request may make: each is checked and planned in the one transaction, which is held while all
-# are written (a few statements for each head: `conformance/test_query_costs.py`). More is a 422; send several
-# requests, each all or nothing by itself
-MOST_HEADS = 100
 
 
 class HeadSent(BaseModel):
@@ -62,7 +58,8 @@ class HeadSent(BaseModel):
 
 class HeadsSent(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    items: list[HeadSent] = Field(min_length=1, max_length=MOST_HEADS)
+    # (at most `CREATE_HEADS_LIMIT`, which the route checks: a setting is not there when the class is made)
+    items: list[HeadSent] = Field(min_length=1)
 
 
 router = APIRouter(tags=["create-heads"])
@@ -75,6 +72,25 @@ def refused_at(index: int, part: str, message: str) -> HTTPException:
             {"loc": ["body", "items", index, *part.split(".")], "msg": message, "type": "refused"}
         ],
     )  # fmt: skip
+
+
+def refuse_too_many(items: list[HeadSent]) -> None:
+    """At most `CREATE_HEADS_LIMIT` heads in one request: each is checked and planned in the one transaction, which is
+    held while all are written (a few statements for each head: `conformance/test_query_costs.py`). More is a 422 at
+    `items`, as pydantic says a list too long, before anything is checked; send several requests, each all or nothing
+    by itself"""
+    most = core_setting("CREATE_HEADS_LIMIT")
+    if len(items) > most:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=[
+                {
+                    "loc": ["body", "items"],
+                    "msg": f"List should have at most {most} items, not {len(items)} (`CREATE_HEADS_LIMIT`)",
+                    "type": "too_long",
+                }
+            ],
+        )
 
 
 def refuse_ids_given(items: list[HeadSent]) -> None:
@@ -141,6 +157,7 @@ async def create_heads_route(
 ):
     """Make the heads sent, in their order, in one transaction: all of them, or none. Answers 201 with `items`, the
     summary of each (or with `detail`, its `HeadView`), in the order sent"""
+    refuse_too_many(body.items)
     instructions = instructions_of(request)
     creators = named_creators(
         user, created_by, toolchain, toolchain_version, toolchain_date
@@ -197,7 +214,7 @@ async def create_heads_route(
             path = getattr(error, "path", ())
             error.path = ("items", index, "item", *path)  # ty: ignore[unresolved-attribute]
         raise
-    response.headers["ETag"] = etag(1)
+    # (no `ETag`: the answer is of several heads, and each says its version in its own `meta`)
     say_resolved(response, resolved)
     return JSONResponse(
         {

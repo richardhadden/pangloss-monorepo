@@ -122,7 +122,9 @@ void kind;
 
 test("a part given to a place is checked: what it loads must be a component, and a place nearly core's is a mistake", async () => {
   const told = async (manifest: unknown) =>
-    (await checkSlots(manifest)).map(({ path, problem }) => `${path.join(".")}: ${problem}`);
+    (await checkSlots(manifest)).map(
+      ({ path, problem, warning }) => `${warning ? "warning " : ""}${path.join(".")}: ${problem}`,
+    );
   // (core's place, and the module's own: fine)
   expect(
     await told({ name: "app", components: {}, places: ["admin"], slots: { nav: { Link: loader }, admin: { Jobs: loader } } }),
@@ -143,8 +145,16 @@ test("a part given to a place is checked: what it loads must be a component, and
           Named: () => Promise.resolve({ Link: () => null }),
           Text: () => Promise.resolve({ default: "a link" }),
           Gone: () => Promise.reject(new Error("Failed to load url /app/src/Gone (resolved id: /app/src/Gone). Does the file exist?")),
+          // (a file that does not compile: Vite's loader says which plugin failed on it)
+          Broken: () =>
+            Promise.reject(Object.assign(new Error("Unexpected token"), { plugin: "solid", id: "/app/src/Broken.tsx" })),
+          // (a package that is not there)
+          Missing: () =>
+            Promise.reject(Object.assign(new Error("Cannot find package 'nowhere'"), { code: "ERR_MODULE_NOT_FOUND" })),
           // (one that throws as it runs, outside the application: not the module's fault, passed over)
           Live: () => Promise.reject(new Error("live expects a server function reference")),
+          // (one that throws something else as it runs: it may be either, a warning)
+          Throws: () => Promise.reject(new Error("the top of this file throws")),
           // (not a loader at all: said by the shape, not here)
           Plain: "x",
         },
@@ -154,6 +164,9 @@ test("a part given to a place is checked: what it loads must be a component, and
     "slots.nav.Named: gives no component: the default export of what it loads is undefined, where it should be a component",
     'slots.nav.Text: gives no component: the default export of what it loads is a string ("a link"), where it should be a component',
     "slots.nav.Gone: could not be loaded: Failed to load url /app/src/Gone (resolved id: /app/src/Gone). Does the file exist?",
+    "slots.nav.Broken: could not be loaded: Unexpected token (in /app/src/Broken.tsx)",
+    "slots.nav.Missing: could not be loaded: Cannot find package 'nowhere'",
+    "warning slots.nav.Throws: threw as it was loaded, outside the application (it may work in it, or be wrong): the top of this file throws",
   ]);
   expect(await told({ name: "app", components: {} })).toEqual([]);
   expect(await told(null)).toEqual([]);

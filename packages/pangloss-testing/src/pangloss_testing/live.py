@@ -7,6 +7,7 @@ imports them.)"""
 
 import contextlib
 import functools
+import importlib
 import inspect
 import logging
 import os
@@ -142,6 +143,9 @@ def refuse_to_empty_real_data(driver: neo4j.Driver, uri: str, database: str) -> 
 def db_driver(
     backend_under_test: BackendUnderTest, assure_container
 ) -> Generator[neo4j.Driver]:
+    # (the backend's module first: what it sets in the driver when imported holds for this driver's connections too,
+    # as Memgraph's reading of a datetime before 1970, `pangloss_memgraph.databases.memgraph.temporal`)
+    importlib.import_module(backend_under_test.database_module)
     driver = neo4j.GraphDatabase.driver(
         backend_under_test.uri, auth=backend_under_test.auth
     )

@@ -1,6 +1,6 @@
 import { children, createMemo, For, lazy, Loading, Show } from "solid-js";
 import { references } from "../api";
-import { useApi, useComponent, useModels, useTranslations } from "../context";
+import { useApi, useComponent, useCustom, useModels, useTranslations } from "../context";
 import { createInBrowser, kindRule, kindTint } from "../primitives";
 import { getModel, itemHref } from "../schema";
 import type { ReferenceChipProps } from "../types";
@@ -24,12 +24,16 @@ export function ReferenceChip(props: ReferenceChipProps) {
   // (made once: asked whether there are any, and drawn. Read twice, the buttons were made twice, and a chip with
   // buttons that the server had rendered was not taken over in the browser: "Hydration key miss")
   const actions = children(() => props.actions);
+  const custom = useCustom();
+  const skip = () => props.onRemove !== undefined || actions() !== undefined;
+  // (a module's card is not told of a merge: the chip says it beside the card, as the default chip does beside itself)
+  const carded = () => !skip() && custom(props.type, "viewCard") !== undefined;
   // (a card of an interface module that the model names is used instead)
-  return (
+  const chip = () => (
     <Customised
       slot="viewCard"
       type={props.type}
-      skip={props.onRemove !== undefined || actions() !== undefined}
+      skip={skip()}
       props={{
         type: props.type,
         label: props.label,
@@ -38,6 +42,14 @@ export function ReferenceChip(props: ReferenceChipProps) {
       }}
       fallback={<DefaultReferenceChip {...props} actions={actions()} />}
     />
+  );
+  return (
+    <Show when={carded() && props.mergedInto} fallback={chip()}>
+      <span class="inline-flex max-w-full min-w-0 items-center gap-2">
+        {chip()}
+        <MergedInto id={props.mergedInto!} />
+      </span>
+    </Show>
   );
 }
 

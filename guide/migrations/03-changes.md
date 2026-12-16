@@ -30,8 +30,8 @@ Subclasses carry their parents' labels, so a change made to a model applies wher
 | Make an optional field required | **Asked** for a value; records with no value get it | additive |
 | Add a required field with a default (`count: int = 0`) | Records that exist get the default; nothing is asked | additive |
 | Move a field up to a parent class | Only the parent gains a field: records of the parent that have no value get one (**asked**, as for a new required field) | additive |
-| Change its type | Each value is converted (see below) | transforming |
-| Change the type of a list's items | As above, for every item | transforming |
+| Change its type | Each value is converted (see below) | transforming; **lossy** with `on_failure: 'null'` or `'default'`, or a `mapping` that gives two old values one new |
+| Change the type of a list's items | As above, for every item | as above |
 
 ### Converting a type
 
@@ -48,7 +48,7 @@ These conversions are understood:
 | `UUID`, a URL, an email address, a path, a `Literal` of strings | `str`, and back: nothing to convert (the same text is stored; the migration says `StateOnly`) |
 | an enum | `str` (the member's value as text), another enum (by member name, or by `mapping` of member names) |
 
-Any other pair (for example `datetime`, or an enum to `int`) is refused: write it by hand ([chapter 6](06-by-hand.md)). A conversion can be lossy in practice (`float` to `int` drops the fraction), so the migration is marked as one that may not be undone exactly.
+Any other pair (for example `datetime`, or an enum to `int`) is refused: write it by hand ([chapter 6](06-by-hand.md)). A conversion can be lossy in practice (`float` to `int` drops the fraction), so undoing it is marked as losing data. Values that do not convert, made empty or given the default (`on_failure` below), are lost: the change is then marked `[LOSES DATA]`.
 
 By default, if *any* value cannot be converted the migration **fails before changing anything**, and tells you how many, so nothing is half-done. To say what to do with values that do not convert, edit the migration and set `on_failure`:
 
@@ -74,7 +74,7 @@ An enum field is stored as the **value** of the member (`Colour.RED = "red"` is 
 | Rename a member (same value) | Nothing to the data, and **not asked**: a removed member and an added one with the same value are taken for a rename |
 | Change a member's **value** (`GREEN = "green"` becomes `"verde"`) | Every stored `"green"` of that enum becomes `"verde"`, wherever it is kept: a field, a list, inside a `TypedDict`, an annotated value, or on an edge. The text `"green"` in a plain `str` field is not touched |
 | Rename a member *and* change its value | **Asked** if it is a rename; if so, both of the above |
-| Remove a member | **Asked** which member the values that had it become (or nothing: then it fails, saying where, if any do) |
+| Remove a member | **Asked** which member the values that had it become (or nothing: then it fails, saying where, if any do). Given one, the values are merged into that member's and cannot be told apart again: marked `[LOSES DATA]` |
 | Rename an enum | **Asked** if it is a rename. Nothing to the data |
 | Remove an enum | Nothing to the data |
 
@@ -88,8 +88,10 @@ An *annotated value* is a value with extra fields of its own (for example a colo
 |------------|--------------|--------|
 | A plain field becomes an annotated value | The value is wrapped. **Asked** for the extra required fields, for the values that exist | transforming |
 | An annotated value becomes a plain field | The value is taken out; the extra fields are dropped | **lossy** |
+| An annotated value becomes optional (`WithCertainty[str] \| None`) | Nothing | safe |
+| An optional annotated value becomes required | The nodes with none are given a map: `makemigrations` cannot ask for one at the prompt, so it says its shape (`{"value": str, "certainty": int}`) and you write it in the file as `default` (`'default': {'value': 'unknown', 'certainty': 0}`). Without it, the migration fails before changing anything | additive |
 | The annotated value's class gains, loses or renames a field, or a field of it takes another type or becomes optional or required | Every stored value of that class is changed, in single fields and in lists, as a node's field would be: a new required field is **asked** for its value (refused if left out and values exist), a type is converted as for a plain field (`on_failure`, `default`) | as for a node's field |
-| A field takes another annotated class (`WithCertainty[str]` to `WithSource[str]`) or value type (`WithCertainty[str]` to `WithCertainty[int]`) | Each stored value keeps the fields both classes have and loses those only the old one has; the value is converted to the new type (`on_failure`, `default`). **Asked** for the required fields only the new class has, for the values that exist (may be left out: it then fails if any exist). Refused when a field both classes have is of another type in each | transforming |
+| A field takes another annotated class (`WithCertainty[str]` to `WithSource[str]`) or value type (`WithCertainty[str]` to `WithCertainty[int]`) | Each stored value keeps the fields both classes have and loses those only the old one has; the value is converted to the new type (`on_failure`, `default`). **Asked** for the required fields only the new class has, for the values that exist (may be left out: it then fails if any exist). Refused when a field both classes have is of another type in each | transforming; **lossy** when the old class has fields the new has not, or with `on_failure: 'null'` or `'default'` |
 
 ## Relations
 
@@ -99,13 +101,13 @@ A relation to an entity is a pair of edges (forward and reverse). Relations to d
 |------------|--------------|--------|
 | Add a relation | Nothing. Existing records have no target. If the relation is required, records without one cannot be read: `check-data` will list them | safe |
 | Make a single relation optional (`Person` to `Person \| None`) | Nothing | safe |
-| Make an optional relation required (`Person \| None` to `Person`) | Fails, before changing anything, if any record has none, saying how many | additive |
+| Make an optional relation required (`Person \| None` to `Person`) | Fails, before changing anything, if any record has none, saying how many | safe (it only checks) |
 | Remove a relation | Its edges (forward and reverse) are deleted. For a relation to **documents**, the nodes it owned are deleted too. **Entities are kept**: only the link goes | **lossy** |
 | Rename a relation | **Asked** if it is a rename. Both edge types are renamed, keeping their properties | transforming |
 | Change its reverse name | Reverse edges are renamed | transforming |
 | Widen what it may point to | Nothing | safe |
-| Narrow what it may point to | Fails if any edge points to what is no longer allowed. **In the file**: `on_narrowing: 'remove'` deletes those edges instead | **lossy** |
-| List becomes a single value | Fails if any node has several. **In the file**: `keep: 'first'` keeps the first of the list and removes the others | **lossy** |
+| Narrow what it may point to | Fails if any edge points to what is no longer allowed. **In the file**: `on_narrowing: 'remove'` deletes those edges instead | safe (it only checks); **lossy** with `on_narrowing: 'remove'` |
+| List becomes a single value | Fails if any node has several. **In the file**: `keep: 'first'` keeps the first of the list and removes the others | safe (it only checks); **lossy** with `keep: 'first'` |
 | Single value becomes a list | Nothing | safe |
 | Add properties to the edges (an edge model, `ViaEdge[Person, Certainty]`), or to the edges of what a wrapper holds (`Identification[ViaEdge[Person, Certainty]]`) | **Asked** for values for the required ones, for the edges that exist | additive |
 | Remove them | The properties are removed | **lossy** |
@@ -124,7 +126,7 @@ You can wrap what a relation points to, for example `person: Person` becomes `pe
 
 Values on the edges (an edge model) are kept when a relation is wrapped, unwrapped or given another wrapper: they move to the edges that hold them in the new shape.
 | Wrap in a **semantic space** | A node for the space is inserted, and the path and semantic spaces of everything inside are recomputed | transforming |
-| One reified relation or space for another | Nodes are relabelled; new fields get **asked** values; fields the new one lacks are dropped | transforming |
+| One reified relation or space for another | Nodes are relabelled; new fields get **asked** values; fields the new one lacks are dropped | **lossy** |
 | Wrap in a **conjunction** | **Refused when applied, always.** A conjunction has several slots, and nothing says which one an existing relation should fill. Write it by hand ([chapter 6](06-by-hand.md)) | needs code |
 
 ### Embedded objects
@@ -135,7 +137,7 @@ Values on the edges (an edge model) are kept when a relation is wrapped, unwrapp
 | An embedded object becomes plain fields | The values are copied out and the node deleted; its other fields are lost | **lossy** |
 | Add an embedded object (not made of fields that were there) | A node of it is made for each owner that exists. **Asked** for the values of its required fields (they may be left out: nothing is needed if no owner exists). Refused when it could be any of several kinds (which one is not known) and an owner exists | additive |
 | A subclass of the embedded class is declared (in your app, or by an app you install, such as the Julian dates) | Nothing to the field: it holds the subclass too | safe |
-| The field no longer allows a class it did (`ExactDate \| UnknownDate` to `ExactDate`) | Fails while any node of the field is of that class, saying how many; with `on_narrowing: 'remove'` in the file, they are deleted with what they own | **lossy** |
+| The field no longer allows a class it did (`ExactDate \| UnknownDate` to `ExactDate`) | Fails while any node of the field is of that class, saying how many; with `on_narrowing: 'remove'` in the file, they are deleted with what they own | safe (it only checks); **lossy** with `on_narrowing: 'remove'` |
 
 ## `Fulfils`
 

@@ -107,3 +107,29 @@ def test_what_is_in_a_directory_named_with_a_dot_is_not_the_packages(tmp_path):
         "interface-core/src/index.ts",
         "package.json",
     ]
+
+
+def test_what_stryker_makes_is_not_copied(tmp_path):
+    """Stryker's copies of the code (`.stryker-tmp`, where the package's or a module's configuration puts it) and its
+    reports at the top (`reports/mutation/`, `reports/stryker-incremental.json`) are not the package's, nor a
+    module's; a folder of the source called `reports` is"""
+    files = {
+        "package.json": "{}",
+        "stryker.config.json": "{}",
+        "interface-core/src/index.ts": "export {};",
+        "interface-core/src/reports/mutation/table.tsx": "export {};",
+        ".stryker-tmp/sandbox-1/interface-core/src/index.ts": "mutated",
+        "interface-core/.stryker-tmp/sandbox-2/src/index.ts": "mutated",
+        "reports/mutation/mutation.html": "<html>",
+        "reports/mutation/mutation.json": "{}",
+        "reports/stryker-incremental.json": "{}",
+    }
+    expected = [
+        "interface-core/src/index.ts",
+        "interface-core/src/reports/mutation/table.tsx",
+        "package.json",
+        "stryker.config.json",
+    ]
+    assert workspace.package_files(make_source(tmp_path / "package", files)) == expected
+    # (a module's files are chosen the same way)
+    assert workspace.module_files(make_source(tmp_path / "module", files)) == expected

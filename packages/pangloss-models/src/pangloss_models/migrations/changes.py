@@ -3,6 +3,18 @@
 Each is a small immutable record of one thing that changed, with how safe it is
 (`safety`, as in `implementation_docs/migrations.md` section 5) and a description for a person. What a
 change does to the data is the business of the operations that are made from them later.
+
+The rating says what the change does to the data as it is written, with its answers (a narrowing that fails where
+something is in the way is `safe`; the same with `on_narrowing: "remove"` is `lossy`):
+
+- `safe`: nothing stored is changed (nothing at all, the database's own structure, or a check that fails the migration);
+- `additive`: values are given only where there were none;
+- `transforming`: what is stored is rewritten, and none of it is lost;
+- `lossy`: something stored is removed or written over, and undoing the change does not bring it back;
+- `manual`: it cannot be made; it is written by hand.
+
+Only `lossy` changes what a command does (`[LOSES DATA]`, the backup and the confirmation). The rule is stated once,
+with a row for every change, in `pangloss-cypher`'s `test_migration_ratings.py`.
 """
 
 from collections.abc import Iterable
@@ -144,11 +156,16 @@ class RemoveEnumMember(Change):
     """A member that the models no longer have: the data that has its value has to be moved"""
 
     phase: ClassVar[int] = PHASE_REMOVE
-    safety: ClassVar[Safety] = "transforming"
     enum: str
     member: str
     # Answer: the member that values with this one are given (None: fail if any have it)
     replacement: str | None = None
+
+    @property
+    def safety(self) -> Safety:  # ty: ignore[invalid-property-type-override]
+        """Lossy when its values are given another member: merged with that member's, they cannot be told apart again.
+        Without a `replacement` it only checks that no value has it"""
+        return "safe" if self.replacement is None else "lossy"
 
     def describe(self) -> str:
         return f"Stop using {self.enum}.{self.member}: values that have it are moved"
@@ -306,9 +323,21 @@ class RenameField(Change):
         return f"Rename the field {self.model}.{self.old} to {self.new}"
 
 
+def conversion_safety(
+    on_failure: str | None, mapping: dict[str, Any] | None = None
+) -> Safety:
+    """A value converted to another type: lossy when a value that does not convert is made null or given the default
+    (`on_failure`), or when the `mapping` gives two old values the same new one; otherwise every value is kept,
+    converted (one that does not convert fails the migration)"""
+    if on_failure in ("null", "default"):
+        return "lossy"
+    if mapping is not None and len(set(map(str, mapping.values()))) != len(mapping):
+        return "lossy"
+    return "transforming"
+
+
 @dataclass(frozen=True, kw_only=True)
 class AlterLiteralType(Change):
-    safety: ClassVar[Safety] = "transforming"
     model: str
     name: str
     old: dict[str, Any]
@@ -319,13 +348,16 @@ class AlterLiteralType(Change):
     default: Any = None
     mapping: dict[str, Any] | None = None
 
+    @property
+    def safety(self) -> Safety:  # ty: ignore[invalid-property-type-override]
+        return conversion_safety(self.on_failure, self.mapping)
+
     def describe(self) -> str:
         return f"{self.model}.{self.name}: type {_type_name(self.old)} -> {_type_name(self.new)}"
 
 
 @dataclass(frozen=True, kw_only=True)
 class AlterListItemType(Change):
-    safety: ClassVar[Safety] = "transforming"
     model: str
     name: str
     old: dict[str, Any]
@@ -333,6 +365,10 @@ class AlterListItemType(Change):
     on_failure: str | None = None
     default: Any = None
     mapping: dict[str, Any] | None = None
+
+    @property
+    def safety(self) -> Safety:  # ty: ignore[invalid-property-type-override]
+        return conversion_safety(self.on_failure, self.mapping)
 
     def describe(self) -> str:
         return f"{self.model}.{self.name}: items {_type_name(self.old)} -> {_type_name(self.new)}"
@@ -348,7 +384,9 @@ class AlterNullability(Change):
 
     @property
     def safety(self) -> Safety:  # ty: ignore[invalid-property-type-override]
-        return "safe" if self.nullable else "additive"
+        """Additive when the nodes that have no value are given `default`; otherwise nothing stored changes (a field
+        made optional; a relation or an embedded object made required, which is only checked: each must have one)"""
+        return "additive" if not self.nullable and self.default is not None else "safe"
 
     def describe(self) -> str:
         if self.nullable:
@@ -403,7 +441,6 @@ class AnnotatedValueToLiteral(Change):
 
 @dataclass(frozen=True, kw_only=True)
 class AlterAnnotatedValue(Change):
-    safety: ClassVar[Safety] = "transforming"
     model: str
     name: str
     old_model: str | None
@@ -416,6 +453,8 @@ class AlterAnnotatedValue(Change):
     defaults: dict[str, Any] | None = None
     on_failure: str | None = None
     default: Any = None
+    # The fields of the old class that the new has not: their values are taken off each map (`diff` fills it in)
+    dropped: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         data = super().to_dict()
@@ -423,7 +462,17 @@ class AlterAnnotatedValue(Change):
             if data[name] is None:
                 # (so that the checksum of a file written before them is the same)
                 del data[name]
+        if not data["dropped"]:
+            del data["dropped"]  # (the same)
         return data
+
+    @property
+    def safety(self) -> Safety:  # ty: ignore[invalid-property-type-override]
+        """Lossy when the values of fields the new class has not are taken off (`dropped`), or when a value that does
+        not convert is made null or given the default"""
+        if self.dropped:
+            return "lossy"
+        return conversion_safety(self.on_failure)
 
     def describe(self) -> str:
         return f"{self.model}.{self.name}: annotated value {self.old_model} -> {self.new_model}"
@@ -451,11 +500,15 @@ class AlterEmbedded(Change):
 
     @property
     def safety(self) -> Safety:  # ty: ignore[invalid-property-type-override]
-        return (
-            "lossy"
-            if self.removed_types
-            or (self.old_model != self.new_model and not self.widened)
-            else "safe"
+        """Lossy when it narrows the field and the embedded objects of a class no longer allowed are removed
+        (`on_narrowing: "remove"`); otherwise nothing stored changes (a narrowing fails where there is one)"""
+        return "lossy" if self.narrows and self.on_narrowing == "remove" else "safe"
+
+    @property
+    def narrows(self) -> bool:
+        """A class it allowed is no longer allowed: what is stored of one is in the way"""
+        return bool(self.removed_types) or (
+            self.old_model != self.new_model and not self.widened
         )
 
     @property
@@ -496,7 +549,9 @@ class AlterRelationTarget(Change):
 
     @property
     def safety(self) -> Safety:  # ty: ignore[invalid-property-type-override]
-        return "lossy" if self.removed else "safe"
+        """Lossy when the edges to what it can no longer be to are removed (`on_narrowing: "remove"`); a narrowing
+        otherwise fails where there is one"""
+        return "lossy" if self.removed and self.on_narrowing == "remove" else "safe"
 
     def describe(self) -> str:
         parts = [
@@ -522,7 +577,9 @@ class AlterCardinality(Change):
 
     @property
     def safety(self) -> Safety:  # ty: ignore[invalid-property-type-override]
-        return "safe" if self.many else "lossy"
+        """Lossy when a list becomes one value and all but the first of several are removed (`keep: "first"`);
+        otherwise it fails where a node has several"""
+        return "lossy" if not self.many and self.keep == "first" else "safe"
 
     def to_dict(self) -> dict[str, Any]:
         data = super().to_dict()
@@ -656,9 +713,10 @@ class UnwrapRelation(Change):
 
 @dataclass(frozen=True, kw_only=True)
 class ChangeWrapper(Change):
-    """A relation to `Old[T]` is now to `New[T]`: each node of the old is made one of the new"""
+    """A relation to `Old[T]` is now to `New[T]`: each node of the old is made one of the new. Lossy: the values of
+    the fields the new has not are taken off (the change does not know whether there are any)"""
 
-    safety: ClassVar[Safety] = "transforming"
+    safety: ClassVar[Safety] = "lossy"
     model: str
     name: str
     old_wrapper: str
@@ -842,7 +900,6 @@ class AddConstraint(Change):
     """A uniqueness constraint (`kind` `"unique"`): it fails if the data already breaks it"""
 
     phase: ClassVar[int] = PHASE_CREATE
-    safety: ClassVar[Safety] = "additive"
     constraint: dict[str, Any]
 
     def describe(self) -> str:

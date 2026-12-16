@@ -263,7 +263,11 @@ def definition_extras(model: type) -> dict[str, Any]:
     compared (`compare_meta`; abstract classes too, as the route takes one), so that the module's section asks the
     route only of those; `judgement` on each class below `EventJudgement` that is not abstract, so that the page of
     two statements finds the project's class to record one with (its `statement` and `other` say what each may
-    cite); nothing for any other"""
+    cite); `compared: False` on a semantic space whose statements are left out (`CompareMeta(compared=False)`), so
+    that the section asks nothing of a statement inside one (the route's 404), whatever its class; nothing for any
+    other"""
+    if _kind(model) == "SemanticSpace" and "[" not in model.__name__:
+        return {} if _space(model).compared else {"compared": False}
     if _is_generic(model):
         return {}
     found: dict[str, Any] = {}

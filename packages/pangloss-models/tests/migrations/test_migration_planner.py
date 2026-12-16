@@ -953,3 +953,55 @@ def test_an_app_whose_new_models_need_anothers_is_split_into_what_does_not_and_w
     assert split_app(
         [person], "two", {"Person": "two", "Place": "two", "Agent": "two"}
     ) == ([person], [])
+
+
+def with_certainty():
+    from pangloss_models import AnnotatedValue
+
+    class WithCertainty[T](AnnotatedValue[T]):
+        certainty: int
+        note: str | None
+
+    return WithCertainty
+
+
+@no_type_check
+def test_the_default_of_an_annotated_value_is_asked_with_the_shape_of_its_map():
+    """An annotated value made required, or added as required: its default is a map, which is written in the migration
+    file (it cannot be typed at the prompt: no descriptor), and the question says its shape"""
+    from pangloss_models.migrations import diff
+
+    def optional():
+        WithCertainty = with_certainty()
+
+        class Person(Entity):
+            name: WithCertainty[str] | None
+
+    def required():
+        WithCertainty = with_certainty()
+
+        class Person(Entity):
+            name: WithCertainty[str]
+
+    def added():
+        WithCertainty = with_certainty()
+
+        class Person(Entity):
+            name: WithCertainty[str]
+            born: WithCertainty[int]
+
+    before, after = snapshot_of(optional), snapshot_of(required)
+    ((_, question),) = collect_questions(diff(before, after).changes, before)
+    assert question.field == "default" and question.descriptor is None
+    assert question.prompt == (
+        'A value for Person.name where there is none (a map: {"value": str, "certainty": int, "note": str | null})'
+    )
+
+    before, after = after, snapshot_of(added)
+    ((_, question),) = collect_questions(diff(before, after).changes, before)
+    assert question.descriptor is None
+    assert question.prompt.startswith("A value for Person.born on the nodes that exist")
+    assert (
+        '(a map: {"value": int, "certainty": int, "note": str | null})'
+        in question.prompt
+    )

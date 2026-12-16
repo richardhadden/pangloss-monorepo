@@ -140,6 +140,13 @@ def test_two_said_to_be_the_same_are_merged_from_the_section_and_the_claims_stil
     form_mark = page.locator("main").get_by_test_id("merged-into").first
     expect(form_mark.get_by_role("link", name=re.compile("Maximilian"))).to_be_visible()
     expect(page.get_by_role("button", name="Remove Charles the Bold").first).to_be_visible()
+    # History's compare page draws the version as it was written, Charles with the same mark (the read form of a
+    # version gives a merged entity its own label and `mergedInto`)
+    page.goto(f"/Ledger/{claims.first}/history")
+    hydrated(page)
+    history_mark = page.locator("main").get_by_test_id("merged-into").first
+    expect(history_mark).to_have_attribute("data-id", claims.maximilian)
+    expect(history_mark.get_by_role("link", name=re.compile("Maximilian"))).to_be_visible()
 
 
 @pytest.fixture

@@ -239,6 +239,8 @@ def _replace_back(kind: Callable[..., c.Change], **extra: Any):
 
 
 def _alter_annotated_value(change: c.AlterAnnotatedValue, before):
+    from pangloss_models.migrations.diff import dropped_fields
+
     return swapped(
         change,
         old_model=change.new_model,
@@ -249,6 +251,8 @@ def _alter_annotated_value(change: c.AlterAnnotatedValue, before):
         defaults=None,
         on_failure=None,
         default=None,
+        # (going back takes off the fields only the new class has: both classes are in the snapshot before it)
+        dropped=dropped_fields(before, change.new_model, before, change.old_model),
     )
 
 
@@ -473,10 +477,14 @@ INVERSES: dict[type, Inverse] = {
 
 
 def loses_information(change: c.Change) -> bool:
-    """Whether undoing a change does not bring back what it did, though it is not marked as lossy:
-    values moved to another member or type, nulls that were given a value"""
+    """Whether undoing a change does not bring back what was there before it, though it is not rated lossy: values
+    converted to another type (which may not convert back to what they were: a float made an int), and nulls that
+    were given a value (undone, the values stay). A change rated `safe` changed nothing stored, so undoing it loses
+    nothing; one rated `lossy` makes the undoing lossy by its rating (`reverse_changes`)"""
+    if change.safety == "lossy":
+        return False
     if isinstance(change, c.AlterNullability):
-        return not change.nullable
-    return isinstance(
-        change, (c.RemoveEnumMember, c.AlterLiteralType, c.AlterListItemType)
-    )
+        return not change.nullable and change.default is not None
+    if isinstance(change, c.AlterAnnotatedValue):
+        return change.old_value_type != change.new_value_type
+    return isinstance(change, (c.AlterLiteralType, c.AlterListItemType))

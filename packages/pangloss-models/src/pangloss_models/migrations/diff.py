@@ -465,6 +465,20 @@ def narrowed_fields(model: dict) -> set[str]:
     return names
 
 
+def dropped_fields(
+    old_snapshot: dict, old_model: str | None, new_snapshot: dict, new_model: str | None
+) -> list[str]:
+    """The fields of an annotated value's old class that its new class has not (taken off each stored map)"""
+    if old_model is None or new_model is None:
+        return []
+
+    def names(snapshot: dict, model: str) -> set[str]:
+        entry = snapshot.get("models", {}).get(model) or {}
+        return {f["name"] for f in entry.get("fields", [])}
+
+    return sorted(names(old_snapshot, old_model) - names(new_snapshot, new_model))
+
+
 def needs_value(entry: dict) -> bool:
     """Whether the nodes that exist need a value for a field that is added: a required
     literal, and nothing else (a relation or an optional value can be absent)"""
@@ -582,6 +596,9 @@ def diff_field(
                     new_model=new["model"],
                     old_value_type=old.get("valueType"),
                     new_value_type=new.get("valueType"),
+                    dropped=dropped_fields(
+                        old_snapshot, old["model"], new_snapshot, new["model"]
+                    ),
                 )
             )
     elif old_kind == "embedded":

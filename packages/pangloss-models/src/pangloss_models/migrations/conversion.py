@@ -127,23 +127,41 @@ def convert_value(
 
 
 def to_enum(old: dict, new: dict, value: Any, enums: dict, mapping: dict | None) -> Any:
+    """As the database's conversion does (`pangloss_cypher.migrations.conversion._to_enum`): from another enum or a
+    float by value (a float is the member of the same number), from anything else by its text"""
     members = enums.get(new["enum"], {}).get("members", [])
     by_name = {m["name"]: m["value"] for m in members}
-    pairs: dict[str, Any] = {}
-    if old["type"] == "enum":
-        before = enums.get(old["enum"], {}).get("members", [])
-        for member in before:
-            if member["name"] in by_name:
-                pairs[str(member["value"])] = by_name[member["name"]]
-        for old_name, new_name in (mapping or {}).items():
-            source = next((m["value"] for m in before if m["name"] == old_name), None)
-            if source is not None and new_name in by_name:
-                pairs[str(source)] = by_name[new_name]
-    else:
-        pairs = {str(v): v for v in by_name.values()}
-        for old_value, new_name in (mapping or {}).items():
-            if new_name in by_name:
-                pairs[str(old_value)] = by_name[new_name]
+    if old["type"] in ("enum", "float"):
+        by_value: list[tuple[Any, Any]] = []
+        if old["type"] == "enum":
+            before = enums.get(old["enum"], {}).get("members", [])
+            for old_name, new_name in (mapping or {}).items():
+                source = next(
+                    (m["value"] for m in before if m["name"] == old_name), None
+                )
+                if source is not None and new_name in by_name:
+                    by_value.append((source, by_name[new_name]))
+            for member in before:
+                if member["name"] in by_name:
+                    by_value.append((member["value"], by_name[member["name"]]))
+        else:
+            for old_value, new_name in (mapping or {}).items():
+                if new_name in by_name:
+                    by_value.append((float(old_value), by_name[new_name]))
+            by_value += [
+                (v, v)
+                for v in by_name.values()
+                if isinstance(v, (int, float)) and not isinstance(v, bool)
+            ]
+        for stored, member in by_value:
+            # (`True == 1` in Python, not in Cypher)
+            if stored == value and isinstance(stored, bool) == isinstance(value, bool):
+                return member
+        raise Unconvertible(f"not a value of {new['enum']}")
+    pairs = {str(v): v for v in by_name.values()}
+    for old_value, new_name in (mapping or {}).items():
+        if new_name in by_name:
+            pairs[str(old_value)] = by_name[new_name]
     text = str(value)
     if text not in pairs:
         raise Unconvertible(f"not a value of {new['enum']}")

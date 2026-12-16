@@ -66,15 +66,16 @@ class MigrationDialect(Protocol):
         self, node: str, name: str, descriptor: dict[str, Any], enum: str, keys: str
     ) -> str:
         """A condition: the property `name` of the node (or edge), of the type `descriptor`, has in it a value of `enum`
-        that is one of the parameter `keys` (their text). The type is one that can have one (`has_enum`)"""
+        that is one of the parameter `keys`, by value (`migrations.operations.enum_value_in`). The type is one that can
+        have one (`has_enum`)"""
         ...
 
     def enum_rewrite(
         self, node: str, name: str, descriptor: dict[str, Any], enum: str, values: str
     ) -> list[tuple[str, str]]:
-        """What to set, for the values of `enum` in the property `name` of the node (or edge) that are keys of the map
-        that is the parameter `values` (by their text) to be what it says: pairs of what is set (`n.name`) and its new
-        value"""
+        """What to set, for the values of `enum` in the property `name` of the node (or edge) that are the first of a
+        pair of the parameter `values` (pairs `[old, new]`, matched by value: `migrations.operations.enum_value_changed`)
+        to be the second: pairs of what is set (`n.name`) and its new value"""
         ...
 
     def duration_parts(self, ref: str) -> str:

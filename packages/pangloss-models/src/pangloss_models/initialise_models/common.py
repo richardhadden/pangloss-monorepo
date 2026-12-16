@@ -250,6 +250,13 @@ def declared_pydantic_validators(model) -> dict[str, Any]:
     last added first) one that gives them the keys in snake_case"""
     validators: dict[str, Any] = {}
     for name, decorator in model.__pydantic_decorators__.model_validators.items():
+        # (one every model has from `_BaseObject`: pydantic gives an inherited validator the subclass's `cls_ref`, so
+        # it is told by its function. Copied, it would bring `snake_case_keys`, and with it the names of the fields
+        # in snake_case in the places of a refusal)
+        if getattr(decorator.func, "__func__", decorator.func).__qualname__.startswith(
+            "_BaseObject."
+        ):
+            continue
         # (the class of a citation is Pangloss's, but a declared class as a project's are)
         if not decorator.cls_ref.startswith(
             "pangloss_models."

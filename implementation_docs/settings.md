@@ -57,6 +57,7 @@ below):
 | `AUTHJWT_SECRET_KEY` | `str` | Signs the API's tokens (use 32 characters or more) |
 | `AUTH_ACCESS_TOKEN_EXPIRE_MINUTES`, `AUTH_REFRESH_TOKEN_EXPIRE_DAYS` | `int` (`30`, `14`) | How long tokens last |
 | `AUTH_COOKIE_SAMESITE`, `AUTH_COOKIE_SECURE` | `"lax"`, `False` | How the session cookies are set. See [REST API](api.md#authentication) |
+| `CREATE_HEADS_LIMIT` | `int` (`100`, at least 1) | The most heads one request to `POST /api/create-heads` may make; more is a 422 at `items` that names the setting. All of them are checked and written in one transaction, held while they are. See [companion documents](companion-documents.md#several-heads-over-the-api-) |
 | `MIGRATION_CHECK` | `"error"`, `"warn"` or `"off"` (`"error"`) | What the API server does as it starts, if the project has migrations and the database has not had them all, a migration was changed after it was applied, or the models are not what the migrations come to: not start, start and warn, or not look. A project with no migrations is not checked. See [Database migrations](migrations.md) |
 | `MIGRATION_WATCH_SECONDS` | number (`10`) | How often a running API server looks whether the database has been migrated since it started. When it has, the server's models are no longer the database's, and every request for `/api` is a 503 that says to restart the server. `0`: it looks only before a write and after a request that failed. Not watched if `MIGRATION_CHECK` is `"off"`. See [Database migrations](migrations.md) |
 | `LOG_LEVEL`, `LOG_FORMAT` | `"INFO"`, `"text"` | What is logged under `pangloss`, and whether a line is text or JSON. See [Logging](logging.md) |
@@ -139,7 +140,11 @@ whose name is of a secret's form (below) is taken as secret, marked or not.
   app's check of range shows a value only by `Setting.quote`.
 - **Whatever an app's check writes.** What a hook of `initialise()` (`ModelRegistry.before_finalise`,
   `after_finalise`: the apps' checks) raises is looked at, with what it was raised from or while: if any of it shows
-  one of those values (`secret_values`: of 8 characters or more, shorter ones being found inside ordinary words), it is
+  one of those values (`secret_values`, `secret_pattern`: one of 8 characters or more wherever it is; a shorter one,
+  which would be found inside ordinary words, "test" in "tests/", only where it stands: as a whole token, with no
+  letter, digit or `_` against it, quoted (its `repr`, or in double quotes), or after its setting's name,
+  `NAME=value`, `NAME: value`, `NAME is value`; so a short secret that is an ordinary word is hidden where that word
+  stands alone), it is
   raised again as a `PanglossInitialisationError` with each value replaced by `<NAME: (a secret, not shown)>`, from
   nothing (`told_without_secrets`, `model_registry.running_an_apps_check`). So `pangloss check` and the server's start
   show none either. An accessor an app calls later (in a request) is not wrapped: it is to use `quote`.

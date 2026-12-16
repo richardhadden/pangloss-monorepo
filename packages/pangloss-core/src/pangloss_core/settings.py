@@ -467,6 +467,17 @@ class BaseSettings[TDatabaseSettings: DatabaseSettings](ClientSettings):
         ),
     ] = "admin"
 
+    CREATE_HEADS_LIMIT: typing.Annotated[
+        int,
+        Field(
+            description=(
+                "The most heads one request to `POST /api/create-heads` may make (more is a 422): all are checked "
+                "and written in one transaction, held while they are"
+            ),
+            ge=1,
+        ),
+    ] = 100
+
     MIGRATION_CHECK: typing.Annotated[
         typing.Literal["error", "warn", "off"],
         Field(

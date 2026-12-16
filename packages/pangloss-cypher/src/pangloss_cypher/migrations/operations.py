@@ -1889,7 +1889,7 @@ async def alter_embedded(
     `on_narrowing` is "remove": then they are deleted, with what they own, `limit` of them at a time (what is done is
     not there to be found again), as a relation narrowed removes its edges (`narrow_relation_target`). A widening
     changes nothing. Not on edges of an edge model: an embedded field has none"""
-    if change.safety != "lossy":
+    if not change.narrows:
         return 0
     allowed = list(change.types) or ([change.new_model] if change.new_model else [])
     if not allowed:
@@ -3453,21 +3453,34 @@ def enum_holders(state: dict, enum: str) -> list[dict]:
     return holders
 
 
+def enum_value_in(ref: str, keys: str) -> str:
+    """A condition: the stored value `ref` is one of the parameter `keys`, by its value (a float is not matched by its
+    text, which each database writes otherwise than Python: Memgraph `1` for `1.0`, Neo4j `1.0E20` for `1e+20`)"""
+    return f"{ref} IN ${keys}"
+
+
+def enum_value_changed(ref: str, values: str) -> str:
+    """An expression: the stored value `ref` as the parameter `values`, a list of pairs `[old, new]`, changes it (as it
+    is if no pair has it), by its value"""
+    return f"coalesce(head([pg_e IN ${values} WHERE pg_e[0] = {ref} | pg_e[1]]), {ref})"
+
+
 async def rewrite_enum_values(
     tx: Transaction,
     state: dict,
     enum: str,
-    mapping: dict[str, Any],
+    mapping: dict[Any, Any],
     refuse: Callable[[str, int], None] | None = None,
     limit: int | None = None,
 ) -> int:
-    """Change the stored values of `enum` that are keys of `mapping` (their text) to what it
+    """Change the stored values of `enum` that are keys of `mapping` (the values themselves) to what it
     gives, everywhere they are. `refuse(where, count)` is called, before anything is changed, for
     each place that has any: it may raise. With a `limit`, that many at most of each place (what is
     changed no longer has the old value, so a next call finds the next). Returns the most that any
     place had changed."""
     window = f"WITH {{v}} LIMIT {int(limit)} " if limit else ""
     keys = list(mapping)
+    pairs = [[old, new] for old, new in mapping.items()]
     holders = enum_holders(state, enum)
     queries: list[tuple[str, str, str]] = []  # (where, count query, change query)
     formats = migration_dialect()
@@ -3520,12 +3533,12 @@ async def rewrite_enum_values(
             )
     if refuse is not None:
         for where, count_query, _ in queries:
-            count = (await run(tx, count_query, keys=keys, values=mapping))[0]["count"]
+            count = (await run(tx, count_query, keys=keys, values=pairs))[0]["count"]
             if count:
                 refuse(where, count)
     done = 0
     for _, _, change_query in queries:
-        rows = await run(tx, change_query, keys=keys, values=mapping)
+        rows = await run(tx, change_query, keys=keys, values=pairs)
         done = max(done, rows[0]["done"] if rows else 0)
     return done
 
@@ -3547,7 +3560,7 @@ async def alter_enum_member_value(
     if change.old == change.new:
         return 0
     return await rewrite_enum_values(
-        tx, state, change.enum, {str(change.old): change.new}, limit=limit
+        tx, state, change.enum, {change.old: change.new}, limit=limit
     )
 
 
@@ -3566,13 +3579,11 @@ async def remove_enum_member(
             )
 
         # (nothing is changed if there are none: so a call again finds none)
-        await rewrite_enum_values(
-            tx, state, change.enum, {str(removed): removed}, refuse
-        )
+        await rewrite_enum_values(tx, state, change.enum, {removed: removed}, refuse)
         return 0
     replacement = member_of(state, change.enum, change.replacement)["value"]
     return await rewrite_enum_values(
-        tx, state, change.enum, {str(removed): replacement}, limit=limit
+        tx, state, change.enum, {removed: replacement}, limit=limit
     )
 
 

@@ -628,3 +628,66 @@ def test_a_manifests_warnings_are_said_apart_from_its_problems():
         "pangloss_derived: slots.networkEdge: is a place no installed module draws"
     ]
     assert warnings({"plain": Manifest.from_data({"name": "plain"})}) == []
+
+
+SLOT_PARTS = {
+    "Fine.tsx": "export default function Fine() { return <a href='/x'>x</a>; }\n",
+    # (a syntax error, a name its import does not have, a package there is not, and a file there is not)
+    "Unparsed.tsx": "export default function Unparsed() { return <a href='/x'>x</a> }}\n",
+    "helper.ts": "export const there = 1;\n",
+    "Misnamed.tsx": "import { notThere } from './helper';\nexport default function Misnamed() { return <a>{String(notThere)}</a>; }\n",
+    "Unresolved.tsx": "import thing from 'no-such-package-of-pangloss';\nexport default function Unresolved() { return <a>{String(thing)}</a>; }\n",
+    "Distant.tsx": "import gone from './gone';\nexport default function Distant() { return <a>{String(gone)}</a>; }\n",
+    # (a `live()` feed made at the top of the file: it runs in the application, not outside it)
+    "Live.tsx": (
+        "import { live } from '@solidjs/web/server-functions';\n"
+        "export const feed = live(async function* () { yield 1; });\n"
+        "export default function Live() { return <a>live</a>; }\n"
+    ),
+    # (something else thrown as it is loaded: not known to be the module's fault, nor known not to be)
+    "Throws.tsx": "throw new Error('the top of this file throws');\nexport default function Throws() { return <a>x</a>; }\n",
+}
+
+
+def test_a_part_that_cannot_be_imported_is_a_problem_and_one_that_runs_only_in_the_application_is_not(
+    apps, tmp_path
+):
+    from pangloss_interface.modules import read_manifests
+
+    make_module(apps)
+    source = apps / "withmod" / "interface" / "src"
+    for name, text in SLOT_PARTS.items():
+        (source / "parts" / name).parent.mkdir(exist_ok=True)
+        (source / "parts" / name).write_text(text)
+    parts = [Path(name).stem for name in SLOT_PARTS if name.endswith(".tsx")]
+    index = source / "index.ts"
+    index.write_text(
+        index.read_text().replace(
+            "  routes: [",
+            "  slots: { nav: {\n"
+            + "".join(
+                f"    {part}: () => import('./parts/{part}'),\n" for part in parts
+            )
+            + "  } },\n  routes: [",
+        )
+    )
+    modules = discover(["withmod"])
+    directory = node_workspace(tmp_path, modules)
+    found = read_manifests(find_runtime(), directory, modules)["withmod"]
+    said = {
+        problem.split(":")[0].removeprefix("slots.nav."): problem
+        for problem in found.shape_problems
+    }
+    assert sorted(said) == ["Distant", "Unparsed", "Unresolved"]
+    assert said["Unparsed"].startswith(
+        "slots.nav.Unparsed: could not be loaded: Unexpected token"
+    )
+    assert "Unparsed.tsx" in said["Unparsed"]
+    assert "no-such-package-of-pangloss" in said["Unresolved"]
+    assert "./gone" in said["Distant"]
+    # (Live runs only in the application: passed over; Misnamed cannot be told by loading it, as Vite's loader gives
+    # a name a file does not export as undefined)
+    assert found.shape_warnings == (
+        "slots.nav.Throws: threw as it was loaded, outside the application (it may work in it, or be wrong): "
+        "the top of this file throws",
+    )

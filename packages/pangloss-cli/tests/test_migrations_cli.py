@@ -302,6 +302,42 @@ def test_a_rename_is_asked_and_the_answer_is_used(models_project: Path):
     assert "LOSES DATA" in output
 
 
+ANNOTATED = """
+    from pangloss_models import AnnotatedValue, Entity
+
+
+    class WithCertainty[T](AnnotatedValue[T]):
+        certainty: int
+        note: str | None
+
+
+    class Person(Entity):
+        name: WithCertainty[str] | None
+"""
+
+
+def test_the_default_of_an_annotated_value_made_required_is_said_as_its_map(
+    models_project: Path,
+):
+    """`WithCertainty[str] | None` made `WithCertainty[str]`: the value where there is none is a map, which cannot be
+    typed at the prompt; what to write in the migration is said with the map's shape"""
+    set_models(models_project, ANNOTATED)
+    assert invoke("makemigrations")[0] == 0
+    set_models(
+        models_project,
+        ANNOTATED.replace("WithCertainty[str] | None", "WithCertainty[str]"),
+    )
+
+    exit_code, output = invoke("makemigrations", "--noinput")
+    assert exit_code == 0, output
+    assert "These need an answer that is written in the migration" in output
+    assert (
+        'A value for Person.name where there is none (a map: {"value": str, "certainty": int, "note": str | null})'
+        in output
+    )
+    assert "Person.name may no longer be null" in output and "LOSES DATA" not in output
+
+
 def test_models_that_the_migrations_already_come_to_need_nothing(models_project: Path):
     assert invoke("makemigrations")[0] == 0
     set_models(models_project, V1)

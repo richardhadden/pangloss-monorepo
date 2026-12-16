@@ -88,6 +88,13 @@ spaces, so Contains, through and Inside are tested only in Vitest.
   asked of only by Through, by name: a `via` with a wrapper in it, or `edge` (the last edge alone), is not made, and a
   stored pattern with one is not read back (`whereToForm` gives `null`). Tests: `whereToForm.test.ts` (the `via`
   cases, compiled and read back), `SearchFields.test.tsx`, `e2e/test_search_form.py::test_a_relation_is_searched_by_the_values_on_its_edges`.
+  **The menu lists the edge models on the way, not the classes below them, and that is right** (checked 2026-12-16):
+  an edge holds only the fields of the edge model its relation declares. A value of a class below it is refused
+  before it is written (`base_models.refuse_edge_models_below`, from the `Create`/`Update` and the SDK, since
+  2026-12-15; a payload with such a class's own fields is refused when it is read, `known_edge_properties`), so no
+  edge stores one, and there is nothing of a class below to search for. A class below that a field means to hold is
+  declared on that field's way (`ViaEdge[Person, Strong]`), and is then one of the field's `edges` and in the menu
+  (tests: `packages/pangloss-models/tests/test_edge_models_below.py`, conformance `test_edge_model_types_live.py`).
 - **Saved searches**, in this browser (local storage, `pangloss.savedSearches.<type>`, the user's choice): Save… asks
   for a name (the same name replaces the one before); a menu at the foot loads one into the form; ✕ deletes it.
 

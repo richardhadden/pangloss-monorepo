@@ -188,7 +188,7 @@ So a script whose documents and entities name each other in one request must log
 nothing made in the same request need no admin. (A class with `create_with_id` takes its id inside its `Create`, as
 `save()` does, from anyone.)
 
-At most 100 at a time; each is checked as its own `save()` would be, and a refusal says which one it was (as a
+At most 100 at a time (the server's `CREATE_HEADS_LIMIT`); each is checked as its own `save()` would be, and a refusal says which one it was (as a
 422 at `["body", "items", i, "item", ...]`). With the blocking client (`connect(sync=True)`) it is
 `create_heads(...)`, without `await`. (Over HTTP this is `POST /api/create-heads`:
 [api.md](../../implementation_docs/api.md#routes-for-the-models).)

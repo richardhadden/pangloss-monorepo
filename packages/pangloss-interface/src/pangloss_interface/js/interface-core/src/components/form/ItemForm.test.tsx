@@ -187,6 +187,8 @@ const definitions = {
         literal("year", { type: "int" }, { required: true }),
         literal("aliases", { type: "list", item: { type: "str" } }),
         { ...base, name: "names", key: "names", kind: "annotatedValue", model: "WithCertainty", valueType: { type: "str" }, many: true },
+        // (`WithCertainty[str] | None`: added and taken away as a whole)
+        { ...base, name: "byname", key: "byname", kind: "annotatedValue", model: "WithCertainty", valueType: { type: "str" }, nullable: true },
         relation("author", [{ kind: "entity", type: "Person", edgeModel: null }], false),
         relation("statements", [doc("Activity"), doc("Transfer"), negative]),
         { ...base, name: "when", key: "when", kind: "embedded", model: null, types: ["Day", "Span"] },
@@ -405,6 +407,54 @@ test("a list of annotated values is added to one by one, each with its value and
   await settle();
   expect(sent).toHaveLength(1);
   expect(sent[0]!.body).toMatchObject({ names: [{ value: "Roma", certainty: 3 }] });
+});
+
+both("an optional annotated value is added by its slot and taken away by its remove button; taken away, it is not sent", async () => {
+  const { client, sent } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "Fall of Rome" }));
+  show(client, {
+    initial: {
+      id: "f1",
+      type: "Factoid",
+      label: "Fall of Rome",
+      year: 476,
+      meta: { version: 3 },
+      statements: [],
+      byname: { value: "Romulus", certainty: 4 },
+    },
+    version: 3,
+  });
+  await settle();
+  // (it is there: its value and its own field, with the remove button beside it, and no slot to add it)
+  expect(byLabel<HTMLInputElement>("byname").value).toBe("Romulus");
+  expect(byLabel("Add byname")).toBeFalsy();
+  click(byLabel("Remove byname"));
+  await settle();
+  // (gone: the slot that adds it again, and no box)
+  expect(byLabel("byname")).toBeFalsy();
+  expect(byLabel("Remove byname")).toBeFalsy();
+  expect(byLabel("Add byname")).toBeTruthy();
+  click(button("Save"));
+  await settle();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.body).not.toHaveProperty("byname");
+  expect(sent[0]!.body).toMatchObject({ id: "f1", year: 476 });
+});
+
+test("a new item has no optional annotated value until it is added; added, it is sent with its fields", async () => {
+  const { client, sent } = fakeClient(() => ({ id: "f1", type: "Factoid", label: "F" }));
+  show(client);
+  await settle();
+  fillRequired();
+  expect(byLabel("byname")).toBeFalsy();
+  click(byLabel("Add byname"));
+  await settle();
+  type("byname", "Augustulus");
+  // (its own field, the only certainty in the form)
+  type("certainty", "2");
+  click(button("Save"));
+  await settle();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.body).toMatchObject({ byname: { value: "Augustulus", certainty: 2 } });
 });
 
 test("a statement is chosen from the types the add button opens, on their own or inside the Negative space, in vertical lists with the abstract class not selectable", async () => {

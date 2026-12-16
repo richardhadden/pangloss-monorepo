@@ -61,7 +61,14 @@ def convert_expression(
     if old_type == "enum":
         # (a member is stored as its value)
         if new_type == "str":
-            return f"toString({ref})", params
+            # (each member's text as Python writes it, by value: a float's text is the database's own otherwise,
+            # `1` for `1.0` on Memgraph)
+            members = enums.get(old["enum"], {}).get("members", [])
+            params["enum_text"] = [[m["value"], str(m["value"])] for m in members]
+            return (
+                f"coalesce(head([pg_e IN $enum_text WHERE pg_e[0] = {ref} | pg_e[1]]), toString({ref}))",
+                params,
+            )
         raise PanglossMigrationNotSupported(
             f"Converting an enum to {new_type} is not supported: write it by hand"
         )
@@ -261,31 +268,51 @@ def python_float_text(text: str) -> str:
 def _to_enum(old, new, ref, enums, mapping, params) -> tuple[str, dict]:
     """The value of a member of the new enum from a stored value. From a string: the string if it is
     the value of a member (or, for a number, its text). From another enum: the member of the same
-    name, unless `mapping` (old member name to new member name) says otherwise."""
+    name, unless `mapping` (old member name to new member name) says otherwise. From another enum or
+    a float the stored value is matched by its value, not its text (which each database writes otherwise
+    than Python: Memgraph `1` for `1.0`, Neo4j `1.0E20` for `1e+20`), so a float is the member of the
+    same number"""
     members = enums.get(new["enum"], {}).get("members", [])
     by_name = {m["name"]: m["value"] for m in members}
-    pairs: dict[str, object] = {}
-    if old["type"] == "enum":
-        before = enums.get(old["enum"], {}).get("members", [])
-        for member in before:
-            if member["name"] in by_name:
-                pairs[str(member["value"])] = by_name[member["name"]]
-        for old_name, new_name in (mapping or {}).items():
-            source = next((m["value"] for m in before if m["name"] == old_name), None)
-            if source is None or new_name not in by_name:
-                raise PanglossMigrationNotSupported(
-                    f"The mapping {old_name!r} -> {new_name!r} is not between members of "
-                    f"{old['enum']} and {new['enum']}"
+    if old["type"] in ("enum", "float"):
+        by_value: list[list[object]] = []
+        if old["type"] == "enum":
+            before = enums.get(old["enum"], {}).get("members", [])
+            for member in before:
+                if member["name"] in by_name:
+                    by_value.append([member["value"], by_name[member["name"]]])
+            for old_name, new_name in (mapping or {}).items():
+                source = next(
+                    (m["value"] for m in before if m["name"] == old_name), None
                 )
-            pairs[str(source)] = by_name[new_name]
-    else:
-        pairs = {str(value): value for value in by_name.values()}
-        for old_value, new_name in (mapping or {}).items():
-            if new_name not in by_name:
-                raise PanglossMigrationNotSupported(
-                    f"{new_name!r} is not a member of {new['enum']}"
-                )
-            pairs[str(old_value)] = by_name[new_name]
+                if source is None or new_name not in by_name:
+                    raise PanglossMigrationNotSupported(
+                        f"The mapping {old_name!r} -> {new_name!r} is not between members of "
+                        f"{old['enum']} and {new['enum']}"
+                    )
+                # (a mapping is said after the names, and wins)
+                by_value.insert(0, [source, by_name[new_name]])
+        else:
+            for value in by_name.values():
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    by_value.append([value, value])
+            for old_value, new_name in (mapping or {}).items():
+                if new_name not in by_name:
+                    raise PanglossMigrationNotSupported(
+                        f"{new_name!r} is not a member of {new['enum']}"
+                    )
+                by_value.insert(0, [float(old_value), by_name[new_name]])
+        params["enum_pairs"] = by_value
+        expression = f"head([pg_e IN $enum_pairs WHERE pg_e[0] = {ref} | pg_e[1]])"
+        return expression, params
+
+    pairs: dict[str, object] = {str(value): value for value in by_name.values()}
+    for old_value, new_name in (mapping or {}).items():
+        if new_name not in by_name:
+            raise PanglossMigrationNotSupported(
+                f"{new_name!r} is not a member of {new['enum']}"
+            )
+        pairs[str(old_value)] = by_name[new_name]
 
     params["enum_map"] = pairs
     expression = f"CASE WHEN toString({ref}) IN keys($enum_map) THEN $enum_map[toString({ref})] ELSE null END"

@@ -15,7 +15,7 @@ import {
   useTranslations,
 } from "@pangloss/interface-core";
 import { useNavigate, useSearchParams } from "@solidjs/router";
-import { createMemo, Errored, For, Loading, Show } from "solid-js";
+import { createMemo, Errored, For, isPending, Loading, Show } from "solid-js";
 import { getSuggestions } from "../api";
 import type { Suggestion } from "../api";
 import { SuggestionWhere } from "./where";
@@ -38,8 +38,14 @@ function Suggestions(props: {
     getSuggestions(api, { assignedTo: props.assigned, page: props.page, pageSize: SUGGESTIONS_PAGE_SIZE }),
   );
   const pages = () => Math.max(1, Math.ceil(found().count / SUGGESTIONS_PAGE_SIZE));
+  // (another page, or whose tasks, being read, this one still on show)
+  const pending = () => isPending(found);
   return (
-    <>
+    <div
+      class={["transition-opacity", { "opacity-50": pending() }]}
+      aria-busy={pending() ? "true" : undefined}
+      data-testid="identifications"
+    >
       <p class="mb-3 text-xs font-semibold text-slate-500 uppercase" data-testid="identifications-count">
         {t("review_suggestions_count", "To confirm: {count}", { count: String(found().count) })}
       </p>
@@ -80,7 +86,7 @@ function Suggestions(props: {
         </table>
         <Pager page={props.page} pages={pages()} onPage={props.onPage} />
       </Show>
-    </>
+    </div>
   );
 }
 

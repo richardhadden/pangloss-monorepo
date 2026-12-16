@@ -169,6 +169,53 @@ def test_enums_are_pills_or_a_dropdown_and_annotated_values_a_list_in_the_form(l
     assert saved["witnesses"] == [] and saved["claims"] == []
 
 
+def test_an_optional_annotated_value_is_added_and_taken_away_whole(logged_in: Page, dossier):
+    """`byname: WithCertainty[str] | None`: none until it is added by its slot; given, saved with its own field; taken
+    away by its remove button, saved as none, and not on the page"""
+    page = logged_in
+    page.goto("/Dossier/new")
+    hydrated(page)
+    page.get_by_label("Label", exact=True).fill("A dossier with a byname")
+    page.get_by_role("radiogroup", name="Grade").get_by_role("radio", name="Certain").click()
+    page.get_by_label("Find Group…").fill("chronicle")
+    page.get_by_role("option", name="The chronicle").click()
+    page.get_by_label("Page", exact=True).fill("f. 3")
+
+    byname = page.get_by_label(re.compile(r"^Byname( value)?$", re.I))
+    expect(byname).to_have_count(0)
+    page.get_by_role("button", name="Add Byname").click()
+    byname.fill("the Bold")
+    page.get_by_role("spinbutton", name=re.compile("Certainty")).fill("4")
+    with page.expect_response(
+        lambda response: response.request.method == "POST" and response.url.endswith("/api/Dossier")
+    ) as answer:
+        page.get_by_role("button", name="Save", exact=True).click()
+    assert answer.value.ok, answer.value.text()
+    made = answer.value.json()["id"]
+    saved = dossier.api.ok("GET", f"/api/Dossier/{made}")
+    assert (saved["byname"]["value"], saved["byname"]["certainty"]) == ("the Bold", 4), saved["byname"]
+
+    page.goto(f"/Dossier/{made}")
+    hydrated(page)
+    expect(field(page, "Byname")).to_have_text(re.compile(r"the Bold\s*Certainty\s*4"))
+
+    # Edited: taken away by its remove button, and saved as none
+    page.goto(f"/Dossier/{made}/edit")
+    hydrated(page)
+    expect(byname).to_have_value("the Bold")
+    page.get_by_role("button", name="Remove Byname").click()
+    expect(byname).to_have_count(0)
+    expect(page.get_by_role("button", name="Add Byname")).to_be_visible()
+    with room_saved(page) as answer:
+        page.get_by_role("button", name="Save", exact=True).click()
+    assert answer.value.ok, answer.value.text()
+    assert dossier.api.ok("GET", f"/api/Dossier/{made}").get("byname") is None
+
+    page.goto(f"/Dossier/{made}")
+    hydrated(page)
+    expect(page.locator("main dl > div > dt", has_text=re.compile("^Byname$", re.I))).to_have_count(0)
+
+
 def test_a_field_offers_the_class_below_the_reified_relation_it_names(logged_in: Page, dossier):
     """`witnesses: list[InRole[Person]]` takes an `InOffice` (`class InOffice[T](InRole[T])`) too: the form offers both,
     the one below with its own field, and the page of the item says which a value is"""

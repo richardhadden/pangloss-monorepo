@@ -2,8 +2,9 @@
 // prints them as JSON, one per file given, on the last line: `pangloss interface check` uses it.
 // Vite's loader compiles them as the application would. Run in interface-app. Each is also checked against the shape
 // interface-core says a manifest has (`checkManifest`, `MODULE_SHAPE`), and the parts it gives to named places are
-// loaded, as the application's server would load them (`checkSlots`): what does not fit is in its `shapeProblems`, and
-// what may be right (a part given to a place no module given draws) in its `shapeWarnings`.
+// loaded, as the application's server would load them (`checkSlots`): what does not fit (a part that cannot be imported
+// or does not compile) is in its `shapeProblems`, and what may be right (a part given to a place no module given draws,
+// a part that throws as it runs outside the application) in its `shapeWarnings`.
 import solid from "@solidjs/vite-plugin";
 import { createServer } from "vite";
 

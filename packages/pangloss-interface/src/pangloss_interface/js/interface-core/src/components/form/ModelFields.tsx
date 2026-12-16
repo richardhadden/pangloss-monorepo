@@ -734,6 +734,9 @@ function FieldEditor(props: {
       <Match when={props.field.kind === "annotatedValue" && (props.field as AnnotatedValueField).many}>
         <AnnotatedListEditor field={props.field as AnnotatedValueField} path={props.path} label={name()} />
       </Match>
+      <Match when={props.field.kind === "annotatedValue" && !(props.field as AnnotatedValueField).many && props.field.nullable}>
+        <OptionalAnnotatedEditor field={props.field as AnnotatedValueField} path={props.path} label={name()} />
+      </Match>
       <Match when={props.field.kind === "annotatedValue" && !(props.field as AnnotatedValueField).many}>
         <AnnotatedEditor field={props.field as AnnotatedValueField} path={props.path} label={name()} />
       </Match>
@@ -765,6 +768,51 @@ function AnnotatedEditor(props: { field: AnnotatedValueField; path: Accessor<Pat
       </Show>
       <Show when={model()}>
         <ModelFields model={model()!} path={props.path} env={{}} skip={["value"]} />
+      </Show>
+    </div>
+  );
+}
+
+/**
+ * An optional value with fields of its own (`WithCertainty[str] | None`): added and taken away as one of a list of them
+ * is, with the same buttons (the slot that adds it while there is none; the remove button beside it once there is).
+ * Taken away, the field is not sent, and the API stores none; one added and left empty is none too (`cleanForSave`)
+ */
+function OptionalAnnotatedEditor(props: { field: AnnotatedValueField; path: Accessor<Path>; label: string }) {
+  const form = useItemForm();
+  const { t } = useTranslations();
+  const present = () => isObject(form.get(props.path()));
+  let root: HTMLDivElement | undefined;
+  return (
+    <div ref={root} class="flex w-full flex-col gap-2">
+      <Show
+        when={present()}
+        fallback={
+          <button
+            type="button"
+            class={addSlotClass}
+            aria-label={t("add_named", "Add {name}", { name: props.label })}
+            onClick={() => {
+              form.set(props.path(), {});
+              revealAdded(() => root);
+            }}
+          >
+            + {t("add_named", "Add {name}", { name: props.label })}
+          </button>
+        }
+      >
+        <div class="flex w-full items-start gap-2">
+          <AnnotatedEditor field={props.field} path={props.path} label={props.label} />
+          <button
+            type="button"
+            class={smallButtonClass}
+            aria-label={t("remove_item", "Remove {name}", { name: props.label })}
+            title={t("remove_item", "Remove {name}", { name: props.label })}
+            onClick={() => form.remove(props.path())}
+          >
+            ✕
+          </button>
+        </div>
       </Show>
     </div>
   );

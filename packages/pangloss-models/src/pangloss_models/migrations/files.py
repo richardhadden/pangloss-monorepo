@@ -84,7 +84,31 @@ def checksums_of(changes: Iterable[c.Change]) -> tuple[str, str]:
 RATED_BEFORE: dict[str, Any] = {
     "RemoveEnum": lambda data: "transforming",
     "AlterEdgeModel": lambda data: "additive" if data.get("new") else "lossy",
+    # (corrected later the same day: the shipped migrations of the backends and apps have `AddConstraint`, the others
+    # none, but a project's may)
+    "AddConstraint": lambda data: "additive",
+    "RemoveEnumMember": lambda data: "transforming",
+    "AlterNullability": lambda data: "safe" if data.get("nullable") else "additive",
+    "ChangeWrapper": lambda data: "transforming",
+    "AlterLiteralType": lambda data: "transforming",
+    "AlterListItemType": lambda data: "transforming",
+    "AlterAnnotatedValue": lambda data: "transforming",
+    "AlterEmbedded": lambda data: _embedded_rated_before(data),
+    "AlterRelationTarget": lambda data: "lossy" if data.get("removed") else "safe",
+    "AlterCardinality": lambda data: "safe" if data.get("many") else "lossy",
 }
+
+
+def _embedded_rated_before(data: dict[str, Any]) -> str:
+    old, new = data.get("old_model"), data.get("new_model")
+    removed = data.get("removed_types") or []
+    widened = (
+        new is None
+        and old is not None
+        and old in (data.get("types") or [])
+        and not removed
+    )
+    return "lossy" if removed or (old != new and not widened) else "safe"
 
 
 def _digest(data: list) -> str:

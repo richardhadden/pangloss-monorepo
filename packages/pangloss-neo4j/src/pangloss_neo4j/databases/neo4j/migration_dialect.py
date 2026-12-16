@@ -11,6 +11,7 @@ import neo4j
 from pangloss_cypher import Transaction
 from pangloss_cypher import folded_label as folding
 from pangloss_cypher.migrations.conversion import python_float_text
+from pangloss_cypher.migrations.operations import enum_value_changed, enum_value_in
 from pangloss_models import PanglossMigrationError, PanglossMigrationNotSupported
 from pangloss_models.migrations import changes as c
 
@@ -51,12 +52,12 @@ def holds_enum(
     var: str, path: str, descriptor: dict, enum: str, keys: str, depth: int = 0
 ) -> str | None:
     """A Cypher condition that is true when the property `path` of `var` (of the type `descriptor`) has in it a value of
-    `enum` that is one of the `$keys` (their text); None if the type has no such enum. A `TypedDict` is stored flat, a
+    `enum` that is one of the `$keys` (by value: `enum_value_in`); None if the type has no such enum. A `TypedDict` is stored flat, a
     property for each of its fields (`size.shade`): the conditions are of those properties."""
     ref = f"{var}.{ident_name(path)}"
     kind = descriptor.get("type")
     if kind == "enum":
-        return f"toString({ref}) IN ${keys}" if descriptor["enum"] == enum else None
+        return enum_value_in(ref, keys) if descriptor["enum"] == enum else None
     if kind == "list":
         item = descriptor["item"]
         if item.get("type") == "typedDict":
@@ -93,15 +94,15 @@ def refuse_enum_in_json(descriptor: dict, enum: str, path: str) -> None:
 def rewrite_enum(
     var: str, path: str, descriptor: dict, enum: str, values: str, depth: int = 0
 ) -> list[tuple[str, str]] | None:
-    """The properties to set, for the property `path` of `var` with the values of `enum` that are keys of the map `$values`
-    (by their text) changed to what it says: pairs of the name of a flat property and the expression for its new value;
-    None if the type has no such enum. (`SET p = null` of what is not there is no change.)"""
+    """The properties to set, for the property `path` of `var` with the values of `enum` that are the first of a pair of
+    `$values` (pairs `[old, new]`, by value: `enum_value_changed`) changed to the second: pairs of the name of a flat
+    property and the expression for its new value; None if the type has no such enum. (`SET p = null` of what is not there is no change.)"""
     ref = f"{var}.{ident_name(path)}"
     kind = descriptor.get("type")
     if kind == "enum":
         if descriptor["enum"] != enum:
             return None
-        return [(path, f"coalesce(${values}[toString({ref})], {ref})")]
+        return [(path, enum_value_changed(ref, values))]
     if kind == "list":
         item = descriptor["item"]
         if item.get("type") == "typedDict":
@@ -109,7 +110,7 @@ def rewrite_enum(
             return None
         if item.get("type") == "enum" and item["enum"] == enum:
             x = f"x{depth}"
-            return [(path, f"[{x} IN {ref} | coalesce(${values}[toString({x})], {x})]")]
+            return [(path, f"[{x} IN {ref} | {enum_value_changed(x, values)}]")]
         return None
     if kind == "typedDict":
         changed: list[tuple[str, str]] = []

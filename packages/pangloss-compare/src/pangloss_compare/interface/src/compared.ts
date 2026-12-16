@@ -1,5 +1,5 @@
 import { itemHref } from "@pangloss/interface-core";
-import type { AlignedRow, AssertionStatus, FieldDefinition, ModelDefinition, ModelDefinitions } from "@pangloss/interface-core";
+import type { AlignedRow, AssertionStatus, FieldDefinition, ModelDefinition, ModelDefinitions, WalkEntry } from "@pangloss/interface-core";
 import type {
   Comparison,
   EntityChip,
@@ -16,6 +16,14 @@ import type {
 
 /** Whether the route has a comparison of a statement of this class: what the package tells the interface */
 export const isCompared = (model: ModelDefinition | undefined) => model?.extras?.compared === true;
+
+/**
+ * Whether no semantic space a statement is inside (its `meta.path`) leaves it out of comparison: the package tells the
+ * interface `compared: false` of such a space (`CompareMeta(compared=False)`), and the route has no comparison of a
+ * statement inside one (a 404, which the browser logs whatever the page makes of it), so nothing is asked of it
+ */
+export const comparedPath = (definitions: ModelDefinitions, path: readonly WalkEntry[] | null | undefined) =>
+  (path ?? []).every((entry) => entry.kind !== "space" || definitions.models[entry.type]?.extras?.compared !== false);
 
 /** The route of a statement's comparison: by its own type, which may be a document nested in another */
 export const comparePath = (type: string, id: string) =>

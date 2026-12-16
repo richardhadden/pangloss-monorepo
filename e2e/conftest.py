@@ -484,6 +484,8 @@ MODELS = textwrap.dedent(
         grade: Grade
         planet: Planet | None = None
         names: list[WithCertainty[str]]
+        # (one, or none: added and taken away as a whole in the form, `test_fields_and_wrappers.py`)
+        byname: WithCertainty[str] | None = None
         witnesses: list[InRole[Person]]
         source: AtPage[Group]
         claims: list[Claim | Denied[Claim]]

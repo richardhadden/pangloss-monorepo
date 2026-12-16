@@ -15,7 +15,7 @@ import {
   useTranslations,
 } from "@pangloss/interface-core";
 import { useNavigate, useSearchParams } from "@solidjs/router";
-import { createMemo, createSignal, Errored, For, lazy, Loading, Show, untrack } from "solid-js";
+import { createMemo, createSignal, Errored, For, isPending, lazy, Loading, Show, untrack } from "solid-js";
 import { getMentions, getMentionTypes } from "../api";
 import type { Mention } from "../api";
 import { MentionWhere } from "./where";
@@ -54,8 +54,14 @@ function Mentions(props: {
     });
   });
   const pages = () => Math.max(1, Math.ceil(found().count / MENTIONS_PAGE_SIZE));
+  // (another type, search or page being read, or the same again after a reconciliation, this one still on show)
+  const pending = () => isPending(found);
   return (
-    <>
+    <div
+      class={["transition-opacity", { "opacity-50": pending() }]}
+      aria-busy={pending() ? "true" : undefined}
+      data-testid="reconciliations"
+    >
       <p class="mb-3 text-xs font-semibold text-slate-500 uppercase" data-testid="reconciliations-count">
         {t("review_mentions_count", "Unreconciled: {count}", { count: String(found().count) })}
       </p>
@@ -101,7 +107,7 @@ function Mentions(props: {
         </table>
         <Pager page={props.page} pages={pages()} onPage={props.onPage} />
       </Show>
-    </>
+    </div>
   );
 }
 

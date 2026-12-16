@@ -1,8 +1,9 @@
-"""An embedded field that stops allowing a class (`AlterEmbedded`, lossy): as a relation narrowed
+"""An embedded field that stops allowing a class (`AlterEmbedded`, lossy when it removes them): as a relation narrowed
 (`AlterRelationTarget.on_narrowing`), the migration fails while any embedded object of that class is under the field,
 saying how many, unless the file says `on_narrowing: "remove"`, which deletes them with what they own; at once and in
 batches. One embedded class for another is the same; a widening changes nothing"""
 
+import dataclasses
 from types import SimpleNamespace as ns
 from typing import no_type_check
 
@@ -79,7 +80,9 @@ async def test_a_class_no_longer_allowed_fails_while_any_is_there_or_is_removed_
     exact, unknown, undated = await written(old_models)
     new_models, new = declare(models("exact"))
     (change,) = [ch for ch in diff(old, new).changes if isinstance(ch, AlterEmbedded)]
-    assert change.safety == "lossy"
+    # (as found it fails where an object is in the way: nothing is lost unless the answer removes them)
+    assert change.narrows and change.safety == "safe"
+    assert dataclasses.replace(change, on_narrowing="remove").safety == "lossy"
 
     with pytest.raises(PanglossMigrationAnswerNeeded, match="1 Event.date"):
         await migrate(old, new, batch_size=batch_size)

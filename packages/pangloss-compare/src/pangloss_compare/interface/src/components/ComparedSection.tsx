@@ -14,13 +14,15 @@ import {
   userIsLoggedIn,
   useTranslations,
   useItemName,
+  useModels,
 } from "@pangloss/interface-core";
-import type { ItemSectionProps } from "@pangloss/interface-core";
+import type { ItemSectionProps, WalkEntry } from "@pangloss/interface-core";
 import { getComparison } from "../api";
 import type { Comparison, PairEntry, StatementChip } from "../api";
 import {
   barWidth,
   byClass,
+  comparedPath,
   comparePath,
   figure,
   isCompared,
@@ -445,8 +447,9 @@ function Settled(props: { onSettled: () => void }) {
  * The pairs by rule first, strongest first, as the route gives them; those another pair supersedes folded, and those a
  * person judged to be two events; those the maths alone calls two events or that say nothing of each other not shown.
  * Then, asked by itself in the browser once the rest is drawn, the pairs through near entities, grouped by the two
- * entities that would have to be one. A statement the route has no comparison of (a 404: inside a space whose
- * statements are not compared) has no section, and nothing more is asked.
+ * entities that would have to be one. A statement inside a space whose statements are not compared (the export's
+ * `compared: false` of the space, on the item's `meta.path`) is not asked of at all; one the route still turns out to
+ * have no comparison of (a 404) has no section, and nothing more is asked.
  *
  * It reads `GET /api/compare/{type}/{id}` itself, directly in a memo, under the boundary `ItemSections` gives every
  * section; read again on login and logout (`useSessionKey`). Nothing here writes: a judgement is made on the page of
@@ -454,8 +457,12 @@ function Settled(props: { onSettled: () => void }) {
  * entities have come (or failed), for a test that waits on them.
  */
 export default function ComparedSection(props: ItemSectionProps) {
+  const definitions = useModels();
+  // (nor of one inside a space whose statements are not compared: the route has none of it, and its 404, of the
+  // comparison and of the pairs through near entities, would be logged in the browser's console)
+  const path = () => (props.item.meta as { path?: readonly WalkEntry[] | null } | undefined)?.path;
   return (
-    <Show when={isCompared(props.model)}>
+    <Show when={isCompared(props.model) && comparedPath(definitions, path())}>
       <Compared type={props.type} id={props.id} />
     </Show>
   );

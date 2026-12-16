@@ -24,7 +24,7 @@ Literal fields are stored as properties of the node (or edge) they belong to, ra
 | Type | Stored as | Notes |
 |------|-----------|-------|
 | `str`, `int`, `float`, `bool` | The same type | |
-| `date`, `datetime`, `time` | The database's own types | A `datetime` with a timezone keeps its offset on both backends (tested); a naive one is naive |
+| `date`, `datetime`, `time` | The database's own types | See [Dates and times](#dates-and-times--2026-12-17) below: an aware `datetime` keeps its instant and its offset, not the name of its zone; a naive one is naive; a `time` with an offset is refused |
 | `timedelta` | A duration | Compared for equality only in a search (Neo4j does not order durations). Written in JSON as ISO 8601 (`P1DT2H30M`) |
 | `Decimal` | A string, e.g. `"1.10"` | The databases have no decimal type, and a float would lose precision. Read back as `Decimal`; compared in a search as a number (`toFloat`, about 15 significant digits), so a `Meta(indexes=...)` of a `Decimal` field is refused: an index of the text would not be used |
 | `UUID`; `AnyUrl`, `HttpUrl` and the other URL types; `EmailStr`, `NameEmail`; the `ipaddress` types and `IPvAnyAddress`; `Path`; `re.Pattern`; `Fraction` | A string | The export says the format (`uuid`, `url`, `email`, `ip`, `path`, `regex`, `fraction`), so the interface can check and show it. Read back as the type. Searched as text |
@@ -35,6 +35,35 @@ Literal fields are stored as properties of the node (or edge) they belong to, ra
 | `list[...]`, `set[...]`, `frozenset[...]`, `tuple[X, ...]`, `tuple[X, X]` of any of the above | A list | A set has no repeats and a tuple of a fixed length has that many items: the generated models and the interface see to it; the same list is stored. The items of a tuple must be of one type. `list[X | None]` is refused: a list holds values |
 
 Any of these can be written `X | None`.
+
+### Dates and times ✅ (2026-12-17)
+
+What is stored, and read back, is the same on both backends, and the same as the JSON of the value (what the API and
+the SDK send, and what history keeps of a write), at every place a literal can be (a field, a list, a `TypedDict`, an
+embedded object, an edge model, an annotated value). `conformance/test_temporal_values.py` holds all of it.
+
+- **A naive `datetime`** is a local date and time (Memgraph `LocalDateTime`, Neo4j `LocalDateTime`), from the year 1
+  to 9999, with its microseconds. Before 1970 too: Memgraph's Bolt cannot take every such value as a parameter, nor
+  send one with a fraction of a second, and `pangloss-memgraph` sends and reads them another way
+  ([memgraph.md](memgraph.md#faults-to-report-to-memgraph)).
+- **An aware `datetime`** is stored as its instant and its offset: `2024-07-01T03:04:05` in `ZoneInfo("Europe/Berlin")`
+  is written, read back and given as JSON as `2024-07-01T03:04:05+02:00`, with a fixed offset (a
+  `datetime.timezone`) as its `tzinfo`. The zone's *name* is not kept, on either backend (`literals._fixed_offset`):
+  Memgraph and Neo4j can keep one, but the driver sent a value of a `ZoneInfo` an hour out in summer (it asks the zone
+  the offset of its own `DateTime`, which the C `zoneinfo` cannot read: found 2026-12-16), and an offset is what the
+  JSON of the value can say. Both databases compare two aware datetimes by their instant, and two of the same instant
+  at different offsets as different values: a search by equality is found only by the same offset (`03:04:05+02:00`,
+  not `01:04:05+00:00`), and a range of instants is as expected. Write the values of a field in one offset (UTC, say)
+  if they are to be searched by equality.
+- **A `time`** is a local time. A `time` with a `tzinfo` is refused when the model is validated (a `ValidationError`
+  naming the field: `literals.AwareTimeError`, by a validator every model has, `_BaseObject._no_time_with_an_offset`,
+  which looks only at fields whose type has a `time`): Memgraph has no time with an offset, and the driver cannot send
+  one to Neo4j (it asks the `tzinfo` the offset of a time, which a `timezone` and a `ZoneInfo` take only of a
+  datetime). Give the time without its `tzinfo`, or a `datetime`.
+- **A `timedelta`** is a duration, negative ones too.
+- **The times Pangloss keeps itself** (`created_when`, `updated_when`, a deletion's, a review's, history's `at`) are
+  `datetime.now(UTC)`: aware, at offset 0, whatever the zone of the process, so a change of the clocks changes
+  nothing.
 
 ### Defaults
 

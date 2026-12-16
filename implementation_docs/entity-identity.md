@@ -322,8 +322,13 @@ migrated since the merge, the dialog says so and the undo is asked for a second 
 - What refers to each entity is counts by type, not chips on demand; the entities' own pages list it.
 - ~~A document that names an absorbed entity under `KeepOnMerge()` has no "merged into A" mark on its chip~~: since
   2026-12-16 the `ReferenceChip` of such an entity (its reference's `mergedInto`) says "merged into" and the survivor's
-  chip, its label read by `/api/references` in the browser, on a document's page and in its form. Not in a module's
-  own `viewCard`, in history's views, nor in what refers to an entity (which leaves merged entities out).
+  chip, its label read by `/api/references` in the browser, on a document's page and in its form; beside a module's
+  own `viewCard` too (the chip draws it after the card, which is not told of it); and in history's views (the version
+  drawer, the compare page, the restore dialog), whose read form of a version gives such an entity its own label and
+  `mergedInto` (`pangloss_history.view`, `Merged`; until 2026-12-16 it had the survivor's label and no mark). Not in
+  what refers to an entity (which leaves merged entities out). The chip is given `mergedInto` by the two that draw a
+  stored reference (`ItemValue`, the form's entity editor); the other chips are of lists and routes that give the
+  survivor, never the merged entity.
 - The merge pages of an entity whose class has its own `item_page` (a typology's type) are the same generic ones.
 
 **Tests.** `e2e/test_merges.py` (5: merge and undo as an admin; propose, verify, propose an undo and reject it between

@@ -27,6 +27,12 @@ GITIGNORE = "node_modules\ndist\n.env\n*.tsbuildinfo\n"
 # Not copied from the package (they are what npm installs and builds there, or are made
 # for the project)
 EXCLUDED_DIRECTORIES = {"node_modules", "dist"}
+# Nor what Stryker (the mutation testing of the package's JavaScript, `npm run mutation`) makes where it runs: its
+# copies of the code under `.stryker-tmp` (at any depth: a module's configuration puts it in the module), and at the
+# top of the package or a module its reports (`reports/mutation/`, its default for the HTML and JSON reports) and
+# what an incremental run keeps (`reports/stryker-incremental.json`)
+STRYKER_DIRECTORY = ".stryker-tmp"
+STRYKER_OUTPUTS = ("reports/mutation/", "reports/stryker-incremental.json")
 # (where `gather` puts the translations, next to the models, for the interface to import)
 TRANSLATIONS_PATH = "interface-app/src/generated/translations.json"
 # (the modules of the installed apps, and where the application imports them from)
@@ -65,6 +71,10 @@ def package_files(source: Path = JS_ROOT) -> list[str]:
     for path in source.rglob("*"):
         relative = path.relative_to(source)
         if not path.is_file() or EXCLUDED_DIRECTORIES & set(relative.parts):
+            continue
+        if STRYKER_DIRECTORY in relative.parts[:-1] or relative.as_posix().startswith(
+            STRYKER_OUTPUTS
+        ):
             continue
         # (nor what is in a directory whose name begins with a dot: the source has none of its own, and what makes
         # one beside it for a moment, a tool's cache or a test's scratch directory, is not the package's)

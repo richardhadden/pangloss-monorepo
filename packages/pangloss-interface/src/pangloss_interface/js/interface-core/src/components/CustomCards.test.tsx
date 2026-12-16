@@ -2,9 +2,10 @@
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import { expect, test } from "vitest";
-import { ModelsProvider, ModulesProvider } from "../context";
+import type { ApiClient } from "../api";
+import { ApiProvider, ComponentsProvider, ModelsProvider, ModulesProvider } from "../context";
 import { defineModule } from "../schema";
-import type { ModelDefinitions } from "../types";
+import type { ComponentMap, ModelDefinitions } from "../types";
 import { ReferenceChip } from "./ReferenceChip";
 import { ResultButton } from "./ResultButton";
 
@@ -82,6 +83,32 @@ test("a card in a list is told whether the keyboard has it selected, as that cha
 test("and in a reference", async () => {
   const host = await show(() => <ReferenceChip type="Manuscript" label="Codex A" href="/Manuscript/1" />);
   expect(host.querySelector("[data-card=reference]")).not.toBeNull();
+});
+
+test("a reference to an entity merged into another says so beside a model's own card, which is not told of it", async () => {
+  const client = {
+    baseUrl: "/api",
+    post: async () => ({ found: [{ type: "Manuscript", id: "m2", label: "Codex B" }] }),
+  } as unknown as ApiClient;
+  const host = await show(() => (
+    <ComponentsProvider components={{ ReferenceChip } as unknown as ComponentMap}>
+      <ApiProvider client={client}>
+        <ReferenceChip type="Manuscript" label="Codex A" href="/Manuscript/1" mergedInto="m2" />
+      </ApiProvider>
+    </ComponentsProvider>
+  ));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const marks = host.querySelectorAll("[data-testid='merged-into']");
+  expect(marks).toHaveLength(1);
+  // (the card itself, then the words and the survivor's chip, which is a card too, after it)
+  const card = host.querySelector("[data-card=reference]")!;
+  expect(card.textContent).toBe("card of Manuscript: Codex A");
+  expect(card.contains(marks[0]!)).toBe(false);
+  expect(marks[0]!.textContent).toContain("merged into");
+  expect(marks[0]!.textContent).toContain("card of Manuscript: Codex B");
+  // (one not merged has the card alone)
+  const plain = await show(() => <ReferenceChip type="Manuscript" label="Codex C" href="/Manuscript/3" />);
+  expect(plain.querySelector("[data-testid='merged-into']")).toBeNull();
 });
 
 test("a model with no card, or one that does not exist, is shown as ever", async () => {

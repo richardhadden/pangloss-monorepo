@@ -194,8 +194,9 @@ order sent, in one transaction.
   node has already is refused by the write's own check of ids, as any create's is. An item of a class with
   `create_with_id` may give its id in the item instead (anyone logged in may, as `POST /api/NAME` allows it), not in
   both.
-- **Limits.** 1 to `MOST_HEADS` (100) items, a 422 at `items` otherwise: all of them are checked and planned in the one
-  transaction, which is held while they are written. Logged in. Each item is refused as its own `POST /api/NAME`
+- **Limits.** 1 to `CREATE_HEADS_LIMIT` (a setting of the core's, 100; [settings](settings.md)) items, a 422 at
+  `items` otherwise, which names the setting: all of them are checked and planned in the one transaction, which is
+  held while they are written. The answer has no `ETag` (each head says its version in its `meta`). Logged in. Each item is refused as its own `POST /api/NAME`
   would be: of a class with no create of its own (abstract, `create_directly=False`, or written by something other
   than people: a 422 at `items[i].item.type`, as is a class there is not), its fields kept by something else (a 403
   naming the item), its checks (`@before_create`, the write's own). With `pangloss-review`, `?review_status=` and

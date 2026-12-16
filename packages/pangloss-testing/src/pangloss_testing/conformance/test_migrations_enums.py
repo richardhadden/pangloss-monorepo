@@ -317,3 +317,96 @@ async def test_an_enum_of_numbers_is_stored_as_numbers(db_driver, clear_database
     await migrate(old, new)
     assert run(db_driver, "MATCH (i:Item) RETURN i.kind AS k") == [{"k": 20}]
     assert (await new_models.Item.get(id=saved.id)).kind is bigger.HIGH
+
+
+# (floats: matched by their value, not their text, which Memgraph writes otherwise than Python, `1` for `1.0`, and Neo4j
+# too for some, `1.0E20` for `1e+20`; found 2026-12-16)
+FLOATS = {"WHOLE": 1.0, "HALF": 0.5, "HUGE": 1e20}
+
+
+@no_type_check
+async def test_a_float_value_that_changes_is_changed_wherever_it_is_stored(
+    db_driver, clear_database
+):
+    old_enum = Enum("Shade", FLOATS)
+    new_enum = Enum("Shade", {**FLOATS, "WHOLE": 1.25, "HUGE": 2e20})
+    old_models, old = declare(models(old_enum))
+    saved = await write_one(old_models, "S", old_enum.WHOLE, old_enum.HUGE)
+    new_models, new = declare(models(new_enum))
+
+    changes = await migrate(old, new)
+    assert sorted(c.kind for c in changes) == ["AlterEnumMemberValue"] * 2
+    assert stored(db_driver) == {
+        "favourite": 1.25,
+        "others": [1.25, 2e20, 1.25],
+        "sizes": {"shade": 1.25, "shades": [2e20, 1.25], "other": "green"},
+        "note": {"value": "green", "shade": 1.25},
+        "edge": 1.25,
+        "reverse": 1.25,
+    }
+    read = await new_models.Statement.get(id=saved.id)
+    assert read.favourite is new_enum.WHOLE
+    assert [m.name for m in read.others] == ["WHOLE", "HUGE", "WHOLE"]
+
+
+@no_type_check
+async def test_values_taken_off_a_float_member_go_to_the_one_it_is_given(
+    db_driver, clear_database
+):
+    old_enum = Enum("Shade", FLOATS)
+    new_enum = Enum("Shade", {"HALF": 0.5, "HUGE": 1e20})
+    old_models, old = declare(models(old_enum))
+    saved = await write_one(old_models, "S", old_enum.WHOLE, old_enum.HALF)
+    new_models, new = declare(models(new_enum))
+
+    with pytest.raises(
+        PanglossMigrationAnswerNeeded, match=r"Statement\.favourite.*replacement"
+    ):
+        await migrate(old, new)
+    await migrate(
+        old, new, answer=with_answers(RemoveEnumMember={"replacement": "HUGE"})
+    )
+    assert stored(db_driver) == {
+        "favourite": 1e20,
+        "others": [1e20, 0.5, 1e20],
+        "sizes": {"shade": 1e20, "shades": [0.5, 1e20], "other": "green"},
+        "note": {"value": "green", "shade": 1e20},
+        "edge": 1e20,
+        "reverse": 1e20,
+    }
+    assert (await new_models.Statement.get(id=saved.id)).favourite is new_enum.HUGE
+
+
+@no_type_check
+async def test_an_enum_of_floats_becomes_another_by_the_names_or_a_mapping(
+    db_driver, clear_database
+):
+    old_enum = Enum("Kind", {"BIG": 1.0, "SMALL": 1e-300})
+    new_enum = Enum("Size", {"BIG": 2.0, "TINY": 0.25})
+    old_models, old = declare(one_field(old_enum))
+    big = await old_models.Item.Create(label="a", kind=old_enum.BIG).save()
+    small = await old_models.Item.Create(label="b", kind=old_enum.SMALL).save()
+    new_models, new = declare(one_field(new_enum))
+
+    await migrate(
+        old,
+        new,
+        declined=[PossibleRename(what="enum", old="Kind", new="Size")],
+        answer=with_answers(AlterLiteralType={"mapping": {"SMALL": "TINY"}}),
+    )
+    assert (await new_models.Item.get(id=big.id)).kind is new_enum.BIG
+    assert (await new_models.Item.get(id=small.id)).kind is new_enum.TINY
+
+
+@no_type_check
+async def test_an_enum_of_floats_becomes_text_as_python_writes_it(
+    db_driver, clear_database
+):
+    enum = Enum("Level", {"WHOLE": 1.0, "HUGE": 1e20})
+    old_models, old = declare(one_field(enum))
+    whole = await old_models.Item.Create(label="a", kind=enum.WHOLE).save()
+    huge = await old_models.Item.Create(label="b", kind=enum.HUGE).save()
+    new_models, new = declare(one_field(str))
+    await migrate(old, new)
+    assert (await new_models.Item.get(id=whole.id)).kind == "1.0"
+    assert (await new_models.Item.get(id=huge.id)).kind == "1e+20"

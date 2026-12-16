@@ -6,6 +6,7 @@ from typing import no_type_check
 import pytest
 from pangloss_history import PanglossRestoreError, api, listener
 from pangloss_history.restore import merged_problems, restore
+from pangloss_history.view import view_of
 from pangloss_models.merging import noting_resolved
 
 from .merge_support import declare, make, merged_into, person, ref
@@ -165,6 +166,32 @@ async def test_a_document_restored_to_a_version_that_named_a_merged_entity_names
     undone = await m.Person.unmerge(merge.id)
     assert [h.id for h in undone.made_since] == [mention.id]
     assert (await m.Mention.get(mention.id)).of.id == a.id
+
+
+@no_type_check
+async def test_a_version_that_named_an_entity_merged_since_shows_it_as_itself_merged_into_the_other(
+    db_driver,
+    clear_database,
+    history,  # noqa: F811
+):
+    """History's read form of a version (its panel and compare page draw it): the entity named then, with its own
+    label and `mergedInto`, as a document read now has a reference a merge left where it is"""
+    m = declare()
+    store = history()
+    a, b = await person(m, "John Smith"), await person(m, "Jon Smyth")
+    mention = await make(m.Mention, "Of B", of=ref(b))
+    await m.Person.merge(absorb=b.id, into=a.id)
+    drain()
+
+    view = await view_of(store.get(mention.id, 1).data())
+    assert (view["of"]["id"], view["of"]["label"], view["of"]["mergedInto"]) == (
+        str(b.id),
+        "Jon Smyth",
+        str(a.id),
+    )
+    # (one not merged has no such key)
+    view = await view_of(store.get(a.id, 1).data())
+    assert "mergedInto" not in view
 
 
 @no_type_check

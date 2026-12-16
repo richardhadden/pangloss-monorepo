@@ -11,7 +11,7 @@ import {
   useTranslations,
 } from "@pangloss/interface-core";
 import { useNavigate, useSearchParams } from "@solidjs/router";
-import { createMemo, Errored, Loading, Show } from "solid-js";
+import { createMemo, Errored, isPending, Loading, Show } from "solid-js";
 import { listMerges, MERGE_STATES } from "../api";
 import type { MergeState } from "../api";
 import { MergeTable } from "./MergeTable";
@@ -41,6 +41,8 @@ function Merges() {
       pageSize: PAGE_SIZE,
     });
   });
+  // (another state or page being read, this one still on show: the table greyed, and said to be busy)
+  const pending = () => isPending(merges);
   const options = () => [
     { value: "open", label: t("merges_show_open", "Waiting for someone") },
     { value: "all", label: t("merges_show_all", "All") },
@@ -62,6 +64,11 @@ function Merges() {
           {merges().count.toLocaleString()}
         </span>
       </div>
+      <div
+        class={["transition-opacity", { "opacity-50": pending() }]}
+        aria-busy={pending() ? "true" : undefined}
+        data-testid="merges-list"
+      >
       <Show
         when={merges().results.length > 0}
         fallback={
@@ -79,6 +86,7 @@ function Merges() {
           onPage={(next) => setSearch({ page: next === 1 ? null : String(next) })}
         />
       </Show>
+      </div>
     </>
   );
 }

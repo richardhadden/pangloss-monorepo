@@ -333,6 +333,11 @@ def test_a_space_is_compared_and_answered_after_unless_it_says_otherwise():
     assert space_compared("Expected") and orientation_of(Expected) == "before"
     assert orientation_of(Demanded) == "before"
     assert orientation_of(Demanded[Birth]) == "before"
+    # (the interface is told of the one whose statements are left out, so that it asks nothing of one inside it)
+    from pangloss_compare.meta import definition_extras
+
+    assert definition_extras(Fiction) == {"compared": False}
+    assert definition_extras(Negative) == {} and definition_extras(Demanded) == {}
     with pytest.raises(ValueError, match="Birth is not a semantic space"):
         space_compared(Birth)
 

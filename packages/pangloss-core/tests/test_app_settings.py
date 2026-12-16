@@ -521,6 +521,43 @@ def test_what_an_app_s_check_says_is_told_without_a_secret(tmp_path, monkeypatch
     assert hide_secrets("plain", made) == "plain"
 
 
+def test_a_short_secret_is_hidden_where_it_stands_and_not_inside_other_words(
+    tmp_path, monkeypatch
+):
+    """A secret under `SHORTEST_HIDDEN` characters (`test`) is hidden where it stands as a whole token, quoted, or after
+    its setting's name, and left where it is inside a longer word ("tests/", "contest", "test_one", "testing")"""
+    from pangloss_core.app_settings import SHORTEST_HIDDEN
+
+    app = make_app(tmp_path, monkeypatch, VECTORS)
+    monkeypatch.setenv("TESTVEC_API_KEY", "test")
+    made = Project(INSTALLED_APPS=[app])
+    made.declared_settings()
+    assert len("test") < SHORTEST_HIDDEN
+    hidden = "<TESTVEC_API_KEY: (a secret, not shown)>"
+
+    words = "tests/test_one.py: the contest of testing, retested"
+    assert hide_secrets(words, made) == words
+    assert told_without_secrets(RuntimeError(words), made) is None
+
+    said = (
+        f"{words}: the key test is refused; TESTVEC_API_KEY=test, TESTVEC_API_KEY: test, TESTVEC_API_KEY is test; "
+        "given 'test' and \"test\" (test)"
+    )
+    assert hide_secrets(said, made) == (
+        f"{words}: the key {hidden} is refused; TESTVEC_API_KEY={hidden}, TESTVEC_API_KEY: {hidden}, "
+        f"TESTVEC_API_KEY is {hidden}; given {hidden} and {hidden} ({hidden})"
+    )
+    told = told_without_secrets(ValueError(said), made)
+    assert told is not None and told.startswith(words) and " test " not in told
+    # (a repr, as a check that writes `{value!r}` shows it, is found too)
+    assert told_without_secrets(ValueError(f"not {'test'!r}"), made) == f"not {hidden}"
+    # (a long one is hidden wherever it is, inside a word too)
+    monkeypatch.setenv("TESTVEC_API_KEY", SECRET)
+    longer = Project(INSTALLED_APPS=[app])
+    longer.declared_settings()
+    assert hide_secrets(f"x{SECRET}y", longer) == f"x{hidden}y"
+
+
 def test_a_setting_of_the_core_s_is_read_with_its_one_default():
     from types import SimpleNamespace
 

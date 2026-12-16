@@ -1,11 +1,14 @@
 """A stored version in the **read form** of the API, as the interface shows an item: camelCase keys, without the
 bookkeeping of the write form, and each entity it refers to with its label *as it is now* (a restore refers to the
 entities as they are now, too). An entity that has been deleted since has the label it last had and is marked
-`deleted` (a restore brings it back); one there is no trace of is marked `missing`. A citation (`Cites[T]`), which the
+`deleted` (a restore brings it back); one there is no trace of is marked `missing`; one merged into another since has
+its own label and `mergedInto`, the other's id, as a reference read in a document has (the interface's chip says
+"merged into" and the other's chip beside it). A citation (`Cites[T]`), which the
 write form keeps only as the id and class of what it cites, is given what that is called now (`targetLabel`), if the
 reader may see it: the interface shows a citation as what it cites. (implementation_docs/history.md)"""
 
 from collections.abc import Awaitable, Callable, Iterable
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
@@ -20,11 +23,23 @@ from pangloss_history.restore import called
 WRITE_ONLY = {"create_new", "context_path", "db_labels", "semantic_spaces"}
 
 Labels = dict[str, str | None]
-LookUp = Callable[[str, str], Awaitable[str | None]]
+# (the label of an entity now, or of a document a citation cites; or, of an entity merged into another, its own label
+# and the other's id)
+LookUp = Callable[[str, str], Awaitable["str | Merged | None"]]
 # (the label an entity last had in the history, by its id: for one that is deleted now)
 LookBack = Callable[[str], str | None]
 # (in `Labels`, under this key before an id: the label of an entity that is not there now)
 WAS = "was:"
+# (in `Labels`, under this key before an id: the id of the entity it was merged into)
+INTO = "into:"
+
+
+@dataclass(frozen=True)
+class Merged:
+    """An entity merged into another (`merged_into`), as it is itself: its own label, and the other's id"""
+
+    label: str | None
+    into: str
 
 
 def recorded_label(store: Any, id: str) -> str | None:
@@ -74,14 +89,26 @@ def references(
             yield from references(item, entities, head)
 
 
-async def look_up_label(type_name: str, id: str) -> str | None:
+async def look_up_label(type_name: str, id: str) -> str | Merged | None:
     """The label of an entity, or of a document a citation cites, now (`None` if it is not there, or deleted, or
-    the reader may not see it)"""
+    the reader may not see it); of an entity merged into another, its own label and the other's id (read as itself,
+    `follow_merge=False`: read by its id, it would be the other)"""
     model: Any = ModelRegistry.all_models().get(type_name)
     if model is None:
         return None
     found = await called(model.get(id))
-    return found.label if found is not None else None
+    if found is None:
+        return None
+    if (
+        isinstance(model, type)
+        and issubclass(model, Entity)
+        and str(found.id) != str(id)
+    ):
+        itself = await called(model.get(id, follow_merge=False))
+        into = getattr(getattr(itself, "meta", None), "merged_into", None)
+        if itself is not None and into is not None:
+            return Merged(label=itself.label, into=str(into))
+    return found.label
 
 
 async def labels_of(
@@ -97,7 +124,11 @@ async def labels_of(
     for content in contents:
         for type_name, id in references(content, entities, content):
             if id not in labels:
-                labels[id] = await look_up(type_name, id)
+                found = await look_up(type_name, id)
+                if isinstance(found, Merged):
+                    labels[id], labels[INTO + id] = found.label, found.into
+                else:
+                    labels[id] = found
                 if labels[id] is None and look_back is not None:
                     labels[WAS + id] = look_back(id)
     return labels
@@ -114,6 +145,8 @@ def to_view(data: Any, labels: Labels, entities: set[str], head: Any = None) -> 
         if data is not head and data.get("type") in entities and data.get("id"):
             label = labels.get(str(data["id"]))
             view["label"] = label
+            if (into := labels.get(INTO + str(data["id"]))) is not None:
+                view["mergedInto"] = into
             if label is None:
                 was = labels.get(WAS + str(data["id"]))
                 if was is None:

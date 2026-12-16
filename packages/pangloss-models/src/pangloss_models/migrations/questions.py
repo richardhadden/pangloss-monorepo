@@ -36,6 +36,39 @@ def field_descriptor(entry: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
+def annotated_shape(entry: dict[str, Any], state: dict[str, Any]) -> str:
+    """The map an annotated value's field (`WithCertainty[str]`) is given as a default, for a person to write it:
+    `{"value": str, "certainty": int, "note": str | null}`"""
+
+    def name_of(descriptor: dict[str, Any] | None) -> str:
+        if not descriptor:
+            return "?"
+        if descriptor.get("type") == "enum":
+            return f"{descriptor.get('enum')} (an enum's value)"
+        if descriptor.get("type") == "list":
+            return f"list[{name_of(descriptor.get('item'))}]"
+        return str(descriptor.get("type"))
+
+    parts = []
+    fields = state["models"].get(entry.get("model") or "", {}).get("fields", [])
+    # (the value first, then the others as the snapshot has them)
+    for f in sorted(fields, key=lambda f: f["name"] != "value"):
+        described = name_of(
+            entry.get("valueType") if f["name"] == "value" else field_descriptor(f)
+        )
+        parts.append(
+            f'"{f["name"]}": {described}{" | null" if f.get("nullable") else ""}'
+        )
+    return "{" + ", ".join(parts) + "}"
+
+
+def value_wanted(entry: dict[str, Any] | None, state: dict[str, Any]) -> str:
+    """What a default for a field is, when it is not a literal's: for an annotated value, its map's shape"""
+    if entry and entry.get("kind") == "annotatedValue" and not entry.get("many"):
+        return f" (a map: {annotated_shape(entry, state)})"
+    return ""
+
+
 def required_literals(model: dict[str, Any]) -> list[dict[str, Any]]:
     return [
         f
@@ -144,8 +177,8 @@ def answers_needed(
             return [
                 Question(
                     "default",
-                    f"A value for {change.model}.{change.name} on {where} that exist "
-                    "(nothing: it fails if any exist)",
+                    f"A value for {change.model}.{change.name} on {where} that exist"
+                    f"{value_wanted(change.definition, state)} (nothing: it fails if any exist)",
                     field_descriptor(change.definition),
                     optional=True,
                 )
@@ -170,7 +203,7 @@ def answers_needed(
         return [
             Question(
                 "default",
-                f"A value for {change.model}.{change.name} {where}",
+                f"A value for {change.model}.{change.name} {where}{value_wanted(entry, state)}",
                 field_descriptor(entry) if entry else None,
             )
         ]

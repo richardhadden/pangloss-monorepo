@@ -1,6 +1,6 @@
 import { PageTitle, RequireLogin, useApi, useComponent, useTranslations, PageFrame, firstParam, Pager, readableTime, useItemName } from "@pangloss/interface-core";
 import { useNavigate, useParams, useSearchParams } from "@solidjs/router";
-import { createMemo, Errored, For, Loading, Show } from "solid-js";
+import { createMemo, Errored, For, isPending, Loading, Show } from "solid-js";
 import { getUserItems } from "../api";
 
 /** How many items a page has */
@@ -14,6 +14,8 @@ function UserItemList(props: { username: string; page: number; onPage: (page: nu
   const { t, language } = useTranslations();
   const items = createMemo(() => getUserItems(api, props.username, { page: props.page, pageSize: ITEMS_PAGE_SIZE }));
   const pages = () => Math.max(1, Math.ceil(items().count / ITEMS_PAGE_SIZE));
+  // (another page being read, this one still on show: greyed, and said to be busy)
+  const pending = () => isPending(items);
   return (
     <>
       <PageTitle section={props.username} />
@@ -23,6 +25,11 @@ function UserItemList(props: { username: string; page: number; onPage: (page: nu
           <span class="text-base font-normal text-slate-600">{items().user.fullName}</span>
         </Show>
       </h1>
+      <div
+        class={["transition-opacity", { "opacity-50": pending() }]}
+        aria-busy={pending() ? "true" : undefined}
+        data-testid="user-items"
+      >
       <Show
         when={items().results.length > 0}
         fallback={<p class="py-8 text-center text-slate-500">{t("users_no_items", "Nothing made or changed yet")}</p>}
@@ -54,6 +61,7 @@ function UserItemList(props: { username: string; page: number; onPage: (page: nu
         </ul>
         <Pager page={props.page} pages={pages()} onPage={props.onPage} />
       </Show>
+      </div>
     </>
   );
 }

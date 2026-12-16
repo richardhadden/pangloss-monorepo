@@ -8,7 +8,11 @@ transaction."""
 from typing import Any
 
 import neo4j
-from pangloss_cypher.migrations.operations import ident
+from pangloss_cypher.migrations.operations import (
+    enum_value_changed,
+    enum_value_in,
+    ident,
+)
 from pangloss_cypher import Transaction
 from pangloss_cypher import folded_label as folding
 from pangloss_models import PanglossMigrationError
@@ -55,10 +59,10 @@ def holds_enum(
     ref: str, descriptor: dict, enum: str, keys: str, depth: int = 0
 ) -> str | None:
     """A Cypher condition that is true when the value `ref` (of the type `descriptor`) has in it a
-    value of `enum` that is one of the `$keys` (their text); None if the type has no such enum"""
+    value of `enum` that is one of the `$keys` (by value: `enum_value_in`); None if the type has no such enum"""
     kind = descriptor.get("type")
     if kind == "enum":
-        return f"toString({ref}) IN ${keys}" if descriptor["enum"] == enum else None
+        return enum_value_in(ref, keys) if descriptor["enum"] == enum else None
     if kind == "list":
         inner = holds_enum(f"x{depth}", descriptor["item"], enum, keys, depth + 1)
         return f"any(x{depth} IN {ref} WHERE {inner})" if inner else None
@@ -75,13 +79,13 @@ def holds_enum(
 def rewrite_enum(
     ref: str, descriptor: dict, enum: str, values: str, depth: int = 0
 ) -> str | None:
-    """A Cypher expression for the value `ref` with the values of `enum` that are keys of the map
-    `$values` (by their text) changed to what it says; None if the type has no such enum"""
+    """A Cypher expression for the value `ref` with the values of `enum` that are the first of a pair of `$values`
+    (pairs `[old, new]`, by value: `enum_value_changed`) changed to the second; None if the type has no such enum"""
     kind = descriptor.get("type")
     if kind == "enum":
         if descriptor["enum"] != enum:
             return None
-        return f"coalesce(${values}[toString({ref})], {ref})"
+        return enum_value_changed(ref, values)
     if kind == "list":
         inner = rewrite_enum(f"x{depth}", descriptor["item"], enum, values, depth + 1)
         return f"[x{depth} IN {ref} | {inner}]" if inner else None

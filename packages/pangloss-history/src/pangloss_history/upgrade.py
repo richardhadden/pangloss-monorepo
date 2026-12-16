@@ -831,7 +831,7 @@ class Upgrader:
         """As the database's migration: an embedded object of a class the field no longer allows (none of its class's
         labels is one it names) is removed (said, not blocking) when the migration says `on_narrowing: "remove"`, and
         is a problem otherwise"""
-        if change.safety != "lossy":
+        if not change.narrows:
             return
         allowed = set(change.types) or (
             {change.new_model} if change.new_model else set()

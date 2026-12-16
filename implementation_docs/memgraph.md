@@ -211,6 +211,57 @@ Returns `_ListItems` of `ReferenceView`s of all concrete subtypes of `cls`. Defa
 
 `Database.read_transaction` / `write_transaction` open a session per call. If a write function raises, its transaction is rolled back and the exception propagates (the checks above rely on this to leave data untouched). Transient conflicts, such as two updates of the same document at once, are retried by the driver for up to `max_transaction_retry_time` (10 seconds); an update that says which version it is based on (`expected_version`) is then refused if it is no longer the latest, and one that does not says nothing: the last write wins.
 
+## Faults to report to Memgraph
+
+Found while building, with the smallest case that shows each. Not yet reported (no network from where they were found).
+
+### A datetime before 1970 through Bolt (Memgraph 3.14.0, Python driver `neo4j` 6.2.0; found 2026-12-16)
+
+Measured 2026-12-17 against the test Memgraph (`memgraph/memgraph-mage:3.14.0`), each value in a connection of its
+own:
+
+- **A naive datetime before 1970 with a time of day, sent as a parameter, drops the connection.** Bolt sends a
+  `LocalDateTime` as seconds and nanoseconds since 1970 (`0 <= nanoseconds < 10⁹`). Memgraph's decoder refuses every
+  value whose seconds are below 0 and not a whole number of days: `1956-05-07T03:48:18`, `1969-12-31T23:59:59`,
+  `1969-12-30T23:59:59`, `0001-01-01T00:00:01` all end with "Failed to read from defunct connection" (the driver
+  tries again for ten seconds and gives up, `ServiceUnavailable`; the server logs "Exception was thrown while
+  processing event in Bolt session"). Midnight is taken (`1969-12-31T00:00:00`, `1800-01-01T00:00:00.000001`, the
+  seconds a whole number of days); an aware datetime (`DateTime` with an offset) is taken at any time, and so is the
+  same value made in Cypher (`localDateTime('1956-05-07T03:48:18')`).
+- **A datetime before 1970 with a fraction of a second is sent back in a form Bolt does not allow.** Memgraph rounds
+  the seconds towards 0 and makes the fraction negative: `localDateTime('1800-01-01T00:00:00.000001')` comes as
+  `(-5364662399, -999999000)`, where Bolt has `(-5364662400, 1000)`, and the driver refuses the record
+  (`BrokenRecordError`, "Nanosecond out of range"). Naive and aware alike; whole seconds are sent rightly
+  (`1969-12-31T23:59:59` as `(-1, 0)`). The value is stored rightly: `toString` gives it.
+
+The smallest case:
+
+```python
+import datetime
+from neo4j import GraphDatabase
+
+driver = GraphDatabase.driver("bolt://localhost:7687", auth=("", ""))
+with driver.session() as session:
+    # 1. the connection is dropped (ServiceUnavailable after the driver's retries)
+    session.run("RETURN $v AS v", v=datetime.datetime(1969, 12, 31, 23, 59, 59)).consume()
+with driver.session() as session:
+    # 2. BrokenRecordError: Memgraph sends (-5364662399, -999999000)
+    session.run("RETURN localDateTime('1800-01-01T00:00:00.000001') AS v").single()["v"]
+```
+
+How Pangloss goes round them, in `pangloss_memgraph.databases.memgraph.temporal`: a query whose parameters hold a
+naive datetime before 1970 is sent with that value as its ISO text, and the parameter in the query is replaced by an
+expression that makes the value again (`localDateTime(...)`), only at the places of the parameter that hold one
+(rows of one shape share an expression); a query without one is sent as it is. This is done by the transaction the
+dialect gives (`MemgraphDialect.wrap_transaction`), so every write, search and migration has it. The driver's
+reading of a datetime is mended when the package is imported (`temporal.install`: a fraction below 0 is taken as
+Memgraph means it), for every connection made after. Measured 2026-12-17 on the test Memgraph, 20 nodes of 10
+properties with three datetimes each (`CREATE ... SET node = row.properties`, median of 200): 2.1 ms with dates after
+1970 sent as they are, 1.0 ms with the same dates before 1970 sent as text and made in the query (the driver's packing
+of a datetime costs more than Memgraph's `localDateTime`); looking for such a value costs about 30 µs a write of 20
+rows where there is none. A newer Memgraph was not tried (the image on this machine tagged `latest` is 3.13.1, which has
+both faults).
+
 ## Known rough edges
 
 - A list with nothing in it, or a page past the end, has no rows in the query: `list_items` then gives an empty page, with the real count (worked out by running the query for the first page).

@@ -27,7 +27,7 @@ import {
 } from "@pangloss/interface-core";
 import type { RouteProps } from "@solidjs/router";
 import { useSearchParams } from "@solidjs/router";
-import { createEffect, createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Errored, For, isPending, Loading, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { Component } from "solid-js";
 import { getDegrees, getNetwork } from "../api";
@@ -462,6 +462,9 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
       );
     },
   );
+  // (another view, number of steps, kinds, or networks opened (`?open=`) being read, the graph before still on show:
+  // the graph and its list greyed, and said to be busy)
+  const pending = () => isPending(parts);
   const degrees = () => (counted()?.of === counting() ? counted() : undefined);
   // (what is read is what the server writes into the page; the one graph of it is worked out on each side)
   const read = createMemo(() => {
@@ -637,6 +640,11 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
             </Show>
           </div>
           <CutNotice cut={network().cut} opened={read().cut.length} />
+          <div
+            class={["transition-opacity", { "opacity-50": pending() }]}
+            aria-busy={pending() ? "true" : undefined}
+            data-testid="network-body"
+          >
           <Show
             when={network().edges.length > 0}
             fallback={
@@ -678,6 +686,7 @@ export function Loaded(props: { type: string; id: string; loader?: Loader }) {
               </For>
             </div>
           </Show>
+          </div>
         </PageFrame>
       )}
     </Show>
