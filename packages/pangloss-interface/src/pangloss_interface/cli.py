@@ -24,6 +24,7 @@ from pangloss_interface.modules import (
     discover,
     problems,
     read_manifests,
+    warnings,
 )
 from pangloss_interface.pages import (
     HOME_FILE,
@@ -211,20 +212,25 @@ def built_server(directory: Path) -> Path:
     return directory / "interface-app" / "dist" / "server" / "node.js"
 
 
-def module_problems(ctx: typer.Context, runtime: Runtime, directory: Path) -> list[str]:
-    """What the models and the modules' manifests say that does not fit (the working directory is prepared)"""
+def module_problems(
+    ctx: typer.Context, runtime: Runtime, directory: Path
+) -> tuple[list[str], list[str]]:
+    """What the models and the modules' manifests say that does not fit, and what may be meant but likely is not
+    (warnings, which fail nothing) (the working directory is prepared)"""
     project = project_of(ctx)
     modules = modules_of(project)
     exported = export_or_exit(project)
     try:
         manifests = read_manifests(runtime, directory, modules)
     except ManifestError as error:
-        return [f"The manifests of the interface modules could not be read: {error}"]
+        return [
+            f"The manifests of the interface modules could not be read: {error}"
+        ], []
     routes = [route["path"] for found in manifests.values() for route in found.routes]
     return [
         *problems(modules, manifests, exported),
         *page_problems(project.location.root, exported, routes),
-    ]
+    ], warnings(manifests)
 
 
 @cli.command()
@@ -395,7 +401,9 @@ def check(ctx: typer.Context, runtime: str | None = RuntimeOption) -> None:
     ensure_installed(found, directory)
     run_or_exit(found.script("typecheck"), directory)
     run_or_exit(found.script("check:layers"), directory)
-    wrong = module_problems(ctx, found, directory)
+    wrong, doubtful = module_problems(ctx, found, directory)
+    for message in doubtful:
+        typer.secho(f"warning: {message}", fg="yellow", err=True)
     for message in wrong:
         typer.secho(message, fg="red", err=True)
     if wrong:

@@ -34,6 +34,7 @@ from pangloss_api.request_log import RequestLogger
 from pangloss_api.search_text import add_search_text
 from pangloss_api.routes import (
     autocomplete,
+    heads,
     merges,
     references,
     search,
@@ -294,6 +295,7 @@ def create_app() -> FastAPI:
     app.include_router(search.router)
     app.include_router(search_everything.router)
     app.include_router(merges.router)
+    app.include_router(heads.router)
     for router in app_routers(settings.INSTALLED_APPS):
         app.include_router(router)
     for model in routable_models():

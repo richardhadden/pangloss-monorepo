@@ -498,6 +498,64 @@ def created_with_companions(
     return item, companions
 
 
+def head_sent(instance: Any) -> dict[str, Any]:
+    """One head of `POST /api/create-heads`: a `Create` as it is; a `CreateDB` as the `Create` it was made from
+    (`_to_db_model`), with its id, so that a later head can name it by that id"""
+    from pangloss_models.model_bases.base_models import _CreateDBBase
+
+    if isinstance(instance, _CreateDBBase):
+        made_from = instance._made_from
+        if made_from is None:
+            raise TypeError(
+                f"create_heads over the SDK sends each head as its Create: this {type(instance).__name__} was not "
+                "made from one (make it with Create(...)._to_db_model())"
+            )
+        return {
+            "item": made_from.model_dump(mode="json", by_alias=True),
+            "id": str(instance.id),
+        }
+    return {"item": instance.model_dump(mode="json", by_alias=True)}
+
+
+def create_heads(
+    instances: Iterable[Any], detail: bool = False, **options: Any
+) -> Call:
+    """`POST /api/create-heads` (implementation_docs/companion-documents.md): `options` are those of `create`, for
+    every head"""
+    params = {
+        **(
+            write_params(detail, options.get("published"), options.get("review_status"))
+            or {}
+        ),
+        **creator_params(options.get("created_by"), options.get("toolchain")),
+        **instruction_params(options.get("instructions")),
+    }
+    if options.get("review_assigned_to") is not None:
+        # (with `pangloss-review`, as for `create`: who is to review the new documents)
+        params["review_assigned_to"] = options["review_assigned_to"]
+    return Call(
+        "POST",
+        "/api/create-heads",
+        params=params or None,
+        json={"items": [head_sent(instance) for instance in instances]},
+        needs_login=True,
+    )
+
+
+def created_heads(response: Any, detail: bool = False) -> list[Any]:
+    """The `ReferenceView` of each head made (with `detail`, its `HeadView`), in the order sent"""
+    from pangloss_models import ModelRegistry
+
+    check(response)
+    made = []
+    for item in response.json()["items"]:
+        model = ModelRegistry.all_models()[item["type"]]
+        made.append(
+            (model.HeadView if detail else model.ReferenceView).model_validate(item)
+        )
+    return made
+
+
 def created(instance: Any, response: Any, detail: bool = False) -> Any:
     check(response)
     owner = instance._owner

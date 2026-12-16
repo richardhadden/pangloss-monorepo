@@ -110,12 +110,15 @@ export const MODULE_SHAPE = {
     },
   },
   slots: { kind: "record", optional: true, of: { kind: "record", of: loader } },
+  places: { ...strings, optional: true },
 } as const satisfies ShapeOf<ModuleManifest>;
 
-/** One thing wrong with a manifest: where (`["listFilters", "Status", "params"]`), and what */
+/** One thing wrong with a manifest: where (`["listFilters", "Status", "params"]`), and what; a `warning` does not
+ *  fail the check */
 export interface ManifestProblem {
   path: string[];
   problem: string;
+  warning?: true;
 }
 
 function describe(shape: Shape): string {
@@ -257,5 +260,134 @@ export function checkManifest(
   }
   const found: ManifestProblem[] = [];
   checkKeys(shape, manifest, [], found);
+  return found;
+}
+
+/**
+ * The places of `slots` that core itself draws (`useModules().slot(...)` in core: the navigation bar's `nav`). The
+ * other places are a module's own, each declared by the module that draws it (the manifest's `places`: `admin` of
+ * pangloss_admin, `reconcileCandidates` of pangloss_review, `networkEdge` of pangloss_network)
+ */
+export const CORE_PLACES: readonly string[] = ["nav"];
+
+/** The places the modules given declare (`places`), each with the names of the modules that declare it */
+export function placesOf(manifests: readonly unknown[]): ReadonlyMap<string, string[]> {
+  const found = new Map<string, string[]>();
+  for (const manifest of manifests) {
+    if (!isObject(manifest) || !Array.isArray(manifest.places)) continue;
+    const name = typeof manifest.name === "string" ? manifest.name : "?";
+    for (const place of manifest.places) {
+      if (typeof place !== "string") continue;
+      const by = found.get(place) ?? [];
+      if (!by.includes(name)) by.push(name);
+      found.set(place, by);
+    }
+  }
+  return found;
+}
+
+// (what Vite, Node and the bundlers say of an import whose file is not there)
+const MISSING_FILE = /Failed to load url|Does the file exist|Cannot find module|ERR_MODULE_NOT_FOUND|Failed to resolve import/;
+
+// (how many letters two names are apart: put in, taken out, changed, or two side by side swapped)
+function distance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i]![j] = Math.min(d[i]![j]!, d[i - 2]![j - 2]! + 1);
+    }
+  }
+  return d[a.length]![b.length]!;
+}
+
+// (whether a name is nearly another: another case, a letter off, or two off in a longer name)
+const nearly = (known: string, name: string) =>
+  known.toLowerCase() === name.toLowerCase() ||
+  distance(known, name) <= (Math.min(known.length, name.length) >= 6 ? 2 : 1);
+
+/**
+ * What is wrong with the places a manifest declares and the parts it gives to named places (`slots`), beyond their
+ * shape (`checkManifest`), among the places of the installed modules (`places`, by `placesOf` of every manifest; by
+ * default this one's own):
+ *
+ * - a place it declares that is core's, or that another module declares too (said with both names);
+ * - a part given to a place neither core nor any installed module draws. One nearly a known place's name (another
+ *   case, a letter off: `Nav`, `admn`) is a mistake for it, and fails. Another is a warning only (`warning: true`): it
+ *   may be the place of a module that is simply not installed (pangloss_derived fills `networkEdge` of
+ *   pangloss_network, which a project may leave out), which cannot be told from here; its parts are never drawn then;
+ * - a part whose loader does not give a component: it is called (the check of `pangloss interface check` calls it in
+ *   Vite's server), and the default export of its module must be a function;
+ * - a part whose file is not there.
+ *
+ * What cannot be checked so: what the component draws (that a part of `nav` is a `NavPartLink` under a
+ * `NavPartSection`, so that the bar's filter and keys reach it), and whom it shows to. Nor a part that throws for
+ * another reason when it is loaded: outside the application, one that makes a `live()` feed or calls a server
+ * function at the top of its file throws, and works in the application; it is passed over. Nor which module reads a
+ * place: `useModules().slot(name)` does not know its caller, so the development build warns only of a place that no
+ * module declares at all.
+ */
+export async function checkSlots(manifest: unknown, places?: ReadonlyMap<string, readonly string[]>): Promise<ManifestProblem[]> {
+  if (!isObject(manifest)) return [];
+  const declared = places ?? placesOf([manifest]);
+  const self = typeof manifest.name === "string" ? manifest.name : "?";
+  const found: ManifestProblem[] = [];
+  if (Array.isArray(manifest.places)) {
+    for (const place of manifest.places) {
+      if (typeof place !== "string") continue;
+      if (CORE_PLACES.includes(place)) {
+        found.push({ path: ["places"], problem: `"${place}" is a place core draws: a module does not declare it` });
+        continue;
+      }
+      const others = (declared.get(place) ?? []).filter((name) => name !== self);
+      if (others.length > 0) {
+        found.push({
+          path: ["places"],
+          problem: `"${place}" is declared by ${[self, ...others].join(" and ")}: a place is drawn by one module only`,
+        });
+      }
+    }
+  }
+  if (!isObject(manifest.slots)) return found;
+  const known = [...CORE_PLACES, ...declared.keys()];
+  const said = `places drawn: ${known.join(", ")}`;
+  for (const [place, parts] of Object.entries(manifest.slots)) {
+    if (!known.includes(place)) {
+      const meant = known.find((each) => nearly(each, place));
+      found.push(
+        meant
+          ? { path: ["slots", place], problem: `is a place no module draws: did you mean "${meant}"? (${said})` }
+          : {
+              path: ["slots", place],
+              problem: `is a place no installed module draws: its parts are drawn only where the module that declares it is installed (${said})`,
+              warning: true,
+            },
+      );
+    }
+    if (!isObject(parts)) continue;
+    for (const [name, load] of Object.entries(parts)) {
+      // (one that is not a loader is said by the shape)
+      if (typeof load !== "function") continue;
+      try {
+        const loaded: unknown = await (load as () => unknown)();
+        const given = isObject(loaded) || typeof loaded === "function" ? (loaded as { default?: unknown }).default : undefined;
+        if (typeof given !== "function") {
+          found.push({
+            path: ["slots", place, name],
+            problem: `gives no component: the default export of what it loads is ${what(given)}, where it should be a component`,
+          });
+        }
+      } catch (error) {
+        // Only a file that is not there is the module's fault. A part
+        // that runs app code when it is loaded (a live() feed, a server
+        // function) can throw here, outside the app, and work in it.
+        const message = error instanceof Error ? error.message : String(error);
+        if (MISSING_FILE.test(message)) {
+          found.push({ path: ["slots", place, name], problem: `could not be loaded: ${message}` });
+        }
+      }
+    }
+  }
   return found;
 }

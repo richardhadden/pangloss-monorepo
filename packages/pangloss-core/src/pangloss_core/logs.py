@@ -133,6 +133,8 @@ def configure_logging(
 
 
 def configure_from_settings(settings: Any) -> None:
+    from pangloss_core.settings import core_setting
+
     configure_logging(
-        getattr(settings, "LOG_LEVEL", "INFO"), getattr(settings, "LOG_FORMAT", "text")
+        core_setting("LOG_LEVEL", settings), core_setting("LOG_FORMAT", settings)
     )

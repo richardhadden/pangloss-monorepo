@@ -795,7 +795,10 @@ no section: nothing drawn, nothing logged, and the pairs through near entities a
   logged out); `pending` and `rebuild_due` (to someone logged in) say so in a line. The section's `data-near-settled`
   says when they have come (or failed), for a test that waits on them.
 - **Nothing to compare with**: a line, until the pairs through near entities say otherwise.
-- Read again on login and logout; nothing in it writes.
+- Read again on login and logout; nothing in it writes. ✅ (2026-12-16) On a login or logout the comparison is asked at
+  once, beside the page's new read of the item, with the type and id it had, not once the item has come; and a read
+  made again with the same of everything (as when the item has come again) is the one already made: no second request
+  of it nor of the pairs through near entities (`readOnce` in `ComparedSection.tsx`, as vectors' `SimilarSection`).
 
 ### "Similar" labelled by relation ✅
 

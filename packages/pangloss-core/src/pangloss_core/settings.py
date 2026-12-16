@@ -19,11 +19,14 @@ from pydantic_settings import (
 )
 
 from pangloss_core.app_settings import (
+    NOT_SHOWN,
     SETTING_NAME,
     Declared,
     PanglossSettingsError,
     Setting,
     collect,
+    secret_fields,
+    secret_names,
 )
 
 # An origin is a scheme, host and (maybe) port, and no more
@@ -124,9 +127,32 @@ _dotenv_read: ContextVar[_DotEnvLeavingOutUndeclared | None] = ContextVar(
 )
 
 
+class _NotShown:
+    """What the `repr` of settings shows in place of a secret's value"""
+
+    def __repr__(self) -> str:
+        return NOT_SHOWN
+
+
+def _repr_args_hiding_secrets(
+    hidden: set[str], args: typing.Iterable[tuple[str | None, typing.Any]]
+) -> typing.Iterator[tuple[str | None, typing.Any]]:
+    for name, value in args:
+        yield name, (_NotShown() if name in hidden and value is not None else value)
+
+
 class DatabaseSettings(PydanticBaseSettings):
     # A refused setting is named, never shown: the values are passwords and keys (see `ClientSettings`)
     model_config = SettingsConfigDict(hide_input_in_errors=True)
+
+    # The fields that are, or may hold, a secret (a password; an address that may carry one): not in the `repr`,
+    # "secret" in `pangloss settings`. A backend's class names its own (`pangloss_core.app_settings.secret_names`)
+    secret_settings: typing.ClassVar[frozenset[str]] = frozenset()
+
+    def __repr_args__(self):  # (the values of secret fields not shown)
+        return _repr_args_hiding_secrets(
+            secret_names(type(self)), super().__repr_args__()
+        )
 
 
 class ClientSettings(PydanticBaseSettings):
@@ -186,6 +212,11 @@ class ClientSettings(PydanticBaseSettings):
     # Whether the settings the installed apps declare are read (a project's), or none (a client's)
     reads_app_settings: typing.ClassVar[bool] = False
 
+    # The fields that are, or may hold, a secret, besides those of pydantic's secret types (`SecretStr`): never in a
+    # `repr` or an error, "secret" in `pangloss settings` (`pangloss_core.app_settings.secret_names`). A name here
+    # stays secret when a project's class declares the field again; a project's class may name its own
+    secret_settings: typing.ClassVar[frozenset[str]] = frozenset()
+
     # (what `.env` gave that the class does not declare, by name, and where it was read; the apps' declarations once
     # read)
     _left_out: dict[str, str | None] = PrivateAttr(default_factory=dict)
@@ -242,6 +273,9 @@ class ClientSettings(PydanticBaseSettings):
                         return values[name]
             return super().__getattr__(name)
 
+    def __repr_args__(self):  # (the values of secret fields not shown)
+        return _repr_args_hiding_secrets(secret_fields(self), super().__repr_args__())
+
     @classmethod
     def settings_customise_sources(
         cls,
@@ -273,6 +307,7 @@ class ClientSettings(PydanticBaseSettings):
 
 class BaseSettings[TDatabaseSettings: DatabaseSettings](ClientSettings):
     reads_app_settings: typing.ClassVar[bool] = True
+    secret_settings: typing.ClassVar[frozenset[str]] = frozenset({"AUTHJWT_SECRET_KEY"})
 
     PROJECT_NAME: typing.Annotated[
         str,
@@ -466,6 +501,8 @@ __all__ = [
     "PanglossSettingsWarning",
     "Setting",
     "configure",
+    "core_default",
+    "core_setting",
     "get_settings",
     "model_setting",
     "model_settings",
@@ -506,3 +543,28 @@ def get_settings() -> BaseSettings:
             "There are no settings yet: import the project's settings module (which makes them) first"
         )
     return settings
+
+
+def core_default(name: str) -> typing.Any:
+    """The default the core declares for its setting `name` (`SEARCH_TIMEOUT_SECONDS`: 30): what is read where there
+    are no settings, written once, on the field. A `KeyError` for a name that is no setting of the core's, or one
+    with no default"""
+    info = {**ClientSettings.model_fields, **BaseSettings.model_fields}.get(name)
+    if info is None:
+        raise KeyError(f"{name} is not a setting of pangloss_core")
+    if info.is_required():
+        raise KeyError(f"{name} is a setting of pangloss_core with no default")
+    return info.get_default(call_default_factory=True)
+
+
+def core_setting(name: str, settings: typing.Any = None) -> typing.Any:
+    """A setting of the core's: of `settings` (or the project's), or else the default the core declares
+    (`core_default`), as an app's `Setting.get` is. For code that may run with no settings, or a stand-in's"""
+    if settings is None:
+        settings = globals().get("SETTINGS")
+    if settings is not None:
+        try:
+            return getattr(settings, name)
+        except AttributeError:
+            pass
+    return core_default(name)

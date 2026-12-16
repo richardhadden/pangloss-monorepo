@@ -210,6 +210,17 @@ def routable_models() -> list[type[Document | Entity]]:
     ]
 
 
+def creatable(model: type[Document | Entity]) -> bool:
+    """Whether the class has a create of its own (`POST /api/NAME`, and a head of `POST /api/create-heads`): not
+    abstract, not a document that is only ever part of another (`create_directly=False`), and written by people (not a
+    derived document, which its worker makes)"""
+    return (
+        not getattr(model._meta, "abstract", False)  # type: ignore[attr-defined]
+        and getattr(model._meta, "create_directly", True)  # type: ignore[attr-defined]
+        and hooks.written_by_people(model)
+    )
+
+
 async def called(value: Any) -> Any:
     """The result of a database function, which may or may not be async"""
     return await value if inspect.isawaitable(value) else value
@@ -680,11 +691,7 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
     # A document that is only ever part of another (`create_directly=False`) is not made here:
     # what there is of it can still be edited, updated and deleted
     # (nor a class that people do not write: a derived document, which its worker makes)
-    creatable = (
-        writable
-        and getattr(model._meta, "create_directly", True)
-        and hooks.written_by_people(model)
-    )
+    can_create = writable and creatable(model)
     # A read by a class gives a node of a subclass as that subclass: its view is of the subclass
     # (`type` says which), it is edited at the subclass's route, and it cannot be updated as this class.
     # The same of an item of a class that fulfils this one (`Fulfils`), which a read by this class finds too
@@ -777,7 +784,7 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
                 status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)
             ) from error
 
-    if creatable:
+    if can_create:
 
         @router.post(
             "",
@@ -832,7 +839,7 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
             say_resolved(response, resolved)
             return created
 
-    if creatable and is_entity and companions_of(model):
+    if can_create and is_entity and companions_of(model):
         add_with_companions_route(
             router, model, protection.read_only if protection else ()
         )

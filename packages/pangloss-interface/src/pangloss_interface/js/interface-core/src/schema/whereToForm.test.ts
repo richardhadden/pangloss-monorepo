@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { ModelDefinition, ModelDefinitions } from "../types";
-import { compileSearch, extraRowsOf } from "./searchForm";
+import { compileSearch, extraRowsOf, searchFieldsOf } from "./searchForm";
 import type { NodeSearch } from "./searchForm";
 import { pickedIds, whereToForm, withLabels } from "./whereToForm";
 
@@ -380,4 +380,140 @@ test("the ids of the entities a form picks, at any depth, each once; then their 
 test("a form that is not of a list offers no order", () => {
   expect(extraRowsOf(definitions, "Letter", { root: true })).toContain("order");
   expect(extraRowsOf(definitions, "Letter", { root: true, order: false })).not.toContain("order");
+});
+
+// (the definitions with an edge model on the way of `sender` (`ViaEdge[Person, Certainty]`), and of `statements`
+// through a wrapper (`Negative[ViaEdge[Activity, Weight]]`): what `via` can ask of)
+const withEdges = {
+  ...definitions,
+  models: {
+    ...definitions.models,
+    Certainty: model("Certainty", { kind: "EdgeModel" }),
+    Weight: model("Weight", { kind: "EdgeModel" }),
+  },
+  searchPatterns: {
+    ...definitions.searchPatterns,
+    Letter: {
+      ...definitions.searchPatterns!.Letter!,
+      fields: {
+        ...definitions.searchPatterns!.Letter!.fields,
+        sender: { operators: "relation", targets: ["Person"], edges: ["Certainty"] },
+        statements: { operators: "relation", targets: ["Activity"], edges: ["Certainty", "Weight"] },
+      },
+    },
+  },
+  edgePatterns: {
+    Certainty: { fields: { value: { operators: "compare", value: { type: "int" } } } },
+    Weight: { fields: { note: { operators: "text", value: { type: "str" } }, heavy: { operators: "choice", value: { type: "bool" } } } },
+  },
+} as unknown as ModelDefinitions;
+
+const sure = (value: number): NodeSearch => ({ type: "Certainty", fields: { value: { op: "gte", value } } });
+
+const viaCases: [string, NodeSearch][] = [
+  ["any of, by an edge", { type: "Letter", fields: { sender: { op: "any", entities: [smith], via: [sure(8)] } } }],
+  ["all of, by an edge", { type: "Letter", fields: { sender: { op: "all", entities: [smith, jones], via: [sure(8)] } } }],
+  ["has any, by an edge", { type: "Letter", fields: { sender: { op: "exists", via: [sure(3)] } } }],
+  ["by an edge alone", { type: "Letter", fields: { sender: { op: "any", entities: [], via: [sure(3)] } } }],
+  ["an edge with nothing asked of it", { type: "Letter", fields: { sender: { op: "exists", via: [{ type: "Certainty" }] } } }],
+  [
+    "negated, with through",
+    { type: "Letter", fields: { sender: { op: "any", entities: [smith], through: ["Negative"], via: [sure(8)], not: true } } },
+  ],
+  [
+    "two edges in order, a nested pattern",
+    {
+      type: "Letter",
+      fields: {
+        statements: {
+          op: "match",
+          node: { type: "Activity" },
+          via: [{ type: "Weight", fields: { note: { op: "contains", value: "x" }, heavy: { op: "in", value: [true] } } }, sure(2)],
+        },
+      },
+    },
+  ],
+  [
+    "an edge's condition negated, and another on the same field",
+    {
+      type: "Letter",
+      fields: {
+        sender: {
+          op: "exists",
+          via: [{ type: "Certainty", fields: { value: { op: "lt", value: 3, not: true, and: [{ op: "gt", value: 0 }] } } }],
+        },
+      },
+    },
+  ],
+  [
+    "a second condition on the field with an edge of its own",
+    { type: "Letter", fields: { sender: { op: "any", entities: [smith], via: [sure(8)], and: [{ op: "any", entities: [jones], via: [sure(2)] }] } } },
+  ],
+];
+
+test("an edge of a relation's way is a `via` of the relation's condition, in the order added", () => {
+  expect(compileSearch(viaCases[0]![1])).toEqual({
+    sender: { is_any: ["p1"], via: [{ type: "Certainty", where: { value: { gte: 8 } } }] },
+  });
+  expect(compileSearch(viaCases[4]![1])).toEqual({ sender: { exists: true, via: [{ type: "Certainty" }] } });
+  // (alone, it asks only that there is a relation by such a way)
+  expect(compileSearch(viaCases[3]![1])).toEqual({ sender: { via: [{ type: "Certainty", where: { value: { gte: 3 } } }] } });
+  expect(compileSearch(viaCases[6]![1])).toEqual({
+    statements: {
+      type: "Activity",
+      via: [
+        { type: "Weight", where: { note: { contains: "x" }, heavy: { in: [true] } } },
+        { type: "Certainty", where: { value: { gte: 2 } } },
+      ],
+    },
+  });
+  // (has none: of any way, as with through)
+  expect(compileSearch({ type: "Letter", fields: { sender: { op: "missing", via: [sure(8)] } } })).toEqual({
+    sender: { exists: false },
+  });
+});
+
+test.each(viaCases)("a `via` read back, as it is stored, keys sorted: %s", (_, form) => {
+  const where = compileSearch(form);
+  const read = whereToForm(withEdges, form.type, sorted(where ?? {}) as Record<string, unknown>);
+  expect(read).not.toBeNull();
+  expect(compileSearch(read!)).toEqual(where);
+});
+
+test("a `via` read back is the form's edges, as they were", () => {
+  const form: NodeSearch = { type: "Letter", fields: { sender: { op: "exists", through: ["Negative"], via: [sure(8)] } } };
+  expect(whereToForm(withEdges, "Letter", compileSearch(form))).toEqual(form);
+});
+
+test("a `via` the form cannot show is no form", () => {
+  const none = (where: Record<string, unknown>, type = "Letter") => expect(whereToForm(withEdges, type, where)).toBeNull();
+  // (a wrapper in it; an edge model the field's way cannot have; on a field that has no edges)
+  none({ sender: { is: "p1", via: [{ type: "Negative" }] } });
+  none({ sender: { is: "p1", via: [{ type: "Weight" }] } });
+  none({ year: { eq: 1, via: [{ type: "Certainty" }] } });
+  // (a key an item does not have; a field its edge model does not have; an empty or a wrong `via`)
+  none({ sender: { is: "p1", via: [{ type: "Certainty", edge: {} }] } });
+  none({ sender: { is: "p1", via: [{ type: "Certainty", where: { colour: { eq: "red" } } }] } });
+  none({ sender: { is: "p1", via: [{ type: "Certainty", where: { label: { eq: "x" } } }] } });
+  none({ sender: { is: "p1", via: [] } });
+  none({ sender: { is: "p1", via: { type: "Certainty" } } });
+  // (rows that are not fields in an edge's where: the form has none there)
+  none({ sender: { is: "p1", via: [{ type: "Certainty", where: { $any_of: [{ value: { eq: 1 } }, { value: { eq: 2 } }] } }] } });
+  // (has none, by such a way: the form's "has none" is of any way)
+  none({ sender: { exists: false, via: [{ type: "Certainty" }] } });
+  // (all of several, each by another way)
+  none({ $not: { $all: [{ sender: { is: "p1", via: [{ type: "Certainty" }] } }, { sender: { is: "p2" } }] } });
+  // (on what a document mentions, or what refers to an entity)
+  none({ $mentions: { is: "p1", via: [{ type: "Certainty" }] } });
+  none({ $incoming: [{ type: "Letter", field: "sender", via: [{ type: "Certainty" }] }] }, "Person");
+  // (and the last edge alone, `edge`, still is not)
+  none({ sender: { is: "p1", edge: { type: "Certainty" } } });
+});
+
+test("an edge model's fields are its own values: no label", () => {
+  expect(searchFieldsOf(withEdges, "Weight")).toEqual([
+    { name: "note", operators: "text", value: { type: "str" } },
+    { name: "heavy", operators: "choice", value: { type: "bool" } },
+  ]);
+  expect(searchFieldsOf(withEdges, "Letter").find((field) => field.name === "sender")?.edges).toEqual(["Certainty"]);
 });

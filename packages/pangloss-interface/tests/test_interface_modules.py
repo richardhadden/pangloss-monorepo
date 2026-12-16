@@ -563,7 +563,7 @@ def test_a_manifest_read_in_node_is_checked_against_the_shape_core_gives(
         "itemSection: is not known here (a manifest has: "
         "name, requires, components, routes, collapseRules, labelFormatters, consoleActions, jsonLinkIn, "
         "newItemActions, newItemFields, editItemFields, itemSections, itemNotices, resultMarks, partActions, "
-        "incomingViews, userHref, notOffered, listLabels, listFilters, slots)",
+        "incomingViews, userHref, notOffered, listLabels, listFilters, slots, places)",
     )
 
 
@@ -595,3 +595,36 @@ def test_every_module_in_the_repository_fits_the_shape_of_a_manifest(tmp_path):
         for app, manifest in found.items()
         if manifest.shape_problems
     } == {}
+    # (every module of the repository given at once: every place a part is given to is declared by one of them)
+    assert {
+        app: manifest.shape_warnings
+        for app, manifest in found.items()
+        if manifest.shape_warnings
+    } == {}
+    assert found["pangloss_admin"].places == ("admin",)
+
+
+def test_a_manifests_warnings_are_said_apart_from_its_problems():
+    from pangloss_interface.modules import Manifest, warnings
+
+    manifest = Manifest.from_data(
+        {
+            "name": "pangloss_derived",
+            "places": ["mine"],
+            "shapeProblems": [
+                {"path": ["slots", "admn"], "problem": "is a place no module draws"}
+            ],
+            "shapeWarnings": [
+                {
+                    "path": ["slots", "networkEdge"],
+                    "problem": "is a place no installed module draws",
+                }
+            ],
+        }
+    )
+    assert manifest.places == ("mine",)
+    assert manifest.shape_problems == ("slots.admn: is a place no module draws",)
+    assert warnings({"pangloss_derived": manifest}) == [
+        "pangloss_derived: slots.networkEdge: is a place no installed module draws"
+    ]
+    assert warnings({"plain": Manifest.from_data({"name": "plain"})}) == []

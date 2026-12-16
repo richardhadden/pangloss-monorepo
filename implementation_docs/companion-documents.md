@@ -177,7 +177,36 @@ declared companion may be sent (an SDK script making people with their namings).
 **Python and the SDK**: `await Person.Create(...).save_with_companions({"naming_and_gender": {...}})`, taking the
 companions as dicts (the slot cannot be filled before the id exists, so a `Factoid.Create` cannot be built first),
 giving `(person, [factoid])`. Run over HTTP in the SDK by the route above. `create_heads` is public as well, for writes
-that give their own ids.
+that give their own ids, and has a route of its own (next).
+
+### Several heads over the API ✅
+
+Built 2026-12-16 (`TODO.md`, "`create_heads` over the SDK"): `POST /api/create-heads` (`pangloss_api/routes/heads.py`),
+for a script that needs several heads at once that are not companions. The body is
+`{"items": [{"item": <NAME.Create>, "id": <uuid, optional>}, ...]}`; each is written as `create_heads` writes it, in the
+order sent, in one transaction.
+
+- **Ids.** A head has the id the request gives it beside its item (`Create._to_db_model(id=...)`), else a new one, so
+  that a later item names an earlier one: as a caller of `create_heads` in Python gives a `CreateDB` it made. An id
+  given twice in a request is a 422 at `items[i].id`; one some node has already is refused by the write's own check of
+  ids, as any create's is. An item of a class with `create_with_id` may give its id in the item instead, not in both.
+- **Limits.** 1 to `MOST_HEADS` (100) items, a 422 at `items` otherwise: all of them are checked and planned in the one
+  transaction, which is held while they are written. Logged in. Each item is refused as its own `POST /api/NAME`
+  would be: of a class with no create of its own (abstract, `create_directly=False`, or written by something other
+  than people: a 422 at `items[i].item.type`, as is a class there is not), its fields kept by something else (a 403
+  naming the item), its checks (`@before_create`, the write's own). With `pangloss-review`, `?review_status=` and
+  `?review_assigned_to=` are read on this route too (`api.RequestedStatus`), for every head of a reviewed class, as
+  `save(published=...)` gives them to every head of `create_heads`; who may say so is as for a create.
+- **Refusals** are at their place in the body: a 422 of an item's model at `["body", "items", i, "item", ...]`, and a
+  refusal of the write (a `@before_create`, a reference not found) by the `item_index` the write gives it, at the same
+  place. Nothing is written.
+- **The query** is a create's, for every head: `detail`, `created_by` and `toolchain` (an admin's), and the
+  instructions of the installed apps. Answers 201 with `{"items": [...]}`, in the order sent.
+- **The SDK**: `create_heads(...)` of `pangloss_models` is bound to its storage's `create_heads`, which sends each
+  `Create` as it is and a `CreateDB` as the `Create` it was made from (kept on it by `_to_db_model`, `_made_from`) with
+  its id; a `CreateDB` made otherwise is a `TypeError`. With the blocking storage (`pangloss_sdk.storage:api_sync`)
+  `create_heads(...)` is called without `await`, as `save()` is there (`pangloss_models.create_heads` gives what the
+  storage's operation gives).
 
 **Export**: each entity's definition gets `companions` (name, document, field, parts with their slots, copies,
 offered, as resolved names), typed in `interface-core/src/types/models.ts` and guarded by
@@ -273,7 +302,8 @@ Steps 1–4 can be finished, tested and committed before any interface work; 5�
 - Parts reached through wrappers: the entity's slot inside `InRole[...]` or `Identification[...]`, a part inside a
   `Negative[...]`.
 - A companion for an existing entity: on the person's page, "New Factoid: naming and gender" opening the factoid's new
-  form with the parts and the person filled in. (Cheap once `startCompanion` exists: a console action.)
+  form with the parts and the person filled in. (Cheap once `startCompanion` exists: a console action.) **Built
+  2026-12-16**: "As built", below.
 - Companions of a document made in a dialog (`createTypes` of `PickOrCreate`), not only of entities.
 - Writing the companion when the outer document is saved instead of with the entity (Q2, if the answer changes).
 - Bulk-load and `create_on_reference` do not offer companions: they write what the file says.
@@ -313,10 +343,11 @@ Where the code is:
 | The export (`companions` of an entity) | `export_companion` in `pangloss_models/export.py`; `CompanionDefinition` in `interface-core/src/types/models.ts` |
 | Several heads in one transaction | `pangloss_models.create_heads` (`together.py`, bound at initialise) → `create_heads`, `write_head_nodes` in `pangloss_cypher/write_functions.py` |
 | The route | `add_with_companions_route` in `pangloss_api/routes/models.py` |
-| The SDK | `save_with_companions` in `pangloss_sdk/databases/api*/exposed_functions.py`, `protocol.create_with_companions` |
+| The SDK | `save_with_companions` and `create_heads` in `pangloss_sdk/databases/api*/exposed_functions.py`, `protocol.create_with_companions`, `protocol.create_heads` |
+| Several heads over the API | `pangloss_api/routes/heads.py` (`POST /api/create-heads`) |
 | What is offered, started, changed and sent | `interface-core/src/schema/companions.ts` |
 | The dialog, the page, the sections | `useCompanions`, `CompanionSections`, `EntityCreateForm` in `components/form/ModelFields.tsx`; `ItemForm.tsx` |
-| Tests | `pangloss-models/tests/initialisation/test_companion_declarations.py`, `tests/test_companion_payloads.py`, `test_export_models.py`; conformance `test_create_heads.py`, `test_companions_live.py`, `test_query_costs.py`, `test_sdk_contract.py`, `test_review_live.py`; `pangloss-cli/tests/test_check_command.py` (the underline); Vitest `companions.test.ts`, `Companions.test.tsx`; `e2e/test_companions.py`, `test_dev_mode.py` |
+| Tests | `pangloss-models/tests/initialisation/test_companion_declarations.py`, `tests/test_companion_payloads.py`, `test_export_models.py`; conformance `test_create_heads.py`, `test_companions_live.py`, `test_query_costs.py`, `test_sdk_contract.py`, `test_review_live.py`, `test_create_heads_route_live.py`; `pangloss-sdk/tests/test_create_heads_requests.py`; `pangloss-cli/tests/test_check_command.py` (the underline); Vitest `companions.test.ts`, `Companions.test.tsx`; `e2e/test_companions.py`, `test_dev_mode.py` |
 
 Where it differs from the plan, or what the plan did not say:
 
@@ -352,6 +383,20 @@ Where it differs from the plan, or what the plan did not say:
   have no date (the copies of the date are then empty). The demo's database is not migrated (migration 0017).
 - **Not measured** on a large database: `create_heads` is one transaction of the statements of each head (the cost
   test holds it to that), and the route adds nothing that reads.
+
+**A companion for an entity that exists** (✅ 2026-12-16, the "for later" console action of Q6): on an entity's page,
+for someone logged in, the console has a link for each companion of its class that is offered where an entity is made
+on its own (`Standalone()`, or no `offered`) and whose document can be made on its own page
+(`companionsForExisting`): an icon of a new page, named "New Factoid with Naming, Gendering, about this Person"
+(`companion_new_with`; `companion_new_about` for a companion that is its own part). A companion offered only
+`Within(...)` a document is not linked: there is no document behind the page, and nothing to copy. The link
+(`companionHref`) is the document's new page, `/Factoid/new?companion=NAME&for=Person&id=ID`, whose form starts with
+the companion's parts and the entity in each by its id (`startCompanionFor`, `startCompanion` with the entity's id in
+place of `NEW_ENTITY_ID`), its label then asked of the API (`withCurrentReferences`, as a stashed item's; a deleted
+entity is taken out). It is an ordinary new form from there: nothing is copied, the parts and the entity can be
+changed, and Save posts the document alone (`POST /api/Factoid`). Where: `CompanionActions` in
+`components/Console.tsx`, `schema/companions.ts`, `interface-app/src/pages/New.tsx`. Tests: Vitest
+`companions.test.ts`, `Console.test.tsx`; `e2e/test_companions.py` (the two last tests).
 
 Not done:
 

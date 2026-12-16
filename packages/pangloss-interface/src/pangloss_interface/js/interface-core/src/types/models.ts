@@ -533,6 +533,13 @@ export interface SearchFieldDefinition {
   operators: "text" | "compare" | "choice" | "items" | "relation";
   value?: FieldType;
   targets?: string[];
+  /** (a relation) The edge models an edge of its way can have: what an item of its `via` can be (absent: none) */
+  edges?: string[];
+}
+
+/** The search pattern of an edge model (`export_edge_patterns`): the fields an item of a relation's `via` can ask */
+export interface EdgePatternDefinition {
+  fields: Record<string, SearchFieldDefinition>;
 }
 
 /** The search pattern of a model: its fields, and what a search of it can be ordered by */
@@ -552,6 +559,8 @@ export interface ModelDefinitions {
   enums: Record<string, EnumDefinition>;
   /** (absent: made before there were search patterns) */
   searchPatterns?: Record<string, SearchPatternDefinition>;
+  /** The patterns of the edge models, by name (absent: made before they were exported) */
+  edgePatterns?: Record<string, EdgePatternDefinition>;
   /** The project's `PROJECT_NAME`, at the top of the navigation bar (absent: made before it was exported) */
   projectName?: string | null;
   /** (absent: nothing configured) */

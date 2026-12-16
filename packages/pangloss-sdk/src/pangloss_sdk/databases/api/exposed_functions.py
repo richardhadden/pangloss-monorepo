@@ -167,6 +167,17 @@ async def save_with_companions(
     )
 
 
+async def create_heads(
+    *instances: Any, detail: bool = False, **options: Any
+) -> list[Any]:
+    """Several heads made by the API in one transaction (`pangloss_models.create_heads`, `POST /api/create-heads`): a
+    `Create` each, or the `CreateDB` made of one, whose id a later head may name"""
+    if not instances:
+        return []
+    call = protocol.create_heads(instances, detail, **options)
+    return protocol.created_heads(await current_async_client().send(call), detail)
+
+
 async def update_head_node(
     self: Any,
     detail: bool = False,

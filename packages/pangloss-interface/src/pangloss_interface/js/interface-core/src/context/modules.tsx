@@ -1,6 +1,6 @@
-import { createContext, lazy, useContext } from "solid-js";
+import { createContext, DEV, lazy, useContext } from "solid-js";
 import type { Component, ParentProps } from "solid-js";
-import { findLoader, getModel, orderModules, RESERVED_LIST_PARAMS, slotOf } from "../schema";
+import { CORE_PLACES, findLoader, getModel, orderModules, RESERVED_LIST_PARAMS, slotOf } from "../schema";
 import type {
   CollapseRule,
   ModelDefinitions,
@@ -176,6 +176,11 @@ export function ModulesProvider(props: ParentProps<{ modules: readonly ModuleMan
     slot(name) {
       let parts = slotParts.get(name);
       if (!parts) {
+        // (in the development build only: a place read that neither core nor any module declares (`places`), as
+        // `pangloss interface check` reports a part given to one. Which module reads it is not known here)
+        if (DEV && !CORE_PLACES.includes(name) && !modules.some((module) => module.places?.includes(name))) {
+          console.warn(`The place '${name}' is read, but no interface module declares it in its manifest's places`);
+        }
         parts = each((module) => module.slots?.[name]).map(([, loader]) => lazy(loader) as Component);
         slotParts.set(name, parts);
       }

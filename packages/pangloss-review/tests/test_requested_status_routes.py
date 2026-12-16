@@ -57,6 +57,8 @@ def call(middleware, method: str, path: str, query: str) -> int:
     [
         ("POST", "/api/Letter"),
         ("POST", "/api/Person/with-companions"),
+        # (several heads at once, of any classes)
+        ("POST", "/api/create-heads"),
         ("PUT", "/api/Letter/0e2d6c3a-62a4-4a7e-8f0e-8d1f2b6c9a11"),
         # (an entity is updated at one of its URLs too)
         ("PUT", "/api/Person/https://example.org/person/1"),
@@ -90,6 +92,8 @@ def test_a_models_create_or_update_has_the_status_read_and_taken_out(
         ("POST", "/api/Nothing"),
         ("PUT", "/api/Nothing/0e2d6c3a-62a4-4a7e-8f0e-8d1f2b6c9a11"),
         ("POST", "/Letter"),
+        ("GET", "/api/create-heads"),
+        ("POST", "/api/create-heads/more"),
     ],
 )
 def test_any_other_request_is_passed_on_untouched(middleware, method, path):

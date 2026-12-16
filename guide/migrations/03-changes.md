@@ -4,7 +4,7 @@ This is the reference for "I changed my model like *this*: what will Pangloss do
 
 Each table gives the change, what happens to existing data, and its safety (see [chapter 1](01-ideas.md#how-safe-is-a-change)). **Asked** means `makemigrations` prompts you; **in the file** means there is an option you can set by editing the migration (see the end of this chapter).
 
-Everything here is applied in a **single transaction per migration** (with the exception of indexes and constraints), so a migration that fails part way leaves the data as it was.
+Everything here is applied in a **single transaction per migration** (with the exception of indexes and constraints, and of a migration you ask to be made in batches: [chapter 4](04-safety.md#large-databases-batches)), so a migration that fails part way leaves the data as it was.
 
 ## Models
 
@@ -29,6 +29,7 @@ Subclasses carry their parents' labels, so a change made to a model applies wher
 | Make a field optional | Nothing | safe |
 | Make an optional field required | **Asked** for a value; records with no value get it | additive |
 | Add a required field with a default (`count: int = 0`) | Records that exist get the default; nothing is asked | additive |
+| Move a field up to a parent class | Only the parent gains a field: records of the parent that have no value get one (**asked**, as for a new required field) | additive |
 | Change its type | Each value is converted (see below) | transforming |
 | Change the type of a list's items | As above, for every item | transforming |
 
@@ -87,6 +88,7 @@ An *annotated value* is a value with extra fields of its own (for example a colo
 |------------|--------------|--------|
 | A plain field becomes an annotated value | The value is wrapped. **Asked** for the extra required fields, for the values that exist | transforming |
 | An annotated value becomes a plain field | The value is taken out; the extra fields are dropped | **lossy** |
+| The annotated value's class gains or loses a field, or a field takes another annotated class or value type (`WithCertainty[str]` to `WithCertainty[int]`) | **Not done yet**: a migration is written, but the stored values are left as they were. Those the new models cannot read are listed by `check-data`; move them with a hand-written migration ([chapter 6](06-by-hand.md)) | |
 
 ## Relations
 
@@ -95,6 +97,8 @@ A relation to an entity is a pair of edges (forward and reverse). Relations to d
 | You change | What happens | Safety |
 |------------|--------------|--------|
 | Add a relation | Nothing. Existing records have no target. If the relation is required, records without one cannot be read: `check-data` will list them | safe |
+| Make a single relation optional (`Person` to `Person \| None`) | Nothing | safe |
+| Make an optional relation required (`Person \| None` to `Person`) | Fails, before changing anything, if any record has none, saying how many | additive |
 | Remove a relation | Its edges (forward and reverse) are deleted. For a relation to **documents**, the nodes it owned are deleted too. **Entities are kept**: only the link goes | **lossy** |
 | Rename a relation | **Asked** if it is a rename. Both edge types are renamed, keeping their properties | transforming |
 | Change its reverse name | Reverse edges are renamed | transforming |
@@ -102,8 +106,9 @@ A relation to an entity is a pair of edges (forward and reverse). Relations to d
 | Narrow what it may point to | Fails if any edge points to what is no longer allowed. **In the file**: `on_narrowing: 'remove'` deletes those edges instead | **lossy** |
 | List becomes a single value | Fails if any node has several. **In the file**: `keep: 'first'` keeps the first of the list and removes the others | **lossy** |
 | Single value becomes a list | Nothing | safe |
-| Add properties to the edges (an edge model) | **Asked** for values for the required ones, for the edges that exist | additive |
+| Add properties to the edges (an edge model, `ViaEdge[Person, Certainty]`), or to the edges of what a wrapper holds (`Identification[ViaEdge[Person, Certainty]]`) | **Asked** for values for the required ones, for the edges that exist | additive |
 | Remove them | The properties are removed | **lossy** |
+| Change the fields of an edge model (add, remove, rename, retype, make required) | As for plain fields, on every edge whose values are of it | as for plain fields |
 
 A relation that **narrows a field of a parent class** is stored as two edge pairs. Adding, removing or changing this is handled for you.
 
@@ -115,6 +120,8 @@ You can wrap what a relation points to, for example `person: Person` becomes `pe
 |------------|--------------|--------|
 | Wrap in a **reified relation** | A new node is inserted on every existing edge. **Asked** for the wrapper's required fields, for the relations that exist. The result is exactly what the new model would have written (labels, `head_node_id`, creator and times, its path) | transforming |
 | Unwrap it | The nodes are removed and the edges join up again. The wrapper's own fields are lost | **lossy** |
+
+Values on the edges (an edge model) are kept when a relation is wrapped, unwrapped or given another wrapper: they move to the edges that hold them in the new shape.
 | Wrap in a **semantic space** | A node for the space is inserted, and the path and semantic spaces of everything inside are recomputed | transforming |
 | One reified relation or space for another | Nodes are relabelled; new fields get **asked** values; fields the new one lacks are dropped | transforming |
 | Wrap in a **conjunction** | **Refused when applied, always.** A conjunction has several slots, and nothing says which one an existing relation should fill. Write it by hand ([chapter 6](06-by-hand.md)) | needs code |
@@ -126,6 +133,8 @@ You can wrap what a relation points to, for example `person: Person` becomes `pe
 | Some literal fields become an embedded object | A node is made for each owner, the values moved into it. **Asked** for the embedded object's other required fields | transforming |
 | An embedded object becomes plain fields | The values are copied out and the node deleted; its other fields are lost | **lossy** |
 | Add an embedded object (not made of fields that were there) | A node of it is made for each owner that exists. **Asked** for the values of its required fields (they may be left out: nothing is needed if no owner exists). Refused when it could be any of several kinds (which one is not known) and an owner exists | additive |
+| A subclass of the embedded class is declared (in your app, or by an app you install, such as the Julian dates) | Nothing to the field: it holds the subclass too | safe |
+| The field no longer allows a class it did (`ExactDate \| UnknownDate` to `ExactDate`) | Marked **`[LOSES DATA]`**, but **not done yet**: the nodes of that class are left. `check-data` lists them; remove or convert them by hand | |
 
 ## `Fulfils`
 

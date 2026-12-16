@@ -1,4 +1,4 @@
-import { createMemo, createSignal, createUniqueId, Errored, For, isPending, Loading, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, Errored, For, isPending, latest, Loading, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import {
   ApiError,
@@ -323,21 +323,41 @@ const anyShown = (pairs: readonly PairEntry[]) => {
   return shown.open.length + shown.superseded.length + shown.twoEvents.length > 0;
 };
 
+/**
+ * A read of the route for the statement of the page, made once for each reader, type and id. On a login or a logout
+ * the page reads its item again, and the read is made at once, with the type and id the item had (`latest`, while the
+ * item is being read), not once it has come; otherwise, as a link to another item's page, with the item's when it has
+ * come. Asked again with the same of everything (as when the item has come again), it hands back the read already
+ * made: so there is no second request, and Solid's development build sees it begun beside the item, not after it
+ * (`[ASYNC_WATERFALL]`). As vectors' `SimilarSection` does
+ */
+function readOnce<T>(make: (path: string) => T) {
+  const settledOr = (read: () => string) => (isPending(read) ? latest(read) : read());
+  let asked: { who: string | undefined; key: string; read: T } | undefined;
+  return (who: string | undefined, type: () => string, id: () => string): T => {
+    const again = asked !== undefined && asked.who !== who;
+    const path = comparePath(again ? settledOr(type) : type(), again ? settledOr(id) : id());
+    const key = JSON.stringify([who ?? null, path]);
+    if (asked?.key !== key) asked = { who, key, read: make(path) };
+    return asked.read;
+  };
+}
+
 function Compared(props: { type: string; id: string }) {
   const api = useApi();
   const session = useSessionKey();
   const { t } = useTranslations();
   const inBrowser = createInBrowser();
-  const path = () => comparePath(props.type, props.id);
-  const answer = createMemo(() => {
-    session();
-    return comparisonOrNone(getComparison(api, path()));
-  });
+  const type = () => props.type;
+  const id = () => props.id;
+  const byRule = readOnce((path) => comparisonOrNone(getComparison(api, path)));
+  const answer = createMemo(() => byRule(session(), type, id));
   // (asked by itself in the browser once the rest is drawn: its searches cost far more, and the rest does not wait;
   // not at all where the route has no comparison of the statement)
+  const throughNear = readOnce((path) => getComparison(api, path, true));
   const near = createMemo(() => {
-    session();
-    return inBrowser() && answer() ? getComparison(api, path(), true) : null;
+    const who = session();
+    return inBrowser() && answer() ? throughNear(who, type, id) : null;
   });
   // (whether the pairs through near entities have come, or failed: a mark for whoever waits for them)
   const [nearSettled, setNearSettled] = createSignal(false);

@@ -357,7 +357,12 @@ A reference is checked in the Python process, because the model is there, and th
 JavaScript): `pangloss interface check` and `build` both run `read_manifest` for each module (`node -e` through the runtime,
 loading the built-in `tsx`-less path: the manifest is **plain data apart from `() => import()` functions**, which are not called;
 it is read by Vite's SSR loader, `vite-node`, once; see the risk, §10). It returns JSON: the module name, the keys of `components`, the
-routes, and what does not fit the shape of a manifest (`shapeProblems`, by core's `checkManifest`; see [interface.md](interface.md)).
+routes, the places it declares (`places`), and what does not fit the shape of a manifest (`shapeProblems`, by core's
+`checkManifest`, and by `checkSlots`, the one place loaders are called: each part of `slots` is loaded to see that it gives
+a component, and its place must be core's or declared by an installed module), with what may be right but likely is not
+(`shapeWarnings`: a part given to a place no installed module declares, whose module may not be installed; printed by
+`check` without failing it). All the manifests are read in one run, so that each is checked against every module's
+places; see [interface.md](interface.md)).
 
 Then (`pangloss_interface/modules.py: problems()`), with the exported models:
 

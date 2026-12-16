@@ -4,6 +4,8 @@ import { defineModule } from "@pangloss/interface-core";
 export default defineModule({
   name: "pangloss_admin",
   requires: [],
+  // (the place it draws, which other modules fill: the sections of the admin page)
+  places: ["admin"],
   components: {
     AdminPage: () => import("./components/AdminPage"),
   },

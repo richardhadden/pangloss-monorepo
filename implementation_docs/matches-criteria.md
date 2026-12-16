@@ -186,7 +186,8 @@ class MatchesCriteria[T](ReifiedRelation[T]):
   of a wrapper item is in `depends_on` (an edge model is no node), what a wrapper's own relation points at is not
   (it is asked by id), and a `via` does not make criteria `far` (all it asks is inside the document that holds the
   relation); a migration rewrites its items as `through` steps; the
-  criteria form shows such a pattern read-only, and `describeCriteria` says "by way of …, then …".
+  criteria form edits a `via` of edge models on a field (2026-12-16, [the search form](search-form.md)) and shows
+  one with a wrapper item read-only, and `describeCriteria` says "by way of …, then …".
 - **Ids of merged entities** are resolved to their survivors when the pattern is evaluated. The stored pattern is
   not rewritten: that would change the document outside a save.
 
@@ -843,8 +844,8 @@ shown is a `ReferenceChip`.
   form cannot show (written in Python with something the form lacks) opens read-only, with the JSON and a message.
   A round-trip test (`compileSearch ∘ whereToForm` is the identity on what the form makes) keeps the two in step.
   The form's state has flags since 2026-11-18 (`NodeSearch.flags`: "derived: yes / no"), which the decompiler
-  gives back. A `through` step with conditions and a condition on an edge are not in the form, so a pattern with
-  one opens read-only.
+  gives back. A `through` step with conditions, a condition on the last edge alone (`edge`) and a `via` with a
+  wrapper item are not in the form, so a pattern with one opens read-only (a `via` of edge models is, since 2026-12-16).
 - **Pasting** a description (the clipboard) drops its computed fields.
 
 ### In a view

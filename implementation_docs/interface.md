@@ -245,8 +245,26 @@ kind (a string where a loader goes) are each reported with the module, the place
 is a value held to the type `ModuleManifest` by `ShapeOf<ModuleManifest>`: a key of the type with no shape, a shape with no
 key, an optional key said to be required or the reverse, or a kind that does not fit the key's type does not type-check, so
 the two cannot drift apart. At run time a component, a loader and any other function are all functions: the check tells
-them apart by name only. The names of the places in `slots` (`admin`, `networkEdge`) are any names: a place no module reads
-is not reported. Spec and what is built: [interface-modules-implementation.md](interface-modules-implementation.md).
+them apart by name only. ✅ (2026-12-16) A module declares the places it draws (those it reads with `useModules().slot(name)`) in its
+manifest's `places`: `admin` (pangloss_admin), `reconcileCandidates` (pangloss_review), `networkEdge` (pangloss_network);
+core's own are `CORE_PLACES` (`nav`) and are not declared. The parts of `slots` are checked further, by `checkSlots`
+(`schema/moduleShape.ts`), against the places of every installed module (`placesOf`: `read-manifests.mjs` reads every
+manifest first) and core's:
+- a place that two modules declare is a problem, said by each with both names; so is a module's declaring one of core's;
+- a part given to a place nearly a known one (another case, a letter off; two off in a name of six letters or more:
+  `Nav`, `admn`, `networkedges`) is a problem, with the name meant;
+- a part given to a place that no installed module declares, and that is near none, is a **warning**: the module that
+  draws it may be one the project has not installed (pangloss_derived fills `networkEdge`, and pangloss_network is
+  optional), which cannot be told apart from a module that does not exist; its parts are then never drawn. The reader
+  gives these as `shapeWarnings`, Python as `Manifest.shape_warnings` and `modules.warnings()`, and `pangloss interface
+  check` prints them in yellow, `warning: …`, without failing: it is the check's only kind of warning;
+- each part's loader is called in Vite's server, and what it loads must have a component as its default export; a file
+  that is not there is a problem.
+Not checked: which module reads a place (`slot(name)` does not know its caller; in Solid's development build it warns in
+the console, once a place, when no installed module declares the place read, nor core), what a part draws (that a part of
+`nav` draws `NavPartLink` under `NavPartSection`, so that the bar's filter and keys reach it, is only seen in a browser),
+whom it shows to, and a part that throws for another reason when loaded outside the application (one that makes a
+`live()` feed at the top of its file does: the admin sections do); that error is passed over. Spec and what is built: [interface-modules-implementation.md](interface-modules-implementation.md).
 
 ## Packaging
 

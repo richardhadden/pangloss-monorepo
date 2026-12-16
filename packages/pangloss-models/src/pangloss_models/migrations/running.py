@@ -58,10 +58,11 @@ def project_check(settings: Any = None) -> MigrationsCheck | None:
     if shared is not None:
         return StartedCheck(shared)
     from pangloss_core import get_settings, storage_of
+    from pangloss_core.settings import core_setting
     from pangloss_models.migrations.startup import SameMigrations
 
     settings = settings if settings is not None else get_settings()
-    if getattr(settings, "MIGRATION_CHECK", "error") == "off":
+    if core_setting("MIGRATION_CHECK", settings) == "off":
         return None
     backend = storage_of(settings).migration_backend
     if backend is None:

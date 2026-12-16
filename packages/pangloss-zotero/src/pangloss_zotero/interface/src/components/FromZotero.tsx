@@ -1,7 +1,7 @@
-import { FieldRow, smallButtonClass, useApi, useComponent, useTranslations } from "@pangloss/interface-core";
+import { FieldRow, smallButtonClass, useApi, useComponent, useModels, useTranslations } from "@pangloss/interface-core";
 import type { NewItemActionProps, NewItemForm } from "@pangloss/interface-core";
-import { createMemo, createSignal, Show, untrack } from "solid-js";
-import { baseOn, getClasses } from "../api";
+import { createSignal, Show, untrack } from "solid-js";
+import { baseOn, fallbackOf } from "../api";
 import type { Summary } from "../api";
 import { ItemPicker, ZoteroIcon } from "./ItemPicker";
 
@@ -78,14 +78,16 @@ function Based(props: { type: string; form: NewItemForm; fallback: string }) {
  * The Zotero item a new item of a class that an item can be made into is (a `newItemFields` entry: a row first among
  * its fields, on its page and in the dialog of a relation). The fields the sync owns are not on the form (they are
  * `readOnly`): Save turns the item picked into the new one, with them (`POST /api/zotero/base-on`). With none picked,
- * it is made by hand, and has none of them.
+ * it is made by hand, and has none of them. Which classes an item can be made into, and the class of the items, the
+ * export says (`extras.zoteroTarget`, `extras.zoteroFallback`): nothing is asked of the API to draw it.
  */
 export default function FromZotero(props: NewItemActionProps) {
-  const api = useApi();
-  const classes = createMemo(() => getClasses(api));
+  const definitions = useModels();
+  const fallback = fallbackOf(definitions);
+  const target = () => props.model.extras?.zoteroTarget === true;
   return (
-    <Show when={classes().targets.includes(props.type)}>
-      <Based type={props.type} form={props.form} fallback={classes().fallback} />
+    <Show when={fallback !== undefined && target()}>
+      <Based type={props.type} form={props.form} fallback={fallback!} />
     </Show>
   );
 }

@@ -10,14 +10,18 @@ import warnings
 import pytest
 from pangloss_core import settings
 from pangloss_core.app_settings import (
+    NOT_SHOWN,
     Setting,
     declarations_of,
+    hide_secrets,
     looks_like_a_setting,
     markdown,
     rows,
+    secret_names,
+    told_without_secrets,
 )
 from pangloss_core.settings import PanglossSettingsError, PanglossSettingsWarning
-from pydantic import AnyHttpUrl, Field
+from pydantic import AnyHttpUrl, Field, SecretStr
 
 SECRET = "sentinel-value-7f3a9c"
 _numbers = itertools.count()
@@ -63,7 +67,7 @@ def make_app(tmp_path, monkeypatch, body: str) -> str:
 VECTORS = """
     PROFILES = Setting("TESTVEC_PROFILES", dict[str, dict[str, float]], {}, "The profiles")
     EXACT_UP_TO = Setting("TESTVEC_EXACT_UP_TO", int, 20_000, "Up to how many vectors a scan is exact")
-    KEY = Setting("TESTVEC_API_KEY", str | None, None, "A key")
+    KEY = Setting("TESTVEC_API_KEY", str | None, None, "A key", secret=True)
 """
 
 
@@ -400,3 +404,135 @@ def test_a_class_that_is_not_case_sensitive_reads_an_app_s_setting_as_it_reads_i
     with warnings.catch_warnings():
         warnings.simplefilter("error", PanglossSettingsWarning)
         assert made.TESTVEC_EXACT_UP_TO == 7
+
+
+def test_every_value_of_the_wrong_type_is_refused_in_one_error(tmp_path, monkeypatch):
+    app = make_app(tmp_path, monkeypatch, VECTORS)
+    monkeypatch.setenv("TESTVEC_EXACT_UP_TO", SECRET)
+    (tmp_path / ".env").write_text(f"TESTVEC_PROFILES={SECRET}\n")
+
+    class Wrong(Project):
+        TESTVEC_API_KEY: object = [SECRET]
+
+    made = Wrong(INSTALLED_APPS=[app])
+    with pytest.raises(PanglossSettingsError) as refused:
+        made.declared_settings()
+    said = str(refused.value)
+    lines = said.splitlines()
+    assert lines[0] == "3 settings are refused (their values are not shown):"
+    assert sorted(lines[1:]) == [
+        f"- TESTVEC_API_KEY (a setting of {app}) is str | None, and the value Wrong gives it is not one "
+        "(string_type)",
+        f"- TESTVEC_EXACT_UP_TO (a setting of {app}) is int, and the value in the environment or .env is not one "
+        "(int_parsing)",
+        f"- TESTVEC_PROFILES (a setting of {app}) is dict[str, dict[str, float]], and the value in the environment "
+        "or .env is not one (it is not JSON)",
+    ]
+    assert refused.value.refused == [
+        ("TESTVEC_API_KEY", app, "str | None"),
+        ("TESTVEC_PROFILES", app, "dict[str, dict[str, float]]"),
+        ("TESTVEC_EXACT_UP_TO", app, "int"),
+    ]
+    assert SECRET not in said and SECRET not in repr(refused.value)
+    assert refused.value.__cause__ is None and refused.value.__suppress_context__
+
+
+def test_a_secret_setting_is_never_shown(tmp_path, monkeypatch):
+    app = make_app(tmp_path, monkeypatch, VECTORS)
+    module = importlib.import_module(f"{app}.settings")
+    key = module.KEY
+    assert key.secret and not module.EXACT_UP_TO.secret
+    assert key.quote(SECRET) == NOT_SHOWN
+    assert module.EXACT_UP_TO.quote(5) == "5"
+    assert repr(key) == "Setting('TESTVEC_API_KEY', str | None, secret=True)"
+
+    monkeypatch.setenv("TESTVEC_API_KEY", SECRET)
+    made = Project(INSTALLED_APPS=[app], AUTHJWT_SECRET_KEY=SECRET + "-jwt")
+    assert key.get(made) == SECRET
+    for said in [repr(made), str(made), repr(made.declared_settings())]:
+        assert SECRET not in said
+    assert "AUTHJWT_SECRET_KEY=" + NOT_SHOWN in repr(made)
+    listed = {row.name: row for row in rows(made)}
+    assert listed["TESTVEC_API_KEY"].secret and listed["AUTHJWT_SECRET_KEY"].secret
+    assert not listed["TESTVEC_EXACT_UP_TO"].secret
+    assert (
+        "| `TESTVEC_API_KEY` | `str \\| None` | `None` | `" + app + "` | secret |"
+        in markdown(list(listed.values()))
+    )
+
+
+def test_a_field_named_secret_stays_secret_when_a_project_declares_it_again():
+    class Database(settings.DatabaseSettings):
+        secret_settings = frozenset({"DB_PASSWORD"})
+        DB_PASSWORD: str = SECRET
+        DB_NAME: str = "plain"
+
+    class Again(settings.BaseSettings[Database]):
+        PROJECT_NAME: str = "Test"
+        BACKEND_CORS_ORIGINS: list = []
+        INSTALLED_APPS: list[str] = []
+        STORAGE: str | None = "somewhere:storage"
+        ENTITY_BASE_URL: AnyHttpUrl = AnyHttpUrl("http://test.com/")
+        AUTHJWT_SECRET_KEY: str = SECRET + "-jwt"
+        OWN_TOKEN: SecretStr = SecretStr(SECRET + "-own")
+        DATABASE: Database = Database()
+
+    assert {"AUTHJWT_SECRET_KEY", "OWN_TOKEN"} <= secret_names(Again)
+    assert secret_names(Database) == {"DB_PASSWORD"}
+    made = Again()
+    assert SECRET not in repr(made) and "DB_NAME='plain'" in repr(made)
+    # (the value itself is read as it was: no `SecretStr` where the field is a `str`)
+    assert made.AUTHJWT_SECRET_KEY == SECRET + "-jwt"
+    assert made.DATABASE.DB_PASSWORD == SECRET
+    listed = {row.name: row for row in rows(made)}
+    assert listed["DB_PASSWORD"].secret and listed["DB_PASSWORD"].default == NOT_SHOWN
+
+
+def test_what_an_app_s_check_says_is_told_without_a_secret(tmp_path, monkeypatch):
+    app = make_app(tmp_path, monkeypatch, VECTORS)
+    (tmp_path / ".env").write_text(f"NOT_DECLARED_ANYWHERE={SECRET}-undeclared\n")
+    monkeypatch.setenv("TESTVEC_API_KEY", SECRET)
+    made = Project(INSTALLED_APPS=[app], AUTHJWT_SECRET_KEY=SECRET + "-jwt")
+    with pytest.warns(PanglossSettingsWarning):
+        made.declared_settings()
+
+    try:
+        try:
+            raise ValueError(f"inner {SECRET!r}")
+        except ValueError:
+            raise RuntimeError(
+                f"TESTVEC_API_KEY is not {SECRET}, nor {SECRET}-undeclared"
+            ) from None
+    except RuntimeError as error:
+        told = told_without_secrets(error, made)
+    assert told is not None and SECRET not in told
+    assert told.startswith("TESTVEC_API_KEY is not <TESTVEC_API_KEY: ")
+
+    # (what was raised from it, or while it, is looked at too, and not kept)
+    try:
+        try:
+            raise ValueError(f"inner {SECRET}-jwt")
+        except ValueError as inner:
+            raise RuntimeError("outer, with nothing of it") from inner
+    except RuntimeError as error:
+        assert told_without_secrets(error, made) == "outer, with nothing of it"
+    # (nothing of a secret: nothing to tell again)
+    assert told_without_secrets(RuntimeError("TESTVEC_API_KEY is wrong"), made) is None
+    assert hide_secrets("plain", made) == "plain"
+
+
+def test_a_setting_of_the_core_s_is_read_with_its_one_default():
+    from types import SimpleNamespace
+
+    assert settings.core_default("SEARCH_TIMEOUT_SECONDS") == 30
+    assert settings.core_default("LOG_LEVEL") == "INFO"
+    assert settings.core_setting("LOG_LEVEL", SimpleNamespace()) == "INFO"
+    assert (
+        settings.core_setting("LOG_LEVEL", SimpleNamespace(LOG_LEVEL="DEBUG"))
+        == "DEBUG"
+    )
+    assert settings.core_setting("SLOW_REQUEST_MS", Project(SLOW_REQUEST_MS=7)) == 7
+    with pytest.raises(KeyError, match="no default"):
+        settings.core_default("AUTHJWT_SECRET_KEY")
+    with pytest.raises(KeyError, match="not a setting"):
+        settings.core_default("NOT_A_SETTING")

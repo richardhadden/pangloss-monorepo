@@ -368,10 +368,17 @@ def test_the_zotero_row_is_only_on_the_classes_an_item_can_be_made_into(
     logged_in: Page, items
 ):
     page = logged_in
+    # (which classes those are the export says: the API is not asked, on either form)
+    fetched: list[str] = []
+    page.on("request", lambda request: fetched.append(request.url))
     page.goto("/Statement/new")
     hydrated(page)
     expect(page.get_by_label("Label", exact=True)).to_be_visible()
     expect(page.get_by_role("button", name="Find in the library")).to_have_count(0)
+    page.goto("/Book/new")
+    hydrated(page)
+    expect(page.get_by_role("button", name="Find in the library")).to_be_visible()
+    assert [url for url in fetched if "/api/zotero/classes" in url] == []
 
 
 def test_the_link_action_is_not_loaded_on_the_page_of_a_class_that_is_no_target(logged_in: Page, items):

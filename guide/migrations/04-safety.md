@@ -11,7 +11,9 @@ Most migrations are harmless, and a few change a great deal of data at once. Thi
 5. **Takes the backup**, if you asked for one.
 6. **Applies each migration**, recording it as `running`, then `applied` (or `failed`, with the error).
 7. **Releases the lock.**
-8. **Reads back the data** the migrations could have made unreadable, and says if any cannot be read.
+8. **Tells the installed apps** what was migrated (an app that keeps data naming your classes, such as the stored searches of `pangloss-criteria`, has already rewritten it in the same transactions as the changes).
+9. **Reads back the data** the migrations could have made unreadable, and says if any cannot be read.
+10. **Says if the search text needs `pangloss search-text rebuild`** (it does not run it: on a large database that is yours to start).
 
 You can stop before step 4 at any point, and `--plan` and `--dry-run` stop there on purpose.
 
@@ -45,7 +47,7 @@ Tried, and rolled back:
 Nothing was changed
 ```
 
-It runs every change for real, in **one transaction that is then rolled back**, and reports the counts Memgraph gives: properties set, nodes and edges made or deleted, labels added or removed. If something would fail you find out now:
+It runs every change for real, in **one transaction that is then rolled back**, and reports the counts the database gives: properties set, nodes and edges made or deleted, labels added or removed. If something would fail you find out now:
 
 ```
     - Person.born: type str -> int
@@ -75,7 +77,7 @@ pangloss restore PATH            # put the database back to one (replaces everyt
 
 **`restore` replaces everything in the database with what the backup has.** Data written since is lost, and so is the record of migrations since (so the database is where the backup was: run `pangloss showmigrations`, and `pangloss migrate` with the code that goes with it). It asks first.
 
-What a backup *is*, where it is kept and how long it lasts depend on the database. For Memgraph (the one Pangloss uses), read [chapter 9](09-memgraph.md): **a backup can be gone within minutes.**
+What a backup *is*, where it is kept and how long it lasts depend on the database, and only Memgraph has one Pangloss can take: on Neo4j `--backup` is refused, and you make your own and give `--no-backup`. Read [chapter 9](09-memgraph.md): on Memgraph **a backup can be gone within minutes.**
 
 ## When a migration fails
 
@@ -90,7 +92,7 @@ $ pangloss migrate
 
 Fix the cause (see [chapter 8](08-troubleshooting.md)) and run `migrate` again: a failed migration is tried again from the start.
 
-The exception is a database limit (see [chapter 9](09-memgraph.md)): **indexes and constraints cannot be changed inside a transaction**, so those steps happen on their own, one at a time. They are written so that doing them twice is harmless, and a stop part way leaves the next run to finish them.
+The exception is a database limit (see [chapter 9](09-memgraph.md)): **indexes and constraints cannot be changed inside a transaction** with data, so those steps happen on their own, one at a time. They are written so that doing them twice is harmless, and a stop part way leaves the next run to finish them.
 
 If you needed to stop a migration and the lock remains (see below), the record shows `[~] running`.
 

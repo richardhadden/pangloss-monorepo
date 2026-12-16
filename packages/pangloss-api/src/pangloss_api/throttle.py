@@ -23,10 +23,9 @@ MAX_USERNAMES = 10_000
 
 
 def limits() -> tuple[int, float]:
-    settings = core_settings.__dict__.get("SETTINGS")
     return (
-        getattr(settings, "LOGIN_MAX_FAILURES", 10),
-        getattr(settings, "LOGIN_FAILURE_WINDOW_SECONDS", 300),
+        core_settings.core_setting("LOGIN_MAX_FAILURES"),
+        core_settings.core_setting("LOGIN_FAILURE_WINDOW_SECONDS"),
     )
 
 

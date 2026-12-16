@@ -408,7 +408,7 @@ suggestion its worker wrote, confirmed as exactly one entity by a person ([simil
 `test_confirmed_live.py`.
 
 **The instructions of one write ✅ (2026-11-23).** What a write says of the work that is to follow it
-(`save(instructions={"suggest": False})`, `?suggest=false` on the API's create, with-companions and update routes):
+(`save(instructions={"suggest": False})`, `?suggest=false` on the API's create, with-companions, create-heads and update routes):
 an app declares each instruction (`hooks.WriteInstruction(name, values, description)`,
 `hooks.declare_write_instruction`), and a function of `hooks.instructed_work`, given the class and the write's
 instructions, marks a kind of pending work (`True`) or takes a standing mark of it off (`False`), only in a create or

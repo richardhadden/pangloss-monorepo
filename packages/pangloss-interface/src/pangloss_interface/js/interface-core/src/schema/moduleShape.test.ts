@@ -1,6 +1,6 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import type { ModuleManifest } from "../types";
-import { checkManifest, MODULE_SHAPE, type ShapeOf } from "./moduleShape";
+import { checkManifest, checkSlots, MODULE_SHAPE, placesOf, type ShapeOf } from "./moduleShape";
 
 const loader = () => Promise.resolve({ default: () => null });
 const Mark = () => null;
@@ -32,6 +32,7 @@ test("a manifest that uses every part as its type says has no problem", () => {
       listLabels: { Relation: { lists: ["similar"], applies: () => true, component: loader } },
       listFilters: { Status: { params: ["status"], loggedIn: true, component: loader } },
       slots: { admin: { Jobs: loader } },
+      places: ["admin"],
     }),
   ).toEqual([]);
 });
@@ -118,3 +119,91 @@ void optional;
 // @ts-expect-error a kind that does not fit the type (a list where the type has a function)
 const kind = { ...MODULE_SHAPE, userHref: { kind: "list", of: { kind: "string" }, optional: true } } as const satisfies ShapeOf<ModuleManifest>;
 void kind;
+
+test("a part given to a place is checked: what it loads must be a component, and a place nearly core's is a mistake", async () => {
+  const told = async (manifest: unknown) =>
+    (await checkSlots(manifest)).map(({ path, problem }) => `${path.join(".")}: ${problem}`);
+  // (core's place, and the module's own: fine)
+  expect(
+    await told({ name: "app", components: {}, places: ["admin"], slots: { nav: { Link: loader }, admin: { Jobs: loader } } }),
+  ).toEqual([]);
+  // (nearly core's)
+  for (const place of ["Nav", "navs", "nva", "NAV"]) {
+    expect(await told({ name: "app", components: {}, slots: { [place]: { Link: loader } } })).toEqual([
+      `slots.${place}: is a place no module draws: did you mean "nav"? (places drawn: nav)`,
+    ]);
+  }
+  // (a loader of something that is not a component, or that fails)
+  expect(
+    await told({
+      name: "app",
+      components: {},
+      slots: {
+        nav: {
+          Named: () => Promise.resolve({ Link: () => null }),
+          Text: () => Promise.resolve({ default: "a link" }),
+          Gone: () => Promise.reject(new Error("Failed to load url /app/src/Gone (resolved id: /app/src/Gone). Does the file exist?")),
+          // (one that throws as it runs, outside the application: not the module's fault, passed over)
+          Live: () => Promise.reject(new Error("live expects a server function reference")),
+          // (not a loader at all: said by the shape, not here)
+          Plain: "x",
+        },
+      },
+    }),
+  ).toEqual([
+    "slots.nav.Named: gives no component: the default export of what it loads is undefined, where it should be a component",
+    'slots.nav.Text: gives no component: the default export of what it loads is a string ("a link"), where it should be a component',
+    "slots.nav.Gone: could not be loaded: Failed to load url /app/src/Gone (resolved id: /app/src/Gone). Does the file exist?",
+  ]);
+  expect(await told({ name: "app", components: {} })).toEqual([]);
+  expect(await told(null)).toEqual([]);
+});
+
+describe("the places modules declare", () => {
+  const admin = { name: "pangloss_admin", components: {}, places: ["admin"], slots: { admin: { Jobs: loader } } };
+  const network = { name: "pangloss_network", components: {}, places: ["networkEdge"] };
+  const derived = { name: "pangloss_derived", components: {}, slots: { networkEdge: { Why: loader } } };
+  const told = async (manifest: unknown, all: unknown[]) =>
+    (await checkSlots(manifest, placesOf(all))).map(
+      ({ path, problem, warning }) => `${warning ? "warning " : ""}${path.join(".")}: ${problem}`,
+    );
+
+  test("are gathered with the modules that declare them", () => {
+    expect([...placesOf([admin, network, derived, null, { name: "odd", places: [3, "x"] }])]).toEqual([
+      ["admin", ["pangloss_admin"]],
+      ["networkEdge", ["pangloss_network"]],
+      ["x", ["odd"]],
+    ]);
+  });
+
+  test("a part given to a place another installed module declares is fine", async () => {
+    expect(await told(derived, [admin, network, derived])).toEqual([]);
+    expect(await told(admin, [admin, network, derived])).toEqual([]);
+  });
+
+  test("a place nearly a declared one is a mistake for it", async () => {
+    const typo = { name: "app", components: {}, slots: { admn: { Jobs: loader }, networkedges: { Why: loader } } };
+    expect(await told(typo, [admin, network, typo])).toEqual([
+      'slots.admn: is a place no module draws: did you mean "admin"? (places drawn: nav, admin, networkEdge)',
+      'slots.networkedges: is a place no module draws: did you mean "networkEdge"? (places drawn: nav, admin, networkEdge)',
+    ]);
+  });
+
+  test("a place no installed module declares is a warning: its module may simply not be installed", async () => {
+    expect(await told(derived, [admin, derived])).toEqual([
+      "warning slots.networkEdge: is a place no installed module draws: its parts are drawn only where the module " +
+        "that declares it is installed (places drawn: nav, admin)",
+    ]);
+  });
+
+  test("a place two modules declare, or core's, is a problem naming both", async () => {
+    const other = { name: "other", components: {}, places: ["admin", "nav"] };
+    expect(await told(other, [admin, other])).toEqual([
+      'places: "admin" is declared by other and pangloss_admin: a place is drawn by one module only',
+      'places: "nav" is a place core draws: a module does not declare it',
+    ]);
+    expect(await told(admin, [admin, other])).toEqual([
+      'places: "admin" is declared by pangloss_admin and other: a place is drawn by one module only',
+    ]);
+  });
+});

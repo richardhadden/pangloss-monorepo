@@ -25,9 +25,9 @@ Pangloss works out most of what to do. It asks you about the few things only you
 | [6. Writing a migration by hand](06-by-hand.md) | Pangloss refused a change, or you need to move data in a way it cannot guess |
 | [7. Several apps, existing databases, teams](07-projects.md) | Your project has more than one app, a database from before migrations, or more than one developer |
 | [8. When something goes wrong](08-troubleshooting.md) | An error, a stuck lock, a failed migration |
-| [9. Memgraph: what is specific to it](09-memgraph.md) | Backups (snapshots and how long they last), indexes and constraints, writing Cypher against Pangloss data |
+| [9. The database: what is specific to it](09-memgraph.md) | Backups (Memgraph snapshots and how long they last; Neo4j), indexes and constraints, writing Cypher against Pangloss data |
 
-If you only read one chapter, read [2](02-workflow.md); if you only read two, add [4](04-safety.md). Everything that depends on the database being Memgraph is in [9](09-memgraph.md).
+If you only read one chapter, read [2](02-workflow.md); if you only read two, add [4](04-safety.md). Everything that depends on the database (Memgraph or Neo4j) is in [9](09-memgraph.md).
 
 ## Cheat sheet
 
@@ -41,7 +41,7 @@ pangloss makemigrations --empty myapp    # an empty migration, to write by hand
 pangloss showmigrations                  # what is applied ([X]) and what is not ([ ])
 pangloss migrate --plan                  # what would be applied
 pangloss migrate --dry-run               # try it in a transaction that is rolled back
-pangloss migrate --backup                # take a backup (a Memgraph snapshot), then apply
+pangloss migrate --backup                # take a backup (a Memgraph snapshot), then apply (Memgraph only)
 pangloss migrate                         # apply what is pending
 
 pangloss migrate myapp 0002              # go to a migration (backwards if it is already applied)
@@ -49,7 +49,7 @@ pangloss migrate myapp zero              # undo all of an app's migrations
 pangloss squashmigrations myapp 0001 0007
 pangloss cleanmigrations myapp           # delete the originals of a squashed migration
 
-pangloss backups                         # the backups the server has
+pangloss backups                         # the backups the server has (Memgraph only)
 pangloss restore PATH                    # put the database back to one (replaces everything)
 
 pangloss check-data                      # read all the data with the current models

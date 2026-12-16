@@ -587,6 +587,22 @@ async def run_in_write(
         _class_changed_from.reset(token)
 
 
+# What an installed app does in the transaction of a change of a head's review status, or of whether it is published,
+# that is no write of it (`pangloss_cypher.review`: `set_review_status`, `set_published`): given the transaction, the
+# class of the head and its id. A change of status runs no `in_write` (nothing the document says has changed), but what
+# an app keeps of the document may follow whether it is published: `pangloss-fastrp` marks the statements a published
+# expectation judges. Awaited after the head is marked with its pending work, in the transaction, which may be run
+# again: it must do only what can be done twice. One that raises fails the change.
+type StatusChanged = Callable[[Any, type, UUID], Awaitable[None]]
+
+status_changed: list[StatusChanged] = []
+
+
+async def run_status_changed(tx: Any, model: type, id: UUID) -> None:
+    for function in status_changed:
+        await function(tx, model, id)
+
+
 # Properties of a head node that an update keeps as they are, besides those the database keeps itself (whether it is
 # published, its review state): the names an installed app gives. One is kept only by an update that does not itself
 # write a property of that name: so what a class writes of its own (a `DBField`) is written, and stays on the node

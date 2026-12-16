@@ -627,6 +627,7 @@ function ConditionLine(props: {
     const chosen: FieldSearch = { op: next };
     if (before?.not) chosen.not = true;
     if (before?.through) chosen.through = before.through;
+    if (before?.via) chosen.via = before.via;
     if (before?.and) chosen.and = before.and;
     const value = carried(before, next);
     if (value !== undefined) chosen.value = value;
@@ -685,6 +686,9 @@ function ConditionLine(props: {
           />
         </div>
       </Show>
+      <Show when={(props.field.edges ?? []).length > 0 && op() !== "missing"}>
+        <EdgeConditions name={props.name} edges={props.field.edges ?? []} path={() => [...props.path(), "via"]} write={write} />
+      </Show>
       <Show when={op() === "match" && search()?.node?.type}>
         <NestedNode
           type={search()!.node!.type}
@@ -695,6 +699,56 @@ function ConditionLine(props: {
           onRetype={(type) => form.set([...props.path(), "node"], { type })}
         />
       </Show>
+    </div>
+  );
+}
+
+/**
+ * What the edges of a relation's way must be (`via`): a box for each edge model added, in the order added (the order
+ * of the way), with conditions on its fields as a node's are; and a menu that adds one, of the edge models the way can
+ * have (`edges`)
+ */
+function EdgeConditions(props: {
+  name: string;
+  edges: string[];
+  path: Accessor<Path>;
+  write: (key: keyof FieldSearch, value: unknown) => void;
+}) {
+  const form = useSearchForm();
+  const definitions = useModels();
+  const { t, modelName } = useTranslations();
+  const items = () => (form.get(props.path()) as NodeSearch[] | undefined) ?? [];
+  return (
+    <div class="flex w-full min-w-0 flex-col items-start gap-3">
+      <For each={items()}>
+        {(item, index) => {
+          const model = () => getModel(definitions, item.type);
+          return (
+            <NestedBox
+              type={item.type}
+              label={t("search_edge_of", "on the relation itself")}
+              tint={kindTint(model()?.kind, model()?.interfaceMeta?.colour)}
+              rule={kindRule(model()?.kind, model()?.interfaceMeta?.colour)}
+              buttons={
+                <EntryButtons
+                  name={modelName(item.type)}
+                  onRemove={() => removeEntry(form, props.path(), index(), items().length)}
+                />
+              }
+            >
+              {/* (an edge's own values: its fields, and no other rows) */}
+              <NodeFields type={item.type} path={() => [...props.path(), index()]} alternative />
+            </NestedBox>
+          );
+        }}
+      </For>
+      <MenuSelect
+        look="add"
+        label={t("search_add_edge_named", "Add a condition on the relation itself, for {name}", { name: props.name })}
+        placeholder={t("search_add_edge", "On the relation itself")}
+        options={props.edges.map((edge) => ({ value: edge, label: modelName(edge) }))}
+        onChoose={(edge) => props.write("via", [...items(), { type: edge }])}
+      />
     </div>
   );
 }

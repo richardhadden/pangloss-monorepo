@@ -47,7 +47,8 @@ on (implementation_docs/spaces-and-comparison-plan.md, step 5.1; the data is `pl
 | What a person says of two statements | `StatementJudgement` (`pangloss_compare`'s `EventJudgement`, citing `statement` and `other`; reviewed with `reviewed=True`) |
 
 `Negative` is a "not" with or without `compared`. `declare(expected=True)` adds `StatementExpectation`, a class of
-`pangloss_library.Expectation` of any statement (the graph parts' judgements, step 8.4 of the spaces plan)."""
+`pangloss_library.Expectation` of any statement (the graph parts' judgements, step 8.4 of the spaces plan), reviewed with
+`reviewed=True`."""
 
 import importlib
 from typing import Annotated, Any, no_type_check
@@ -86,7 +87,7 @@ def declare(
     `suggested`: a participant may be an identification or a toolchain's suggestion, and an `InRole` may hold one.
     `compared`: the classes and spaces the comparison of statements is measured on (the table above), with dates.
     `expected`: a class of `Expectation` (`pangloss_library`) of any statement, `StatementExpectation`, whose
-    judgements the graph parts weigh (step 8.4)"""
+    judgements the graph parts weigh (step 8.4); reviewed, as `Factoid` is, with `reviewed`"""
     import pangloss_criteria.models
     import pangloss_library.models
     from pangloss_criteria import CriteriaMeta
@@ -374,6 +375,8 @@ def declare(
 
             statement: Cites[Statement]
             grounds: list[Cites[Statement]]
+            if reviewed:
+                _review_meta = review_meta
 
     class Factoid(Document):
         if compared:

@@ -188,6 +188,27 @@ now.)
 - [X] **Keep it (recommended):** the same rule as for every other reference.
 - [ ] Refuse anything but the real class.
 
+## 19. A client chooses the ids of heads in `POST /api/create-heads`
+
+Built 2026-12-16 so that an SDK script can write several heads at once, all or none. A later head can name an
+earlier one only if it knows its id, and a `Create` has no `id`, so each item may carry an `id` beside it, which
+becomes its head's id (as a Python caller already does with a `CreateDB`). An id in use is a 409; an id given
+twice is a 422. A login is needed, as for any create.
+
+- [ ] **Keep it (recommended):** it is what `create_with_id` and the Python API already allow, and the write
+  refuses an id in use.
+- [ ] No ids from the client: items name each other by their place in the list (`{"item": 0}`), and the server
+  gives the ids.
+- [X] Ids from the client only for an admin.
+
+## 20. A unique constraint on `PGJudgedStatements(expectation)`
+
+The node fastrp keeps for each expectation now has an index (a migration of `pangloss_fastrp`). Reconcile's
+like nodes have a unique constraint too, which would stop two writes at once making two.
+
+- [X] **Add the constraint (recommended),** in the same first migration, before anyone has applied it.
+- [ ] The index only.
+
 ## Decided today, here for the record
 
 - **Julian and Gregorian date families:** opt-in. A project turns a family on and the family ships its own

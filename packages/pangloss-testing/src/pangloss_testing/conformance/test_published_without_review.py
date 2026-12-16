@@ -1,7 +1,7 @@
 """What the core does for a package that decides, itself, whether a document is published and what counts as a use
 (`pangloss-derived`, for its derived documents): a change of whether a document is published leaves the work a write
-of it leaves; a document of a class that is not reviewed can be unpublished; the references of some classes do not
-count."""
+of it leaves, and tells the apps in its transaction (`hooks.status_changed`); a document of a class that is not
+reviewed can be unpublished; the references of some classes do not count."""
 
 from typing import no_type_check
 
@@ -117,6 +117,74 @@ async def test_a_listener_to_marked_work_that_fails_does_not_fail_the_change(
     finally:
         hooks.work_marked.remove(failing)
     assert state.published and listening == [Letter]
+
+
+@no_type_check
+async def test_a_change_of_status_or_of_whether_it_is_published_tells_the_apps_in_its_transaction(
+    clear_database, db_driver
+):
+    """(`hooks.status_changed`: what an app keeps of a document that follows whether it is published, as
+    `pangloss-fastrp` the statements an expectation judges. One that raises refuses the change)"""
+    Person, Letter, Summary = models()
+    make_user(db_driver, "reviewer")
+    john = await Person.Create(label="John").save()
+    letter = await Letter.Create(
+        label="L", sender={"type": "Person", "id": john.id}
+    ).save()
+    summary = await Summary.Create(
+        label="S", about=[{"type": "Person", "id": john.id}]
+    ).save()
+    told = []
+
+    async def note(tx, model, id):
+        told.append((model, id))
+        # (in the transaction of the change: what it writes is written with it)
+        await (
+            await tx.run(
+                "MERGE (n:PGTestStatusNoted {id: $id}) SET n.times = coalesce(n.times, 0) + 1",
+                id=str(id),
+            )
+        ).consume()
+
+    def noted():
+        return {
+            r["id"]: r["times"]
+            for r in run(
+                db_driver,
+                "MATCH (n:PGTestStatusNoted) RETURN n.id AS id, n.times AS times",
+            )
+        }
+
+    hooks.status_changed.append(note)
+    try:
+        await service.set_status(letter.id, ReviewStatus.PUBLISHED, "reviewer")
+        assert told == [(Letter, letter.id)]
+        assert noted() == {str(letter.id): 1}
+        operations = storage_of().operations
+        assert await operations.set_published_in_db(Summary, summary.id, False)
+        assert told[1:] == [(Summary, summary.id)]
+        # (nothing changed: nobody told)
+        assert not await operations.set_published_in_db(Summary, summary.id, False)
+        assert len(told) == 2
+        # (a comment changes nothing a reader sees)
+        await service.add_comment(letter.id, "reviewer", "See the date")
+        assert len(told) == 2
+
+        async def refuse(tx, model, id):
+            raise RuntimeError("refused by an app")
+
+        hooks.status_changed.append(refuse)
+        try:
+            with pytest.raises(RuntimeError, match="refused by an app"):
+                await service.set_status(letter.id, ReviewStatus.UNCHECKED, "reviewer")
+        finally:
+            hooks.status_changed.remove(refuse)
+        # (refused: nothing of the change is written, the listener's note neither)
+        state = await service.get_state(letter.id)
+        assert state.status == ReviewStatus.PUBLISHED and state.published
+        assert noted() == {str(letter.id): 1, str(summary.id): 1}
+    finally:
+        hooks.status_changed.remove(note)
 
 
 @no_type_check

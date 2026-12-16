@@ -124,7 +124,7 @@ production build lets through.
   statements waited for the comparison to name their classes). In the browser, three reads one after another are
   `[ASYNC_WATERFALL]`: a section that is read again on login (`useSessionKey`) waits for the page's read of the item
   again, as its `props.type`/`props.id` come from it; "Similar" asks at once with the type and id the item had
-  (`isPending(read) ? latest(read) : read()`, only when the session changed) and hands a read made again with the same
+  (`isPending(read) ? latest(read) : read()`, only when the session changed; comparison's `Compared` section the same, `readOnce`) and hands a read made again with the same
   of everything the one already made (no second request). A read that needs another's answer (the labels of a list)
   follows it: two in a row is said only as `info`. Hard-load a new page on the dev server several times and
   read its log (`server_reports` in `e2e/test_dev_mode.py` holds a test to its own pages).
@@ -344,7 +344,17 @@ and checks each manifest at run time against the shape core exports (`MODULE_SHA
 `schema/moduleShape.ts`): an unknown part or key, a missing required key or a value of the wrong kind is reported as
 `app: listFilters.Status.params: …` and fails it. **A new key of `ModuleManifest` (or of an entry's type) needs its
 shape in `MODULE_SHAPE`**: `ShapeOf<ModuleManifest>` makes the two fail to type-check until they agree; add the key to
-`read-manifests.mjs` and `Manifest` in `modules.py` too if Python is to know its names. The places of `slots` are not checked. `pangloss interface modules` lists what is installed.
+`read-manifests.mjs` and `Manifest` in `modules.py` too if Python is to know its names. A module declares the places it draws (reads with
+`useModules().slot(name)`) in its manifest's `places` (`admin` of pangloss_admin, `reconcileCandidates` of pangloss_review,
+`networkEdge` of pangloss_network; core's own, `CORE_PLACES`, are `nav`). `checkSlots(manifest, placesOf(all))` (same
+file; `read-manifests.mjs` gives it every module's places) fails a place two modules declare (naming both) or that is
+core's, a part given to a place nearly a known one (`admn`: "did you mean"), a part whose loader gives no component, and a
+file not there; a part given to a place no installed module declares is a **warning** (`shapeWarnings`, printed yellow by
+`pangloss interface check`, which does not fail on it), as its module may simply not be installed. In the development
+build `slot(name)` warns in the console of a place no module declares; which module reads a place is not known, nor what a
+part draws (that a `nav` part uses `NavPartLink` under `NavPartSection`), nor a part that throws as it loads outside the
+app (a `live()` feed at the top of its file): that is passed over. A module that draws a new place declares it in `places`.
+`pangloss interface modules` lists what is installed.
 
 ## Running it
 

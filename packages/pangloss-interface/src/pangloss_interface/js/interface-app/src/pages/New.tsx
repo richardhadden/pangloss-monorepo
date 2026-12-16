@@ -2,6 +2,7 @@ import {
   PageTitle,
   blankItem,
   canCreate,
+  firstParam,
   getModel,
   RequireLogin,
   useComponent,
@@ -9,6 +10,7 @@ import {
   useStash,
   useTranslations,
   withCurrentReferences,
+  startCompanionFor,
   Spinner,
   PageFrame,
 } from "@pangloss/interface-core";
@@ -20,8 +22,8 @@ import { apiClient } from "../api";
 import { useLeaveGuard } from "../leaving";
 import { revalidateAll } from "../queries";
 
-// What the form starts with: a blank item, or one taken from the stash (`key`), with the entities it refers to
-// brought up to date (`gone`: those no longer there, taken out)
+// What the form starts with: a blank item, one taken from the stash (`key`), or a companion of an entity that exists,
+// with the entities it refers to brought up to date (`gone`: those no longer there, taken out)
 interface Start {
   key?: string;
   value?: FormData;
@@ -32,6 +34,8 @@ interface Start {
 // log in dialog opens over the page, and giving up goes home. Saving goes to the new item.
 // A type that cannot be made on its own (abstract, or `create_directly=False`) says so instead.
 // `?stash=<key>`: go on with a stashed item (stashing one goes to the list of the type, where the stash is shown).
+// `?companion=<name>&for=<Type>&id=<id>`: the companion `name` of that entity (the link in its console), its parts
+// added and the entity in each (implementation_docs/companion-documents.md).
 export default function NewItem(props: RouteProps<"/:type/new">) {
   const definitions = useModels();
   const model = () => getModel(definitions, props.params.type);
@@ -64,8 +68,18 @@ function NewItemForm(props: RouteProps<"/:type/new">) {
   const stash = useStash();
   const guardLeaving = useLeaveGuard();
   const stashKey = () => (typeof search.stash === "string" && search.stash !== "" ? search.stash : undefined);
-  // (the stash is the browser's: what is in it is read once settled, so the server renders "Loading" for it)
-  const [start, setStart] = createSignal<Start | undefined>(untrack(() => (stashKey() ? undefined : { gone: [] })));
+  // (a companion of an entity that exists: its name, the entity's type and id, and the type of the page, as one key)
+  const companionKey = () => {
+    const name = firstParam(search.companion);
+    const of = firstParam(search.for);
+    const id = firstParam(search.id);
+    return name && of && id ? JSON.stringify([props.params.type, name, of, id]) : undefined;
+  };
+  // (the stash is the browser's: what is in it is read once settled, so the server renders "Loading" for it; and the
+  // entity of a companion is asked for its label, in the browser too)
+  const [start, setStart] = createSignal<Start | undefined>(
+    untrack(() => (stashKey() || companionKey() ? undefined : { gone: [] })),
+  );
   // (the stashed items of this type are shown beside the clipboard, while the page is about it)
   createEffect(
     () => props.params.type,
@@ -74,25 +88,43 @@ function NewItemForm(props: RouteProps<"/:type/new">) {
   // (a blank form stays the one it is: it is not made again when nothing has changed)
   const blank = () => {
     const now = untrack(start);
-    if (!now || now.key !== undefined) setStart({ gone: [] });
+    if (!now || now.key !== undefined || now.value !== undefined) setStart({ gone: [] });
   };
-  createEffect(stashKey, (key) => {
-    const entry = key ? untrack(() => stash?.get(key)) : undefined;
-    if (!key || !entry) {
-      blank();
-      return;
-    }
-    setStart(undefined);
-    let current = true;
-    withCurrentReferences(apiClient(), definitions, entry.value).then(
-      (refreshed) => current && setStart({ key, value: refreshed.value, gone: refreshed.gone }),
-      // (the API cannot be asked: the item as it was stashed; saving it will say what is wrong)
-      () => current && setStart({ key, value: entry.value, gone: [] }),
-    );
-    return () => {
-      current = false;
-    };
-  });
+  // (what is asked of the form at its start: a stashed item, or else a companion)
+  const asked = () => {
+    const key = stashKey();
+    if (key) return { stash: key };
+    const companion = companionKey();
+    return companion ? { companion } : undefined;
+  };
+  createEffect(
+    () => JSON.stringify(asked() ?? null),
+    (given) => {
+      const wanted = JSON.parse(given) as { stash?: string; companion?: string } | null;
+      const key = wanted?.stash;
+      const entry = key ? untrack(() => stash?.get(key)) : undefined;
+      let value = entry?.value;
+      if (wanted?.companion) {
+        const [type, name, of, id] = JSON.parse(wanted.companion) as string[];
+        value = startCompanionFor(definitions, type!, name!, { type: of!, id: id! });
+      }
+      if (!value) {
+        blank();
+        return;
+      }
+      const from = value;
+      setStart(undefined);
+      let current = true;
+      withCurrentReferences(apiClient(), definitions, from).then(
+        (refreshed) => current && setStart({ key, value: refreshed.value, gone: refreshed.gone }),
+        // (the API cannot be asked: the item as it was; saving it will say what is wrong)
+        () => current && setStart({ key, value: from, gone: [] }),
+      );
+      return () => {
+        current = false;
+      };
+    },
+  );
   return (
     <RequireLogin onCancel={() => navigate("/", { replace: true })}>
       <PageFrame>

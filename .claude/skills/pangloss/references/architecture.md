@@ -137,7 +137,9 @@ tested there. A backend's own `tests/` are for what only it has.
   `creators.writing_with([...])` around the save). An abstract class has only the reads. A read at a parent class answers as the
   subclass, with `Content-Location`.
 - `POST /api/NAME/with-companions` (an entity with companions): it and its companion documents in one transaction,
-  through `pangloss_models.create_heads`, which writes several heads in order, each able to refer to those before.
+  through `pangloss_models.create_heads`, which writes several heads in order, each able to refer to those before;
+  `POST /api/create-heads` the same for any heads (at most 100, each with the id the request gives it, if any), which
+  the SDK's `create_heads` sends (`implementation_docs/companion-documents.md`).
 - Merging two entities (`pangloss_api/routes/merges.py`): `POST /api/NAME/{id}/merge` (and `/merge/preview`,
   `/merge/propose`), `GET /api/merges`, `POST /api/merges/{merge}/verify|reject|undo`. Who merges alone is the
   setting `MERGE_DIRECTLY` (admins by default); everyone else proposes and a different user verifies, a rule the
@@ -212,7 +214,9 @@ The general hooks in the core that packages use, instead of the core knowing abo
   itself be cited: written as a `PGCitedBasis`, only if the app called `citations.enable_cited_basis()`),
   `citation_marked` (told after a commit of each cited basis marked changed or lost) and `in_write` (awaited in
   the transaction of every write of a head: must be safe to run twice; one that raises refuses the write, as
-  `pangloss-derived` refuses a write of a derived document by anyone but its worker); a `ValueError` raised by a `@create_validator` or `@update_validator` refuses the write too, as `PanglossWriteRefused` (a 422 with the path of the part); `not_written_by_people` (a
+  `pangloss-derived` refuses a write of a derived document by anyone but its worker) and `status_changed` (awaited in
+  the transaction of a change of a head's review status or of whether it is published, which runs no `in_write`:
+  `pangloss-fastrp` marks the statements a published expectation judges); a `ValueError` raised by a `@create_validator` or `@update_validator` refuses the write too, as `PanglossWriteRefused` (a 422 with the path of the part); `not_written_by_people` (a
   class an app alone writes: no `POST`, and `createDirectly: false` in the export); `work_marked` (told when a head
   is marked pending by something that is not a write: a change of review status, or `set_published_in_db`, which
   sets `published` alone on a document of a class that is not reviewed); `references_not_counted` (classes whose

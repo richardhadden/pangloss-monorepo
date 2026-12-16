@@ -316,6 +316,51 @@ async def test_an_entity_is_made_with_its_companions_through_the_api(through_the
         )
 
 
+async def test_several_heads_are_made_in_one_transaction_through_the_api(
+    through_the_api,
+):
+    """`create_heads` over the SDK (`POST /api/create-heads`): a `CreateDB` made of a `Create` is sent with its id, so a
+    later head names it; what is made reads as the database module reads it; a refusal is raised again, by its class,
+    and leaves nothing"""
+    from pangloss_models import PanglossReferenceError
+
+    class Person(Entity):
+        pass
+
+    class Naming(Document):
+        named: Person
+        first_name: str
+        _meta = Document.Meta(label_template="{named} named {first_name}")
+
+    initialise()
+    await through_the_api(create_app())
+
+    person = Person.Create(label="Ada")._to_db_model()  # type: ignore[attr-defined]
+    made = await sdk.create_heads(
+        person,
+        Naming.Create(  # type: ignore[attr-defined]
+            named={"type": "Person", "id": person.id}, first_name="Ada"
+        ),
+        detail=True,
+    )
+
+    assert [m.type for m in made] == ["Person", "Naming"]
+    assert made[0].id == person.id
+    assert made[1].label == "Ada named Ada"
+    directly = await Naming.get(made[1].id)  # type: ignore[attr-defined]
+    assert made[1].model_dump() == directly.model_dump()
+    with pytest.raises(PanglossReferenceError):
+        await sdk.create_heads(
+            Person.Create(label="Bo"),  # type: ignore[attr-defined]
+            Naming.Create(  # type: ignore[attr-defined]
+                label="By hand",
+                named={"type": "Person", "id": uuid7()},
+                first_name="Bo",
+            ),
+        )
+    assert [p.label for p in (await Person.list()).results] == ["Ada"]  # type: ignore[attr-defined]
+
+
 async def test_a_class_that_fulfils_another_is_listed_and_read_under_it_through_the_api(
     through_the_api,
 ):

@@ -265,3 +265,60 @@ def test_a_menu_opens_over_the_edge_of_the_panel(page: Page, data):
         [found["x"] + found["width"] / 2, found["y"] + found["height"] / 2],
     )
     assert hit == "option"
+
+
+def test_a_relation_is_searched_by_the_values_on_its_edges(page: Page, data):
+    """`via`: a suspicion's suspects are a `WeightedAlternative[Person]`, the edge to each alternative a `Likelihood`
+    (`percent`): the relation's condition offers the edge's fields, and a stored form with one opens again"""
+
+    def suspicion(label: str, *suspects: tuple[str, int]) -> str:
+        return data.api.ok(
+            "POST",
+            "/api/Suspicion",
+            {
+                "label": label,
+                "suspects": {
+                    "type": "WeightedAlternative",
+                    "alternatives": [
+                        {"type": "Person", "id": person, "edge_properties": {"percent": percent}}
+                        for person, percent in suspects
+                    ],
+                },
+            },
+        )["id"]
+
+    suspicion("Likely Marie", (data.marie, 70), (data.charles, 30))
+    suspicion("Unlikely Marie", (data.marie, 20), (data.charles, 80))
+    open_form(page, "Suspicion")
+    expect(results(page)).to_have_count(2)
+    add_filter(page, "Suspects")
+    page.get_by_role("combobox", name=re.compile("^Find Person")).fill("Marie of")
+    page.get_by_role("option", name=re.compile("Marie of Burgundy")).click()
+    expect(results(page)).to_have_count(2)
+    # (the edge models of the relation's way: here the one of the alternatives)
+    pick(
+        page.get_by_role(
+            "combobox", name=re.compile("^Add a condition on the relation itself, for Suspects", re.I)
+        ),
+        "Likelihood",
+    )
+    edge = page.locator('[data-search-node="Likelihood"]')
+    expect(edge).to_be_visible()
+    add_filter(edge, "% likelihood")
+    pick(edge.get_by_role("combobox", name=re.compile("^Condition on % likelihood")), "gte")
+    edge.get_by_label("% likelihood", exact=True).fill("60")
+    expect(results(page)).to_have_count(1)
+    expect(page.get_by_role("link", name="Likely Marie")).to_be_visible()
+    page.wait_for_url(re.compile(r"form="))
+    assert form_in_address(page)["fields"]["suspects"]["via"][0]["type"] == "Likelihood"
+    # (Marie, on an edge of 60 or more: not the other suspicion, where it is Charles who is likely)
+    edge.get_by_label("% likelihood", exact=True).fill("75")
+    expect(results(page)).to_have_count(0)
+    # (the address opens the form as it was, the edge's condition in it)
+    page.reload()
+    hydrated(page)
+    expect(page.locator('[data-search-node="Likelihood"]').get_by_label("% likelihood", exact=True)).to_have_value("75")
+    expect(results(page)).to_have_count(0)
+    # (taken out, the condition is on the suspects alone again)
+    page.get_by_role("button", name="Remove Likelihood").click()
+    expect(results(page)).to_have_count(2)

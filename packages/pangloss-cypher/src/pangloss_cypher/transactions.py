@@ -12,6 +12,7 @@ from typing import Any, Concatenate
 
 import neo4j
 from pangloss_core import BaseSettings
+from pangloss_core.settings import core_setting
 from pangloss_models import PanglossReadOnlyError, PanglossSearchTimeoutError
 
 from pangloss_cypher.dialect import Dialect
@@ -57,7 +58,7 @@ class LoggedTransaction:
 
 
 def slow_query_ms(settings: BaseSettings) -> int:
-    return getattr(settings, "SLOW_QUERY_MS", 500)
+    return core_setting("SLOW_QUERY_MS", settings)
 
 
 async def timed[T](
@@ -98,9 +99,10 @@ async def timed[T](
         )
 
 
-def timeout_from_setting(name: str, default: float):
+def timeout_from_setting(name: str, default: float | None = None):
     """Mark a transaction function as one the database stops after the number of seconds that the setting
-    `name` has (`default` if there is none; 0 is no limit). The driver sends it with the transaction, and
+    `name` has (`default` if there is none, or for a setting of the core's left out, the default the core declares:
+    `core_default`; 0 is no limit). The driver sends it with the transaction, and
     the database stops the query: otherwise a query that is too big runs until it ends or the server's own
     limit (ten minutes) is reached."""
 
@@ -205,7 +207,12 @@ class Database:
         limit = getattr(func, "timeout_setting", None)
         if limit is not None:
             work = translating_timeouts(work, self.dialect.is_timeout)
-            seconds = getattr(self.settings, limit[0], limit[1])
+            name, default = limit
+            seconds = (
+                core_setting(name, self.settings)
+                if default is None
+                else getattr(self.settings, name, default)
+            )
             if seconds:
                 work = neo4j.unit_of_work(timeout=float(seconds))(work)
 

@@ -32,7 +32,7 @@ Nothing that exists is affected by these migrations: no data to read
 
 Commit the migration file with your code. It is part of the project, just like `models.py`.
 
-> **A new project's database.** The first `migrate` also makes the indexes and constraints Pangloss needs, through the migrations that `pangloss_memgraph` itself ships. You do not need `pangloss setup-database` for a project that has migrations.
+> **A new project's database.** The first `migrate` also makes the indexes and constraints Pangloss needs, through the migrations that the database's own app (`pangloss_memgraph` or `pangloss_neo4j`) ships, and those of any other installed app that has models. You do not need `pangloss setup-database` for a project that has migrations.
 
 ## A change that needs no answers
 
@@ -128,7 +128,7 @@ Some of these lose data. Go on? [y/N]: y
 Backup: /var/lib/memgraph/snapshots/20261021…
 ```
 
-More on this in [chapter 4](04-safety.md). Use `--yes` to skip the confirmation in scripts (you still must choose `--backup` or `--no-backup`).
+More on this in [chapter 4](04-safety.md). Use `--yes` to skip the confirmation in scripts (you still must choose `--backup` or `--no-backup`). `--backup` is Memgraph's: on Neo4j, take your own and give `--no-backup` ([chapter 9](09-memgraph.md)).
 
 ## Looking before you leap
 

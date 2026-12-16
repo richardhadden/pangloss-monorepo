@@ -56,6 +56,16 @@ def discover(installed_apps: Iterable[str]) -> list[InterfaceModule]:
     return found
 
 
+def _said(found: Sequence[Mapping[str, Any]]) -> tuple[str, ...]:
+    """The reader's problems, each as `where: what`"""
+    return tuple(
+        f"{'.'.join(each['path'])}: {each['problem']}"
+        if each["path"]
+        else each["problem"]
+        for each in found
+    )
+
+
 @dataclass(frozen=True)
 class Manifest:
     """What a module's `defineModule` says (as the reader gives it)"""
@@ -84,6 +94,10 @@ class Manifest:
     """The functions that make labels, which a model's `Formatter("app:name")` names (`labelFormatters`)"""
     shape_problems: tuple[str, ...] = ()
     """What does not fit the shape of a manifest (interface-core's `MODULE_SHAPE`), each as `where: what`"""
+    shape_warnings: tuple[str, ...] = ()
+    """What may be right but is likely not (a part given to a place no installed module draws), each as `where: what`"""
+    places: tuple[str, ...] = ()
+    """The named places it draws, which other modules fill (`places`)"""
 
     @classmethod
     def from_data(cls, data: Mapping[str, Any]) -> Manifest:
@@ -106,12 +120,9 @@ class Manifest:
             list_filters=tuple(data.get("listFilters", [])),
             slots=tuple(key for keys in data.get("slots", {}).values() for key in keys),
             label_formatters=tuple(data.get("labelFormatters", [])),
-            shape_problems=tuple(
-                f"{'.'.join(found['path'])}: {found['problem']}"
-                if found["path"]
-                else found["problem"]
-                for found in data.get("shapeProblems", [])
-            ),
+            shape_problems=_said(data.get("shapeProblems", [])),
+            shape_warnings=_said(data.get("shapeWarnings", [])),
+            places=tuple(data.get("places", [])),
         )
 
     @property
@@ -233,6 +244,15 @@ def _route_pattern(path: str) -> re.Pattern[str]:
         for part in path.strip("/").split("/")
     ]
     return re.compile("^/" + "/".join(parts) + "/?$")
+
+
+def warnings(manifests: Mapping[str, Manifest]) -> list[str]:
+    """What the manifests say that may be meant but likely is not, as sentences: they do not fail a check"""
+    return [
+        f"{app}: {warning}"
+        for app, manifest in manifests.items()
+        for warning in manifest.shape_warnings
+    ]
 
 
 def problems(
@@ -490,4 +510,5 @@ __all__ = [
     "discover",
     "problems",
     "read_manifests",
+    "warnings",
 ]

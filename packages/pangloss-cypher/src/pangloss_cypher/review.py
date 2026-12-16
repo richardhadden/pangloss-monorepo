@@ -83,14 +83,18 @@ async def set_review_status(
 async def mark_status_changed(tx: Transaction, type_name: str, id: Any) -> None:
     """A change of whether a document is published is, for what works in the background, a write of it: the head is
     marked with the work the installed apps want done after one (`hooks.pending_work`), in this transaction. (What is
-    derived from a document follows whether it is published.)"""
-    from pangloss_models import ModelRegistry
+    derived from a document follows whether it is published.) Then the apps are told, in it (`hooks.status_changed`)"""
+    from pangloss_models import ModelRegistry, hooks
 
     from pangloss_cypher import pending
 
     model = ModelRegistry._model_dict.get(type_name)
     if model is not None:
         await pending.mark_written(tx, model, id)
+        if hooks.status_changed:
+            await hooks.run_status_changed(
+                tx, model, id if isinstance(id, UUID) else UUID(str(id))
+            )
 
 
 async def set_published(

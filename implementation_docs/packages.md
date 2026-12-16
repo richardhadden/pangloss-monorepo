@@ -48,7 +48,7 @@ suggest identifications in it). An app declares each instruction it reads, when 
 the name of a parameter the write routes already have; the same declaration twice is one, a different one is a
 `PanglossModelError`). A write says it as `save(instructions={"suggest": False})` (a `Create` or an `Update`, and
 `create_heads`, `save_with_companions` and `checked_create`, which only checks), or over the API as a query
-parameter of a create, update or with-companions route (`?suggest=false`; no other route takes one). A `bool` is
+parameter of a create, update, with-companions or create-heads route (`?suggest=false`; no other route takes one). A `bool` is
 `"true"` / `"false"`; a name no app declares or a value not declared is `PanglossInstructionError` (a
 `PanglossWriteError`, 422 over the API), raised before anything is written.
 

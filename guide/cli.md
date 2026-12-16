@@ -52,7 +52,7 @@ In the tables, `[x]` is optional and `A | B` is a choice.
 | `pangloss run [--host H] [--port P]` | Starts the API server (`127.0.0.1:8000`). Will not start with migrations pending |
 | `pangloss dev [--host H] [--port P]` | The same, starting again when the code or the settings change |
 | `pangloss setup-database` | Makes what the database needs: indexes, constraints and so on. Safe to repeat |
-| `pangloss settings [--json] [--markdown]` | Lists every setting of the project: the core's, the database's, each installed app's and the project's own, with its type, the default the core or the app declares, the app and what it is. Shows no value of the project's. `--json` for tools, `--markdown` a table. See [Settings](settings/README.md) |
+| `pangloss settings [--json] [--markdown]` | Lists every setting of the project: the core's, the database's, each installed app's and the project's own, with its type, the default the core or the app declares, the app, `secret` for one that is or may hold a secret, and what it is. Shows no value of the project's. `--json` for tools, `--markdown` a table. See [Settings](settings/README.md) |
 
 ### Models
 
@@ -74,10 +74,10 @@ See the [migrations guide](migrations/README.md).
 | … `--plan` | Shows what would be applied, and applies nothing |
 | … `--dry-run` | Tries the changes in a transaction that is rolled back, and says what each would do |
 | … `--check` | Applies nothing; fails if there are migrations to apply |
-| … `--backup` / `--no-backup` | Takes a snapshot first, or not. A migration that loses data needs one of the two |
+| … `--backup` / `--no-backup` | Takes a snapshot first (Memgraph only: refused on Neo4j), or says you have your own. A migration that loses data needs one of the two |
 | … `--yes`, `-y` | Does not ask before changes that lose data |
 | … `--batch-size N` | In batches of N nodes, each its own transaction; one that stops goes on from there the next time |
-| … `--fake` | Records the migrations as applied without running them |
+| … `--fake` | Records the migrations as applied without running them (with `TARGET` going back, removes the records without touching the data) |
 | … `--no-check`, `--check-all` | Does not read the data afterwards; reads all of it |
 | … `--unlock` | Removes the lock of a `migrate` that was stopped |
 | `pangloss squashmigrations APP [FIRST] LAST [--name N] [--no-optimize] [--dry-run]` | Writes one migration that replaces a run of them. The originals are kept until every database has had them |
@@ -85,8 +85,8 @@ See the [migrations guide](migrations/README.md).
 | `pangloss check-data [--type T]… [--limit N] [--parallel N]` | Reads all the data with the models as they are, and reports what cannot be read. Also reports references that are on an entity that was merged into another, and merges that stopped part of the way |
 | … `--move-merged --user U` | Moves the references found on merged entities to the entities they were merged into |
 | `pangloss record-edge-models [--dry-run] [--batch-size N]` | Gives every edge of a relation the edge model the models of the code say it is of (`pg_edge_model`), for a project with no migrations of its own (the backends' migration `RecordEdgeModels` goes by the models the migrations make). Changes only what is not so already, so it can be run again; not recorded as a migration. Refused while migrations are to be applied. `--dry-run` counts what it would change and changes nothing |
-| `pangloss backups` | Lists the snapshots the database server has, newest first |
-| `pangloss restore PATH [--yes]` | Puts the database back to a snapshot. **Everything in it now is replaced**; run `migrate` after |
+| `pangloss backups` | Lists the snapshots the database server has, newest first (Memgraph only) |
+| `pangloss restore PATH [--yes]` | Puts the database back to a snapshot. **Everything in it now is replaced**; run `migrate` after (Memgraph only) |
 
 ### Merging entities
 

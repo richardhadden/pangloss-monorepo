@@ -740,22 +740,7 @@ def export_search_patterns(models: Iterable[Any]) -> dict[str, Any]:
             # (the patterns of edges and wrappers are not in the interface's types yet)
             continue
         base = where_base(model)
-        fields: dict[str, Any] = {}
-        for name, definition in model._meta.fields.items():
-            if name not in where.model_fields or name == "label":
-                continue
-            found = field_kind(definition)
-            if isinstance(found, str):
-                continue
-            kind, of = found
-            entry: dict[str, Any] = {"operators": OPERATORS_OF_KIND[kind]}
-            if kind == "relation":
-                entry["targets"] = sorted(
-                    option.__name__ for option in of.options if can_have_where(option)
-                )
-            else:
-                entry["value"] = value_type(of)
-            fields[name] = entry
+        fields = pattern_fields(model, where)
         kind = {DocumentWhere: "document", EntityWhere: "entity"}.get(base, "embedded")
         patterns[model.__name__] = {
             "kind": kind,
@@ -772,6 +757,55 @@ def export_search_patterns(models: Iterable[Any]) -> dict[str, Any]:
         ]
         if flags:
             patterns[model.__name__]["flags"] = sorted(flags)
+    return patterns
+
+
+def pattern_fields(model: Any, where: Any) -> dict[str, Any]:
+    """The fields of a model's `Where` as the interface is told of them: the operators each takes, the type of its
+    values, and for a relation the classes it can point at and the edge models an edge of its way can have (`edges`,
+    what an item of its `via` can be: absent where there are none)"""
+    from pangloss_models.search import RelationFieldDefinition, edge_models_of
+
+    fields: dict[str, Any] = {}
+    for name, definition in (fields_of(model) or {}).items():
+        if name not in where.model_fields or name == "label":
+            continue
+        found = field_kind(definition)
+        if isinstance(found, str):
+            continue
+        kind, of = found
+        entry: dict[str, Any] = {"operators": OPERATORS_OF_KIND[kind]}
+        if kind == "relation":
+            entry["targets"] = sorted(
+                option.__name__ for option in of.options if can_have_where(option)
+            )
+            # (an embedded field is searched as a relation is, but has no edge)
+            edges = (
+                sorted(
+                    edge.__name__
+                    for edge in edge_models_of(definition.type_options)
+                    if can_have_where(edge)
+                )
+                if isinstance(definition, RelationFieldDefinition)
+                else []
+            )
+            if edges:
+                entry["edges"] = edges
+        else:
+            entry["value"] = value_type(of)
+        fields[name] = entry
+    return fields
+
+
+def export_edge_patterns(models: Iterable[Any]) -> dict[str, Any]:
+    """For each edge model with a `Where`: the fields of its `Where`, as `export_search_patterns` gives a model's
+    (what the search form offers in an item of a relation's `via`)"""
+    patterns: dict[str, Any] = {}
+    for model in sorted(models, key=lambda m: m.__name__):
+        where = vars(model).get("Where")
+        if where is None or getattr(model, "__metatype__", None) != "EdgeModel":
+            continue
+        patterns[model.__name__] = {"fields": pattern_fields(model, where)}
     return patterns
 
 

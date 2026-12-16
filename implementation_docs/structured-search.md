@@ -241,7 +241,7 @@ Built for the rules of `pangloss-derived` ([derived-edges-and-documents.md](deri
 - **A fault of the wrapper paths found by its tests, and fixed:** the path through wrappers followed any edge to a wrapper, the *reverse* edges too. From a wrapper inside another (an `Identification` in an alternative) it went back up to the outer one, and on to what is beside it: "Jane, through an `Identification`" found a document where only Kate was identified and Jane was the other alternative. `through_wrappers` now follows forward edges only, on both backends.
 - In the body of a rule, a field of either `where` can be a variable (`{"$var": "p"}`): see [derived.md](derived.md). A wrapper's own relation in a step is refused there ("a relation of a wrapper is not tested in the body of a rule yet": a rule's compiler names the wrapper in a list predicate, the form Memgraph gets wrong).
 - Conformance: `test_search_edges_live.py` (both backends, the API and the SDK); a wrapper's own relations in `test_relation_steps_live.py`. Not measured on a large database: a step is tested on each path the relation finds, so it should cost what `through` by name costs, but that is a guess. (The `via` that says the same was measured: [below](#the-way-in-order-via-built-2026-11-20).)
-- **Not done:** the search form does not offer it (`export_search_patterns` leaves the patterns of edges and wrappers out, though the TypeScript `RelationCondition` takes them); steps with a `where` or an `edge` in `$incoming`'s `through` (use `via`); a wrapper's own relation by a pattern (what it points at is given only by id).
+- **Not done:** the search form does not offer `edge` or a step with conditions (it offers the same of an edge by `via`, 2026-12-16: [the search form](search-form.md)); steps with a `where` or an `edge` in `$incoming`'s `through` (use `via`); a wrapper's own relation by a pattern (what it points at is given only by id).
 
 ### The way in order: `via` (built 2026-11-20)
 
@@ -329,8 +329,11 @@ into an `InRole` whose role is the baker.
   With every item named by `UNWIND`, the same searches took about the same. The demo has no wrapper with a relation of
   its own, so such a relation was not measured on large data; nor a long way (the nested predicates are the product
   of the positions).
-- **Not done:** the search form does not offer `via` (a stored pattern with one opens read-only in the criteria form:
-  `whereToForm` gives `null`); `via` with variables in the body of a derived rule.
+- **The search form** (✅ 2026-12-16) offers the edge-model items of a relation's `via` (the field's `edges`, the
+  edge models' fields `edgePatterns`, `export_edge_patterns`), and `whereToForm` reads such a `via` back, so a stored
+  pattern with one is edited in the criteria form: [the search form](search-form.md). Wrapper items are not offered
+  (Through names wrappers), and a pattern with one still opens read-only there.
+- **Not done:** `via` with variables in the body of a derived rule.
 
 ### A search that leaves wrappers out (built 2026-11-19)
 

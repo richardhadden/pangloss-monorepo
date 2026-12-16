@@ -447,4 +447,10 @@ export interface ModuleManifest {
    * adds a part to the place `admin`, which the module that draws it reads with `useModules().slot("admin")`
    */
   slots?: Record<string, Record<string, ComponentLoader>>;
+  /**
+   * The named places this module draws (reads with `useModules().slot(name)`), which others fill through `slots`:
+   * `["admin"]`. Core's own (`nav`) are not declared. `pangloss interface check` reports a part given to a place no
+   * module declares, and a place two modules declare
+   */
+  places?: string[];
 }

@@ -35,8 +35,8 @@ def settings_command(
     ),
 ) -> None:
     """List every setting of the project: the core's, the database's, each installed app's and the project's own,
-    with its type, the default the core or the app declares, the app and what it is. No value of the project's is
-    shown"""
+    with its type, the default the core or the app declares, the app, "secret" if it is or may hold a secret, and what
+    it is. No value of the project's is shown"""
     project: Project = ctx.obj
     settings = project.require_settings()
     with warnings.catch_warnings():
@@ -54,6 +54,9 @@ def settings_command(
     name_width = max((len(row.name) for row in found), default=0)
     for row in found:
         default = f" = {row.default}" if row.default else ""
-        typer.echo(f"{row.name.ljust(name_width)}  {row.type}{default}  [{row.app}]")
+        secret = "  secret" if row.secret else ""
+        typer.echo(
+            f"{row.name.ljust(name_width)}  {row.type}{default}  [{row.app}]{secret}"
+        )
         if row.description:
             typer.echo(f"{' ' * name_width}  {' '.join(row.description.split())}")

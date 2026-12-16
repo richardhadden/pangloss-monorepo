@@ -8,6 +8,7 @@ API_KEY: Setting[str | None] = Setting(
     str | None,
     None,
     "An API key of Zotero (https://www.zotero.org/settings/keys), secret: in `.env` or the environment",
+    secret=True,
 )
 LIBRARIES = Setting(
     "ZOTERO_LIBRARIES",

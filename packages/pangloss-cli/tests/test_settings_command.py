@@ -18,7 +18,7 @@ DECLARED = """
     from pangloss_core import Setting
 
     LIMIT = Setting("FAKE_LIMIT", int, 20, "The most fakes there are")
-    KEY = Setting("FAKE_API_KEY", str | None, None, "The key of the fake service")
+    KEY = Setting("FAKE_API_KEY", str | None, None, "The key of the fake service", secret=True)
 """
 
 
@@ -52,8 +52,10 @@ def test_the_settings_of_every_installed_app_are_listed_with_no_value(
         "default": "20",
         "app": "fakeapp",
         "description": "The most fakes there are",
+        "secret": False,
     }
     assert listed["FAKE_API_KEY"]["type"] == "str | None"
+    assert listed["FAKE_API_KEY"]["secret"] is True
     assert listed["SLOW_QUERY_MS"]["app"] == "pangloss_core"
     # (the secret key the project's class gives is not shown, nor the key in the environment)
     assert listed["AUTHJWT_SECRET_KEY"]["default"] == "(required)"
@@ -64,11 +66,13 @@ def test_the_settings_of_every_installed_app_are_listed_with_no_value(
     assert (
         "FAKE_LIMIT" in out and "[fakeapp]" in out and "The most fakes there are" in out
     )
+    assert "str | None = None  [fakeapp]  secret" in out
     assert SECRET not in out
 
     code, out, _ = run("settings", "--markdown")
     assert (
-        "| `FAKE_LIMIT` | `int` | `20` | `fakeapp` | The most fakes there are |" in out
+        "| `FAKE_LIMIT` | `int` | `20` | `fakeapp` |  | The most fakes there are |"
+        in out
     )
 
 

@@ -223,11 +223,16 @@ Points that need deciding or care:
   is the `STORAGE` that `connect(sync=...)` puts in the settings (`pangloss_sdk.storage:api` or `:api_sync`). One mode per process: the bindings are on
   the classes.
 - **The instructions of a write** ✅ (`save(instructions={"suggest": False})`, [packages.md](packages.md#the-instructions-of-one-write-)):
-  `create_head_node`, `update_head_node` and `save_with_companions` send each as a query parameter, the value as
+  `create_head_node`, `update_head_node`, `save_with_companions` and `create_heads` send each as a query parameter, the value as
   text (`protocol.instruction_params`). The client does not check them: it may not have the apps that declare them
   (`hooks.write_instructions` is filled only by the apps importable there), so the server refuses what it does not
   know (a name: the 422 of an unknown parameter, `PanglossRequestError`; a value: `PanglossInstructionError`, raised
   again by name).
+- **Several heads at once** ✅ (2026-12-16): `pangloss_models.create_heads(...)` is bound to the storage's
+  `create_heads`, which sends `POST /api/create-heads`: each `Create` as it is, a `CreateDB` as the `Create` it was made
+  from (`_to_db_model` keeps it, `_made_from`) with its id, so that a later head names it, as in Python on the server
+  ([companion-documents.md](companion-documents.md#several-heads-over-the-api-)). The blocking storage's blocks, so
+  there `create_heads(...)` is not awaited (`pangloss_models.create_heads` gives what the operation gives).
 - **Users acting for others.** The server records the logged-in user. An admin's create may name its makers
   (`save(created_by=[...], toolchain=ToolchainRun(...))`, sent as `?created_by=&toolchain=&toolchain_version=&toolchain_date=`
   by `protocol.creator_params`), and an admin's update the toolchain that made it (`Update.save(toolchain=...)`, the

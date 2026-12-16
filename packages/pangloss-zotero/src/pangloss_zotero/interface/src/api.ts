@@ -2,20 +2,11 @@ import type { ApiClient, ModelDefinitions } from "@pangloss/interface-core";
 
 // What the routes of pangloss_zotero send and take (packages/pangloss-zotero/src/pangloss_zotero/api.py)
 
-export interface Classes {
-  /** The class of the items no project class stands for: those a person can make into one */
-  fallback: string;
-  /** The classes an item can be made into */
-  targets: string[];
-}
-
 export interface Summary {
   id: string;
   type: string;
   label: string;
 }
-
-export const getClasses = (api: ApiClient) => api.get<Classes>("/zotero/classes");
 
 /**
  * The class of the items no project class stands for, as the export says it (`extras.zoteroFallback`,

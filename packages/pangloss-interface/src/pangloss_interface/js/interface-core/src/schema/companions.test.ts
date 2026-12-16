@@ -2,7 +2,9 @@ import { expect, test } from "vitest";
 import type { CompanionDefinition, FieldDefinition, ModelDefinition, ModelDefinitions, RelationOption } from "../types";
 import {
   NEW_ENTITY_ID,
+  companionHref,
   companionToSend,
+  companionsForExisting,
   creationContext,
   formPathOf,
   isEntitySlot,
@@ -10,6 +12,7 @@ import {
   refusalsByForm,
   sentPartIndexes,
   startCompanion,
+  startCompanionFor,
   touchedParts,
   withNewEntity,
 } from "./companions";
@@ -311,4 +314,35 @@ test("where an entity is made is the head of the form, and the item and relation
     field: "witnesses",
   });
   expect(creationContext({}, ["x"])).toBeNull();
+});
+
+test("for an entity that exists, the companions offered on its own, of a document that can be made, and where its form is", () => {
+  expect(companionsForExisting(definitions, "Person").map((c) => c.name)).toEqual(["naming_and_gender"]);
+  expect(companionsForExisting(definitions, "Place")).toEqual([]);
+  // (one offered only in the form of a document: there is none behind the entity's page)
+  const onlyWithin = { ...namingAndGender, offered: [namingAndGender.offered[0]!] };
+  const within = { ...definitions, models: { ...definitions.models, Person: model("Person", "Entity", { companions: [onlyWithin] }) } };
+  expect(companionsForExisting(within, "Person")).toEqual([]);
+  // (one of a document that cannot be made on its own page)
+  const notMade = { ...definitions, models: { ...definitions.models, Factoid: { ...definitions.models.Factoid!, createDirectly: false } } };
+  expect(companionsForExisting(notMade, "Person")).toEqual([]);
+  expect(companionHref(namingAndGender, { type: "Woman", id: "p 1" })).toBe(
+    "/Factoid/new?companion=naming_and_gender&for=Woman&id=p+1",
+  );
+});
+
+test("the new form of a companion for an entity that exists starts with its parts, the entity in each by its id", () => {
+  expect(startCompanionFor(definitions, "Factoid", "naming_and_gender", { type: "Person", id: "p1" })).toEqual({
+    ...startCompanion(definitions, namingAndGender, { type: "Person", label: "" }, null),
+    statements: [
+      expect.objectContaining({ type: "Naming", named: { type: "Person", id: "p1", label: "" } }),
+      expect.objectContaining({ type: "Gendering", gendered: { type: "Person", id: "p1", label: "" } }),
+    ],
+  });
+  // (nothing is copied: there is no document behind it)
+  expect(startCompanionFor(definitions, "Factoid", "naming_and_gender", { type: "Person", id: "p1" })?.source).not.toEqual(source);
+  // (a companion the class does not have, or of another document)
+  expect(startCompanionFor(definitions, "Factoid", "other", { type: "Person", id: "p1" })).toBeUndefined();
+  expect(startCompanionFor(definitions, "Letter", "naming_and_gender", { type: "Person", id: "p1" })).toBeUndefined();
+  expect(startCompanionFor(definitions, "Factoid", "naming_and_gender", { type: "Place", id: "x" })).toBeUndefined();
 });

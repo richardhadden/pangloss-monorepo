@@ -78,6 +78,9 @@
   "search_and_condition": { "en": "And another condition on {name}", "de": "Und eine weitere Bedingung für {name}", "fr": "Et une autre condition sur {name}" },
   "search_through": { "en": "through", "de": "über", "fr": "via" },
   "search_through_named": { "en": "Through, for {name}", "de": "Über, für {name}", "fr": "Via, pour {name}" },
+  "search_edge_of": { "en": "on the relation itself", "de": "an der Beziehung selbst", "fr": "sur la relation elle-même" },
+  "search_add_edge": { "en": "On the relation itself", "de": "An der Beziehung selbst", "fr": "Sur la relation elle-même" },
+  "search_add_edge_named": { "en": "Add a condition on the relation itself, for {name}", "de": "Eine Bedingung an der Beziehung selbst hinzufügen, für {name}", "fr": "Ajouter une condition sur la relation elle-même, pour {name}" },
   "search_add_filter": { "en": "Add a filter", "de": "Filter hinzufügen", "fr": "Ajouter un filtre" },
   "search_fields": { "en": "Fields", "de": "Felder", "fr": "Champs" },
   "search_more": { "en": "More", "de": "Weiteres", "fr": "Autres" },
@@ -402,6 +405,8 @@
   "companion_offered": { "en": "Also made with the {entity}, if anything in it is filled in", "de": "Wird mit {entity} angelegt, wenn etwas darin ausgefüllt ist", "fr": "Créé aussi avec {entity}, si quelque chose y est rempli" },
   "companion_not_sent": { "en": "Not saved: this {type} is sent another way, and cannot be made with what is filled in under it", "de": "Nicht gespeichert: {type} wird auf anderem Weg gesendet und kann nicht mit dem darunter Ausgefüllten angelegt werden", "fr": "Non enregistré : {type} est envoyé autrement, et ne peut être créé avec ce qui est rempli en dessous" },
   "companion_new_entity": { "en": "The new {type}", "de": "Neu: {type}", "fr": "Nouveau : {type}" },
+  "companion_new_with": { "en": "New {document} with {parts}, about this {entity}", "de": "Neu: {document} mit {parts}, zu dieser Entität ({entity})", "fr": "Nouveau : {document} avec {parts}, à propos de cette entité ({entity})" },
+  "companion_new_about": { "en": "New {document} about this {entity}", "de": "Neu: {document} zu dieser Entität ({entity})", "fr": "Nouveau : {document} à propos de cette entité ({entity})" },
 
   // The clipboard
   "clipboard": { "en": "Clipboard", "de": "Zwischenablage", "fr": "Presse-papiers" },

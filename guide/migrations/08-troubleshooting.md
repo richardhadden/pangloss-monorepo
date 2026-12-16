@@ -42,7 +42,9 @@ the database's any more. Restart the server
 
 ## `makemigrations`
 
-**"These need an answer (so no migration is written without asking)"** — you ran with `--noinput` and Pangloss needed to ask something (a rename). Run it without `--noinput`.
+**"These need an answer (so a migration cannot be written without asking)"** or **"These need an answer (so no migration is written without asking)"** — you ran with `--noinput` (or `--check`) and Pangloss needed to ask something: a rename (the first), or a value that cannot be left out, such as the fields of a new wrapper (the second). Run it without `--noinput`.
+
+**"... is in pangloss_dates.julian, an app with migrations of its own that is not in INSTALLED_APPS"** — your models use a class of an app inside a package that is not turned on. Add the app it names to `INSTALLED_APPS` (after the package), and run `makemigrations` again.
 
 **"Left without an answer (`migrate` fails if what it is for exists)"** — a value for the nodes that exist was not given (Enter at the question, or `--noinput`). If the model has no nodes in any database the migration will run on, nothing is needed. Otherwise `migrate` refuses that change: put the value in the migration file (`'default': ...`).
 
@@ -105,6 +107,14 @@ See "The server will not start", above: it is the same check.
 ### "Some of these lose data: give --backup or --no-backup"
 
 Intentional. Choose one ([chapter 4](04-safety.md#backups)).
+
+### "This database cannot take a backup"
+
+You gave `--backup` on Neo4j, which has no snapshot Pangloss can take. Make your own backup and give `--no-backup` ([chapter 9](09-memgraph.md#backups-on-neo4j)).
+
+### "this migration was written for Memgraph; give a Neo4j version ..."
+
+A hand-written `RunCypher` is for the other backend. Put a version of the query for this one next to it, with its own `dialect` ([chapter 6](06-by-hand.md#runcypher)).
 
 ### It is very slow, or runs out of memory
 

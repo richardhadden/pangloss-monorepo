@@ -9,7 +9,7 @@ You get three building blocks, all in `pangloss_models.migrations.changes`:
 
 | | What it does |
 |-|--------------|
-| `RunCypher(query, parameters=...)` | Runs a Cypher query against the database |
+| `RunCypher(query, dialect=..., parameters=...)` | Runs a Cypher query against the database |
 | `RunPython(function=...)` | Calls a Python function you wrote, which gets a database transaction |
 | `StateOnly(changes=(...))` | Tells Pangloss the *models* changed, without touching the data. It is the other half of a refused change |
 
@@ -40,6 +40,7 @@ changes = changes_from_data(
     [
         RunCypher(
             query="MATCH (p:Person) WHERE p.nickname IS NULL SET p.nickname = p.name",
+            dialect="memgraph",
             note="give everyone a nickname",
         ),
     ]
@@ -51,6 +52,7 @@ changes = changes_from_data(
 ```python
 RunCypher(
     query="MATCH (p:Person) WHERE p.born < $year SET p.era = $era",
+    dialect="memgraph",  # the backend it is written for: "memgraph" or "neo4j"
     parameters={"year": 1800, "era": "early"},
     note="mark the early people",  # shown in the plan
     lossy=False,  # True if it destroys information
@@ -61,6 +63,15 @@ RunCypher(
 ```
 
 How the data is stored, and what a migration cannot do in Cypher (no indexes or constraints), is in [chapter 9](09-memgraph.md#writing-cypher-against-pangloss-data). Use **parameters** (`$year`), not string building.
+
+A query is written for **one backend**, which `dialect` names: Memgraph and Neo4j store some things differently (an annotated value, a `TypedDict`, a node's `meta`), so a query for one may do something else on the other. `makemigrations --empty` fills in the backend you have. A migration with a query for another backend is refused before anything is done, unless a version for the backend in use is next to it: of `RunCypher`s next to each other, the one for the backend in use runs and the others are skipped. So a migration that has to run on both has both:
+
+```python
+RunCypher(query="...", dialect="memgraph"),
+RunCypher(query="...", dialect="neo4j"),
+```
+
+A `RunCypher` without a `dialect` (one written before there was one) is taken as written for whichever backend applies it, with a warning.
 
 ## `RunPython`
 
@@ -120,16 +131,18 @@ When `makemigrations` finds a change that `migrate` will not apply, it still wri
 
 (Changing the *kind* of a model or a field is different: it is not allowed at all, and `makemigrations` refuses it before anything is written. Make a new model or field, and move the data to it with a migration like the one below.)
 
-Here `Event.when` was a `datetime` and is now a `str`. Pangloss does not convert a datetime to text, so `makemigrations` wrote an `AlterLiteralType` entry that `migrate` refuses. The edited migration:
+Here `Task.priority` was an enum, `Priority` (`LOW = "low"`, `HIGH = "high"`), and is now an `int`. Pangloss does not convert an enum to a number, so `makemigrations` wrote an `AlterLiteralType` entry that `migrate` refuses (`Converting an enum to int is not supported: write it by hand`). The edited migration:
 
 ```python
 changes = changes_from_data(
     [
-        # 1. turn the datetime into text
+        # 1. turn each value into a number
         {
             "change": "RunCypher",
-            "note": "store Event.when as ISO text",
-            "query": "MATCH (e:Event) WHERE e.when IS NOT NULL SET e.when = toString(e.when)",
+            "dialect": "memgraph",
+            "note": "Task.priority as a number",
+            "query": "MATCH (t:Task) WHERE t.priority IS NOT NULL "
+            "SET t.priority = CASE t.priority WHEN 'low' THEN 1 WHEN 'high' THEN 3 END",
         },
         # 2. the entry makemigrations wrote, now wrapped so that it changes the models only
         {
@@ -137,10 +150,10 @@ changes = changes_from_data(
             "changes": [
                 {
                     "change": "AlterLiteralType",
-                    "model": "Event",
-                    "name": "when",
-                    "old": {"type": "datetime"},
-                    "new": {"type": "str"},
+                    "model": "Task",
+                    "name": "priority",
+                    "old": {"type": "enum", "enum": "Priority"},
+                    "new": {"type": "int"},
                 },
             ],
         },

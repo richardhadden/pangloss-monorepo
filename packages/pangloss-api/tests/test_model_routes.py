@@ -210,6 +210,8 @@ def test_no_models_no_model_routes(settings):
                 "/api/references",
                 "/api/search",
                 "/api/merges",
+                # (several heads of any classes: there with no model)
+                "/api/create-heads",
             )
         )
         for path in paths

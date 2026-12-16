@@ -58,6 +58,12 @@ with the source to be given.
 Parts cannot be added or removed in the companion. A part that is filled in is checked like any document: a required
 field left empty is red, and nothing is saved.
 
+For a person who is already in the database, the console of their page (for someone logged in) has a link for each
+companion offered on the person's own page ("New Factoid with Naming, Gendering, about this Person"). It opens the
+factoid's new form with the naming and the gendering, the person in each; the source is to be given. From there it is
+an ordinary new factoid: Save makes the factoid alone. A companion offered only within a document's form
+(`Within(...)` and no `Standalone()`) has no such link.
+
 ## From Python and over the API
 
 ```python
@@ -73,4 +79,5 @@ person, [factoid] = await Person.Create(label="John of Gaunt").save_with_compani
 
 Over HTTP it is `POST /api/Person/with-companions` with `{"item": {...}, "companions": [{"name": ..., "document":
 {...}}]}`. The entity is put in its places by the server: leave it out. All of it is written in one transaction, or none
-of it; `from pangloss_models import create_heads` does the same for any documents and entities you give it.
+of it; `from pangloss_models import create_heads` does the same for any documents and entities you give it (over HTTP,
+and in the SDK, `POST /api/create-heads`: [the SDK guide](../sdk/03-scripts.md#several-at-once-all-or-none)).

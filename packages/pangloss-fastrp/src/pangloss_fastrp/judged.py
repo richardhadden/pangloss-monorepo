@@ -17,7 +17,9 @@ is its judgement (`pangloss_library.absences.judgements`, which `pangloss-compar
 - **Kept current** (`mark_judged`, `hooks.in_write`): a create, update, delete or undelete of a head that is an
   expectation marks, for the vectors' worker (kind `vectors`), the heads of the statements it cites now and of those it
   cited when last written (kept on a node of its own, `PGJudgedStatements`, since an update replaces its citations), so
-  that both parts refresh them as if they had been written. An overlay (a document not saved) has no judgements.
+  that both parts refresh them as if they had been written; a change of its review status, or of whether it is
+  published, marks them too (`mark_judged_on_status`, `hooks.status_changed`). An overlay (a document not saved) has
+  no judgements.
 
 This package does not depend on `pangloss-library`: it is imported only where `settings.library_installed()`."""
 
@@ -138,9 +140,18 @@ async def mark_judged(tx: Any, op: str, model: type, id: Any) -> None:
         await (await tx.run(KEEP_QUERY, id=str(id), heads=now)).consume()
 
 
+async def mark_judged_on_status(tx: Any, model: type, id: Any) -> None:
+    """(`hooks.status_changed`) a change of an expectation's review status, or of whether it is published, marks what
+    it judges as a write of it does: where the graph sees only what is published, a judgement published (or taken
+    back) weighs from then on. Its citations are as when last written, so its record is left as it is"""
+    await mark_judged(tx, "status", model, id)
+
+
 def install() -> None:
     """(`pangloss_fastrp._install`)"""
     from pangloss_models import hooks
 
     if mark_judged not in hooks.in_write:
         hooks.in_write.append(mark_judged)
+    if mark_judged_on_status not in hooks.status_changed:
+        hooks.status_changed.append(mark_judged_on_status)

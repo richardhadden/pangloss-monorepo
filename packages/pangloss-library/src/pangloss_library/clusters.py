@@ -402,12 +402,15 @@ def _is_server() -> bool:
 
 async def _cluster_here(id: str, steps: Steps) -> Cluster:
     from pangloss_core import backend
+    from pangloss_core.settings import core_default
 
     current = backend.current()
     database = current.database()
 
     @database.read_transaction
-    @current.timeout_from_setting("SEARCH_TIMEOUT_SECONDS", 30)
+    @current.timeout_from_setting(
+        "SEARCH_TIMEOUT_SECONDS", core_default("SEARCH_TIMEOUT_SECONDS")
+    )
     async def read(tx: Any) -> Cluster:
         return await read_cluster(tx, id, steps)
 

@@ -284,8 +284,9 @@ As planned, with these details:
   it (another id). ✅ (2026-12-16) Which classes are targets, and which is the fallback, is in the export the interface
   is given (`hooks.definition_extras`: `extras.zoteroTarget`, `extras.zoteroFallback`, from
   `pangloss_zotero.mapping.definition_extras`), and the console action `applies` only to a target: on the page of any
-  other class its code is not fetched and nothing is read; on a target's it reads only the item (not
-  `GET /api/zotero/classes`, which the *Zotero item* row of a new form still reads).
+  other class its code is not fetched and nothing is read; on a target's it reads only the item. The *Zotero item* row
+  of a new form reads the same from the export (since 2026-12-16), and asks the API nothing until an item is looked
+  for: the interface no longer reads `GET /api/zotero/classes`, which stays a route of the API (`zotero.md`).
 - `Create` takes no `urls`: a hand-made `Book` gets URLs of its own only by an update.
 - Not done: a test that classes of earlier tests do not leak into a
   relation to `ZoteroBacked` (they stay its subclasses after the registry is emptied: the tests name the classes).

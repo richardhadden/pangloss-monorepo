@@ -223,7 +223,7 @@ are, with no `node_modules`: install them in the module's folder by hand for tha
   - an opened network cut by a limit is said under the legend; one that cannot be read (a 404 or 422: an id in the
     address that is not there) is left out;
   - each network is read once while the page stays (and the reader the same): opening one more reads only that one.
-- **The place `networkEdge`** (`slots`): a component another module gives is drawn in the panel of a selected line,
+- **The place `networkEdge`** (`slots`; declared in the module's manifest, `places`): a component another module gives is drawn in the panel of a selected line,
   with `{edge, kind, source, target}`; it shows nothing for a kind that is not of its source. `pangloss_derived`
   gives one: each stored edge of the line with its qualifiers (the group of two members) and the rules and
   documents it rests on, as "Why" in the section "Derived" says them.

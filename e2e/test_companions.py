@@ -73,3 +73,43 @@ def test_the_page_of_a_new_noble_offers_its_charter_with_the_archive_to_be_given
     page.get_by_role("button", name="Save").click()
     expect(page.get_by_role("heading", name="Cecily Neville")).to_be_visible()
     assert [c["label"] for c in charters(data) if c["label"].startswith("Raby")] == ["Raby: Cecily Neville is called Cecily"]
+
+
+def test_a_noble_that_exists_is_given_a_charter_of_its_naming_from_its_page(logged_in: Page, data):
+    """The link in the console of a noble's page (a companion of an entity that exists): the charter's new form, with
+    its clause and the noble in it; the archive (copied only from a charter behind) is to be given"""
+    page = logged_in
+    noble = data.api.ok("POST", "/api/Noble", {"label": "Ralph Neville"})["id"]
+    page.goto(f"/Noble/{noble}")
+    hydrated(page)
+    link = page.get_by_role("link", name=re.compile("^New Charter with "))
+    expect(link).to_have_count(1)
+    link.click()
+    page.wait_for_url(re.compile(r"/Charter/new\?companion=naming&for=Noble&id="))
+    hydrated(page)
+    main = page.locator("main")
+    # (the clause is there, the noble in it as a chip, its label asked of the API)
+    expect(main.get_by_label("First name", exact=True)).to_be_visible()
+    expect(main.locator('[data-type-info="Noble"]').first).to_be_visible()
+    expect(main).to_contain_text("Ralph Neville")
+    expect(main.get_by_label("Archive", exact=True)).to_have_value("")
+    main.get_by_label("Archive", exact=True).fill("Durham")
+    main.get_by_label("First name", exact=True).fill("Ralph")
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_role("heading", name="Durham: Ralph Neville is called Ralph")).to_be_visible()
+    made = [c for c in charters(data) if c["label"] == "Durham: Ralph Neville is called Ralph"]
+    assert len(made) == 1
+    stored = data.api.ok("GET", f"/api/Charter/{made[0]['id']}")
+    assert stored["clauses"][0]["named"]["id"] == noble
+
+
+def test_the_link_to_a_companion_is_for_someone_logged_in_and_only_where_there_is_one(page: Page, data):
+    noble = data.api.ok("POST", "/api/Noble", {"label": "Joan Beaufort"})["id"]
+    page.goto(f"/Noble/{noble}")
+    hydrated(page)
+    expect(page.get_by_role("heading", name="Joan Beaufort")).to_be_visible()
+    expect(page.get_by_role("link", name=re.compile("^New Charter with "))).to_have_count(0)
+    # (a person's class has no companion: no such link, whoever reads it)
+    page.goto(f"/Person/{data.marie}")
+    hydrated(page)
+    expect(page.get_by_role("link", name=re.compile(r"^New \w+ with "))).to_have_count(0)

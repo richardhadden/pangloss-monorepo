@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "@solidjs/web";
-import { flush, Loading } from "solid-js";
+import { createMemo, createSignal, flush, Loading } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { ApiProvider, ComponentsProvider, ModelsProvider, ReferenceChip, SessionProvider } from "@pangloss/interface-core";
 import type { ApiClient, ComponentMap, ModelDefinition, ModelDefinitions } from "@pangloss/interface-core";
@@ -400,5 +400,90 @@ describe("ComparedSection", () => {
     await settle();
     expect(root.querySelector('[data-testid="compare-near-group"]')).toBeNull();
     expect(root.querySelector('a[href^="//"]')).toBeNull();
+  });
+});
+
+describe("ComparedSection when the page's item is read again", () => {
+  /**
+   * The section as the item page gives it, whose item is a read of the page made again on login (as `revalidateAll`
+   * does) and on a link to another item: every read is held until let go, and what was asked is logged in order
+   */
+  function onItemPage() {
+    const log: string[] = [];
+    const waiting: { name: string; go: () => void }[] = [];
+    const hold = <T,>(name: string, value: T) =>
+      new Promise<T>((resolve) => {
+        log.push(name);
+        waiting.push({ name, go: () => resolve(value) });
+      });
+    const api = {
+      get: (path: string, query: Record<string, string>) =>
+        query.near ? hold(`near ${path}`, nearly([], "none")) : hold(`compared ${path}`, answer({ pairs: [pair("b2")] })),
+    } as unknown as ApiClient;
+    const [user, setUser] = createSignal<{ username: string; admin: boolean } | undefined>();
+    const [id, setId] = createSignal("b1");
+    const root = document.createElement("div");
+    document.body.append(root);
+    roots.push(root);
+    render(
+      () => (
+        <SessionProvider user={() => user() as never}>
+          <ApiProvider client={api}>
+            <ComponentsProvider components={{ ReferenceChip } as ComponentMap}>
+              <ModelsProvider definitions={definitions}>
+                {(() => {
+                  const item = createMemo(() => {
+                    user();
+                    return hold(`item ${id()}`, { id: id(), type: "Baptism" });
+                  });
+                  return (
+                    <Loading fallback={null}>
+                      <ComparedSection type={item().type} id={item().id} item={item()} model={baptism} />
+                    </Loading>
+                  );
+                })()}
+              </ModelsProvider>
+            </ComponentsProvider>
+          </ApiProvider>
+        </SessionProvider>
+      ),
+      root,
+    );
+    const letGo = async () => {
+      while (waiting.length > 0) {
+        waiting.shift()!.go();
+        await settle();
+      }
+    };
+    const asked = () => waiting.map((each) => each.name);
+    return { root, log, asked, letGo, setUser, setId };
+  }
+
+  it("on login asks for the comparison beside the item, not once it has come, and each read only once", async () => {
+    const page = onItemPage();
+    await settle();
+    await page.letGo();
+    expect(rows(page.root)).toHaveLength(1);
+    page.log.length = 0;
+    page.setUser({ username: "ann", admin: false });
+    await settle();
+    // (both in the air at once)
+    expect(page.asked().sort()).toEqual(["compared /compare/Baptism/b1", "item b1"]);
+    await page.letGo();
+    // (then the pairs through near entities, after the comparison, as on the first drawing; nothing asked twice)
+    expect(page.log.sort()).toEqual(["compared /compare/Baptism/b1", "item b1", "near /compare/Baptism/b1"]);
+    expect(rows(page.root)).toHaveLength(1);
+  });
+
+  it("on a link to another item asks for that item's comparison once it has come", async () => {
+    const page = onItemPage();
+    await settle();
+    await page.letGo();
+    page.log.length = 0;
+    page.setId("b9");
+    await settle();
+    expect(page.asked()).toEqual(["item b9"]);
+    await page.letGo();
+    expect(page.log).toEqual(["item b9", "compared /compare/Baptism/b9", "near /compare/Baptism/b9"]);
   });
 });

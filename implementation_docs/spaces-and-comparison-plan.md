@@ -2519,7 +2519,9 @@ Main's calls beyond the brief, and found (for main to overrule):
   counts only where the statement is prescribed and leans for.
 - **Not marked: publishing an expectation** (a change of review status runs no `in_write`); where the graph sees only
   what is published, it counts after the statement's next write or a rebuild (`TODO.md`). **`PGJudgedStatements` has
-  no index** (a label scan at each write of an expectation; `TODO.md`). An expectation nested in another document is
+  no index** (a label scan at each write of an expectation; `TODO.md`). *(Both mended 2026-12-16: `hooks.status_changed`
+  marks what a published expectation judges, and the package's migration `0001_initial` makes the index;
+  [fastrp.md](fastrp.md#weighted-joins-a-persons-judgement).)* An expectation nested in another document is
   read (the library's query reads it) but its write is not followed: only heads of a class of expectation mark.
 - `similar_models.declare(expected=True)` adds `StatementExpectation` (any statement) for the tests and the
   measurement.

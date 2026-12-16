@@ -8,6 +8,8 @@ import { defineModule } from "@pangloss/interface-core";
 export default defineModule({
   name: "pangloss_network",
   requires: [],
+  // (the place it draws, which other modules fill: what is said of an edge of the network page)
+  places: ["networkEdge"],
   components: {
     NetworkPage: () => import("./components/NetworkPage"),
   },

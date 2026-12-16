@@ -22,8 +22,7 @@ PLAIN_ID = re.compile(r"^[\w.-]{1,64}$")
 
 
 def slow_request_ms() -> int:
-    settings = core_settings.__dict__.get("SETTINGS")
-    return getattr(settings, "SLOW_REQUEST_MS", 2000)
+    return core_settings.core_setting("SLOW_REQUEST_MS")
 
 
 class RequestLogger:

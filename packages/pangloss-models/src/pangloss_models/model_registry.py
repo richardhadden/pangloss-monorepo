@@ -164,6 +164,20 @@ def check_declared_settings() -> None:
         raise PanglossInitialisationError(str(error)) from None
 
 
+def running_an_apps_check(check: Callable[[], None]) -> None:
+    """`check()`, an app's hook of `initialise()`: what it raises that quotes the value of a secret setting, however
+    it was written, is told without it (`pangloss_core.app_settings.told_without_secrets`)"""
+    try:
+        check()
+    except Exception as error:
+        from pangloss_core.app_settings import told_without_secrets
+
+        told = told_without_secrets(error)
+        if told is None:
+            raise
+        raise PanglossInitialisationError(told) from None
+
+
 def refusing_unless_created_directly(create: Callable) -> Callable:
     """`create` (sync or async), refusing first a document that cannot be made on its own"""
 
@@ -468,7 +482,7 @@ class ModelRegistry:
         check_declared_settings()
 
         for before in cls.before_finalise:
-            before()
+            running_an_apps_check(before)
 
         # --- Phase 1: Pydantic rebuild ---
         namespace = cls.all_models()
@@ -499,7 +513,7 @@ class ModelRegistry:
         search_text.clear()
 
         for after in cls.after_finalise:
-            after()
+            running_an_apps_check(after)
 
         # (last: every installed app has been imported, and has registered its slots)
         from pangloss_models.meta_slots import warn_of_unregistered_slots

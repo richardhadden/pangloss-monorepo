@@ -42,6 +42,11 @@ export interface FieldSearch {
   node?: NodeSearch;
   /** A relation: the wrappers (semantic spaces, conjunctions, reified relations) it must pass through */
   through?: string[];
+  /**
+   * A relation: what the edges of its way must be (`via`), in order, each a form of an edge model (`type`, one of the
+   * field's `edges`) and conditions on its fields
+   */
+  via?: NodeSearch[];
   /** More conditions on the same field, each of which must hold too */
   and?: FieldSearch[];
 }
@@ -93,6 +98,8 @@ export interface SearchField {
   operators: SearchOperators;
   value?: FieldType;
   targets?: string[];
+  /** (a relation) The edge models an edge of its way can have: what its `via` can ask of */
+  edges?: string[];
 }
 
 /** What the search of a type is about: a document, an entity, an embedded object (or nothing: no pattern) */
@@ -105,6 +112,9 @@ export function searchKindOf(definitions: ModelDefinitions, type: string) {
  * which has none), then those of its search pattern.
  */
 export function searchFieldsOf(definitions: ModelDefinitions, type: string): SearchField[] {
+  const edge = definitions.edgePatterns?.[type];
+  // (an edge model: its own values, and no label)
+  if (edge) return Object.entries(edge.fields).map(([name, field]) => ({ name, ...field }));
   const pattern = definitions.searchPatterns?.[type];
   if (!pattern) return [];
   const label: SearchField[] =
@@ -356,14 +366,29 @@ function fieldParts(name: string, search: FieldSearch): Where[] {
   return [search, ...(search.and ?? [])].flatMap((each) => negated(conditionParts(name, each), each.not));
 }
 
+/** The items of a relation's `via`, in order: each edge model chosen, with the `where` of its fields if it has any */
+function viaItems(search: FieldSearch): Where[] {
+  return (search.via ?? [])
+    .filter((item) => !!item?.type)
+    .map((item) => {
+      const where = nodeWhere(item);
+      return Object.keys(where).length > 0 ? { type: item.type, where } : { type: item.type };
+    });
+}
+
 /** The conditions of one condition on a field (none, if it is not complete) */
 function conditionParts(name: string, search: FieldSearch): Where[] {
-  const through = (search.through ?? []).length > 0 ? { through: search.through } : {};
+  const via = viaItems(search);
+  // (the way of a relation: the wrappers it passes through, and what the edges on it are)
+  const way: Where = {
+    ...((search.through ?? []).length > 0 ? { through: search.through } : {}),
+    ...(via.length > 0 ? { via } : {}),
+  };
   const on = (condition: unknown): Where => ({
-    [name]: typeof condition === "object" && condition !== null ? { ...(condition as Where), ...through } : condition,
+    [name]: typeof condition === "object" && condition !== null ? { ...(condition as Where), ...way } : condition,
   });
-  // (a relation that must pass through wrappers, but has nothing else yet: one that does)
-  const onlyThrough = (): Where[] => ("through" in through ? [{ [name]: through }] : []);
+  // (a relation whose way is asked of, but has nothing else yet: one that has such a way)
+  const onlyThrough = (): Where[] => (Object.keys(way).length > 0 ? [{ [name]: way }] : []);
   const value = search.value;
   switch (search.op) {
     case "contains":

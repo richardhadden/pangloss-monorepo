@@ -82,8 +82,8 @@ ASSIGNEE_PARAMETER = ("review_assigned_to", "reviewAssignedTo")
 
 
 class RequestedStatus:
-    """`?review_status=published` (or `unchecked`, `errors_found`) on a create (`POST /api/Letter`, and
-    `POST /api/Person/with-companions`, whose companions are created) or an update (`PUT /api/Letter/{id}`): the
+    """`?review_status=published` (or `unchecked`, `errors_found`) on a create (`POST /api/Letter`,
+    `POST /api/Person/with-companions`, whose companions are created, and `POST /api/create-heads`) or an update (`PUT /api/Letter/{id}`): the
     document is written with that status, `published` at once, for data that is known to be right when it is
     loaded. It applies to documents of reviewed classes only (for any other the parameter is ignored). Without it, a
     new document is `unchecked` and an update leaves the state alone. Only those routes of a model's: any other
@@ -102,8 +102,12 @@ class RequestedStatus:
         return self._models
 
     def is_model_write(self, method: str, path: str) -> bool:
-        """Whether this is a model's create (`POST /api/NAME`, `POST /api/NAME/with-companions`) or update
-        (`PUT /api/NAME/{id}`, an entity's `{ref}` a URL too)"""
+        """Whether this is a model's create (`POST /api/NAME`, `POST /api/NAME/with-companions`, and the heads of
+        `POST /api/create-heads`) or update (`PUT /api/NAME/{id}`, an entity's `{ref}` a URL too)"""
+        from pangloss_api.routes.heads import PATH as CREATE_HEADS
+
+        if method == "POST" and path == CREATE_HEADS:
+            return True
         if not path.startswith("/api/"):
             return False
         name, _, rest = path.removeprefix("/api/").partition("/")

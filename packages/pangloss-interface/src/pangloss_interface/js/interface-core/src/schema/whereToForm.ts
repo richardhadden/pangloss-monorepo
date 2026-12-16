@@ -112,17 +112,19 @@ const VALUE_OPS = new Set<SearchOperator>(["contains", "starts_with", "eq", "gt"
 /** One condition on a field, as the form has it (without `not`), from its value in the `where`; `null` if the form has none such */
 function conditionOf(definitions: ModelDefinitions, place: Place, field: SearchField, value: unknown): FieldSearch | null {
   if (!isObject(value)) return null;
-  // (the form asks nothing of the edges and wrappers of a relation's way: not `edge`, not `via`)
-  if ("edge" in value || "via" in value) return null;
-  const { through, ...rest } = value;
+  // (the form asks nothing of the last edge alone (`edge`): only of the edges of the way, in order, `via`)
+  if ("edge" in value) return null;
+  const { through, via, ...rest } = value;
   const ops = operatorsOf(definitions, field);
   const targets = field.targets ?? [];
   let search: FieldSearch | null = null;
   const keys = Object.keys(rest);
   if (through !== undefined && (field.operators !== "relation" || !isStrings(through) || through.length === 0)) return null;
+  const way = via === undefined ? undefined : viaOf(definitions, field, via);
+  if (way === null) return null;
   if (keys.length === 0) {
-    // (a relation that must pass through wrappers, and nothing else yet)
-    if (through === undefined) return null;
+    // (a relation whose way is asked of (the wrappers it passes through, its edges), and nothing else yet)
+    if (through === undefined && way === undefined) return null;
     search = targetsEntities(definitions, field) ? { op: "any", entities: [] } : { op: "match" };
   } else if (keys.includes("type")) {
     if (keys.some((key) => key !== "type" && key !== "where")) return null;
@@ -141,14 +143,38 @@ function conditionOf(definitions: ModelDefinitions, place: Place, field: SearchF
     } else if (key === "in" && Array.isArray(given) && given.length > 0 && given.every(isPlain)) {
       search = { op: "in", value: [...given] };
     } else if (key === "exists" && given === true) search = { op: "exists" };
-    else if (key === "exists" && given === false && through === undefined) search = { op: "missing" };
+    else if (key === "exists" && given === false && through === undefined && way === undefined) search = { op: "missing" };
     else if (key === "is_any" && isStrings(given) && given.length > 0) {
       search = { op: "any", entities: given.map((id) => picked(id, targets)) };
     } else if (key === "is" && typeof given === "string") search = { op: "all", entities: [picked(given, targets)] };
   }
   if (!search || !ops.includes(search.op)) return null;
   if (through !== undefined) search.through = [...(through as string[])];
+  if (way !== undefined) search.via = way;
   return search;
+}
+
+/**
+ * The edges of a relation's way (`via`), as the form has them: each item an edge model the field's way can have (one of
+ * its `edges`, by that name: not a wrapper, which the form asks of only by `through`), and the conditions on its
+ * fields; `null` if the form cannot show them
+ */
+function viaOf(definitions: ModelDefinitions, field: SearchField, via: unknown): NodeSearch[] | null {
+  if (field.operators !== "relation" || !Array.isArray(via) || via.length === 0) return null;
+  const edges = field.edges ?? [];
+  const items: NodeSearch[] = [];
+  for (const item of via) {
+    if (!isObject(item) || Object.keys(item).some((key) => key !== "type" && key !== "where")) return null;
+    const { type, where } = item;
+    if (typeof type !== "string" || !edges.includes(type)) return null;
+    const inner = where === undefined ? {} : where;
+    if (!isObject(inner)) return null;
+    // (an edge's own values only: no rows but its fields, as an alternative has none)
+    const node = nodeOf(definitions, { type, root: false, alternative: true }, inner);
+    if (!node) return null;
+    items.push(node);
+  }
+  return items;
 }
 
 /** A condition on a field that wants what does not hold: the body of a `$not`, whose conditions are all on `field` */
@@ -160,10 +186,11 @@ function negatedOf(definitions: ModelDefinitions, place: Place, field: SearchFie
   // (several: all of some entities, a condition for each, as `all` makes them)
   const each = parts.map((part) => conditionOf(definitions, place, field, part[field.name]));
   if (each.some((search) => search?.op !== "all")) return null;
-  const through = JSON.stringify(each[0]!.through ?? null);
-  if (each.some((search) => JSON.stringify(search!.through ?? null) !== through)) return null;
+  const way = (one: FieldSearch | null) => JSON.stringify([one!.through ?? null, one!.via ?? null]);
+  if (each.some((search) => way(search) !== way(each[0]!))) return null;
   const search: FieldSearch = { op: "all", not: true, entities: each.flatMap((one) => one!.entities ?? []) };
   if (each[0]!.through) search.through = each[0]!.through;
+  if (each[0]!.via) search.via = each[0]!.via;
   return search;
 }
 
@@ -456,7 +483,8 @@ function valueMeaning(value: unknown): unknown {
  * The search form that stands for `where` (what `compileSearch` makes, and a stored pattern holds), for a search of
  * `type`: what `compileSearch` turns into the same `where`. `null` if the form cannot show it all: an operator or a key
  * the form does not make, a field the type does not have (or cannot be searched by), a `through` with conditions, a
- * condition on an edge, a `via` (on a field, `$any`, `$mentions` or `$incoming`). An entity picked has its id only, and no label (`label: ""`), and a type only where its
+ * condition on the last edge alone (`edge`), a `via` with a wrapper in it or an edge model the field's way cannot have,
+ * or one on `$any`, `$mentions` or `$incoming` (a `via` of edge models on a field is read: `FieldSearch.via`). An entity picked has its id only, and no label (`label: ""`), and a type only where its
  * relation can point at one type: `withLabels` fills them in. The order of results is not part of a `where`, and is
  * not in the form.
  */

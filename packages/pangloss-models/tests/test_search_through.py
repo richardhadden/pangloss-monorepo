@@ -41,6 +41,7 @@ from pangloss_models.search import (
 from pangloss_models.search_where import (
     EdgeWhere,
     WrapperWhere,
+    export_edge_patterns,
     export_search_patterns,
 )
 from pangloss_testing.kept_models import kept
@@ -144,6 +145,39 @@ def test_an_edge_model_and_a_wrapper_have_a_where_of_their_values(m):
     assert not {"Certainty", "Share", "Identification", "Alternative"} & set(exported)
     # (the parametrised forms have none of their own)
     assert "Where" not in vars(m.Identification[m.Person])
+
+
+def test_the_interface_is_told_the_edge_models_of_a_relations_way_and_their_fields(m):
+    exported = export_search_patterns(ModelRegistry._models)
+    # (the field's own edge, and the edge out of a wrapper on its way: what an item of its `via` can be)
+    assert exported["Event"]["fields"]["who"] == {
+        "operators": "relation",
+        "targets": ["Person"],
+        "edges": ["Certainty", "Share"],
+    }
+    # (a relation with no edge model on its way says none)
+    assert "edges" not in exported["Event"]["fields"]["at"]
+    assert export_edge_patterns(ModelRegistry._models) == {
+        "Certainty": {
+            "fields": {
+                "value": {"operators": "compare", "value": {"type": "int"}},
+                "on": {"operators": "compare", "value": {"type": "date"}},
+                "tags": {"operators": "items", "value": {"type": "str"}},
+            }
+        },
+        "Finer": {
+            "fields": {
+                "percent": {"operators": "compare", "value": {"type": "int"}},
+                "note": {"operators": "text", "value": {"type": "str"}},
+            }
+        },
+        "Lonely": {
+            "fields": {"weight": {"operators": "compare", "value": {"type": "int"}}}
+        },
+        "Share": {
+            "fields": {"percent": {"operators": "compare", "value": {"type": "int"}}}
+        },
+    }
 
 
 def test_the_json_of_through_and_edge(m):

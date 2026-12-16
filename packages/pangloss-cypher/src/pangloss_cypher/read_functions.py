@@ -129,7 +129,7 @@ async def count_uses(tx: Transaction, items: list[dict]) -> dict[str, int]:
 
 
 @read_transaction
-@timeout_from_setting("SEARCH_TIMEOUT_SECONDS", 30)
+@timeout_from_setting("SEARCH_TIMEOUT_SECONDS")
 async def list_items(
     tx: Transaction,
     cls: type[Document | Entity],
@@ -209,7 +209,7 @@ async def list_items(
 
 
 @read_transaction
-@timeout_from_setting("SEARCH_TIMEOUT_SECONDS", 30)
+@timeout_from_setting("SEARCH_TIMEOUT_SECONDS")
 async def field_types(
     tx: Transaction,
     cls: type[Document | Entity],
@@ -230,7 +230,7 @@ async def field_types(
 
 
 @read_transaction
-@timeout_from_setting("SEARCH_TIMEOUT_SECONDS", 30)
+@timeout_from_setting("SEARCH_TIMEOUT_SECONDS")
 async def search(
     tx: Transaction,
     cls: type[Document | Entity],
@@ -287,7 +287,7 @@ class FoundIds:
 
 
 @read_transaction
-@timeout_from_setting("SEARCH_TIMEOUT_SECONDS", 30)
+@timeout_from_setting("SEARCH_TIMEOUT_SECONDS")
 async def search_ids(
     tx: Transaction,
     cls: type[Document | Entity],
@@ -328,7 +328,7 @@ async def search_ids(
 
 
 @read_transaction
-@timeout_from_setting("SEARCH_TIMEOUT_SECONDS", 30)
+@timeout_from_setting("SEARCH_TIMEOUT_SECONDS")
 async def search_ids_among(
     tx: Transaction,
     searches: list[tuple[Any, type[Document | Entity], Match, list[str], list[str]]],
@@ -474,7 +474,7 @@ def with_found_by(page: dict, params: dict[str, Any]) -> dict:
 
 
 @read_transaction
-@timeout_from_setting("SEARCH_TIMEOUT_SECONDS", 30)
+@timeout_from_setting("SEARCH_TIMEOUT_SECONDS")
 async def search_everything(
     tx: Transaction,
     search_terms: str,

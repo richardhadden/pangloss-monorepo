@@ -10,7 +10,7 @@ import {
   NavExpandedProvider,
   SessionProvider,
 } from "../context";
-import type { ModelDefinition, ModelDefinitions, ModuleManifest } from "../types";
+import type { CompanionDefinition, ModelDefinition, ModelDefinitions, ModuleManifest } from "../types";
 import { Console } from "./Console";
 import { ConsoleBar } from "./ConsoleBar";
 
@@ -37,11 +37,27 @@ const model = (
   incoming: [],
 });
 
+// (a person can be given a factoid with a naming in it, on their own page: a companion offered on its own)
+const naming: CompanionDefinition = {
+  name: "naming",
+  document: "Factoid",
+  field: { name: "statements", key: "statements" },
+  parts: [{ type: "Naming", entityField: { name: "named", key: "named" } }],
+  entityField: null,
+  copies: [],
+  offered: [{ kind: "standalone" }],
+};
+
 const definitions: ModelDefinitions = {
   models: {
     Place: model("Place", "Entity"),
     Agent: model("Agent", "Entity", true),
     Statement: { ...model("Statement", "Document"), createDirectly: false },
+    Person: { ...model("Person", "Entity"), companions: [naming] },
+    // (one whose companion is offered only in the form of a document: none on its page)
+    Saint: { ...model("Saint", "Entity"), companions: [{ ...naming, offered: [{ kind: "within", heads: [], fields: [], holders: [] }] }] },
+    Factoid: model("Factoid", "Document"),
+    Naming: model("Naming", "Document"),
   },
   enums: {},
 };
@@ -416,4 +432,31 @@ test("a form says in the console whether the item is new or being edited", async
   show(() => demo, { type: "Place", label: "Rome", formMode: "edit" });
   await settle();
   expect(document.body.textContent).toContain("Edit");
+});
+
+test("an entity whose class has a companion has a link to the companion's new form for it, for someone logged in", async () => {
+  const companion = () => document.body.querySelector<HTMLAnchorElement>('a[aria-label^="New Factoid"]');
+  show(() => demo, { type: "Person", page: "item", item: { type: "Person", id: "p 1" } } as never);
+  await settle();
+  expect(companion()?.getAttribute("aria-label")).toBe("New Factoid with Naming, about this Person");
+  expect(companion()?.getAttribute("href")).toBe("/Factoid/new?companion=naming&for=Person&id=p+1");
+  // (among what is done to the item, not the views)
+  expect(companion()?.closest('[data-testid="console-actions"]')).not.toBeNull();
+  dispose?.();
+  document.body.innerHTML = "";
+  // (no one logged in: none; nor on the edit page; nor for a class with none, or one offered only in a form)
+  show(() => undefined, { type: "Person", page: "item", item: { type: "Person", id: "p1" } } as never);
+  await settle();
+  expect(companion()).toBeNull();
+  for (const [type, page] of [
+    ["Person", "edit"],
+    ["Place", "item"],
+    ["Saint", "item"],
+  ] as const) {
+    dispose?.();
+    document.body.innerHTML = "";
+    show(() => demo, { type, page, item: { type, id: "p1" } } as never);
+    await settle();
+    expect(companion()).toBeNull();
+  }
 });

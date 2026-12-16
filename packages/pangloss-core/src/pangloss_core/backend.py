@@ -35,8 +35,9 @@ class Backend(Protocol):
     """`database()`: the database in use (a `Database`), which has `read_transaction` and `write_transaction` decorators"""
 
     timeout_from_setting: Callable[..., Any]
-    """`@timeout_from_setting("SEARCH_TIMEOUT_SECONDS", 30)` under a transaction decorator: the time a read may take. A read
-    that takes longer raises `PanglossSearchTimeoutError`"""
+    """`@timeout_from_setting("SEARCH_TIMEOUT_SECONDS")` under a transaction decorator: the time a read may take (a
+    second argument is the default of a setting that is not the core's). A read that takes longer raises
+    `PanglossSearchTimeoutError`"""
 
     unpublished_visible: Callable[[], bool]
     """Whether the request in progress may see what is not published"""

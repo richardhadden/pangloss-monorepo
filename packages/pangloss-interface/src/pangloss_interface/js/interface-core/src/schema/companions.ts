@@ -13,10 +13,11 @@ import { ancestry } from "./typeChoices";
 /** The id the new entity has in a companion's form, until the server gives it one */
 export const NEW_ENTITY_ID = "(new)";
 
-/** The entity being made, as a companion's parts show it */
+/** The entity being made, as a companion's parts show it (`id`: one that exists already, for which a companion is made) */
 export interface NewEntity {
   type: string;
   label: string;
+  id?: string;
 }
 
 /**
@@ -68,7 +69,7 @@ export function offeredCompanions(
 }
 
 function reference(entity: NewEntity): FormData {
-  return { type: entity.type, id: NEW_ENTITY_ID, label: entity.label };
+  return { type: entity.type, id: entity.id ?? NEW_ENTITY_ID, label: entity.label };
 }
 
 /** The key of the entity's place in an item of a companion (a part, or the companion that is its own part) */
@@ -290,4 +291,44 @@ export function creationContext(root: FormData, path: Path): CreationContext | n
     value = isObject(value) || Array.isArray(value) ? (value as Record<string | number, unknown>)[key] : undefined;
   }
   return field === undefined ? null : { head: { type: root.type, value: root }, holder, field };
+}
+
+// --- a companion for an entity that exists (on its page) --------------------------------------------------------------
+
+/**
+ * The companions that can be made for an entity of `type` that exists, from its page: those offered where an entity is
+ * made on its own (`Standalone`, or offered everywhere), of a document that can be made on its own page. A companion
+ * offered only in the form of a document (`Within`) is not: there is no document behind its page
+ */
+export function companionsForExisting(definitions: ModelDefinitions, type: string): CompanionDefinition[] {
+  return offeredCompanions(definitions, type, null).filter((companion) => {
+    // (as `canCreate` says, which is in the index of this layer, above this file)
+    const model = getModel(definitions, companion.document);
+    return !!model && !model.abstract && model.createDirectly && model.writtenByPeople !== false;
+  });
+}
+
+/** The address of the new form of a companion for an entity that exists: `/Factoid/new?companion=...&for=Person&id=...` */
+export function companionHref(companion: CompanionDefinition, entity: { type: string; id: string }): string {
+  const query = new URLSearchParams({ companion: companion.name, for: entity.type, id: entity.id });
+  return `/${encodeURIComponent(companion.document)}/new?${query.toString()}`;
+}
+
+/**
+ * What the new form of a document of `document` starts with as the companion `name` of the entity `entity` (from the
+ * address `companionHref` makes): its parts, the entity in each by its id (its label as given: the page asks the API
+ * for it). `undefined` if the entity's class has no such companion of that document, or offers it nowhere but in a
+ * document's form
+ */
+export function startCompanionFor(
+  definitions: ModelDefinitions,
+  document: string,
+  name: string,
+  entity: { type: string; id: string; label?: string },
+): FormData | undefined {
+  const companion = companionsForExisting(definitions, entity.type).find(
+    (each) => each.name === name && each.document === document,
+  );
+  if (!companion) return undefined;
+  return startCompanion(definitions, companion, { type: entity.type, id: entity.id, label: entity.label ?? "" }, null);
 }

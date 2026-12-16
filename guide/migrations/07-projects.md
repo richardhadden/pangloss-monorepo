@@ -47,7 +47,9 @@ Move the class to another app's `models.py` (and fix imports). Because *which ap
 
 ### Apps that come with Pangloss
 
-`pangloss_memgraph` ships migrations of its own (see [chapter 9](09-memgraph.md)). They appear in `showmigrations` and are applied by `migrate` like yours. You never write or change them. When you upgrade Pangloss and it needs something new, the upgrade brings a new migration, and `pangloss migrate` applies it.
+The database's app (`pangloss_memgraph` or `pangloss_neo4j`) ships migrations of its own (see [chapter 9](09-memgraph.md)), and so does every installed app that has models or indexes of its own (`pangloss_dates`, `pangloss_calendar`, `pangloss_review`, `pangloss_library`, `pangloss_criteria`, `pangloss_fastrp` and others). They appear in `showmigrations` and are applied by `migrate` like yours. You never write or change them. When you upgrade Pangloss and it needs something new, the upgrade brings a new migration, and `pangloss migrate` applies it.
+
+Some packages have an app inside them that you turn on separately, such as the calendar families of dates (`"pangloss_dates.julian"`, `"pangloss_dates.gregorian"`: see [dates](../dates/README.md)). Such an app has migrations of its own, which make its classes when you add it to `INSTALLED_APPS`; turning it on writes nothing into the migrations of the package around it, nor into yours. If your models use one of its classes while it is not installed, `makemigrations` refuses and says what to add.
 
 The database backend's app (`pangloss_memgraph` or `pangloss_neo4j`) comes first: the first migration of every other app, yours and the packages', follows the backend's `0001_initial`, so that its indexes and constraints are there before anything relies on them. This dependency is not written in your files (it is always there, as the one on the migration before in the app is), so the same migrations run on either backend.
 
@@ -93,7 +95,7 @@ Migrations are code: they go through version control and review with the models 
 
 ## Deploying
 
-Run the migration **before** starting the new code, and stop the old code while it runs (nothing stops the application writing during a migration; see [chapter 4](04-safety.md#read-only-while-it-runs)):
+Run the migration **before** starting the new code. The old code may stay up while it runs, but it gains nothing: every write is refused while the migration holds its lock, and once a migration it did not have is applied it answers 503 until restarted (see [chapter 4](04-safety.md#read-only-while-it-runs) and [chapter 1](01-ideas.md#the-server-checks-too)). So stop it, or plan for the pause:
 
 ```bash
 pangloss migrate --backup

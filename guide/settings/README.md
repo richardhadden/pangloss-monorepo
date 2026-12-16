@@ -109,14 +109,35 @@ An installed app's setting of the wrong type stops the models from being initial
 error: Cannot initialise the models: NETWORK_MAX_NODES (a setting of pangloss_network) is int, and the value in the environment or .env is not one (int_parsing)
 ```
 
+Every setting of the wrong type is in that one error, a line each:
+
+```
+error: Cannot initialise the models: 2 settings are refused (their values are not shown):
+- NETWORK_MAX_NODES (a setting of pangloss_network) is int, and the value in the environment or .env is not one (int_parsing)
+- VECTORS_PROFILES (a setting of pangloss_vectors) is dict[str, dict[str, float]] | None, and the value in the environment or .env is not one (it is not JSON)
+```
+
 **It never shows the value**, neither the one it refused nor anything else it read (the secret key and the passwords of
-`.env` among them), so an error can be pasted into an issue as it is.
+`.env` among them), so an error can be pasted into an issue as it is. An app's own check of a number's range may say
+what it was given (`NETWORK_MAX_NODES is a whole number of 1 or more ..., not 0`), but never the value of a secret
+setting: the secret key, the database's address and password, Zotero's key, and a setting of your own class whose name
+ends in `_KEY` or has `_SECRET`, `_PASSWORD` or `_TOKEN` in it. To mark another of your own fields secret, name it in
+the class's `secret_settings`:
+
+```python
+from typing import ClassVar
+
+
+class Settings(BaseSettings[MemgraphDatabaseSettings]):
+    secret_settings: ClassVar[frozenset[str]] = frozenset({"MAPS_CREDENTIALS"})
+    MAPS_CREDENTIALS: str | None = None
+```
 
 ## Every setting: `pangloss settings`
 
 `pangloss settings` lists every setting the project has: the core's, the database's, each installed app's and the
-class's own, with its type, the default the core or the app declares, the app it belongs to and a line on what it is.
-It shows no value of the project's (a setting may be a password). `--markdown` gives a table, `--json` a list for
+class's own, with its type, the default the core or the app declares, the app it belongs to, `secret` for one that is
+or may hold a secret, and a line on what it is. It shows no value of the project's (a setting may be a password). `--markdown` gives a table, `--json` a list for
 tools. `pangloss check` says what is wrong with the settings beside what is wrong with the models.
 
 ## The database

@@ -16,6 +16,7 @@ from typing import Any
 from uuid import UUID
 
 from pangloss_core import Transaction, backend
+from pangloss_core.settings import core_default
 from pangloss_dates import Calendar, from_jdn, to_jdn, weekday
 from pangloss_dates.config import default_calendar
 
@@ -536,7 +537,9 @@ async def dated_between(
     database = _database()
 
     @database.read_transaction
-    @backend.current().timeout_from_setting("SEARCH_TIMEOUT_SECONDS", 30)
+    @backend.current().timeout_from_setting(
+        "SEARCH_TIMEOUT_SECONDS", core_default("SEARCH_TIMEOUT_SECONDS")
+    )
     async def read(tx: Transaction) -> list[dict[str, Any]]:
         result = await tx.run(
             query,
@@ -576,7 +579,9 @@ async def covering_between(
     database = _database()
 
     @database.read_transaction
-    @backend.current().timeout_from_setting("SEARCH_TIMEOUT_SECONDS", 30)
+    @backend.current().timeout_from_setting(
+        "SEARCH_TIMEOUT_SECONDS", core_default("SEARCH_TIMEOUT_SECONDS")
+    )
     async def read(tx: Transaction) -> tuple[int, list[dict[str, Any]]]:
         result = await tx.run(
             query,

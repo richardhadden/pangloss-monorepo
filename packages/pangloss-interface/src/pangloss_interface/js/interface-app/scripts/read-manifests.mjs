@@ -1,7 +1,9 @@
-// Reads the manifests of interface modules (TypeScript, with lazy imports that are not called) and
+// Reads the manifests of interface modules (TypeScript, with lazy imports, called only for `slots`) and
 // prints them as JSON, one per file given, on the last line: `pangloss interface check` uses it.
 // Vite's loader compiles them as the application would. Run in interface-app. Each is also checked against the shape
-// interface-core says a manifest has (`checkManifest`, `MODULE_SHAPE`): what does not fit is in its `shapeProblems`.
+// interface-core says a manifest has (`checkManifest`, `MODULE_SHAPE`), and the parts it gives to named places are
+// loaded, as the application's server would load them (`checkSlots`): what does not fit is in its `shapeProblems`, and
+// what may be right (a part given to a place no module given draws) in its `shapeWarnings`.
 import solid from "@solidjs/vite-plugin";
 import { createServer } from "vite";
 
@@ -16,17 +18,24 @@ const server = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 try {
-  const { checkManifest } = await server.ssrLoadModule("@pangloss/interface-core/schema");
+  const { checkManifest, checkSlots, placesOf } = await server.ssrLoadModule("@pangloss/interface-core/schema");
+  const loaded = [];
+  for (const file of process.argv.slice(2)) loaded.push((await server.ssrLoadModule(file)).default);
+  // (the places every module given declares: a part is checked against all of them, not only its own module's)
+  const places = placesOf(loaded);
   const manifests = [];
-  for (const file of process.argv.slice(2)) {
-    const { default: manifest } = await server.ssrLoadModule(file);
-    const shapeProblems = checkManifest(manifest);
+  for (const manifest of loaded) {
+    const found = [...checkManifest(manifest), ...(await checkSlots(manifest, places))];
+    const shapeProblems = found.filter((each) => !each.warning);
+    const shapeWarnings = found.filter((each) => each.warning).map(({ path, problem }) => ({ path, problem }));
     if (typeof manifest !== "object" || manifest === null) {
-      manifests.push({ name: "", shapeProblems });
+      manifests.push({ name: "", shapeProblems, shapeWarnings });
       continue;
     }
     manifests.push({
       shapeProblems,
+      shapeWarnings,
+      places: Array.isArray(manifest.places) ? manifest.places : [],
       name: manifest.name,
       requires: Array.isArray(manifest.requires) ? manifest.requires : [],
       components: Object.keys(manifest.components ?? {}),

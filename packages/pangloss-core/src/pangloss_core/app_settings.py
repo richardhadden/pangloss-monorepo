@@ -6,8 +6,11 @@ type, default, a line of description):
     from pangloss_core import Setting
 
     DIMENSION = Setting("NAMES_DIMENSION", int, 256, "The length of the name part's vectors")
+    API_KEY = Setting("ZOTERO_API_KEY", str | None, None, "An API key of Zotero", secret=True)
 
-and reads it with `DIMENSION.get(settings)`: the project's value, or the default declared here. A project's settings
+and reads it with `DIMENSION.get(settings)`: the project's value, or the default declared here. A setting that is or
+may hold a secret (a key, a password, a token, an address with credentials) says `secret=True`; a message about a
+setting shows its value only by `quote` (the value's `repr`, or for a secret that it is not shown). A project's settings
 (a `BaseSettings`) collect the declarations of their installed apps once, at `initialise()` or at the first read of
 an app's setting, whichever is first (`ClientSettings.declared_settings()`), and then:
 
@@ -17,6 +20,11 @@ an app's setting, whichever is first (`ClientSettings.declared_settings()`), and
 - refuse a name two apps declare differently, or one the core already has (naming both);
 - warn (`PanglossSettingsWarning`, the name and never the value) of a name in `.env` that no one declares, and of a
   variable of the environment that looks like a setting (`looks_like_a_setting`) and that no one declares.
+
+Every value of the wrong type is refused in one `PanglossSettingsError`, each setting on a line. No error, warning or
+`repr` of the settings shows the value of a secret setting (`secret_names`, `Setting.secret`) or of a name `.env`
+gives that no one declares; what an app's check raises at `initialise()` is told again without them
+(`told_without_secrets`), however the check wrote it.
 
 A client (a `ClientSettings` that is not a `BaseSettings`, the SDK's) reads no app's declarations: what it needs of
 them is given by the server (`MODEL_SETTINGS`). Its checks are made when it is constructed.
@@ -50,18 +58,49 @@ CORE = "pangloss_core"
 
 class PanglossSettingsError(ValueError):
     """A setting an app declares is given a value of the wrong type, or two declare one name differently. Names the
-    setting, the app and the type, never the value"""
+    setting, the app and the type, never the value. `refused`: each setting refused for its value's type, as (name,
+    app, type)"""
+
+    def __init__(
+        self, message: str, refused: typing.Sequence[tuple[str, str, str]] = ()
+    ) -> None:
+        super().__init__(message)
+        self.refused = list(refused)
+
+
+# What a message says in place of the value of a secret setting
+NOT_SHOWN = "(a secret, not shown)"
+
+# The names that are, or may be, of a secret: `*_KEY`, `*_SECRET*`, `*_PASSWORD*`, `*_TOKEN*` (and `PASSWORD`,
+# `TOKEN`). Not a rule the settings follow (a setting is secret when it is marked so): the framework's own tests hold
+# every setting of such a name to be marked, or listed as no secret with the reason
+LOOKS_SECRET = re.compile(r"(?:^|_)(?:KEY$|SECRET|PASSWORD|TOKEN)")
 
 
 class Setting[T]:
     """A setting of an app, declared once, at the top level of the app's `settings.py`: its name, its type (any type
     pydantic validates: `int`, `str | None`, `dict[str, float]`, `Literal["a", "b"]`), its default and a line that
-    says what it is. `get` reads it."""
+    says what it is; `secret=True` if it is, or may hold, a secret (a key, a password, a token). `get` reads it, and a
+    message about it shows a value only by `quote`."""
 
-    __slots__ = ("name", "type", "default", "description", "module", "_adapter")
+    __slots__ = (
+        "name",
+        "type",
+        "default",
+        "description",
+        "secret",
+        "module",
+        "_adapter",
+    )
 
     def __init__(
-        self, name: str, type: typing.Any, default: T, description: str
+        self,
+        name: str,
+        type: typing.Any,
+        default: T,
+        description: str,
+        *,
+        secret: bool = False,
     ) -> None:
         if not SETTING_NAME.fullmatch(name):
             raise ValueError(
@@ -71,6 +110,7 @@ class Setting[T]:
         self.type = type
         self.default = default
         self.description = description
+        self.secret = secret
         # (the module it is declared in: an app's declarations are those made in its own package, not those it imports)
         self.module = sys._getframemodulename(1) or ""
         self._adapter: pydantic.TypeAdapter | None = None
@@ -102,7 +142,14 @@ class Setting[T]:
     def type_name(self) -> str:
         return type_name(self.type)
 
+    def quote(self, value: typing.Any) -> str:
+        """`value` as a message about this setting may show it: its `repr`, or for a secret setting that it is not
+        shown (`f"..., not {SETTING.quote(value)}"`, never `{value!r}`)"""
+        return NOT_SHOWN if self.secret else repr(value)
+
     def __repr__(self) -> str:
+        if self.secret:
+            return f"Setting({self.name!r}, {self.type_name}, secret=True)"
         return f"Setting({self.name!r}, {self.type_name}, {self.default!r})"
 
 
@@ -150,22 +197,163 @@ class Declared:
 
     by_name: dict[str, Setting] = field(default_factory=dict)
     app_of: dict[str, str] = field(default_factory=dict)
-    values: dict[str, typing.Any] = field(default_factory=dict)
+    # (not in the `repr`: a value may be a secret)
+    values: dict[str, typing.Any] = field(default_factory=dict, repr=False)
     warned: list[str] = field(default_factory=list)
 
 
 @dataclass
 class Row:
-    """A setting as `pangloss settings` lists it: never a value of the project's"""
+    """A setting as `pangloss settings` lists it: never a value of the project's. `secret`: it is, or may hold, a
+    secret"""
 
     name: str
     type: str
     default: str
     app: str
     description: str
+    secret: bool = False
 
 
 REQUIRED = "(required)"
+
+
+def _holds_a_secret_type(annotation: typing.Any) -> bool:
+    if annotation in (pydantic.SecretStr, pydantic.SecretBytes):
+        return True
+    if isinstance(annotation, type) and issubclass(annotation, pydantic.Secret):
+        return True
+    return any(_holds_a_secret_type(arg) for arg in typing.get_args(annotation))
+
+
+def secret_names(cls: type) -> set[str]:
+    """The fields of a class of settings (a project's, the core's, a database's, a client's) that are, or may hold, a
+    secret: those named in `secret_settings` by the class or a class above it (so a field declared again by a
+    project's class stays secret), and those of pydantic's secret types (`SecretStr`)"""
+    names: set[str] = set()
+    for klass in getattr(cls, "__mro__", ()):
+        names |= set(vars(klass).get("secret_settings", ()))
+    for name, info in getattr(cls, "model_fields", {}).items():
+        if _holds_a_secret_type(info.annotation):
+            names.add(name)
+    return names
+
+
+def secret_fields(settings: typing.Any) -> set[str]:
+    """The fields of a project's (or a client's) settings whose values are not shown: those of `secret_names`, each
+    installed app's secret setting the class declares again (as read, or, before they are, as the apps' settings
+    modules imported so far declare them: a `repr` imports nothing), and a field of the project's own of a secret's
+    name (`LOOKS_SECRET`), marked or not"""
+    cls = type(settings)
+    names = secret_names(cls)
+    private = getattr(settings, "__pydantic_private__", None) or {}
+    declared = private.get("_declared")
+    if isinstance(declared, Declared):
+        names |= {name for name, setting in declared.by_name.items() if setting.secret}
+    else:
+        for app in list(getattr(settings, "__dict__", {}).get("INSTALLED_APPS") or []):
+            module = sys.modules.get(f"{app}.settings")
+            for value in vars(module).values() if module is not None else ():
+                if isinstance(value, Setting) and value.secret:
+                    names.add(value.name)
+    core = _core_fields()
+    names |= {
+        name
+        for name in getattr(cls, "model_fields", {})
+        if name not in core and LOOKS_SECRET.search(name)
+    }
+    return names
+
+
+def _text_of(value: typing.Any) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, pydantic.SecretStr | pydantic.SecretBytes):
+        value = value.get_secret_value()
+    if isinstance(value, bytes):
+        value = value.decode(errors="replace")
+    return value if isinstance(value, str) else str(value)
+
+
+# A value shorter than this is not looked for in what is said (`hide_secrets`): it would be found inside ordinary words
+# ("test", a password of the tests, in "tests/"), and is no secret worth the name
+SHORTEST_HIDDEN = 8
+
+
+def secret_values(settings: typing.Any) -> dict[str, str]:
+    """The values, as text, that nothing said of the settings may show: of each secret setting of the class, of its
+    database's, and of the installed apps' (once their declarations are read), and of each name `.env` gives that no
+    one declares. Only those of `SHORTEST_HIDDEN` characters or more"""
+    found: dict[str, typing.Any] = {}
+    if settings is None:
+        return {}
+    data = getattr(settings, "__dict__", {})
+    for name in secret_fields(settings):
+        found[name] = data.get(name)
+    database = data.get("DATABASE")
+    if isinstance(database, PydanticBaseSettings):
+        for name in secret_names(type(database)):
+            found[f"DATABASE.{name}"] = database.__dict__.get(name)
+    private = getattr(settings, "__pydantic_private__", None) or {}
+    declared = private.get("_declared")
+    if isinstance(declared, Declared):
+        for name, setting in declared.by_name.items():
+            if setting.secret:
+                found[name] = declared.values.get(name, data.get(name))
+    for name, value in (private.get("_left_out") or {}).items():
+        found.setdefault(name, value)
+    texts = {name: _text_of(value) for name, value in found.items()}
+    return {
+        name: text
+        for name, text in texts.items()
+        if text is not None and len(text) >= SHORTEST_HIDDEN
+    }
+
+
+def hide_secrets(text: str, settings: typing.Any) -> str:
+    """`text` with each value of `secret_values` (as it is, and as its `repr`) replaced by the setting's name"""
+    for name, value in sorted(
+        secret_values(settings).items(), key=lambda item: -len(item[1])
+    ):
+        said = f"<{name}: {NOT_SHOWN}>"
+        text = text.replace(repr(value), said).replace(value, said)
+    return text
+
+
+def _chain(error: BaseException) -> list[BaseException]:
+    """`error`, what it was raised from and what it was raised while, and theirs"""
+    found: list[BaseException] = []
+    pending: list[BaseException | None] = [error]
+    while pending:
+        link = pending.pop()
+        if link is None or link in found:
+            continue
+        found.append(link)
+        pending += [link.__cause__, link.__context__]
+    return found
+
+
+def told_without_secrets(
+    error: BaseException, settings: typing.Any = None
+) -> str | None:
+    """None if nothing `error` says (nor what it was raised from, or while) shows a value of `secret_values`;
+    otherwise what it says, with them hidden (`hide_secrets`), to be raised in its place, from nothing. For what an
+    app's check raises, however it was written"""
+    if settings is None:
+        from pangloss_core import settings as core_settings
+
+        settings = core_settings.__dict__.get("SETTINGS")
+    values = list(secret_values(settings).values())
+    if not values:
+        return None
+    for link in _chain(error):
+        try:
+            said = f"{link}\n{link!r}"
+        except Exception:
+            said = ""
+        if any(value in said for value in values):
+            return hide_secrets(str(error), settings)
+    return None
 
 
 def _core_fields() -> dict[str, typing.Any]:
@@ -288,16 +476,34 @@ def undeclared_in_dotenv(
 
 def _refused(
     setting: Setting, app: str, where: str, error: pydantic.ValidationError
-) -> PanglossSettingsError:
+) -> str:
+    """What is said of a setting whose value (`where`) is not of its type: the setting, the app, the type and the kind
+    of fault, never the value"""
     kinds = sorted(
         {
             str(detail["type"])
             for detail in error.errors(include_input=False, include_url=False)
         }
     )
-    return PanglossSettingsError(
+    return (
         f"{setting.name} (a setting of {app}) is {setting.type_name}, and the value {where} is not one "
         f"({', '.join(kinds)})"
+    )
+
+
+def refusing(refused: list[tuple[Setting, str, str]]) -> PanglossSettingsError:
+    """One error for every setting refused for the type of its value (`(setting, app, what is said of it)`): what is
+    said of the one, or a line for each"""
+    said = [line for _, _, line in refused]
+    message = (
+        said[0]
+        if len(said) == 1
+        else f"{len(said)} settings are refused (their values are not shown):\n"
+        + "\n".join(f"- {line}" for line in said)
+    )
+    return PanglossSettingsError(
+        message,
+        [(setting.name, app, setting.type_name) for setting, app, _ in refused],
     )
 
 
@@ -320,18 +526,12 @@ class _Given(EnvSettingsSource):
         )
 
 
-def _read(
-    settings: typing.Any,
-    wanted: dict[str, Setting],
-    app_of: dict[str, str],
-    dotenv: Mapping[str, str | None],
-) -> dict[str, typing.Any]:
-    """The values of `wanted` from the environment, then from what `.env` gave that the class does not declare, as
-    pydantic-settings reads a field of the class (a list or a map is JSON, and so on), checked against their types"""
-    if not wanted:
-        return {}
+def _reading_model(
+    settings: typing.Any, wanted: dict[str, Setting], given: dict[str, str | None]
+) -> type[PydanticBaseSettings]:
+    """A class of settings that reads `wanted` as the project's class reads a field: from the environment, then from
+    what `.env` gave that the class does not declare"""
     config = type(settings).model_config
-    given = dict(dotenv)
 
     class Read(PydanticBaseSettings):
         model_config = SettingsConfigDict(
@@ -363,34 +563,57 @@ def _read(
         )
         for name, setting in wanted.items()
     }
-    model = pydantic.create_model("InstalledAppsSettings", __base__=Read, **fields)
+    return pydantic.create_model("InstalledAppsSettings", __base__=Read, **fields)
+
+
+ENVIRONMENT = "in the environment or .env"
+
+
+def _read(
+    settings: typing.Any,
+    wanted: dict[str, Setting],
+    app_of: dict[str, str],
+    dotenv: Mapping[str, str | None],
+) -> tuple[dict[str, typing.Any], list[tuple[Setting, str, str]]]:
+    """The values of `wanted` from the environment, then from what `.env` gave that the class does not declare, as
+    pydantic-settings reads a field of the class (a list or a map is JSON, and so on), checked against their types;
+    and each that is refused (`refusing`). All are read at once; if that fails, each alone, to find every one"""
+    if not wanted:
+        return {}, []
+    given = dict(dotenv)
     try:
-        made = model()
-    except SettingsError as error:
-        # (a list or a map that is not JSON: pydantic-settings names the field, and the error it was given is not
-        # kept, as it may quote the value)
-        said = str(error)
-        for name, setting in wanted.items():
-            if f'"{name}"' in said:
-                raise PanglossSettingsError(
-                    f"{name} (a setting of {app_of[name]}) is {setting.type_name}, and the value in the environment "
-                    "or .env is not one (it is not JSON)"
-                ) from None
+        made = _reading_model(settings, wanted, given)()
+    except SettingsError, pydantic.ValidationError:
+        pass
+    else:
+        return {name: getattr(made, name) for name in wanted}, []
+    values: dict[str, typing.Any] = {}
+    refused: list[tuple[Setting, str, str]] = []
+    for name, setting in wanted.items():
+        app = app_of[name]
+        try:
+            made = _reading_model(settings, {name: setting}, given)()
+        except SettingsError:
+            # (a list or a map that is not JSON: the error pydantic-settings was given is not kept, as it may quote
+            # the value)
+            refused.append(
+                (
+                    setting,
+                    app,
+                    f"{name} (a setting of {app}) is {setting.type_name}, and the value {ENVIRONMENT} is not one "
+                    "(it is not JSON)",
+                )
+            )
+        except pydantic.ValidationError as error:
+            refused.append((setting, app, _refused(setting, app, ENVIRONMENT, error)))
+        else:
+            values[name] = getattr(made, name)
+    if not refused:
+        # (refused together and not alone: not to be passed over)
         raise PanglossSettingsError(
             "A setting of an installed app is refused (its value is not shown)"
-        ) from None
-    except pydantic.ValidationError as error:
-        first = error.errors(include_input=False)[0]
-        name = str(first["loc"][0]) if first["loc"] else ""
-        setting = wanted.get(name)
-        if setting is None:
-            raise PanglossSettingsError(
-                "A setting of an installed app is refused (its value is not shown)"
-            ) from None
-        raise _refused(
-            setting, app_of[name], "in the environment or .env", error
-        ) from None
-    return {name: getattr(made, name) for name in wanted}
+        )
+    return values, refused
 
 
 def collect(
@@ -423,11 +646,12 @@ def collect(
                     if (
                         known.type_name != setting.type_name
                         or known.default != setting.default
+                        or known.secret != setting.secret
                     ):
                         raise PanglossSettingsError(
                             f"The setting {name} is declared by {declared.app_of[name]} ({known.type_name}, "
-                            f"{known.default!r}) and by {app} ({setting.type_name}, {setting.default!r}): an app's "
-                            "setting is declared once"
+                            f"{known.quote(known.default)}) and by {app} ({setting.type_name}, "
+                            f"{setting.quote(setting.default)}): an app's setting is declared once"
                         )
                     continue
                 try:
@@ -435,26 +659,36 @@ def collect(
                 except pydantic.ValidationError as error:
                     raise PanglossSettingsError(
                         f"{app} declares {name} as {setting.type_name}, and its own default is not one"
-                    ) from error
+                    ) from (None if setting.secret else error)
                 declared.by_name[name] = setting
                 declared.app_of[name] = app
 
+        # (every value of the wrong type, the class's and the environment's, refused in one error)
+        refused: list[tuple[Setting, str, str]] = []
         for name, setting in declared.by_name.items():
             if name not in fields:
                 continue
+            app = declared.app_of[name]
             try:
                 setting.adapter.validate_python(settings.__dict__[name])
             except pydantic.ValidationError as error:
-                raise _refused(
-                    setting, declared.app_of[name], f"{cls.__name__} gives it", error
-                ) from None
+                refused.append(
+                    (
+                        setting,
+                        app,
+                        _refused(setting, app, f"{cls.__name__} gives it", error),
+                    )
+                )
 
         wanted = {
             name: setting
             for name, setting in declared.by_name.items()
             if name not in fields
         }
-        declared.values = _read(settings, wanted, declared.app_of, dotenv)
+        declared.values, more = _read(settings, wanted, declared.app_of, dotenv)
+        refused += more
+        if refused:
+            raise refusing(refused) from None
 
     names = set(fields) | set(declared.by_name)
     sensitive = bool(cls.model_config.get("case_sensitive", False))
@@ -468,12 +702,22 @@ def collect(
     return declared
 
 
+def _shown_default(row_default: str, secret: bool) -> str:
+    """A default as the list shows it: a secret setting's only if it has none (`None`, required)"""
+    if secret and row_default not in (REQUIRED, "None", ""):
+        return NOT_SHOWN
+    return row_default
+
+
 def rows(settings: typing.Any) -> list[Row]:
     """Every setting a project's settings know: the core's, the database's, each installed app's, and the project's
     own (those its class declares beyond these). A default is the one the core or the app declares; a setting of the
-    project's own has none shown, as its default is the project's value"""
+    project's own has none shown, as its default is the project's value; a secret setting's default is shown only if
+    it is none. `secret` as the classes (`secret_names`) and the apps (`Setting.secret`) say"""
     core = _core_fields()
     cls = type(settings)
+    declared = settings.declared_settings()
+    secret = secret_fields(settings)
     found: list[Row] = []
     for name, info in core.items():
         if name in cls.model_fields:
@@ -481,33 +725,38 @@ def rows(settings: typing.Any) -> list[Row]:
                 Row(
                     name,
                     type_name(info.annotation),
-                    _default_of(info),
+                    _shown_default(_default_of(info), name in secret),
                     CORE,
                     info.description or "",
+                    name in secret,
                 )
             )
     database = _database_class(settings)
     if database is not None:
         package = database.__module__.split(".", 1)[0]
+        hidden = secret_names(database)
         for name, info in database.model_fields.items():
             found.append(
                 Row(
                     name,
                     type_name(info.annotation),
-                    _default_of(info),
+                    _shown_default(_default_of(info), name in hidden),
                     package,
                     info.description or "",
+                    name in hidden,
                 )
             )
-    declared = settings.declared_settings()
     for name, setting in declared.by_name.items():
         found.append(
             Row(
                 name,
                 setting.type_name,
-                shown(setting.default),
+                NOT_SHOWN
+                if setting.secret and setting.default is not None
+                else shown(setting.default),
                 declared.app_of[name],
                 setting.description,
+                setting.secret or name in secret,
             )
         )
     project = cls.__module__
@@ -515,7 +764,14 @@ def rows(settings: typing.Any) -> list[Row]:
         if name in core or name in declared.by_name:
             continue
         found.append(
-            Row(name, type_name(info.annotation), "", project, info.description or "")
+            Row(
+                name,
+                type_name(info.annotation),
+                "",
+                project,
+                info.description or "",
+                name in secret,
+            )
         )
     return found
 
@@ -527,9 +783,12 @@ def app_rows(apps: list[str]) -> list[Row]:
         Row(
             setting.name,
             setting.type_name,
-            shown(setting.default),
+            NOT_SHOWN
+            if setting.secret and setting.default is not None
+            else shown(setting.default),
             app,
             setting.description,
+            setting.secret,
         )
         for app in apps
         for setting in declarations_of(app)
@@ -542,16 +801,22 @@ def markdown(found: list[Row]) -> str:
     def cell(text: str) -> str:
         return text.replace("|", "\\|").replace("\n", " ")
 
-    lines = ["| Setting | Type | Default | App | What it is |", "|---|---|---|---|---|"]
+    lines = [
+        "| Setting | Type | Default | App | Secret | What it is |",
+        "|---|---|---|---|---|---|",
+    ]
     for row in found:
         default = f"`{cell(row.default)}`" if row.default else ""
+        secret = "secret" if row.secret else ""
         lines.append(
-            f"| `{row.name}` | `{cell(row.type)}` | {default} | `{row.app}` | {cell(row.description)} |"
+            f"| `{row.name}` | `{cell(row.type)}` | {default} | `{row.app}` | {secret} | {cell(row.description)} |"
         )
     return "\n".join(lines) + "\n"
 
 
 __all__ = [
+    "LOOKS_SECRET",
+    "NOT_SHOWN",
     "Declared",
     "PanglossSettingsError",
     "Row",
@@ -560,8 +825,14 @@ __all__ = [
     "closest",
     "collect",
     "declarations_of",
+    "hide_secrets",
     "looks_like_a_setting",
     "markdown",
+    "refusing",
     "rows",
+    "secret_fields",
+    "secret_names",
+    "secret_values",
+    "told_without_secrets",
     "type_name",
 ]

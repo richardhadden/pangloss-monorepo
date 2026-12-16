@@ -332,7 +332,7 @@ def export_definitions() -> dict[str, Any]:
     """`export_models()`, with the `interfaceMeta` of each model: `{"colour": ..., "listPage": {"module",
     "name"} or None, ...}`, resolved through the parents, or None for a model with none; `readOnly` on each field
     (something other than a person keeps it up to date: `Protection`, which the API enforces); the `nav`; and the
-    `searchPatterns` (`export_search_patterns`). (Not in `export_models()` itself: the migrations' snapshots are
+    `searchPatterns` (`export_search_patterns`) and `edgePatterns` (`export_edge_patterns`). (Not in `export_models()` itself: the migrations' snapshots are
     made from that, and what a form may edit is not a change to the models.)"""
     from pangloss_models import ModelRegistry, export_models, protection_of
 
@@ -357,9 +357,14 @@ def export_definitions() -> dict[str, Any]:
     exported["nav"] = export_nav(apps, exported["models"])
     exported["disabled"] = export_disabled(apps)
     # (the search patterns of the models: the interface's types of them, `LetterWhere`)
-    from pangloss_models.search_where import export_search_patterns
+    from pangloss_models.search_where import (
+        export_edge_patterns,
+        export_search_patterns,
+    )
 
     exported["searchPatterns"] = export_search_patterns(classes.values())
+    # (and of the edge models: what the search form offers on a relation's way, `via`)
+    exported["edgePatterns"] = export_edge_patterns(classes.values())
     from pangloss_models import hooks
 
     stand_ins = {stand_in.document for stand_in in hooks.stand_ins}

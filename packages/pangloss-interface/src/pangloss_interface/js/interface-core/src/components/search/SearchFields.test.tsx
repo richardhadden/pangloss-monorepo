@@ -16,19 +16,21 @@ const model = (name: string, kind: string) =>
 
 // (a Letter has a year and a sender, and can be ordered by its year)
 const definitions = {
-  models: { Letter: model("Letter", "Document"), Person: model("Person", "Entity") },
+  models: { Letter: model("Letter", "Document"), Person: model("Person", "Entity"), Certainty: model("Certainty", "EdgeModel") },
   enums: {},
   searchPatterns: {
     Letter: {
       kind: "document",
       fields: {
         year: { operators: "compare", value: { type: "int" } },
-        sender: { operators: "relation", targets: ["Person"] },
+        // (its edge has a certainty: `ViaEdge[Person, Certainty]`)
+        sender: { operators: "relation", targets: ["Person"], edges: ["Certainty"] },
       },
       orderBy: ["label", "year"],
     },
     Person: { kind: "entity", fields: {}, orderBy: [] },
   },
+  edgePatterns: { Certainty: { fields: { level: { operators: "compare", value: { type: "int" } } } } },
 } as unknown as ModelDefinitions;
 
 const client = {
@@ -143,4 +145,49 @@ test("the rows of the fields of the root it is told are wrong are red; the other
   expect(rows[0]!.querySelector("dt")!.classList.contains("text-red-800")).toBe(true);
   const label = [...document.body.querySelectorAll("dt")].find((dt) => dt.textContent === "Label")!;
   expect(label.classList.contains("text-red-800")).toBe(false);
+});
+
+// (a menu of the form by its name, and its options)
+const menuOptions = (label: string) => {
+  const menu = document.body.querySelector<HTMLElement>(`[role="combobox"][aria-label="${label}"]`)!;
+  if (menu.getAttribute("aria-expanded") !== "true") click(menu);
+  return [...document.getElementById(menu.getAttribute("aria-controls")!)!.querySelectorAll<HTMLElement>('[role="option"]')];
+};
+
+test("a relation whose way has an edge model offers conditions on the edge's fields: a `via`", async () => {
+  const { said } = show({ order: false });
+  add("sender");
+  const edges = menuOptions("Add a condition on the relation itself, for sender");
+  expect(edges.map((option) => option.textContent)).toEqual(["Certainty"]);
+  click(edges[0]);
+  const box = document.body.querySelector<HTMLElement>('[data-search-node="Certainty"]')!;
+  expect(box).not.toBeNull();
+  // (the edge's own fields, and nothing else: no label, no group of alternatives)
+  const inner = box.querySelector<HTMLElement>('[role="combobox"][aria-label="Add a filter"]')!;
+  click(inner);
+  const fields = [...document.getElementById(inner.getAttribute("aria-controls")!)!.querySelectorAll<HTMLElement>('[role="option"]')];
+  expect(fields.map((option) => option.textContent)).toEqual(["level"]);
+  click(fields[0]);
+  type("level", "3");
+  await settle(300);
+  // (alone: a relation by such a way)
+  expect(compileSearch(said.at(-1))).toEqual({ sender: { via: [{ type: "Certainty", where: { level: { eq: 3 } } }] } });
+  // (has none: of any way, so the edge is not asked)
+  click(menuOptions("Condition on sender").find((option) => option.dataset.value === "missing"));
+  expect(document.body.querySelector('[data-search-node="Certainty"]')).toBeNull();
+  await settle(300);
+  expect(compileSearch(said.at(-1))).toEqual({ sender: { exists: false } });
+});
+
+test("a form with a `via` is shown with its edges, which can be taken out", async () => {
+  const initial: NodeSearch = {
+    type: "Letter",
+    fields: { sender: { op: "exists", via: [{ type: "Certainty", fields: { level: { op: "gte", value: 2 } } }] } },
+  };
+  const { said } = show({ initial });
+  expect(byLabel<HTMLInputElement>("level").value).toBe("2");
+  click(byLabel("Remove Certainty"));
+  expect(document.body.querySelector('[data-search-node="Certainty"]')).toBeNull();
+  await settle(300);
+  expect(compileSearch(said.at(-1))).toEqual({ sender: { exists: true } });
 });

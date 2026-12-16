@@ -312,9 +312,16 @@ transaction (`hooks.in_write`, `judged.mark_judged`), the heads of the statement
 when last written (kept on a node of its own, `(:PGJudgedStatements {expectation, heads})`, since an update replaces
 its citations), with the vectors' mark (kind `vectors`), so that both parts refresh them as if they had been written.
 A statement judged impossible keeps its id and goes out by its weight, so the refresh takes the nodes of what was
-written as if they were in, weight included (`part._AsIfIn`), to find what they were joined to. **Not marked**: a
-change of an expectation's review status (publishing it, where the graph sees only what is published); it waits for
-the statement's next write or a rebuild (`TODO.md`).
+written as if they were in, weight included (`part._AsIfIn`), to find what they were joined to. **A change of an
+expectation's review status** (publishing it, or taking it back, where the graph sees only what is published) is no
+write of it and runs no `in_write`: the core's `hooks.status_changed`, awaited in the transaction of that change
+(`pangloss_cypher.review.mark_status_changed`), marks the same heads (`judged.mark_judged_on_status`; 2026-12-16; until
+then it waited for the statement's next write or a rebuild). Review knows nothing of this package, nor this package of
+review. **The record is found by an index** on `PGJudgedStatements(expectation)` (`structure.py`, made by the
+package's migration `0001_initial`, 2026-12-16; until then a scan of the label at each write of an expectation): a
+project that installs `pangloss_fastrp` runs `pangloss migrate` once for it. The live test
+`test_fastrp_judged_index_live.py` checks on both backends that the migration makes it and that both queries of
+`mark_judged` are planned from it.
 
 ## Past the cap: groups, then approximate vectors
 

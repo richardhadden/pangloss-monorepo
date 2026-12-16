@@ -421,16 +421,22 @@ class _CreateBase(_ActionClass):
     def drop_server_keys(cls, data: Any) -> Any:
         return without_server_keys(cls, data)
 
-    def _to_db_model(self):
+    def _to_db_model(self, id: UUID | None = None):
+        """The `CreateDB` written, with the id given its head (`id`: one the caller chose, so that another head of the
+        same `create_heads` can name it; else a new one). It remembers what it was made from (`_made_from`: what the
+        SDK's `create_heads` sends)"""
         refuse_edge_models_below(self)
-        db_model_instance: _CreateDBBase = self._owner.CreateDB(**self.model_dump())
+        given = {} if id is None else {"id": id}
+        db_model_instance: _CreateDBBase = self._owner.CreateDB(
+            **{**self.model_dump(), **given}
+        )
         propagate_instance_context(db_model_instance)
 
         if db_model_instance._fulfils_classes:
-            return build_fulfilled_model(
+            db_model_instance = build_fulfilled_model(
                 db_model_instance, db_model_instance._fulfils_classes
             )
-
+        db_model_instance._made_from = self
         return db_model_instance
 
     @model_validator(mode="after")
@@ -448,6 +454,8 @@ class _CreateDBBase(_ActionClass):
     _labels = property(get_labels_for_db_classes)
     _fulfils_cache: list | None = None
     _fulfils_classes = property(lambda self: fulfilled_classes_of(self, "Create"))
+    # (the `Create` it was made from, by `_to_db_model`; None for one made otherwise)
+    _made_from: Any = None
 
     type: str
     id: UUID

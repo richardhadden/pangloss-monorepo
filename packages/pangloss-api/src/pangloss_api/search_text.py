@@ -11,6 +11,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from pangloss_core import storage_of
+from pangloss_core.settings import core_setting
 
 from pangloss_api.background import BackgroundTask
 
@@ -48,6 +49,6 @@ def add_search_text(app: FastAPI, settings: Any) -> None:
         run is not None
         and said is not None
         and said()
-        and getattr(settings, "SEARCH_TEXT_WORKER_IN_SERVER", True)
+        and core_setting("SEARCH_TEXT_WORKER_IN_SERVER", settings)
     ):
         app.state.background_tasks.append(BackgroundTask("search_text", run))

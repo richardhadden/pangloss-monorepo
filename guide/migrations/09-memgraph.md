@@ -1,6 +1,6 @@
-# 9. Memgraph: what is specific to it
+# 9. The database: what is specific to it
 
-The rest of this guide is about migrations in general. This chapter collects what depends on the database underneath, which today is **Memgraph** (the `pangloss_memgraph` package). Another database would have its own version of this chapter.
+The rest of this guide is about migrations in general, and holds for both databases Pangloss runs on: **Memgraph** (the `pangloss_memgraph` package) and **Neo4j** (`pangloss_neo4j`). This chapter collects what depends on the database underneath.
 
 ## Backups: Memgraph snapshots
 
@@ -38,11 +38,15 @@ pangloss restore /var/lib/memgraph/snapshots/2026…   # put the database back t
 
 A migration with a `[LOSES DATA]` change *requires* you to choose one of the two flags. There is no default, so that "I didn't think about it" is not an option. `--no-backup` is for when you have your own arrangements (a database copy, a cloud snapshot) and want to be explicit about it.
 
+## Backups on Neo4j
+
+Neo4j Community has no snapshot that can be taken while it runs, so Pangloss takes none: `pangloss migrate --backup` stops with `This database cannot take a backup`, and `pangloss backups` and `pangloss restore` refuse too. Make your own backup (`neo4j-admin database dump`, with the database stopped; see Neo4j's documentation) and run `pangloss migrate --no-backup`.
+
 ## Indexes and constraints
 
-Pangloss itself needs some indexes and uniqueness constraints (on ids, on user names, the text index used for searching labels). They are migrations like any other, shipped by the `pangloss_memgraph` package in its own `migrations/` folder, so a project does not write them. If a newer Pangloss needs another, you get it as a normal pending migration: `pangloss migrate` makes it.
+Pangloss itself needs some indexes and uniqueness constraints (on ids, on user names, the text indexes used for searching). They are migrations like any other, shipped by the database's package (`pangloss_memgraph` or `pangloss_neo4j`) in its own `migrations/` folder, so a project does not write them. The first migration of every other app comes after that package's first, so they are there before anything relies on them. If a newer Pangloss needs another, you get it as a normal pending migration: `pangloss migrate` makes it.
 
-Memgraph does not allow an index or a constraint to be created or changed inside a transaction. So these steps:
+Neither database allows an index or a constraint to be created or changed in a transaction that changes data (Memgraph allows it in no transaction at all). So these steps:
 
 - happen **on their own, one at a time**, outside the migration's transaction;
 - are not tried by `migrate --dry-run` (it says so);
@@ -56,7 +60,8 @@ For `RunCypher` and `RunPython` ([chapter 6](06-by-hand.md)), this is how the da
 
 - A node of a model has the model's **name as a label** (`:Person`), as well as its parents', its kind (`:Entity`, `:Document`...) and `:PGIndexableNode`. Match on the model's label and you also get its subclasses.
 - Literal fields are **properties** of the node. Dates are dates; decimals are strings; an enum is the **value** of its member (a string or a number).
-- A relation `home: Place` is two edges: `(person)-[:home]->(place)` and `(place)-[:home_reverse {reverse: true}]->(person)`. Always write both (the reverse edge is called `<field>_reverse` unless the field sets another `reverse_name`).
-- Every node has an `id` (a UUID string) and a `label`. Nodes inside a document have a `head_node_id` pointing to the document at the top.
+- An annotated value (`{value, certainty}`), a `TypedDict` and the node's `meta` are maps on Memgraph. Neo4j has no map properties, so there they are flat properties named with a dot (`` n.`name.value` ``, `` n.`meta.created_by` ``), or JSON text for a list of maps (`` n.`meta.path#json` ``). This is why a `RunCypher` says which database it is for ([chapter 6](06-by-hand.md#runcypher)).
+- A relation `home: Place` is two edges: `(person)-[:home]->(place)` and `(place)-[:home_reverse {reverse: true}]->(person)`. Always write both (the reverse edge is called `<field>_reverse` unless the field sets another `reverse_name`). The values of an edge model are properties of both edges, which also say which edge model they are of (`pg_edge_model`): set it on an edge you make with values.
+- Every node has an `id` (a UUID string) and a `label`. Nodes inside a document have a `head_node_id` pointing to the document at the top. On Memgraph the text index is on a folded copy of the label (`label_folded`); after a `RunCypher` or `RunPython`, Pangloss writes it again for the models in `affects` (every node, if you named none).
 
 Always use **parameters** (`$year`), not string building.

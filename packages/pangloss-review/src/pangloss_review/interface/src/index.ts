@@ -10,6 +10,8 @@ import { SuggestionAction } from "./components/SuggestionAction";
 export default defineModule({
   name: "pangloss_review",
   requires: [],
+  // (the place it draws, which other modules fill: the candidates of the reconcile panel)
+  places: ["reconcileCandidates"],
   components: {
     ReviewQueue: () => import("./components/ReviewQueue"),
     Reconciliations: () => import("./components/Reconciliations"),

@@ -1,5 +1,5 @@
 import { Portal } from "@solidjs/web";
-import { Errored, For, Loading, onSettled, Show, untrack } from "solid-js";
+import { createMemo, Errored, For, Loading, onSettled, Show, untrack } from "solid-js";
 import type { ParentProps } from "solid-js";
 import {
   useConsoleMount,
@@ -11,9 +11,9 @@ import {
 import { DeleteButton } from "./form/DeleteButton";
 import { ConsoleButton, kindRule, kindTint, spaceBand } from "../primitives";
 import { ConsoleSearch } from "./ConsoleSearch";
-import { canCreate, getModel, pluralNameOf, readableTime } from "../schema";
+import { canCreate, companionHref, companionsForExisting, getModel, pluralNameOf, readableTime } from "../schema";
 import { dialogIsOpen, isEditShortcut, isNewItemShortcut } from "./keys";
-import type { ConsoleProps, Creator } from "../types";
+import type { CompanionDefinition, ConsoleProps, Creator } from "../types";
 
 /**
  * What is in the semantic spaces `spaces` (outermost first), as they are beside a chip: the name of
@@ -217,6 +217,47 @@ function ModuleActions(props: { item: ConsoleProps["item"]; page: "item" | "edit
 }
 
 /**
+ * On the page of an entity whose class has companions (`Entity.Meta(companions=...)`) offered where it is made on its
+ * own: a link for each to the companion's new form, with its parts and the entity in each (`companionHref`;
+ * implementation_docs/companion-documents.md). Nothing for any other class
+ */
+function CompanionActions(props: { item: { type: string; id: string } }) {
+  const definitions = useModels();
+  const { t, modelName } = useTranslations();
+  const companions = createMemo(() => companionsForExisting(definitions, props.item.type));
+  const label = (companion: CompanionDefinition) =>
+    companion.parts.length > 0
+      ? t("companion_new_with", "New {document} with {parts}, about this {entity}", {
+          document: modelName(companion.document),
+          parts: companion.parts.map((part) => modelName(part.type)).join(", "),
+          entity: modelName(props.item.type),
+        })
+      : t("companion_new_about", "New {document} about this {entity}", {
+          document: modelName(companion.document),
+          entity: modelName(props.item.type),
+        });
+  return (
+    <For each={companions()}>
+      {(companion) => (
+        <ConsoleButton label={label(companion)} href={companionHref(companion, props.item)}>
+          {/* (a new page, as "Created" has it) */}
+          <svg
+            viewBox="0 0 24 24"
+            class="size-5 select-none fill-none stroke-current stroke-[1.5]"
+            stroke-linecap="square"
+            aria-hidden="true"
+            data-companion={companion.name}
+          >
+            <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z" />
+            <path d="M14 3v5h5M12 11v6M9 14h6" />
+          </svg>
+        </ConsoleButton>
+      )}
+    </For>
+  );
+}
+
+/**
  * A keyboard shortcut that clicks a button of the console: made only where the button is, so what it does and who may
  * are the button's. (What took the key first, the navigation bar's filter, has dealt with it.)
  */
@@ -386,8 +427,12 @@ export function Console(props: ConsoleProps) {
               <div class="flex h-full shrink-0 peer-has-[*]/views:ml-3" data-testid="console-actions">
               <ModuleActions item={props.item} page={props.page ?? "item"} views={false} />
               {props.children}
-              {/* An item can be deleted and edited by someone who is logged in */}
+              {/* An item can be deleted and edited by someone who is logged in; and an entity whose class has
+                  companions be given a new one */}
               <Loading fallback={null}>
+                <Show when={props.page === "item" && userIsLoggedIn() && props.item}>
+                  {(item) => <CompanionActions item={item()} />}
+                </Show>
                 <Show when={props.item && props.onDeleted && userIsLoggedIn()}>
                   <DeleteButton
                     type={props.item!.type}

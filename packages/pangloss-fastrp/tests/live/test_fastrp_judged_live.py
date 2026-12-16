@@ -1,9 +1,10 @@
 """Weighted joins (implementation_docs/spaces-and-comparison-plan.md, step 8.4), on the backend under test: a person's
 judgement (an `Expectation` of `pangloss-library`, `declare(expected=True)`) read by both graph parts at a rebuild,
 and the vectors of what it judges brought up to date by the worker after it is written, changed, moved to another
-statement and deleted. Each time the stored vectors of both parts are compared with the slow way: the graph read as
-before 8.4 (the graph part's with no walk, the second part's walked as in 5.4, neither reading a judgement), and the
-judged statement's weight set by hand from what the test wrote. One small world, for both tests."""
+statement and deleted, and (where the graph sees only what is published) published and taken back by review. Each time
+the stored vectors of both parts are compared with the slow way: the graph read as before 8.4 (the graph part's with no
+walk, the second part's walked as in 5.4, neither reading a judgement), and the judged statement's weight set by hand
+from what the test wrote. One small world, for every test."""
 
 import dataclasses
 from typing import Any, no_type_check
@@ -53,10 +54,12 @@ def transfer(label: str, by: Any, to: Any) -> dict:
 
 
 @no_type_check
-async def world(m) -> dict[str, str]:
+async def world(m, published: bool | None = None) -> dict[str, str]:
     """A factoid: Ada gave to Ben; Ada did not give to Cy; Ada did not give to Eve. Another: Gil ordered Fay to give
     to Dee (a head of its own, and none of the same people, so that a judgement moved from one to the other has two
-    heads to refresh, neither within reach of the other). The ids of the statements by name"""
+    heads to refresh, neither within reach of the other). `published`: given to each factoid's `save` (with
+    `declare(reviewed=True)`). The ids of the statements by name"""
+    saved = {} if published is None else {"published": published}
     people = {
         name: await m.Person.Create(label=name).save()
         for name in ("Ada", "Ben", "Cy", "Dee", "Eve", "Fay", "Gil")
@@ -74,7 +77,7 @@ async def world(m) -> dict[str, str]:
                 "contents": [transfer("to Eve", people["Ada"], people["Eve"])],
             },
         ],
-    ).save()
+    ).save(**saved)
     order = await m.Factoid.Create(
         label="What Ada ordered",
         statements=[
@@ -89,7 +92,7 @@ async def world(m) -> dict[str, str]:
                 },
             },
         ],
-    ).save()
+    ).save(**saved)
     made = await m.Factoid.get(made.id)
     order = await m.Factoid.get(order.id)
     return {
@@ -217,3 +220,40 @@ async def test_writing_changing_moving_and_deleting_a_judgement_refreshes_what_i
     await one_turn(database)
     _, actual = await assert_as_the_slow_way(database, {}, {})
     assert ids["to dee"] in actual
+
+
+@no_type_check
+async def test_publishing_a_judgement_and_taking_it_back_refreshes_what_it_judges_where_the_graph_sees_only_the_published(
+    database, graph_sees
+):
+    """(a change of review status is no write of the expectation: `hooks.status_changed` marks what it judges)"""
+    pytest.importorskip("pangloss_review")
+    from pangloss_review.service import set_status
+    from pangloss_review.status import ReviewStatus
+    from pangloss_testing.similar_models import declare
+    from pangloss_users import current_request_username
+    from pangloss_vectors.rebuild import rebuild
+
+    graph_sees("everyone")
+    m = declare(compared=True, expected=True, reviewed=True)
+    ids = await world(m, published=True)
+    await rebuild()
+    await one_turn(database)
+    await assert_as_the_slow_way(database, {}, {})
+
+    # (saved unpublished: the graph does not see the judgement, and the statement weighs as before)
+    made = await judge(m, ids["to cy"], "impossible")
+    await one_turn(database)
+    graph, _ = await assert_as_the_slow_way(database, {}, {})
+    assert ids["to cy"] in graph
+
+    user = current_request_username.get()
+    await set_status(made.id, ReviewStatus.PUBLISHED, user)
+    assert await one_turn(database) > 0
+    graph, _ = await assert_as_the_slow_way(database, {ids["to cy"]: 0.0}, {})
+    assert ids["to cy"] not in graph
+
+    await set_status(made.id, ReviewStatus.UNCHECKED, user)
+    assert await one_turn(database) > 0
+    graph, _ = await assert_as_the_slow_way(database, {}, {})
+    assert ids["to cy"] in graph
