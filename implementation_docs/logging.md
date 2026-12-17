@@ -26,7 +26,10 @@ One area can be turned up alone: `logging.getLogger("pangloss.memgraph.queries")
 
 - **No secrets, no content.** Never a password, a token, an `Authorization` header, or the content of a document or entity;
   ids, model names, counts and the *names* of query parameters. As a last defence the handler replaces anything that looks
-  like a secret (a JWT, a `pgl_` token, `Bearer ...`, `password=...`) with `[redacted]`, including in tracebacks.
+  like a secret (a JWT, a `pgl_` token, `Bearer ...`, `password=...`) with `[redacted]`, including in tracebacks, and
+  (2026-12-17) the value of every secret setting of the settings in use with `<NAME: (a secret, not shown)>`
+  (`app_settings.hide_current_secrets`; [settings](settings.md#secret-settings)). The answer to a request that failed
+  is hidden the same way (`pangloss_api.errors.HideSecrets`).
 - A username from a client is logged with `%r`, so it cannot make a line of its own.
 - A failure is logged once, where it is dealt with.
 - A request has a **request id**: the `X-Request-ID` the client sent (if it is short and plain: letters, digits, `.`, `_`, `-`),

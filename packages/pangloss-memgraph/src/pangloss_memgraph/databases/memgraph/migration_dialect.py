@@ -12,6 +12,7 @@ from pangloss_cypher.migrations.operations import (
     enum_value_changed,
     enum_value_in,
     ident,
+    map_key,
 )
 from pangloss_cypher import Transaction
 from pangloss_cypher import folded_label as folding
@@ -174,15 +175,16 @@ class MemgraphMigrations:
     # --- maps -----------------------------------------------------------------------------------------------------
 
     def set_map(self, node: str, name: str, entries: dict[str, str]) -> str:
-        fields = ", ".join(f"{ident(key)}: {value}" for key, value in entries.items())
+        # (a key may be the offsets beside a datetime, `value#offset`: `map_key`)
+        fields = ", ".join(f"{map_key(key)}: {value}" for key, value in entries.items())
         return f"SET {node}.{ident(name)} = {{{fields}}}"
 
     def map_value(self, node: str, name: str, key: str) -> str:
-        return f"{node}.{ident(name)}.{key}"
+        return f"{node}.{ident(name)}.{map_key(key)}"
 
     def unwrap_map(self, node: str, name: str, key: str, keys: list[str]) -> str:
         prop = f"{node}.{ident(name)}"
-        return f"SET {prop} = {prop}.{key}"
+        return f"SET {prop} = {prop}.{map_key(key)}"
 
     def enum_test(
         self, node: str, name: str, descriptor: dict[str, Any], enum: str, keys: str

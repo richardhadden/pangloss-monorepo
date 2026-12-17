@@ -26,7 +26,11 @@ from pangloss_models.migrations.running import server_migrations
 
 from pangloss_api.background import Supervisor
 from pangloss_api.dependencies import set_visibility
-from pangloss_api.errors import ServerErrorResponder, register_error_handlers
+from pangloss_api.errors import (
+    HideSecrets,
+    ServerErrorResponder,
+    register_error_handlers,
+)
 from pangloss_api.migration_watch import MigrationGate, MigrationWatch
 from pangloss_api.openapi import (
     add_rapidoc,
@@ -296,6 +300,8 @@ def create_app() -> FastAPI:
     add_search_text(app, settings)
     # (added last, so outermost: everything else, an app's middleware too, reads the parameters in snake_case)
     app.add_middleware(QueryNames)
+    # (outside even that: no answer of an error shows a secret setting's value, whatever made it)
+    app.add_middleware(HideSecrets)
     app.include_router(users.router)
     app.include_router(autocomplete.router)
     app.include_router(references.router)

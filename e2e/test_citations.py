@@ -138,6 +138,15 @@ def test_a_change_to_what_is_cited_is_asked_about_and_marks_the_citation(logged_
     page.goto(f"/Gloss/{deed.gloss}")
     expect(citation(page.locator("main"), deed.granted)).to_contain_text("changed since cited")
     expect(citation(page.locator("main"), deed.owed)).not_to_contain_text("changed since cited")
+    expect(citation(page.locator("main"), deed.owed).get_by_test_id("citation-changes")).to_have_count(0)
+    # (with history installed: the versions of the deed from the one cited, to now)
+    changes = citation(page.locator("main"), deed.granted).get_by_test_id("citation-changes")
+    expect(changes).to_have_attribute("href", f"/Deed/{deed.deed}/history?from=1")
+    hydrated(page)
+    changes.click()
+    expect(page).to_have_url(re.compile(rf"/Deed/{deed.deed}/history\?from=1$"))
+    expect(page.get_by_test_id("history-from")).to_contain_text("from version 1")
+    expect(page.get_by_test_id("history-column")).to_have_count(2)
     page.goto(f"/Gloss/{deed.gloss}/edit")
     hydrated(page)
     citation(page, deed.granted).get_by_role("button", name="Seen").click()
@@ -148,19 +157,36 @@ def test_a_change_to_what_is_cited_is_asked_about_and_marks_the_citation(logged_
     expect(page.locator("main")).not_to_contain_text("changed since cited")
 
 
-def test_what_is_cited_cannot_be_removed_but_by_an_admin(logged_in: Page, deed):
+def test_what_is_cited_is_locked_in_the_form_and_only_an_admin_removes_it_through_the_api(logged_in: Page, deed):
     page = logged_in
     page.goto(f"/Deed/{deed.deed}/edit")
     hydrated(page)
-    page.get_by_role("button", name=re.compile("Remove Provision")).first.click()
-    page.get_by_role("button", name="Save", exact=True).click()
-    dialog = page.locator("[data-cited-dialog]")
-    expect(dialog).to_contain_text("This would remove what other documents cite as evidence")
-    expect(dialog.get_by_role("button", name="Save anyway")).to_have_count(0)
-    # (the one logged in is an admin, who may)
-    dialog.get_by_role("button", name="Remove anyway (admin)").click()
-    expect(page).to_have_url(re.compile(rf"/Deed/{deed.deed}$"))
+    granted = page.locator(f"form [data-item-id='{deed.granted}']")
+    # A lock on its bar, which says who cites it, as chips
+    lock = granted.get_by_role("button", name="Cited as evidence by 1")
+    lock.click()
+    shown = page.locator("[data-cited-lock-by]")
+    expect(shown.get_by_role("link", name=re.compile("Gloss on Ghent"))).to_have_attribute("href", f"/Gloss/{deed.gloss}")
+    expect(shown).to_contain_text("It cannot be removed while it is cited")
+    page.keyboard.press("Escape")
+    expect(shown).to_have_count(0)
+    # It cannot be removed or cut, nor can the space that holds the other one cited
+    expect(granted.get_by_role("button", name="Remove Provision")).to_be_disabled()
+    expect(granted.get_by_role("button", name="Remove Provision")).to_have_attribute(
+        "title", "Cited as evidence: it cannot be removed while it is cited"
+    )
+    expect(granted.get_by_role("button", name="Cut The mill is granted")).to_be_disabled()
+    expect(page.get_by_role("button", name="Remove Denied")).to_be_disabled()
 
+    # An admin may still remove it through the API (`acknowledge_citations=removals`): the citation says so
+    read = deed.api.ok("GET", f"/api/Deed/{deed.deed}")
+    status, answer = deed.api.send(
+        "PUT",
+        f"/api/Deed/{deed.deed}?acknowledge_citations=removals",
+        {"id": deed.deed, "type": "Deed", "label": read["label"], "provisions": read["provisions"][1:]},
+        headers={"If-Match": str(read["meta"]["version"])},
+    )
+    assert status < 300, answer
     page.goto(f"/Gloss/{deed.gloss}")
     gone = citation(page.locator("main"), deed.granted)
     expect(gone).to_contain_text("removed since cited")

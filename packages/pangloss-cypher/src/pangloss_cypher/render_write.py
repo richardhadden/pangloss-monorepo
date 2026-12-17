@@ -95,10 +95,11 @@ def encoded(properties: dict[str, typing.Any], *, node: bool = True) -> typing.A
     return convert_type_for_writing(dialect().encode_properties(properties, node=node))
 
 
-def new_record(when: str) -> dict[str, typing.Any]:
-    """The properties of a record of a creation or an update (`when`: the name of its time)"""
+def new_record(when: str, at: datetime.datetime | None = None) -> dict[str, typing.Any]:
+    """The properties of a record of a creation or an update (`when`: the name of its time; `at`: the time, by default
+    now)"""
     return convert_type_for_writing(
-        {"id": str(uuid.uuid7()), when: datetime.datetime.now(datetime.UTC)}
+        {"id": str(uuid.uuid7()), when: at or datetime.datetime.now(datetime.UTC)}
     )
 
 
@@ -142,9 +143,12 @@ def update_maker_properties(made_by: Creator) -> dict[str, typing.Any]:
     return properties
 
 
-def creation_record(username: str) -> dict[str, typing.Any]:
-    """The properties of the record of a creation: when, and, if it is made in the name of others, who wrote it"""
-    record = new_record("created_when")
+def creation_record(
+    username: str, at: datetime.datetime | None = None
+) -> dict[str, typing.Any]:
+    """The properties of the record of a creation: when (`at`, by default now), and, if it is made in the name of
+    others, who wrote it"""
+    record = new_record("created_when", at)
     if requested_creators.get() is not None:
         record["uploaded_by"] = username
     return record
@@ -160,7 +164,9 @@ CREATED_BY = """
 """
 
 
-def head_create_statement(head: PlannedNode, username: str) -> Statement:
+def head_create_statement(
+    head: PlannedNode, username: str, created_when: datetime.datetime | None = None
+) -> Statement:
     creators = creation_creators(username)
     return Statement(
         typing.cast(
@@ -178,7 +184,7 @@ def head_create_statement(head: PlannedNode, username: str) -> Statement:
         {
             "creators": creators,
             "properties": encoded(head.properties),
-            "creation": creation_record(username),
+            "creation": creation_record(username, created_when),
         },
         len(creators),
     )
@@ -441,9 +447,11 @@ class _Renderer:
 def render(
     plan: WritePlan,
     existing: Mapping[EntityOnReferenceKey, ExistingEntity] | None = None,
+    created_when: datetime.datetime | None = None,
 ) -> list[Statement]:
     """The statements that make the write of `plan`, in the order to run them, given which of the entities it names to
-    be made exist (`existing`, found by `validate_write.find_existing_entities`)"""
+    be made exist (`existing`, found by `validate_write.find_existing_entities`). `created_when`: of a create, the time
+    its record of creation is to have (by default now), so that what the write gives says the time a read will"""
     head = plan.head
     username = current_request_username.get()
     renderer = _Renderer(existing)
@@ -469,7 +477,7 @@ def render(
             len(contributors) or 1,
         )
     else:
-        first = head_create_statement(head, username)
+        first = head_create_statement(head, username, created_when)
         renderer.urls(head)
 
     renderer.relations(head)

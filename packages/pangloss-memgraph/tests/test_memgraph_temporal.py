@@ -4,8 +4,8 @@ its parameters are sent as, and the driver's reading mended. The values through 
 
 import datetime
 
-from neo4j._codec.hydration.v1 import temporal as v1
-from neo4j._codec.hydration.v2 import temporal as v2
+import neo4j
+import neo4j.time
 
 from pangloss_memgraph.databases.memgraph import temporal
 
@@ -59,6 +59,10 @@ def test_only_the_places_of_a_row_that_hold_one_are_made_again():
 
 
 def test_the_driver_reads_what_memgraph_sends_of_an_old_datetime_with_a_fraction():
+    # (the driver's private modules: if they have moved, the test below says so)
+    from neo4j._codec.hydration.v1 import temporal as v1
+    from neo4j._codec.hydration.v2 import temporal as v2
+
     # (installed when the backend's package is imported)
     assert getattr(v1.hydrate_datetime, "pangloss_normalised", False)
     assert getattr(v2.hydrate_datetime, "pangloss_normalised", False)
@@ -77,3 +81,76 @@ def test_the_driver_reads_what_memgraph_sends_of_an_old_datetime_with_a_fraction
     installed = v2.hydrate_datetime
     temporal.install()
     assert v2.hydrate_datetime is installed
+
+
+def test_the_drivers_own_old_naive_datetime_is_sent_as_text_too():
+    # (a value read is the driver's `neo4j.time.DateTime`, and may be sent again: a migration's rewrite does)
+    driver_old = neo4j.time.DateTime(1956, 5, 7, 3, 48, 18, 123456789)
+    driver_new = neo4j.time.DateTime(2024, 7, 1, 3, 4, 5)
+    driver_aware = neo4j.time.DateTime(1956, 5, 7, 3, 48, 18, tzinfo=datetime.UTC)
+    query, sent = temporal.safe_query(
+        "MATCH (n) WHERE n.at < $at SET n.b = $b, n.c = $c RETURN n",
+        {"at": driver_old, "b": driver_new, "c": driver_aware},
+    )
+    # (cut to the microseconds Memgraph keeps)
+    assert sent == {
+        "at": "1956-05-07T03:48:18.123456",
+        "b": driver_new,
+        "c": driver_aware,
+    }
+    assert query == (
+        "MATCH (n) WHERE n.at < (localDateTime($at)) SET n.b = $b, n.c = $c RETURN n"
+    )
+    _, sent = temporal.safe_query(
+        "UNWIND $rows AS row SET n = row", {"rows": [{"ats": [driver_old]}]}
+    )
+    assert sent["rows"][0]["ats"] == ["1956-05-07T03:48:18.123456"]
+
+
+def test_the_driver_still_has_the_private_readers_the_mend_replaces():
+    """The driver has no public way to add a reader, so the mend replaces `hydrate_datetime` in its private modules
+    `neo4j._codec.hydration.v1.temporal` and `.v2.temporal`, which each version of Bolt's handler reads when a
+    connection opens. If this fails, a new driver has moved them: old datetimes with a fraction would be read wrongly
+    from Memgraph. Find where the driver's handlers now take their datetime readers and change `temporal.install`"""
+    import importlib
+
+    names = {
+        "neo4j._codec.hydration.v1.temporal": "hydrate_datetime",
+        "neo4j._codec.hydration.v2.temporal": "hydrate_datetime",
+    }
+    for module_name, function in names.items():
+        try:
+            module = importlib.import_module(module_name)
+        except ImportError as error:
+            raise AssertionError(
+                f"neo4j {neo4j.__version__} has no module {module_name}: the Memgraph read mend "
+                "(pangloss_memgraph.databases.memgraph.temporal.install) must be changed"
+            ) from error
+        assert getattr(getattr(module, function, None), "pangloss_normalised", False), (
+            f"neo4j {neo4j.__version__}: {module_name}.{function} is missing or not mended: "
+            "change pangloss_memgraph.databases.memgraph.temporal.install"
+        )
+    # (and every handler the driver has takes the mended reader for each kind of datetime)
+    import pkgutil
+
+    import neo4j._codec.hydration as hydration
+
+    handlers = [
+        importlib.import_module(f"{hydration.__name__}.{info.name}").HydrationHandler
+        for info in pkgutil.iter_modules(hydration.__path__)
+        if info.name.startswith("v")
+    ]
+    assert handlers
+    for handler in handlers:
+        readers = handler().struct_hydration_functions
+        datetime_readers = [
+            reader
+            for tag, reader in readers.items()
+            if getattr(reader, "__name__", "") == "hydrate_datetime"
+        ]
+        assert datetime_readers, f"{handler.__module__}: no datetime reader found"
+        for reader in datetime_readers:
+            assert getattr(reader, "pangloss_normalised", False), (
+                f"neo4j {neo4j.__version__}: {handler.__module__} reads datetimes with a reader the mend did "
+                "not replace: change pangloss_memgraph.databases.memgraph.temporal.install"
+            )

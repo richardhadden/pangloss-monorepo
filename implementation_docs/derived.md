@@ -376,7 +376,8 @@ was). A citation of a derived document, or of a node inside one, is saved as a `
 replaced by what it rests on, with `via` the derived **document** (also when a statement in it was chosen:
 `ResolvedCitation.via`). A citation of one with no justification is refused. When the worker updates, deletes or
 undeletes the document, its bases are marked `changed`, `lost`, or cleared, in that write's transaction
-(`hooks.in_write` → `citations.mark_via`).
+(`hooks.in_write` → `citations.mark_via`). The classes it makes bases of are named in `hooks.cited_through`
+(`cited_through_classes`: `citing.classes_inside()`), for criteria (2026-12-17).
 
 **An entity only derived documents name is not "referred to"** (`hooks.references_not_counted`): not in the count of
 its uses, not in a list of what is used, and it can be deleted.

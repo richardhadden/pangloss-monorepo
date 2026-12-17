@@ -79,7 +79,7 @@ import type {
   RelationOption,
 } from "../../types";
 import { ApiError, createItem, createWithCompanions } from "../../api";
-import type { Summary } from "../../api";
+import type { CitedBy, Summary } from "../../api";
 import { headingSize, LABEL_LINES, LabelToggle } from "../ItemHeading";
 import {
   CITATION,
@@ -88,7 +88,9 @@ import {
   CitationPicker,
   CitedBasisChips,
   citedIn,
+  CitedLock,
   UNPROTECTED_CITATION,
+  useCitedParts,
 } from "../Citation";
 import { EntityPicker } from "./EntityPicker";
 import { EditItemFields, NewItemFields } from "./NewItemActions";
@@ -149,6 +151,13 @@ function Block(
      * meanwhile (the room would refuse it: live-editing-plan.md, step 3.4)
      */
     held?: { user: string; name: string | null };
+    /** The published documents that cite it: a lock on the bar shows them (`CitedLock`) */
+    cited?: CitedBy[];
+    /**
+     * Why it is not removed or cut, if it is not: it is, or holds, something other documents cite (the save would be
+     * refused). The remove and cut buttons are off, with this as their title
+     */
+    locked?: string;
     /** The id of the item it is (a document inside the one edited), to find it by: `?show=` scrolls to it */
     itemId?: string;
     /** Buttons before the fold (they may open menus, so the bar does not cut off what is over its edge) */
@@ -189,7 +198,8 @@ function Block(
         <span data-type-info={props.type} data-tint class={[typeChipClass, props.tint || plainTint, props.rule]}>
           {modelName(props.type)}
         </span>
-        <div class={buttons() ? headRestOpenClass : headRestClass}>
+        {/* (open where something on it opens over the page: a menu, the citations of the lock) */}
+        <div class={buttons() || (props.cited?.length ?? 0) > 0 ? headRestOpenClass : headRestClass}>
           {lead()}
           {/* (the grey of the bar, with the label in it, folds it; folded, a ▸ says so) */}
           <div class="relative flex min-w-0 flex-1">
@@ -232,6 +242,10 @@ function Block(
               {buttons()}
             </div>
           </Show>
+          {/* (cited by other documents: who, on a press) */}
+          <Show when={(props.cited?.length ?? 0) > 0}>
+            <CitedLock by={props.cited!} class={[headButtonClass, "text-slate-600 hover:bg-slate-400/30"].join(" ")} />
+          </Show>
           {/* (cut, copy, remove) */}
           <Show when={props.clip}>
             <ClipButtons
@@ -239,15 +253,16 @@ function Block(
               buttonClass={[headButtonClass, "text-slate-500 hover:bg-slate-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"].join(" ")}
               onCopy={() => props.clip!.copy()}
               onCut={() => props.clip!.cut()}
-              cutOff={heldTitle()}
+              cutOff={heldTitle() ?? props.locked}
             />
           </Show>
           <Show when={props.onRemove}>
             <button
               type="button"
               class={[headButtonClass, "text-red-800 hover:bg-red-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"]}
-              disabled={!!props.held}
-              title={heldTitle()}
+              disabled={!!props.held || props.locked !== undefined}
+              title={heldTitle() ?? props.locked}
+              data-cited-locked={props.locked === undefined ? undefined : ""}
               data-held={props.held ? props.held.user : undefined}
               aria-label={t("remove_item", "Remove {name}", { name: modelName(props.type) })}
               onClick={() => props.onRemove?.()}
@@ -1340,6 +1355,19 @@ function RelationItem(props: {
   const heldIn = () => form.claims?.heldIn((props.whole ?? props.path)());
   const heldSaying = useHeldSaying();
   const heldTitle = () => heldSaying(heldIn())?.says;
+  // (what other documents cite, which it is or holds: not removed or cut, as the save would be refused; a lock on the
+  // bar of what is cited itself says by what)
+  const cited = useCitedParts();
+  const citedHere = () => {
+    const id = value()?.id;
+    return typeof id === "string" && id !== "" ? cited.of(id) : [];
+  };
+  const locked = () =>
+    cited.within(value())
+      ? t("cited_locked", "Cited as evidence: it cannot be removed while it is cited")
+      : undefined;
+  // (why it is not removed or cut, if it is not)
+  const removeOff = () => heldTitle() ?? locked();
   const clip = useClipActions(() => (props.whole ?? props.path)(), () => props.onRemove(), () => {
     const found = option();
     return found && "edgeModel" in found ? found.edgeModel : null;
@@ -1578,15 +1606,15 @@ function RelationItem(props: {
                   buttonClass={[headButtonClass, "h-7 text-slate-600 hover:bg-slate-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"].join(" ")}
                   onCopy={() => clip!.copy()}
                   onCut={() => clip!.cut()}
-                  cutOff={heldTitle()}
+                  cutOff={removeOff()}
                 />
               </Show>
               <button
                 type="button"
                 class={[headButtonClass, "h-7 text-red-800 hover:bg-red-400/30 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"]}
                 aria-label={t("remove_item", "Remove {name}", { name: modelName(type()) })}
-                title={heldTitle()}
-                disabled={heldTitle() !== undefined}
+                title={removeOff()}
+                disabled={removeOff() !== undefined}
                 onClick={props.onRemove}
               >
                 ✕
@@ -1637,6 +1665,8 @@ function RelationItem(props: {
           onRemove={props.fixed ? undefined : props.onRemove}
           clip={props.fixed ? undefined : clip}
           held={heldIn()}
+          cited={citedHere()}
+          locked={locked()}
           itemId={typeof value()?.id === "string" ? String(value()!.id) : undefined}
           startOpen={holdsRevealed()}
           buttons={
@@ -1694,6 +1724,7 @@ function RelationItem(props: {
               onRemove={props.onRemove}
               clip={clip}
               held={heldIn()}
+              locked={locked()}
               // (found by its id too, as a document is: `?show=` scrolls to it)
               itemId={typeof value()?.id === "string" ? String(value()!.id) : undefined}
               startOpen={holdsRevealed()}

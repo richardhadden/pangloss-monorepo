@@ -141,7 +141,7 @@ refers to an entity with `read_incoming.holder_meta`, by the same rule; `save()`
 
 | Where | `meta` |
 |---|---|
-| `save()` (create) | a head, made by those it names (or the user of the write), at the time of the save; `updated_*` null; `published` and `review_status` as the write stored them |
+| `save()` (create) | a head, made by those it names (or the user of the write), at the time of its record of creation, the `created_when` every read gives (since 2026-12-17; before, the end of the save, a little later); `updated_*` null; `published` and `review_status` as the write stored them |
 | `save()` (update) | a head, its record of creation as the update read it (`uploaded_by` too), who changed it and when (the time of the save); `published` and `review_status` as the update left them |
 | a list (plain, in an order, searched by words, deep), a structured search (heads only), the similar items (`pangloss-vectors`) | the record of creation of its head (`created_by`, `uploaded_by`, `created_when`); `updated_*` null |
 | what refers to an entity (`Person.about_reverse`, `Place.lives_in_reverse`) | the record of creation and the latest update of its head; a nested document's own record of its creation where it has one (the time it was first written into its head) |

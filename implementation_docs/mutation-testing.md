@@ -599,8 +599,12 @@ each xdist worker one, but a mutmut child is not an xdist worker, and that is no
 ## The interface, with Stryker
 
 **Stryker** 10 (`@stryker-mutator/core`, `@stryker-mutator/vitest-runner`) is a dev dependency of the interface's
-JavaScript workspace (`pangloss_interface/js/package.json`; installed with the rest by `npm install` there, and so in
-every project's `.pangloss/interface`). The interface keeps its logic out of components in `interface-core/src/schema/`
+JavaScript workspace in the source (`pangloss_interface/js/package.json`; installed with the rest by `npm install`
+there). It is **not** in a project: the copy that `pangloss interface` makes in `.pangloss/interface` has a
+`package.json` without Stryker's packages and its `mutation` script, and neither configuration
+(`workspace.workspace_package_json`, `STRYKER_CONFIGURATIONS`; since 2026-12-17), so a project's `npm install` does not
+fetch it. (The copied `package-lock.json` still lists it; `npm install` leaves it out, as it does any package no
+`package.json` asks for.) The interface keeps its logic out of components in `interface-core/src/schema/`
 and the modules' `src/`. That is what can be tested this way; the components are tested by e2e. It is not part of
 `run_tests.sh`.
 
@@ -616,10 +620,21 @@ the terminal:
   reach the files; with the copy inside `interface-core/.stryker-tmp/` the first run of the tests fails ("Something
   went wrong in the initial test run", `ENOENT`) as soon as one of the two files is mutated. The copy of `js/` also
   keeps `node_modules` (a link), which the tests resolve from.
-- `stryker.module.config.json`, for a module's `src/` (but the tests). A module has no `node_modules` of its own: run
-  it in a project's working directory of the interface, where the module is a workspace (after `pangloss interface`):
-  from `.pangloss/interface/modules/<app>`, `npx stryker run ../../stryker.module.config.json`. What it mutates is the
-  copy there; a test added goes into the module's package. (Not yet tried.)
+- `stryker.module.config.json`, for a module's `src/` (but the tests). A module has no `node_modules` of its own, and
+  a project has no Stryker: run it on a copy of the module in a scratch directory whose `node_modules` is a link to
+  `js/node_modules` (where `@pangloss/interface-core` is a link to the source), with the configuration two folders up:
+
+  ```sh
+  JS=packages/pangloss-interface/src/pangloss_interface/js   # (absolute paths below)
+  mkdir -p /tmp/mutate/modules && ln -s $JS/node_modules /tmp/mutate/node_modules
+  cp $JS/stryker.module.config.json /tmp/mutate/
+  rsync -a --exclude node_modules packages/pangloss-admin/src/pangloss_admin/interface/ /tmp/mutate/modules/pangloss_admin/
+  cd /tmp/mutate/modules/pangloss_admin && $JS/node_modules/.bin/stryker run ../../stryker.module.config.json --mutate "src/jobs.ts"
+  ```
+
+  What it mutates is the copy; a test added goes into the module's package. Tried on 2026-12-17 on `pangloss_admin`'s
+  `src/jobs.ts`: 49 mutants in about 2 seconds, 38 killed, 1 timed out, 10 survived (the rounding of `formatSize`:
+  `unit === 0 ||` and `size >= 100` to `false` or `>`, and the units' names, which no test reads).
 
 `.stryker-tmp/` is ignored by git. Tried on 2026-12-16 (Stryker 10.1.1, Vitest 5): `npx stryker run stryker.config.json
 --mutate "interface-core/src/schema/listOrder.ts"` from `js/` ran the tests of `interface-core` once (620, 49 s), then

@@ -50,7 +50,18 @@ export interface EditorRoom {
   close: () => void;
 }
 
-export function editorRoom(definitions: ModelDefinitions, client: ApiClient, initial: FormData, version: number): EditorRoom {
+/**
+ * `late`: the room's answer to a change is slow to come back to the form, after the feed has brought the draft with
+ * the change (as under load): the moment between the feed's answer and the store's, which a form must not show as
+ * anything other than what was typed
+ */
+export function editorRoom(
+  definitions: ModelDefinitions,
+  client: ApiClient,
+  initial: FormData,
+  version: number,
+  late?: () => Promise<unknown>,
+): EditorRoom {
   const type = String(initial.type);
   const id = String(initial.id);
   let view = { ...copy(initial), meta: { version, updatedBy: null } } as unknown as HeadView;
@@ -92,7 +103,11 @@ export function editorRoom(definitions: ModelDefinitions, client: ApiClient, ini
         if (snapshot.serial > first.serial) yield { token, member, ...snapshot };
       }
     },
-    change: (with_, changes) => asked(() => room.apply(with_, changes)),
+    change: async (with_, changes) => {
+      const answer = await asked(() => room.apply(with_, changes));
+      await late?.();
+      return answer;
+    },
     restore: (with_, based, changes) => asked(() => room.restore(with_, based, changes)),
     settle: (with_, steps) => asked(() => room.settle(with_, steps)),
     save: (with_, acknowledge) => asked(() => room.save(with_, acknowledge)),
@@ -150,6 +165,8 @@ export function showEditorForm(options: {
   modules: ModuleManifest[];
   initial: FormData;
   version: number;
+  /** (the room's answer to a change slow to come back: `editorRoom`) */
+  late?: () => Promise<unknown>;
 }) {
   const sent: Sent[] = [];
   const client = {
@@ -164,7 +181,7 @@ export function showEditorForm(options: {
     delete: async () => undefined,
     postForm: async () => undefined,
   } as unknown as ApiClient;
-  const of = editorRoom(options.definitions, client, options.initial, options.version);
+  const of = editorRoom(options.definitions, client, options.initial, options.version, options.late);
   const shown: { sent: Sent[]; saved: unknown[]; room: EditorRoom; state?: RoomFormState; dispose: () => void } = {
     sent,
     saved: [],

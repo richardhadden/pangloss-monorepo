@@ -439,3 +439,53 @@ def test_a_stand_in_is_cited_by_a_citation_of_it_of_what_is_above_it_or_of_the_h
     assert suggesting.cited_among("h", plain, plan, every, {"h"}) == every
     # (a part cited, and the head cites its field `other` with every part)
     assert suggesting.cited_among("h", model, plan, every, {"s2"}) == ["m2", "m3"]
+
+
+@pytest.mark.asyncio
+async def test_the_claims_of_a_batch_are_held_from_the_claim_on_through_what_ready_asks(
+    monkeypatch,
+):
+    """`process_batch` renews its claims in the background (`held`) before it asks `ready` (which reads the toolchain
+    user, and may make it): a stall there is in time the claims are renewed through, not between the claim and that"""
+    import contextlib
+
+    said: list[str] = []
+    worker = suggesting.Worker(suggesting.Settings())
+
+    async def claim():
+        said.append("claim")
+        return [("head", "token")]
+
+    @contextlib.asynccontextmanager
+    async def held(claimed):
+        said.append("held")
+        yield
+        said.append("let go")
+
+    async def ready():
+        said.append("ready")
+        return "toolchain"
+
+    async def seen(toolchain):
+        said.append(f"seen as {toolchain}")
+        return None
+
+    async def process(each, seen):
+        said.append(f"process {each[0]}")
+        return SimpleNamespace(what="written")
+
+    monkeypatch.setattr(worker, "claim", claim)
+    monkeypatch.setattr(worker, "held", held)
+    monkeypatch.setattr(worker, "seen", seen)
+    monkeypatch.setattr(worker, "process", process)
+    monkeypatch.setattr(suggesting, "ready", ready)
+
+    assert await worker.process_batch() == 1
+    assert said == [
+        "claim",
+        "held",
+        "ready",
+        "seen as toolchain",
+        "process head",
+        "let go",
+    ]

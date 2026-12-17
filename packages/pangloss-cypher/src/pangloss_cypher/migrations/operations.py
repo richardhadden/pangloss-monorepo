@@ -17,6 +17,7 @@ change to data like any other. See `implementation_docs/migrations.md` 5.6.
 
 import copy
 import dataclasses
+import datetime
 import inspect
 import re
 import uuid
@@ -72,6 +73,107 @@ def ident(name: str) -> str:
     if not IDENTIFIER.match(name):
         raise PanglossMigrationError(f"'{name}' cannot be used as a name in a query")
     return f"`{name}`"
+
+
+# --- the offsets beside aware datetimes ---------------------------------------------------------------------------
+#
+# An aware datetime is stored in UTC, and the offset it was written at in a property beside it (`born#offset`, a key
+# `value#offset` in a map, a list beside a list: `pangloss_models.literals.offset_name`). A change that moves, renames
+# or takes away a field's values does the same to that property; one that gives values (a default) gives it too; one
+# that makes a datetime text makes the text it was written as, and takes it away.
+
+
+def beside(name: str) -> str:
+    """The property beside the field `name` that holds its offsets, as it can be put into a query"""
+    ident(name)
+    return f"`{literals.offset_name(name)}`"
+
+
+# (an offset is taken away by `REMOVE` and given only where there is one, `offsets_copied`: Memgraph counts a `SET` of
+# null in a dry run even where there was nothing, and the counts of a dry run are of what a change does to the values)
+
+
+def taken_off(ref: str, names: list[str]) -> str:
+    """A `SET` clause and a `REMOVE` clause that take the values `names` off the node or edge `ref`, and their
+    offsets"""
+    if not names:
+        return ""
+    values = ", ".join(f"{ref}.{ident(name)} = null" for name in names)
+    return f"SET {values}{offsets_off(ref, names)}"
+
+
+def offsets_off(ref: str, names: list[str]) -> str:
+    """A `REMOVE` clause (with a space before it) that takes the offsets beside `names` off `ref`"""
+    if not names:
+        return ""
+    return " REMOVE " + ", ".join(f"{ref}.{beside(name)}" for name in names)
+
+
+def offsets_copied(source: str, target: str) -> str:
+    """A clause (with a space before it) that gives `target` (`n.`b#offset``) the offsets at `source`, where there are
+    any"""
+    return (
+        f" FOREACH (pg_o IN CASE WHEN {source} IS NULL THEN [] ELSE [{source}] END "
+        f"| SET {target} = pg_o)"
+    )
+
+
+def offsets_given(target: str, offsets: str) -> str:
+    """An assignment (after others in a `SET`, with a comma before it) that gives `target` the offsets of a value given
+    (`offset_expression`); nothing when it has none"""
+    return "" if offsets == "null" else f", {target} = {offsets}"
+
+
+def map_key(name: str) -> str:
+    """A key of a map, as it can be put into a query: a field's name, or the offsets beside one"""
+    if literals.is_offset_name(name):
+        return beside(name[: -len(literals.OFFSET_SUFFIX)])
+    return ident(name)
+
+
+def default_offsets(value: Any, descriptor: dict) -> Any:
+    """The offsets of a value a migration gives (`literal_expression`: text in a migration file is parsed) that is an
+    aware datetime not in UTC, or a list with one; else None"""
+    stored = literals.storage_descriptor(descriptor)
+    item = stored.get("item", {}) if stored["type"] == "list" else stored
+    if item.get("type") != "datetime" or value is None:
+        return None
+    adapter = TypeAdapter(datetime.datetime)
+
+    def parsed(one: Any) -> Any:
+        return adapter.validate_python(one) if isinstance(one, str) else one
+
+    if stored["type"] == "list":
+        return literals.offsets_beside([parsed(one) for one in value])
+    return literals.offsets_beside(parsed(value))
+
+
+def offset_expression(
+    value: Any, descriptor: dict, params: dict[str, Any], name: str
+) -> str:
+    """The expression of the offsets of a value a migration gives (`default_offsets`), with what it needs in
+    `params`: `null` when it has none"""
+    offsets = default_offsets(value, descriptor)
+    if offsets is None:
+        return "null"
+    params[f"{name}_offset"] = offsets
+    return f"${name}_offset"
+
+
+def offsets_written(
+    items: list[dict[str, Any]] | dict[str, Any],
+) -> Any:
+    """Maps (an annotated value, or a list of them) as a rewrite of them made them, without the offsets that are null
+    (a map of Memgraph's keeps a key whose value is null)"""
+    if isinstance(items, list):
+        return [offsets_written(item) for item in items]
+    if not isinstance(items, dict):
+        return items
+    return {
+        key: value
+        for key, value in items.items()
+        if not (literals.is_offset_name(key) and value is None)
+    }
 
 
 def model_of(state: dict, name: str) -> dict:
@@ -290,6 +392,8 @@ def literal_expression(
         params[name] = TypeAdapter(python_type).validate_python(value)
     else:
         params[name] = value
+    # (as it is stored: an aware datetime in UTC, its offset beside it, `offset_expression`)
+    params[name] = literals.to_storage(params[name])
     return f"${name}"
 
 
@@ -303,7 +407,10 @@ def field_descriptor(field: dict) -> dict:
 
 
 # (a property as a backend stores a value: Neo4j keeps a map flat, `name.value`, and a list of maps as `name#json`)
-STORED_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*(#json)?$")
+# (and the offset beside a datetime in it, `name.value#offset`: `literals.offset_name`)
+STORED_NAME = re.compile(
+    r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*(#offset)?(#json)?$"
+)
 
 
 def where_none_set(
@@ -320,8 +427,13 @@ def where_none_set(
         expression = literal_expression(
             default, field_descriptor(field), params, "default", enums
         )
+        offsets = offset_expression(default, field_descriptor(field), params, "default")
         prop = f"n.{ident(name)}"
-        return f"{prop} IS NULL", f"SET {prop} = {expression}", params
+        return (
+            f"{prop} IS NULL",
+            f"SET {prop} = {expression}{offsets_given(f'n.{beside(name)}', offsets)}",
+            params,
+        )
     ident(name)
     stored = convert_type_for_writing(
         dialect().encode_properties({name: default}, node=False)
@@ -528,9 +640,13 @@ async def add_edge_field(
         return 0  # (there are none to give a value to)
     needs(change, change.default, "a value for the edges that exist (`default`)")
     params: dict[str, Any] = {}
+    offsets = "null"
     if field["kind"] in ("literal", "list"):
         expression = literal_expression(
             change.default, field_descriptor(field), params, "default", state["enums"]
+        )
+        offsets = offset_expression(
+            change.default, field_descriptor(field), params, "default"
         )
     else:
         params["default"] = change.default
@@ -539,7 +655,9 @@ async def add_edge_field(
     return await run_on_edges(
         tx,
         change.model,
-        select_edges(f"{prop} IS NULL", limit) + f"SET {prop} = {expression}",
+        select_edges(f"{prop} IS NULL", limit)
+        + f"SET {prop} = {expression}"
+        + offsets_given(f"e.{beside(field['name'])}", offsets),
         **params,
     )
 
@@ -554,7 +672,7 @@ async def remove_edge_field(
     return await run_on_edges(
         tx,
         change.model,
-        select_edges(f"{prop} IS NOT NULL", limit) + f"SET {prop} = null",
+        select_edges(f"{prop} IS NOT NULL", limit) + taken_off("e", [change.name]),
     )
 
 
@@ -564,10 +682,13 @@ async def rename_edge_field(
     """A field of an edge model, renamed: the property moved on its edges, both of each pair; with a `limit`, that
     many at most"""
     old, new = f"e.{ident(change.old)}", f"e.{ident(change.new)}"
+    old_offsets, new_offsets = f"e.{beside(change.old)}", f"e.{beside(change.new)}"
     return await run_on_edges(
         tx,
         change.model,
-        select_edges(f"{old} IS NOT NULL", limit) + f"SET {new} = {old} REMOVE {old}",
+        select_edges(f"{old} IS NOT NULL", limit)
+        + f"SET {new} = {old}{offsets_copied(old_offsets, new_offsets)} "
+        f"REMOVE {old}, {old_offsets}",
     )
 
 
@@ -769,7 +890,9 @@ async def remove_field(
             select_nodes(
                 ident(change.model), f"{prop} IS NOT NULL{not_of(keep)}", window
             )
-            + f" SET {prop} = null",  # (not REMOVE: Memgraph does not count that in a dry run)
+            # (not REMOVE: Memgraph does not count that in a dry run)
+            + " "
+            + taken_off("n", [change.name]),
         )
     await delete_relation(tx, change.model, field, keep=keep)
     return None
@@ -857,11 +980,13 @@ async def rename_field_data(
         return None if window is None else []
     if field["kind"] in SCALAR_PROPERTY_KINDS:
         old, new = f"n.{ident(change.old)}", f"n.{ident(change.new)}"
+        old_offsets, new_offsets = f"n.{beside(change.old)}", f"n.{beside(change.new)}"
         return await run_on_nodes(
             tx,
             window,
             select_nodes(ident(change.model), f"{old} IS NOT NULL", window)
-            + f" SET {new} = {old} REMOVE {old}",
+            + f" SET {new} = {old}{offsets_copied(old_offsets, new_offsets)} "
+            f"REMOVE {old}, {old_offsets}",
         )
     await rename_relation_edges(tx, change, state)
     return None
@@ -945,6 +1070,27 @@ async def alter_list_item_type(
     )
 
 
+def converted_items(
+    prop: str, offsets: str, old: dict, is_list: bool
+) -> tuple[str, str, str | None]:
+    """How a conversion goes through a value of the type `old` (`prop`, with `offsets` beside it): what binds `x` to
+    each item of a list (`x IN ...`), the expression of a value converted (`x`, or `prop` itself), and the expression of
+    its offset, for a datetime (by its place, in a list of them: `x` is then the place)"""
+    if literals.storage_descriptor(old)["type"] != "datetime":
+        return f"x IN {prop}", "x" if is_list else prop, None
+    if is_list:
+        return f"x IN range(0, size({prop}) - 1)", f"{prop}[x]", f"{offsets}[x]"
+    return f"x IN {prop}", prop, offsets
+
+
+def offsets_converted(old: dict, new: dict) -> bool:
+    """Whether a conversion from `old` to `new` uses up the offsets beside the values (a datetime made text)"""
+    return (
+        literals.storage_descriptor(old)["type"] == "datetime"
+        and literals.storage_descriptor(new)["type"] != "datetime"
+    )
+
+
 async def convert_property(
     tx, change, state, old: dict, new: dict, is_list: bool, window: Window | None = None
 ) -> list[str] | None:
@@ -956,17 +1102,27 @@ async def convert_property(
     if is_edge_model(state, change.model):
         return await convert_edge_property(tx, change, state, old, new, is_list, window)
     label, prop = ident(change.model), f"n.{ident(change.name)}"
-    ref = "x" if is_list else prop
+    items, ref, offset = converted_items(prop, f"n.{beside(change.name)}", old, is_list)
     expression, params = convert_expression(
-        old, new, ref, state["enums"], change.mapping, dialect=migration_dialect()
+        old,
+        new,
+        ref,
+        state["enums"],
+        change.mapping,
+        dialect=migration_dialect(),
+        offset=offset,
     )
     if is_list:
-        converted = f"[x IN {prop} | {expression}]"
-        failing = f"any(x IN {prop} WHERE {expression} IS NULL)"
+        converted = f"[{items} | {expression}]"
+        failing = f"any({items} WHERE {expression} IS NULL)"
     else:
         converted = expression
         failing = f"{expression} IS NULL"
     policy = change.on_failure or "fail"
+    # (a datetime made text: its offset is in the text, and goes)
+    offsets_gone = (
+        offsets_off("n", [change.name]) if offsets_converted(old, new) else ""
+    )
 
     if window is None or window.first:
         failures = (
@@ -1001,7 +1157,7 @@ async def convert_property(
         result = f"CASE WHEN {failing} THEN {default} ELSE {converted} END"
     elif policy == "null":
         if is_list:
-            result = f"[y IN [x IN {prop} | {expression}] WHERE y IS NOT NULL]"
+            result = f"[y IN [{items} | {expression}] WHERE y IS NOT NULL]"
         else:
             result = f"CASE WHEN {failing} THEN null ELSE {converted} END"
     else:
@@ -1009,7 +1165,8 @@ async def convert_property(
     return await run_on_nodes(
         tx,
         window,
-        select_nodes(label, f"{prop} IS NOT NULL", window) + f" SET {prop} = {result}",
+        select_nodes(label, f"{prop} IS NOT NULL", window)
+        + f" SET {prop} = {result}{offsets_gone}",
         **params,
     )
 
@@ -1044,7 +1201,8 @@ async def literal_to_annotated(
         )
     prop = f"n.{ident(change.name)}"
     params: dict[str, Any] = {}
-    parts = {"value": prop}
+    # (the offset of an aware datetime goes into the map with it: `value#offset`)
+    parts = {"value": prop, literals.offset_name("value"): f"n.{beside(change.name)}"}
     for name, value in defaults.items():
         ident(name)
         parts[name] = literal_expression(
@@ -1059,7 +1217,8 @@ async def literal_to_annotated(
         window,
         select_nodes(ident(change.model), f"{prop} IS NOT NULL", window)
         + " "
-        + migration_dialect().set_map("n", change.name, parts),
+        + migration_dialect().set_map("n", change.name, parts)
+        + offsets_off("n", [change.name]),
         **params,
     )
 
@@ -1076,11 +1235,18 @@ async def annotated_to_literal(
     field = field_of(state, change.model, change.name)
     annotated = state["models"].get(field.get("model"), {"fields": []})
     keys = ["value"] + [f["name"] for f in annotated["fields"] if f["name"] != "value"]
+    # (and the offsets beside them, which a backend that keeps a map flat has as properties too)
+    keys += [literals.offset_name(key) for key in keys]
     value = migration_dialect().map_value("n", change.name, "value")
+    # (the offset of an aware datetime comes out of the map beside it, before the map is its value)
+    offsets = migration_dialect().map_value(
+        "n", change.name, literals.offset_name("value")
+    )
     return await run_on_nodes(
         tx,
         window,
         select_nodes(ident(change.model), f"{value} IS NOT NULL", window)
+        + offsets_copied(offsets, f"n.{beside(change.name)}")
         + " "
         + migration_dialect().unwrap_map("n", change.name, "value", keys),
     )
@@ -1173,6 +1339,22 @@ def annotated_entry(key: str) -> str:
     return f"x.{ident(key)}"
 
 
+def annotated_offsets(key: str) -> str:
+    """The offsets beside a key of the value before (`value#offset`), in a `Rewrite`"""
+    return f"x.{beside(key)}"
+
+
+def carried(keys: list[str], renamed: dict[str, str] | None = None) -> dict[str, str]:
+    """The entries of a `Rewrite` that keep the values of `keys` (under a new name, as `renamed` says) and the offsets
+    beside them"""
+    renamed = renamed or {}
+    entries: dict[str, str] = {}
+    for key in keys:
+        entries[renamed.get(key, key)] = annotated_entry(key)
+        entries[literals.offset_name(renamed.get(key, key))] = annotated_offsets(key)
+    return entries
+
+
 def class_keys(state: dict, annotated: str) -> list[str]:
     return [f["name"] for f in model_of(state, annotated)["fields"]]
 
@@ -1228,7 +1410,7 @@ async def annotated_page(
     if not found:
         return [row["id"] for row in rows], [0] * len(rewrite.checks)
     entries = ", ".join(
-        f"{ident(name)}: {expression}" for name, expression in rewrite.entries.items()
+        f"{map_key(name)}: {expression}" for name, expression in rewrite.entries.items()
     )
     counted = "".join(
         f", size([x IN row.items WHERE {condition}]) AS failed_{index}"
@@ -1253,7 +1435,8 @@ async def annotated_page(
         before = {row["key"]: value for row, value in found}
         written = []
         for row in made:
-            value = row["items"] if holder.many else row["items"][0]
+            # (a map of Memgraph's keeps a key whose value is null: an offset that is none is no key)
+            value = offsets_written(row["items"] if holder.many else row["items"][0])
             old = dialect().encode_properties(
                 {holder.name: before[row["key"]]}, node=False
             )
@@ -1322,11 +1505,20 @@ def converting(
     rewrite: Rewrite,
     enums: dict,
     tag: str,
+    offsets: str = "null",
 ) -> str:
-    """The expression of `ref` (a key of the value before) converted from the type `old` to `new`, as a field's values
-    are (`convert_property`): what does not convert fails (a check of the rewrite), or is null or the `default`, as the
-    change's `on_failure` says"""
-    item = "y" if is_list else ref
+    """The expression of `ref` (a key of the value before, with `offsets` beside it) converted from the type `old` to
+    `new`, as a field's values are (`convert_property`): what does not convert fails (a check of the rewrite), or is
+    null or the `default`, as the change's `on_failure` says"""
+    # (a datetime made text is the text it was written as, at the offset beside it: `ref` is `x.key`)
+    is_datetime = literals.storage_descriptor(old)["type"] == "datetime"
+    items, item, offset = f"y IN {ref}", "y" if is_list else ref, None
+    if is_datetime:
+        if is_list:
+            items, item = f"y IN range(0, size({ref}) - 1)", f"{ref}[y]"
+            offset = f"{offsets}[y]"
+        else:
+            offset = offsets
     expression, params = convert_expression(
         old,
         new,
@@ -1334,13 +1526,14 @@ def converting(
         enums,
         getattr(change, "mapping", None),
         dialect=migration_dialect(),
+        offset=offset,
     )
     for name, value in params.items():
         expression = expression.replace(f"${name}", f"${name}_{tag}")
         rewrite.params[f"{name}_{tag}"] = value
     if is_list:
-        converted = f"[y IN {ref} | {expression}]"
-        failing = f"any(y IN {ref} WHERE {expression} IS NULL)"
+        converted = f"[{items} | {expression}]"
+        failing = f"any({items} WHERE {expression} IS NULL)"
     else:
         converted, failing = expression, f"{expression} IS NULL"
     failing = f"{ref} IS NOT NULL AND {failing}"
@@ -1368,7 +1561,7 @@ def converting(
         return f"CASE WHEN {failing} THEN {fallback} ELSE {converted} END"
     if policy == "null":
         if is_list:
-            return f"[z IN [y IN {ref} | {expression}] WHERE z IS NOT NULL]"
+            return f"[z IN [{items} | {expression}] WHERE z IS NOT NULL]"
         return f"CASE WHEN {failing} THEN null ELSE {converted} END"
     rewrite.checks.append(
         (
@@ -1392,7 +1585,7 @@ def class_rewrite(change: c.Change, state: dict) -> Rewrite | None:
             if not change.needs_value:
                 return None
             field = change.definition
-            rewrite = Rewrite({k: annotated_entry(k) for k in keys})
+            rewrite = Rewrite(carried(keys))
             default = change.default
             if default is None and (field["kind"] == "list" or field.get("many")):
                 default = []
@@ -1410,20 +1603,26 @@ def class_rewrite(change: c.Change, state: dict) -> Rewrite | None:
             expression = literal_expression(
                 default, field_descriptor(field), rewrite.params, "default", enums
             )
+            offsets = offset_expression(
+                default, field_descriptor(field), rewrite.params, "default"
+            )
             rewrite.entries[change.name] = (
                 f"coalesce({annotated_entry(change.name)}, {expression})"
             )
+            rewrite.entries[literals.offset_name(change.name)] = (
+                f"CASE WHEN {annotated_entry(change.name)} IS NULL THEN {offsets} "
+                f"ELSE {annotated_offsets(change.name)} END"
+            )
             return rewrite
         case c.RemoveField():
-            return Rewrite({k: annotated_entry(k) for k in keys if k != change.name})
+            return Rewrite(carried([k for k in keys if k != change.name]))
         case c.RenameField():
-            entries = {k: annotated_entry(k) for k in keys if k != change.old}
-            return Rewrite({**entries, change.new: annotated_entry(change.old)})
+            return Rewrite(carried(keys, {change.old: change.new}))
         case c.AlterNullability():
             if change.nullable:
                 return None
             field = field_of(state, model, change.name)
-            rewrite = Rewrite({k: annotated_entry(k) for k in keys})
+            rewrite = Rewrite(carried(keys))
             if change.default is None:
                 rewrite.checks.append(
                     (
@@ -1441,12 +1640,19 @@ def class_rewrite(change: c.Change, state: dict) -> Rewrite | None:
                 "default",
                 enums,
             )
+            offsets = offset_expression(
+                change.default, field_descriptor(field), rewrite.params, "default"
+            )
             rewrite.entries[change.name] = (
                 f"coalesce({annotated_entry(change.name)}, {expression})"
             )
+            rewrite.entries[literals.offset_name(change.name)] = (
+                f"CASE WHEN {annotated_entry(change.name)} IS NULL THEN {offsets} "
+                f"ELSE {annotated_offsets(change.name)} END"
+            )
             return rewrite
         case c.AlterLiteralType() | c.AlterListItemType():
-            rewrite = Rewrite({k: annotated_entry(k) for k in keys})
+            rewrite = Rewrite(carried(keys))
             rewrite.entries[change.name] = converting(
                 change,
                 change.old,
@@ -1456,7 +1662,10 @@ def class_rewrite(change: c.Change, state: dict) -> Rewrite | None:
                 rewrite,
                 enums,
                 "field",
+                annotated_offsets(change.name),
             )
+            if offsets_converted(change.old, change.new):
+                del rewrite.entries[literals.offset_name(change.name)]
             return rewrite
     raise PanglossMigrationNotSupported(
         f"{change.describe()}: a change of this kind to an annotated value's class is not supported: write it by hand"
@@ -1501,6 +1710,7 @@ async def alter_annotated_value(
     for name, entry in new_fields.items():
         if name == "value":
             old_type, new_type = change.old_value_type, change.new_value_type
+            converted = bool(old_type and new_type and old_type != new_type)
             rewrite.entries[name] = (
                 converting(
                     change,
@@ -1511,10 +1721,14 @@ async def alter_annotated_value(
                     rewrite,
                     state["enums"],
                     "value",
+                    annotated_offsets(name),
                 )
-                if old_type and new_type and old_type != new_type
+                if converted
                 else annotated_entry(name)
             )
+            # (the offset of a datetime goes on with it, unless it is made text)
+            if not (converted and offsets_converted(old_type, new_type)):
+                rewrite.entries[literals.offset_name(name)] = annotated_offsets(name)
         elif name in old_fields:
             if field_descriptor_or_none(old_fields[name]) != field_descriptor_or_none(
                 entry
@@ -1523,7 +1737,7 @@ async def alter_annotated_value(
                     f"{change.describe()}: {name} is a field of both classes, of another type in {new_model}: write "
                     "it by hand"
                 )
-            rewrite.entries[name] = annotated_entry(name)
+            rewrite.entries.update(carried([name]))
         elif name in defaults:
             rewrite.entries[name] = literal_expression(
                 defaults[name],
@@ -1531,6 +1745,12 @@ async def alter_annotated_value(
                 rewrite.params,
                 f"default_{name}",
                 state["enums"],
+            )
+            rewrite.entries[literals.offset_name(name)] = offset_expression(
+                defaults[name],
+                field_descriptor(entry),
+                rewrite.params,
+                f"default_{name}",
             )
         elif not entry.get("nullable") and entry["kind"] in ("literal", "list"):
             missing.append(name)
@@ -1577,9 +1797,13 @@ async def alter_edge_nullability(
     field = field_of(state, change.model, change.name)
     needs(change, change.default, "a value where there is none (`default`)")
     params: dict[str, Any] = {}
+    offsets = "null"
     if field["kind"] in ("literal", "list"):
         expression = literal_expression(
             change.default, field_descriptor(field), params, "default", state["enums"]
+        )
+        offsets = offset_expression(
+            change.default, field_descriptor(field), params, "default"
         )
     else:
         params["default"] = change.default
@@ -1588,7 +1812,9 @@ async def alter_edge_nullability(
     return await run_on_edges(
         tx,
         change.model,
-        select_edges(f"{prop} IS NULL", limit) + f"SET {prop} = {expression}",
+        select_edges(f"{prop} IS NULL", limit)
+        + f"SET {prop} = {expression}"
+        + offsets_given(f"e.{beside(change.name)}", offsets),
         **params,
     )
 
@@ -1610,18 +1836,28 @@ async def convert_edge_property(
     forward edges and the reverse edges back to it (a value converted may still look like one to convert, so what is
     done is told by the place of its node, as for the nodes of a model). Returns the ids of those nodes"""
     prop = f"e.{ident(change.name)}"
-    ref = "x" if is_list else prop
+    items, ref, offset = converted_items(prop, f"e.{beside(change.name)}", old, is_list)
     expression, params = convert_expression(
-        old, new, ref, state["enums"], change.mapping, dialect=migration_dialect()
+        old,
+        new,
+        ref,
+        state["enums"],
+        change.mapping,
+        dialect=migration_dialect(),
+        offset=offset,
     )
     if is_list:
-        converted = f"[x IN {prop} | {expression}]"
-        failing = f"any(x IN {prop} WHERE {expression} IS NULL)"
+        converted = f"[{items} | {expression}]"
+        failing = f"any({items} WHERE {expression} IS NULL)"
     else:
         converted = expression
         failing = f"{expression} IS NULL"
     policy = change.on_failure or "fail"
     params = {**params, "_edge_model": change.model}
+    # (a datetime made text: its offset is in the text, and goes)
+    offsets_gone = (
+        offsets_off("e", [change.name]) if offsets_converted(old, new) else ""
+    )
 
     if window is None or window.first:
         failures = (
@@ -1657,7 +1893,7 @@ async def convert_edge_property(
         result = f"CASE WHEN {failing} THEN {default} ELSE {converted} END"
     elif policy == "null":
         if is_list:
-            result = f"[y IN [x IN {prop} | {expression}] WHERE y IS NOT NULL]"
+            result = f"[y IN [{items} | {expression}] WHERE y IS NOT NULL]"
         else:
             result = f"CASE WHEN {failing} THEN null ELSE {converted} END"
     else:
@@ -1665,7 +1901,8 @@ async def convert_edge_property(
     if window is None:
         await run_with(
             tx,
-            select_edges(f"{prop} IS NOT NULL", None) + f"SET {prop} = {result}",
+            select_edges(f"{prop} IS NOT NULL", None)
+            + f"SET {prop} = {result}{offsets_gone}",
             params,
         )
         return None
@@ -1679,7 +1916,7 @@ async def convert_edge_property(
         UNWIND held AS n
         OPTIONAL MATCH (n)-[e]-() WHERE e.{EDGE_MODEL} = $_edge_model AND {prop} IS NOT NULL
           AND ((startNode(e) = n AND NOT coalesce(e.reverse, false)) OR (endNode(e) = n AND coalesce(e.reverse, false)))
-        FOREACH (x IN CASE WHEN e IS NULL THEN [] ELSE [1] END | SET {prop} = {result})
+        FOREACH (pg_x IN CASE WHEN e IS NULL THEN [] ELSE [1] END | SET {prop} = {result}{offsets_gone})
         RETURN DISTINCT n.id AS id
         """,
         {**params, **window.params},
@@ -2067,7 +2304,7 @@ async def alter_edge_model(
         await on_edges(
             tuple(
                 f"MATCH {pattern} WHERE {prop} IS NOT NULL "
-                f"{window}SET {prop} = null RETURN count(e) AS done"
+                f"{window}{taken_off('e', [name])} RETURN count(e) AS done"
                 for pattern in patterns
             )
         )
@@ -2111,11 +2348,16 @@ async def alter_edge_model(
         expression = literal_expression(
             value, field_descriptor(added[name]), params, "edge_value", state["enums"]
         )
+        offsets = offset_expression(
+            value, field_descriptor(added[name]), params, "edge_value"
+        )
         for forward, reverse in places:
             await on_edges(
                 tuple(
                     f"MATCH {pattern} WHERE e.{ident(name)} IS NULL "
-                    f"{window}SET e.{ident(name)} = {expression} RETURN count(e) AS done"
+                    f"{window}SET e.{ident(name)} = {expression}"
+                    f"{offsets_given(f'e.{beside(name)}', offsets)} "
+                    "RETURN count(e) AS done"
                     for pattern in dict.fromkeys((forward, reverse))
                 ),
                 **params,
@@ -2155,15 +2397,15 @@ async def clear_changed_edge_values(
         if old is None or old == edge_model:
             continue
         now = edge_model_fields(after, [edge_model] if edge_model else [])
-        for gone in edge_model_fields(before, [old]):
-            if gone in now:
+        for gone_name in edge_model_fields(before, [old]):
+            if gone_name in now:
                 continue
-            prop = f"e.{ident(gone)}"
+            prop = f"e.{ident(gone_name)}"
             for pattern in dict.fromkeys((forward, reverse)):
                 rows = await run(
                     tx,
                     f"MATCH {pattern} WHERE {prop} IS NOT NULL {window}"
-                    f"SET {prop} = null RETURN count(e) AS done",
+                    f"{taken_off('e', [gone_name])} RETURN count(e) AS done",
                 )
                 done = max(done, rows[0]["done"] if rows else 0)
                 if limit and done >= limit:
@@ -2372,8 +2614,11 @@ def not_carried(state: dict, carried: list[str], there: list[str]) -> list[str]:
 
 
 def cleared(edge: str, names: list[str]) -> str:
-    """Assignments (after a `SET` of others) that take the values `names` off an edge"""
-    return "".join(f", {edge}.{ident(name)} = null" for name in names)
+    """Assignments (after a `SET` of others) that take the values `names` off an edge, and a `REMOVE` of their
+    offsets"""
+    return "".join(f", {edge}.{ident(name)} = null" for name in names) + offsets_off(
+        edge, names
+    )
 
 
 def carried_edges(
@@ -2484,6 +2729,11 @@ def wrapper_properties(
                 state["enums"],
             )
             assignments.append(f"{ident(name)}: {expression}")
+            offsets = offset_expression(
+                defaults[name], field_descriptor(entry), params, f"wrapper_{name}"
+            )
+            if offsets != "null":
+                assignments.append(f"{beside(name)}: {offsets}")
         elif not entry.get("nullable"):
             missing.append(name)
     if missing:
@@ -3082,11 +3332,16 @@ async def move_wrapper_values(
         return [name for name in edge_model_fields(state, was) if name in kept]
 
     def assignments(names: list[str], source: str, now: list[str]) -> str:
-        # (and which edge model the edges are of now, where it is one)
+        # (and which edge model the edges are of now, where it is one; and the offsets beside the values, where there
+        # are any)
         made = [f"e.{ident(n)} = {source}.{ident(n)}" for n in names]
         if len(now) == 1:
             made.append(f"e.{EDGE_MODEL} = $edge_model")
-        return ", ".join(made)
+        if not made:
+            return ""
+        return f"SET {', '.join(made)}" + "".join(
+            offsets_copied(f"{source}.{beside(n)}", f"e.{beside(n)}") for n in names
+        )
 
     if was_outer and now_inner and not was_inner:
         made = assignments(moved(was_outer, now_inner), "o", now_inner)
@@ -3097,14 +3352,20 @@ async def move_wrapper_values(
                 f"""
                 MATCH (s:{model})-[o:{forward}]->(r) WHERE r.id IN $ids AND NOT coalesce(o.reverse, false)
                 MATCH {pattern}
-                SET {made}
+                {made}
                 """,
                 ids=ids,
                 edge_model=now_inner[0],
             )
     if was_inner and now_outer and not was_outer:
         names = moved(was_inner, now_outer)
-        values = "{" + ", ".join(f"{ident(n)}: t.{ident(n)}" for n in names) + "}"
+        values = (
+            "{"
+            + ", ".join(
+                f"{ident(n)}: t.{ident(n)}, {beside(n)}: t.{beside(n)}" for n in names
+            )
+            + "}"
+        )
         differing = await run(
             tx,
             f"""
@@ -3129,7 +3390,7 @@ async def move_wrapper_values(
                 MATCH {pattern} WHERE r.id IN $ids
                 MATCH (r)-[t:{ident(held_forward)}]->()
                 WITH e, head(collect(t)) AS t
-                SET {made}
+                {made}
                 """,
                 ids=ids,
                 edge_model=now_outer[0],
@@ -3139,12 +3400,16 @@ async def move_wrapper_values(
         (was_outer, now_outer, [p for pair in into for p in pair]),
         (was_inner, now_inner, list(held)),
     ):
-        made = [f"e.{ident(name)} = null" for name in not_carried(state, was, now)]
+        dropped = not_carried(state, was, now)
+        made = [f"e.{ident(name)} = null" for name in dropped]
         if was and not now:
             made.append(f"e.{EDGE_MODEL} = null")
         for pattern in patterns if made else ():
             await run(
-                tx, f"MATCH {pattern} WHERE r.id IN $ids SET {', '.join(made)}", ids=ids
+                tx,
+                f"MATCH {pattern} WHERE r.id IN $ids SET {', '.join(made)}"
+                + offsets_off("e", dropped),
+                ids=ids,
             )
 
 
@@ -3189,14 +3454,18 @@ async def literals_to_embedded(
                     state["enums"],
                 )
             )
+            offsets = offset_expression(
+                value, field_descriptor(own[name]), params, f"default_{name}"
+            )
+            if offsets != "null":
+                extra.append(f"{beside(name)}: {offsets}")
 
-    properties = [f"{ident(f)}: s.{ident(f)}" for f in change.fields] + extra
+    # (each with the offsets beside it, if it has any)
+    properties = [
+        f"{ident(f)}: s.{ident(f)}, {beside(f)}: s.{beside(f)}" for f in change.fields
+    ] + extra
     tail = ", " + ", ".join(properties) if properties else ""
-    removes = (
-        f"SET {', '.join(f's.{ident(f)} = null' for f in change.fields)}"
-        if change.fields
-        else ""
-    )
+    removes = taken_off("s", change.fields)
     window = f"WITH s LIMIT {int(limit)}" if limit else ""
     match = f"""
         MATCH (s:{model})
@@ -3244,7 +3513,9 @@ async def embedded_to_literals(
     field = field_of(state, change.model, change.name)
     forward, reverse = edge_pairs(field)[0]
     model = ident(change.model)
-    moves = ", ".join(f"s.{ident(f)} = e.{ident(f)}" for f in change.fields)
+    moves = ", ".join(f"s.{ident(f)} = e.{ident(f)}" for f in change.fields) + "".join(
+        offsets_copied(f"e.{beside(f)}", f"s.{beside(f)}") for f in change.fields
+    )
     if limit is None:
         await run(
             tx,
@@ -3386,7 +3657,8 @@ def has_enum(descriptor: dict, enum: str) -> bool:
 def enum_holders(state: dict, enum: str) -> list[dict]:
     """Where the values of an enum are stored: the properties of nodes (of a model's label), and the
     properties of the edges of a relation. Each is `{"label", "property", "type"}` (a node) or also
-    `"edges": [forward, reverse]` (an edge). A model that has a field of a parent shares it."""
+    `"edges": [forward, reverse]` (an edge). A model that has a field of a parent shares it. An annotated value is a
+    `typedDict` of its value and its own fields, and a list of them a list of those."""
     holders: list[dict] = []
     models = state["models"]
 
@@ -3403,13 +3675,15 @@ def enum_holders(state: dict, enum: str) -> list[dict]:
                     for f in models.get(entry.get("model"), {}).get("fields", [])
                     if f["kind"] in ("literal", "list") and f["name"] != "value"
                 }
+                one = {
+                    "type": "typedDict",
+                    "fields": {"value": entry["valueType"], **extra},
+                }
+                # (a list of annotated values is a list of maps, not one map)
                 found.append(
                     (
                         entry["name"],
-                        {
-                            "type": "typedDict",
-                            "fields": {"value": entry["valueType"], **extra},
-                        },
+                        {"type": "list", "item": one} if entry.get("many") else one,
                     )
                 )
         return found

@@ -85,8 +85,13 @@ lists these.
 - A citation shows as the cited document's chip, linked to its place, with the document it is in beside it.
 - In a form, **Add** opens a search: find the document, then choose which part of it to cite.
 - A document that others cite says so above its contents ("Cited as evidence"), and in its form.
+- In the form, a part that a published document cites has a lock in its bar, "Cited as evidence by …"; click it to see
+  the documents that cite it. It cannot be removed or cut there (nor what holds it), even by an admin.
 - Saving a change to something cited asks first, naming the documents that cite it; **Save anyway** marks their
-  citations "changed since cited". A removal is not saved (an admin has **Remove anyway**).
+  citations "changed since cited". A removal is not saved (an admin who must remove one does it over the API, with
+  `?acknowledge_citations=removals`).
+- With history installed, a citation marked "changed since cited" has **What changed** beside the mark: the cited
+  document's versions from the one that was cited.
 - In the citing document's form, **Seen** on a marked citation takes the mark off when you save.
 - A cited [derived document](../derived/README.md) shows as its own chip with "derived by the rule …, from:" and,
   under it, the citations of the documents it rests on. If the derivation changes or stops holding it says so; in the

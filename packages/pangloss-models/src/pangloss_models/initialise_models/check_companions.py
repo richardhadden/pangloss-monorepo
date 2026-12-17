@@ -5,6 +5,7 @@ from pangloss_models.companions import (
     Companion,
     CopyFromOuter,
     Within,
+    a_or_an,
     companions_of,
     entity_way,
     part_space,
@@ -188,7 +189,7 @@ def check_companion(entity: type, companion: Companion) -> None:
                 option = part_space(document, companion.field, part)
                 if option is None:
                     raise PanglossModelError(
-                        f"{where}: a {part.space} of {companion.document}.{companion.field} cannot hold a {part.type}",
+                        f"{where}: {a_or_an(part.space)} of {companion.document}.{companion.field} cannot hold {a_or_an(part.type)}",
                         at_string=AtString("type", part.type),
                     )
                 models_held = {
@@ -200,7 +201,7 @@ def check_companion(entity: type, companion: Companion) -> None:
             if part.type not in held:
                 if part.type in models:
                     raise PanglossModelError(
-                        f"{where}: {companion.document}.{companion.field} cannot hold a {part.type} itself "
+                        f"{where}: {companion.document}.{companion.field} cannot hold {a_or_an(part.type)} itself "
                         f"(it holds {', '.join(sorted(held))})",
                         at_string=AtString("type", part.type, tuple(sorted(held))),
                     )

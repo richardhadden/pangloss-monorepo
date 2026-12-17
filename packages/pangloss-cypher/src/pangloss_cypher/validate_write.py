@@ -47,10 +47,12 @@ def merged_error(
 @dataclasses.dataclass(frozen=True)
 class StoredState:
     """What a write stored on a head that its reference view's `meta` gives (implementation_docs/models.md, "What a
-    reference's `meta` holds"): whether it is published (what is not marked is) and its review status"""
+    reference's `meta` holds"): whether it is published (what is not marked is) and its review status; and, of a
+    create, the time in its record of creation (what a read gives as `created_when`)"""
 
     published: bool = True
     review_status: str | None = None
+    created_when: typing.Any = None
 
     @classmethod
     def of(cls, properties: typing.Mapping[str, typing.Any]) -> "StoredState":

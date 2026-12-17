@@ -24,7 +24,7 @@ Literal fields are stored as properties of the node (or edge) they belong to, ra
 | Type | Stored as | Notes |
 |------|-----------|-------|
 | `str`, `int`, `float`, `bool` | The same type | |
-| `date`, `datetime`, `time` | The database's own types | See [Dates and times](#dates-and-times--2026-12-17) below: an aware `datetime` keeps its instant and its offset, not the name of its zone; a naive one is naive; a `time` with an offset is refused |
+| `date`, `datetime`, `time` | The database's own types | See [Dates and times](#dates-and-times--2026-12-17) below: an aware `datetime` is stored in UTC with its offset beside it (`name#offset`), and given back at that offset, not with the name of its zone; a naive one is naive; a `time` with an offset is refused |
 | `timedelta` | A duration | Compared for equality only in a search (Neo4j does not order durations). Written in JSON as ISO 8601 (`P1DT2H30M`) |
 | `Decimal` | A string, e.g. `"1.10"` | The databases have no decimal type, and a float would lose precision. Read back as `Decimal`; compared in a search as a number (`toFloat`, about 15 significant digits), so a `Meta(indexes=...)` of a `Decimal` field is refused: an index of the text would not be used |
 | `UUID`; `AnyUrl`, `HttpUrl` and the other URL types; `EmailStr`, `NameEmail`; the `ipaddress` types and `IPvAnyAddress`; `Path`; `re.Pattern`; `Fraction` | A string | The export says the format (`uuid`, `url`, `email`, `ip`, `path`, `regex`, `fraction`), so the interface can check and show it. Read back as the type. Searched as text |
@@ -40,24 +40,57 @@ Any of these can be written `X | None`.
 
 What is stored, and read back, is the same on both backends, and the same as the JSON of the value (what the API and
 the SDK send, and what history keeps of a write), at every place a literal can be (a field, a list, a `TypedDict`, an
-embedded object, an edge model, an annotated value). `conformance/test_temporal_values.py` holds all of it.
+embedded object, an edge model, an annotated value). `conformance/test_temporal_values.py` and
+`conformance/test_datetime_offsets.py` hold all of it (and `test_migrations_datetime_offsets.py`,
+`test_history_datetime_offsets.py`; without a database `pangloss-models/tests/test_datetime_offsets_unit.py`).
 
 - **A naive `datetime`** is a local date and time (Memgraph `LocalDateTime`, Neo4j `LocalDateTime`), from the year 1
   to 9999, with its microseconds. Before 1970 too: Memgraph's Bolt cannot take every such value as a parameter, nor
   send one with a fraction of a second, and `pangloss-memgraph` sends and reads them another way
   ([memgraph.md](memgraph.md#faults-to-report-to-memgraph)).
-- **An aware `datetime`** is stored as its instant and its offset: `2024-07-01T03:04:05` in `ZoneInfo("Europe/Berlin")`
-  is written, read back and given as JSON as `2024-07-01T03:04:05+02:00`, with a fixed offset (a
-  `datetime.timezone`) as its `tzinfo`. The zone's *name* is not kept, on either backend (`literals._fixed_offset`):
-  Memgraph and Neo4j can keep one, but the driver sent a value of a `ZoneInfo` an hour out in summer (it asks the zone
-  the offset of its own `DateTime`, which the C `zoneinfo` cannot read: found 2026-12-16), and an offset is what the
-  JSON of the value can say. Both databases compare two aware datetimes by their instant, and two of the same instant
-  at different offsets as different values: a search by equality is found only by the same offset (`03:04:05+02:00`,
-  not `01:04:05+00:00`), and a range of instants is as expected. Write the values of a field in one offset (UTC, say)
-  if they are to be searched by equality.
+- **An aware `datetime`** is stored in UTC, with the offset it was written at kept beside it (since 2026-12-17,
+  QUESTIONS.md 22): `2024-07-01T03:04:05` in `ZoneInfo("Europe/Berlin")` is stored as `2024-07-01T01:04:05Z` with
+  `7200` beside it, and read back and given as JSON as `2024-07-01T03:04:05+02:00`, with a fixed offset (a
+  `datetime.timezone`; `datetime.UTC` at offset 0) as its `tzinfo`. The zone's *name* is not kept, on either backend:
+  the driver sent a value of a `ZoneInfo` an hour out in summer (found 2026-12-16), and an offset is what the JSON of
+  the value can say; a named zone keeps the fixed offset of the moment written.
+  - **The property beside** is the value's own name and `#offset` (`literals.offset_name`, `OFFSET_SUFFIX`):
+    `met#offset`, an `int` of seconds, written only when the offset is not 0 (a value in UTC, a naive one or anything
+    else has none). A list has a list beside it, an item for each (0 for one in UTC, null for a naive one), when any
+    is not 0. The rule is the same at every place: a node's property, an edge's (`edge_properties`, an edge model),
+    a key of a map (an annotated value `{"value": ..., "value#offset": ...}`, a `TypedDict`; on Neo4j a map's flat
+    properties `note.value#offset`, and in a list of maps kept as JSON text the key beside in each map), a `DBField`.
+    `#` cannot be in a field's name, so it never clashes with a declared field; what reads the properties of a node
+    takes them away and puts each value back at its offset (`literals.written_at_offsets`, called by
+    `hooks.convert_from_database` on every map read), and what lists the properties written (a citation's kept
+    fields, a computed field's) carries them with their values.
+  - **Searches and orders go by the instant**, on both backends: what is stored is in UTC, and a search parameter that
+    is aware is made UTC (`literals.to_storage`) before it is sent, so `eq`, `ne`, `in`, the comparisons and a range
+    find `03:04:05+02:00` by `01:04:05+00:00`. A naive parameter is sent as it is. **A naive value against an aware
+    one** (a field of naive values searched with an aware parameter, or the other way) is never equal, and neither
+    database orders the two: `eq` finds nothing, `ne` finds every value, and `lt`/`gt`/a range find nothing. Give the
+    parameter as the field's values are.
+  - **An offset with seconds is refused** when the model is validated (`literals.OffsetInSecondsError`, a
+    `ValidationError` naming the field), and as a search parameter: pydantic's JSON of a datetime keeps only the
+    minutes of an offset (`+00:19` for `+00:19:32`) and cannot read one with seconds, and the driver refuses one too.
+    Such offsets are those of local mean times before standard time (`Europe/Dublin` before 1916, `-00:25:21`).
+  - **A change of the offset only** (the same instant written at another offset) is a change of the value: a new
+    version in history, a new content hash for `If-Match`, given back as written; equal in a search.
+  - **The bulk loads** (`pangloss memgraph bulk-load`, Neo4j's, the SDK's `upload`) store the same shape, through
+    the same `convert_type_for_writing`.
+  - **Migrations carry the property beside** with its value: a field renamed, removed, made optional or given a
+    default, an annotated value's class changed (`AlterAnnotatedValue`), a literal made an annotated value and back,
+    an edge model's field; a datetime made text is the text it was written as, at its offset
+    ([migrations.md](migrations.md#52-literal-fields)).
+  - **Data written before 2026-12-17** has an aware datetime stored at the offset it was given at and nothing beside
+    it: it reads back as it was, but a search compares it by its wall time against an instant in UTC. Write each such
+    value again through the models (read the item, give the same values to its `Update` and save), or reset the
+    database (nothing but the demo has data: no data migration is shipped). (Not tried on the demo.)
+  - **A list with naive and aware datetimes together** is stored by Memgraph and refused by Neo4j (a `CypherTypeError`:
+    a property's list must be of one type); this was so before the offsets were kept apart.
 - **A `time`** is a local time. A `time` with a `tzinfo` is refused when the model is validated (a `ValidationError`
-  naming the field: `literals.AwareTimeError`, by a validator every model has, `_BaseObject._no_time_with_an_offset`,
-  which looks only at fields whose type has a `time`): Memgraph has no time with an offset, and the driver cannot send
+  naming the field: `literals.AwareTimeError`, by a validator every model has, `_BaseObject._no_time_that_cannot_be_stored`,
+  which looks only at fields whose type has a `time` or a `datetime`, `literals.fields_with_times`): Memgraph has no time with an offset, and the driver cannot send
   one to Neo4j (it asks the `tzinfo` the offset of a time, which a `timezone` and a `ZoneInfo` take only of a
   datetime). Give the time without its `tzinfo`, or a `datetime`.
 - **A `timedelta`** is a duration, negative ones too.

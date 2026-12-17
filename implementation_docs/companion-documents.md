@@ -437,8 +437,12 @@ changed, and Save posts the document alone (`POST /api/Factoid`). Where: `Compan
   (`wrapEntity`, of the reach `reachedEntities` finds for `through`); the wrappers on the way, the entity's chip and the
   space's `contents` are given (`isEntitySlot`, which now takes the definitions), a wrapper's own fields are the
   user's and count as a change; what is sent leaves out only the key that holds the entity. The new form of a
-  companion for an entity that exists (`startCompanionFor`) is made the same way. Vitest in `companions.test.ts`;
-  **not tried in a browser** (the e2e project has no such companion).
+  companion for an entity that exists (`startCompanionFor`) is made the same way. Vitest in `companions.test.ts`, and
+  at the level of the form in `Companions.test.tsx` (the wrapper's own field, the entity in it as a chip, what is sent,
+  and a refusal at a place inside the wrapper). Browser tests written 2026-12-17 (the e2e project's `Steward`, whose
+  companion is a `Household`'s `Office` holding the steward in a `Posting`, and refuses duties "none" by a
+  `@before_create`): `e2e/test_companions.py::test_a_steward_is_made_with_a_household_office_holding_them_through_a_posting`
+  and `::test_a_refusal_of_the_server_inside_a_companion_is_shown_at_its_field_in_the_companion`.
 - Tests: `test_companion_declarations.py`, `test_companion_payloads.py`, `test_export_models.py`; conformance
   `test_companions_wrapped_live.py` (both backends; written, not yet run).
 

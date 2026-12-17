@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import {
+  ApiError,
   ApiProvider,
   ComponentsProvider,
   ConsoleMountProvider,
@@ -102,7 +103,7 @@ function Toasts() {
   );
 }
 
-function show(put: (path: string, body: unknown, options?: unknown) => Promise<unknown>) {
+function show(put: (path: string, body: unknown, options?: unknown) => Promise<unknown>, migrated = false) {
   let state: MergeRecord["state"] = "done";
   const api = {
     baseUrl: "/api",
@@ -112,8 +113,11 @@ function show(put: (path: string, body: unknown, options?: unknown) => Promise<u
       if (path === "/Factoid/f9/edit") return structuredClone(editView);
       throw new Error(`not expected: GET ${path}`);
     }),
-    post: vi.fn(async (path: string, body: { dryRun?: boolean }) => {
+    post: vi.fn(async (path: string, body: { dryRun?: boolean; confirmMigrated?: boolean }) => {
       if (path === "/merges/m1/undo") {
+        if (migrated && !body.dryRun && !body.confirmMigrated) {
+          throw new ApiError(409, "The database was migrated since the merge: undo again to go on");
+        }
         if (!body.dryRun) state = "undone";
         return undone;
       }
@@ -223,4 +227,15 @@ test("a move refused because the document was saved meanwhile is said in a red t
   expect(toast.textContent).toBe("Not moved: it was changed meanwhile. Try again.");
   expect($('[data-testid="merge-move-dialog"]')).toBeNull();
   expect($$('[data-testid="merge-move"]')).toHaveLength(2);
+});
+
+test("an undo refused as the database was migrated since says that what can go back is listed on this page, with no link away", async () => {
+  show(async () => ({}), true);
+  await settle();
+  await undo();
+  const notice = $('[data-testid="merge-undo-migrated"]')!;
+  expect(notice.textContent).toContain("is listed on the page.");
+  expect($('[data-testid="merge-undo-migrated-open"]')).toBeNull();
+  // (the list it means is on the page, under the dialog)
+  expect($('[data-testid="merge-undo-screen"]')).not.toBeNull();
 });

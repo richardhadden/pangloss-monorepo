@@ -1598,7 +1598,12 @@ that.
     descriptions that name a written head **or a part of one that something cites** (`worker.cited_parts`: the
     `target_id` of the citations whose `target_head_id` is a written head), and evaluates them in full. A cited
     basis is named by its `via_id`, as a citation by its `target_id` (`citation_labels` is
-    `citations.naming_nodes()`).
+    `citations.naming_nodes()`). ✅ (2026-12-17) A basis whose `via` is a part of a written head is found too
+    (`worker._via_parts_query`: the head's parts by the index on `head_node_id`, each looked for by the index on
+    `via_id`; a basis has no head of what it names), and the classes an installed app makes bases of
+    (`hooks.cited_through`) are joined to the holder of a `Cites` field that takes a basis (`holders.reached`), as
+    the classes it cites are: a basis may be of a class the field does not cite (a derived document). Not measured
+    at size.
   - `explain` says so (`chosen_for`: why it is not complete, and, since 2026-12-15, that a write of what it cites, or
     of the head it is part of, evaluates it in full);
     `check` reports a cited document that is deleted or not there, as it does an entity.
@@ -2050,15 +2055,21 @@ the module's Vitest (100); `e2e/test_criteria.py` (+4) and the dev-mode test. Th
 out by a template (`MemberOf`) were given `label: ""` and `labelAuto: true` inside the pattern as soon as the form
 changed, so the server refused them ("where.label: Extra inputs are not permitted") and the dialog could no longer
 show them in the form. The form's labeller (`deriveLabels`, interface core) walked into every object of the form's
-data that says `type`; it now leaves the literal fields of a model alone. The e2e project has no such class, so no
-browser test met it; `labelTemplate.test.ts` has the case.
+data that says `type`; it now leaves the literal fields of a model alone. `labelTemplate.test.ts` has the case;
+since 2026-12-17 a browser test too, `e2e/test_criteria.py::test_criteria_that_name_a_class_with_a_label_template_are_saved_as_they_are`
+(the e2e project's `Retinue`, in an `Errand` whose label is a template).
 
 **Also fixed (2026-11-20, found by the user in the demo):** in a relation with properties on its edge
 (`carried_out_by: ViaEdge[Agent, Certainty]`), a description could not be saved: the form asked for the edge's
 `level` and offered nowhere to give it. The form drew an edge's fields only under an entity; it now draws them
 under whatever is at the end of the relation (a document, a stand-in with a card of its own), in the core
-(`ModelFields`, `withEdge`). "This is…" already carried the edge's properties over to the entity. Not looked at: how
-a page (not a form) shows the edge's properties of a description. No browser test: the e2e project has no such field.
+(`ModelFields`, `withEdge`). "This is…" already carried the edge's properties over to the entity. A page (not a form)
+showed them only on an entity's chip; since 2026-12-17 the read view (`ItemContents`) shows the edge's rows under
+whatever else is at the end of such a relation (a description's card, a document, a reified relation), as the form
+does (`data-edge-of`), only where something is said on the edge. Browser test since 2026-12-17:
+`e2e/test_criteria.py::test_a_description_on_an_edge_with_properties_has_them_in_the_form_and_on_its_page` (the e2e
+project's `Rumour.heard_of: list[ViaEdge[Person | MatchesCriteria[Person], Likelihood]]`); Vitest
+`ItemContents.test.tsx`.
 
 **And on the server (2026-11-20, the same day, the same cause):** a save of such criteria was refused with
 "MemberOf: its label_template gives no label for what it holds" at `criteria.where`. The server's labeller
@@ -2068,7 +2079,8 @@ model alone now (`LabelModel.value_keys`). `test_criteria_label_template_live.py
 **A description is named in a label by its wording** (2026-11-20, asked for by the user): the class says
 `ReifiedRelation.Meta(label_template="{wording}")`. A wrapper with a template of its own is named by it, on the
 server and in the form alike (that was already general), so `"{activity_type} by {carried_out_by}"` gives "Meeting
-by A guy in John Smith's posse", also once it has candidates. No migration (a template is not in the snapshot).
+by A guy in John Smith's posse", also once it has candidates. No migration (a template is not in the snapshot). Browser
+test (2026-12-17): `e2e/test_criteria.py::test_the_label_of_a_document_that_holds_a_description_names_it_by_what_the_source_says`.
 
 **A mention with no wording is named by the description it cites** (2026-12-17): the template is
 `LabelTemplate("{wording}", "{description.target_label}")`, so a mention that only cites a shared `Description`

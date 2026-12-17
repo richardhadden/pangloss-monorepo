@@ -139,30 +139,6 @@ def test_the_routes_say_why_they_refused(monkeypatch, route):
     assert response.json()["detail"] == "because"
 
 
-def test_the_classes_an_item_can_be_made_into_are_listed(monkeypatch):
-    class Table:
-        fallback = SimpleNamespace(__name__="ZoteroObject")
-
-    monkeypatch.setattr(api, "build_table", lambda: Table)
-    monkeypatch.setattr(
-        api,
-        "concrete_classes",
-        lambda: [
-            SimpleNamespace(__name__="ZoteroObject"),
-            SimpleNamespace(__name__="Book"),
-            SimpleNamespace(__name__="Letter"),
-        ],
-    )
-    monkeypatch.setattr(api, "fallback", lambda: Table.fallback)
-    app = FastAPI()
-    app.include_router(api.router)
-    response = TestClient(app).get("/api/zotero/classes")
-    assert response.json() == {
-        "fallback": "ZoteroObject",
-        "targets": ["Book", "Letter"],
-    }
-
-
 @pytest.mark.parametrize("route", ["link", "base-on", "unlink"])
 def test_the_routes_that_write_need_a_login(route):
     app = FastAPI()

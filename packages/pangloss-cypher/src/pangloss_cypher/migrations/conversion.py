@@ -9,8 +9,8 @@ an old version uses): a datetime or a time as pydantic writes it (`isoformat()`,
 second when there is one, and `Z` for UTC), a duration as pydantic's ISO 8601 (`P1Y35DT3.5S`, `-PT1H`, `PT0S`), a float
 as Python's `str` (`1e+20`, `3.0`). Neither database's `toString` writes these (Memgraph `2024-01-02T03:04:05.000000`
 and `P1DT2H0M0.000000S`, Neo4j `2024-01-02T03:04:05.25` and `1.0E20`), so the text is built here: a datetime's and a
-time's from the database's text, the same on both; a duration's from its seconds and microseconds, which the backend
-gives (`MigrationDialect.duration_parts`); a float's by the backend (`MigrationDialect.float_text`), which Memgraph
+time's from the database's text, the same on both (an aware datetime's at the offset it was written at, which is kept
+beside it: `written_text`); a duration's from its seconds and microseconds, which the backend gives (`MigrationDialect.duration_parts`); a float's by the backend (`MigrationDialect.float_text`), which Memgraph
 cannot do (its `toString` of a float loses digits: `0.30000000000000004` is `0.3`, `1e-300` is `0`), so there the
 change is refused. (`conformance/test_history_upgrade.py` holds the three to the same text)
 """
@@ -41,12 +41,16 @@ def convert_expression(
     mapping: dict | None = None,
     *,
     dialect: MigrationDialect,
+    offset: str | None = None,
 ) -> tuple[str, dict]:
     """`(expression, parameters)` that converts `ref`, of the type `old`, to the type `new`.
 
     A type is a descriptor of the snapshot (`{"type": "int"}`, `{"type": "enum", "enum":
     "Colour"}`). `mapping` gives the member of an enum for each value, where it is not to be
-    found from the enum's values. `dialect` is the backend's, for what is written as text"""
+    found from the enum's values. `dialect` is the backend's, for what is written as text. `offset`: the expression of
+    the offset in seconds that `ref`, an aware datetime stored in UTC, was written at (the property beside it,
+    `pangloss_models.literals.offset_name`; null for one in UTC or naive): its text is then the text it was written
+    as, at that offset"""
     # (what is stored: a `UUID` is a `str`, a `Literal["a", "b"]` the type of its values)
     old, new = storage_descriptor(old), storage_descriptor(new)
     old_type, new_type = old["type"], new["type"]
@@ -104,7 +108,9 @@ def convert_expression(
         ("decimal", "float"): f"toFloat({ref})",
         ("decimal", "int"): f"toInteger({ref})",
         ("date", "str"): f"toString({ref})",
-        ("datetime", "str"): temporal_text(ref, 19),
+        ("datetime", "str"): (
+            written_text(ref, offset) if offset else temporal_text(ref, 19)
+        ),
         ("time", "str"): temporal_text(ref, 8),
         ("duration", "str"): duration_text(ref, dialect.duration_parts(ref)),
     }
@@ -157,6 +163,32 @@ def temporal_text(ref: str, head: int) -> str:
         f"left(pgc_s, {head}) + " + bound("pgc_r", f"substring(pgc_s, {head})", rest),
     )
     return f"CASE WHEN {ref} IS NULL THEN null ELSE {text} END"
+
+
+def offset_text(seconds: str) -> str:
+    """An offset in seconds (a whole number of minutes, not 0) as pydantic writes it: `+02:00`, `-05:30`"""
+    return (
+        f"CASE WHEN {seconds} < 0 THEN '-' ELSE '+' END"
+        f" + right('0' + toString(abs({seconds}) / 3600), 2)"
+        f" + ':' + right('0' + toString(abs({seconds}) % 3600 / 60), 2)"
+    )
+
+
+def written_text(ref: str, offset: str) -> str:
+    """The text of a datetime as it was written (pydantic's), from what is stored: `ref` in UTC and `offset`, the
+    seconds of the offset it was written at (null for one in UTC or naive, whose text is the stored value's). The wall
+    time at the offset is the instant and the offset added (`localDateTime`, which drops the zone), and then the
+    offset's own text. (`datetime(ref)`: on Neo4j a list of maps is JSON text, and what is read of it is the text of
+    the datetime, which both databases make a datetime again; a datetime is given back as it is)"""
+    shifted = (
+        "localDateTime(datetime(" + ref + ") + duration('PT' + toString(pgc_o) + 'S'))"
+    )
+    return bound(
+        "pgc_o",
+        offset,
+        f"CASE WHEN pgc_o IS NULL OR pgc_o = 0 THEN {temporal_text(ref, 19)} "
+        f"ELSE {temporal_text(shifted, 19)} + {offset_text('pgc_o')} END",
+    )
 
 
 def duration_text(ref: str, parts: str) -> str:

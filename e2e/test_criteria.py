@@ -12,7 +12,7 @@ from contextlib import contextmanager
 import neo4j
 import pytest
 from conftest import MEMGRAPH_AUTH, MEMGRAPH_URI, OTHER_PASSWORD, OTHER_USERNAME, forget
-from helpers import add_filter, expand_nav, hydrated, outside_similar, room_saved
+from helpers import add_filter, box, expand_nav, hydrated, outside_similar, room_saved
 from playwright.sync_api import Page, expect
 
 
@@ -867,3 +867,156 @@ def test_editing_a_cited_shared_description_asks_and_marks_its_mentions_changed_
     page.get_by_role("button", name="Save", exact=True).click()
     expect(page).to_have_url(re.compile(rf"/Sighting/{id}$"))
     expect(page.get_by_test_id("criteria-shared-marks")).to_have_count(0)
+
+
+# --- a description in other places: on an edge with properties, criteria naming a class with a label template, and the
+# label of a document that holds a description -------------------------------------------------------------------------
+
+
+def evaluated_item(api, type: str, id: str, field: str) -> dict:
+    """An item of `type` once the worker has given the description in its `field` (a single place) a result"""
+    for _ in range(200):
+        read = api.ok("GET", f"/api/{type}/{id}")
+        held = read[field][0] if isinstance(read[field], list) else read[field]
+        if held.get("evaluatedWhen") or held.get("broken"):
+            return read
+        time.sleep(0.1)
+    raise AssertionError(f"the description of {type} {id} was not evaluated")
+
+
+def test_a_description_on_an_edge_with_properties_has_them_in_the_form_and_on_its_page(logged_in: Page, people):
+    """`heard_of: list[ViaEdge[Person | MatchesCriteria[Person], Credence]]`: the edge's `percent` (required) is under
+    the description in the form, as under a person's chip; saved with it; and on the page, the edge's row under the
+    description's card, as the form has it"""
+    forget("Rumour")
+    page = logged_in
+    page.goto("/Rumour/new")
+    hydrated(page)
+    page.get_by_label("Label", exact=True).fill("Heard at Ghent")
+    page.get_by_role("button", name="Add Matches criteria").first.click()
+    dialog(page).get_by_label("What the source says").fill("an advisor, they say")
+    add_filter(dialog(page), "has role")
+    dialog(page).get_by_role("combobox", name=re.compile("^Find Role")).fill("advisor")
+    page.get_by_role("option", name=re.compile("Marie's advisor")).click()
+    expect(dialog(page).get_by_test_id("criteria-result").get_by_test_id("criteria-count")).to_have_text(
+        "1 candidate found"
+    )
+    dialog(page).get_by_role("button", name="Done").click()
+    expect(dialog(page)).to_be_hidden()
+
+    # (the edge's field, under the description)
+    edge = page.locator('form [data-edge-of="MatchesCriteria"]')
+    expect(edge.get_by_test_id("criteria-editor")).to_be_visible()
+    edge.get_by_label("Percent", exact=True).fill("60")
+    with page.expect_response(
+        lambda response: response.request.method == "POST" and response.url.endswith("/api/Rumour")
+    ) as answer:
+        page.get_by_role("banner", name="Console").get_by_role("button", name="Save", exact=True).click()
+    assert answer.value.ok, answer.value.text()
+    rumour = answer.value.json()["id"]
+    page.wait_for_url(re.compile(rf"/Rumour/{rumour}$"))
+    read = people.api.ok("GET", f"/api/Rumour/{rumour}")
+    assert read["heardOf"][0]["type"] == "MatchesCriteria"
+    assert read["heardOf"][0]["edgeProperties"] == {"percent": 60}
+
+    # (on the page: the card, then the edge's row under it, by its field's name)
+    shown = page.locator('main [data-edge-of="MatchesCriteria"]')
+    expect(shown).to_have_count(1)
+    expect(shown.get_by_test_id("criteria-card")).to_be_visible()
+    rows = shown.locator(":scope > div").last
+    expect(rows.locator("dt")).to_have_text([re.compile("^percent$", re.I)])
+    expect(rows.locator("dd")).to_have_text(["60"])
+    card = box(shown.get_by_test_id("criteria-card"))
+    assert card["y"] < box(rows)["y"]
+
+
+def test_criteria_that_name_a_class_with_a_label_template_are_saved_as_they_are(logged_in: Page, people):
+    """Criteria with a condition on what refers to the person, a `Retinue`, whose label is worked out by a template
+    (`"{member} in {company}"`), in an `Errand` whose own label is worked out too: the form's labeller leaves the
+    pattern alone, so the server takes it as it was and the dialog can still show it. (The demo's `MemberOf`: the
+    form put `label` and `labelAuto` inside the pattern, and the server refused "Extra inputs are not permitted")"""
+    forget("Errand", "Retinue")
+    page = logged_in
+    api = people.api
+    posse = api.ok("POST", "/api/Group", {"label": "The posse of Ghent"})["id"]
+    api.ok(
+        "POST",
+        "/api/Retinue",
+        {"member": {"type": "Person", "id": people.marie}, "company": {"type": "Group", "id": posse}},
+    )
+    criteria = {
+        "type": "Person",
+        "where": {"$incoming": [{"type": "Retinue", "field": "member", "where": {"company": {"is": posse}}}]},
+    }
+    errand = api.ok(
+        "POST",
+        "/api/Errand",
+        {"carried_out_by": {"type": "MatchesCriteria", "wording": "one of the posse", "criteria": criteria}},
+    )["id"]
+    read = evaluated_item(api, "Errand", errand, "carriedOutBy")
+    assert read["label"] == "Errand by one of the posse"
+    assert [each["id"] for each in read["carriedOutBy"]["target"]] == [people.marie]
+
+    page.goto(f"/Errand/{errand}/edit")
+    hydrated(page)
+    page.get_by_test_id("criteria-editor").get_by_role("button", name="Edit the criteria").click()
+    expect(dialog(page)).to_be_visible()
+    expect(dialog(page).get_by_test_id("criteria-count")).to_have_text("1 candidate found")
+    dialog(page).get_by_label("What the source says").fill("a man of the posse")
+    dialog(page).get_by_role("button", name="Done").click()
+    expect(dialog(page)).to_be_hidden()
+    expect(page.get_by_label("Label", exact=True).first).to_have_value("Errand by a man of the posse")
+    with room_saved(page) as answer:
+        page.get_by_role("banner", name="Console").get_by_role("button", name="Save", exact=True).click()
+    assert answer.value.ok, answer.value.text()
+
+    stored = api.ok("GET", f"/api/Errand/{errand}")
+    # (nothing written into the pattern)
+    assert stored["carriedOutBy"]["criteria"] == criteria
+    assert stored["carriedOutBy"]["wording"] == "a man of the posse"
+    assert stored["label"] == "Errand by a man of the posse"
+
+    # (opened again: the dialog shows it, with what it finds)
+    page.goto(f"/Errand/{errand}/edit")
+    hydrated(page)
+    page.get_by_test_id("criteria-editor").get_by_role("button", name="Edit the criteria").click()
+    expect(dialog(page).get_by_test_id("criteria-count")).to_have_text("1 candidate found")
+
+
+def test_the_label_of_a_document_that_holds_a_description_names_it_by_what_the_source_says(logged_in: Page, people):
+    """`Errand`'s template `"Errand by {carried_out_by}"`: worked out in the form as the description is written, by
+    its wording; the server gives the same label; and it stays so once the description has its candidates, which do not
+    name it"""
+    forget("Errand")
+    page = logged_in
+    page.goto("/Errand/new")
+    hydrated(page)
+    title = page.get_by_label("Label", exact=True).first
+    expect(title).to_have_attribute("readonly", "")
+    page.get_by_role("button", name="Add Matches criteria").first.click()
+    dialog(page).get_by_label("What the source says").fill("N. N., an advisor")
+    add_filter(dialog(page), "has role")
+    dialog(page).get_by_role("combobox", name=re.compile("^Find Role")).fill("advisor")
+    page.get_by_role("option", name=re.compile("Marie's advisor")).click()
+    expect(dialog(page).get_by_test_id("criteria-result").get_by_test_id("criteria-count")).to_have_text(
+        "1 candidate found"
+    )
+    dialog(page).get_by_role("button", name="Done").click()
+    expect(dialog(page)).to_be_hidden()
+    expect(title).to_have_value("Errand by N. N., an advisor")
+
+    with page.expect_response(
+        lambda response: response.request.method == "POST" and response.url.endswith("/api/Errand")
+    ) as answer:
+        page.get_by_role("banner", name="Console").get_by_role("button", name="Save", exact=True).click()
+    assert answer.value.ok, answer.value.text()
+    errand = answer.value.json()["id"]
+    page.wait_for_url(re.compile(rf"/Errand/{errand}$"))
+    expect(page.get_by_role("heading", name="Errand by N. N., an advisor")).to_be_visible()
+
+    # (with its candidate found: still by its wording, not by Marie)
+    read = evaluated_item(people.api, "Errand", errand, "carriedOutBy")
+    assert [each["id"] for each in read["carriedOutBy"]["target"]] == [people.marie]
+    assert (read["label"], read["labelAuto"]) == ("Errand by N. N., an advisor", True)
+    page.reload()
+    expect(page.get_by_role("heading", name="Errand by N. N., an advisor")).to_be_visible()

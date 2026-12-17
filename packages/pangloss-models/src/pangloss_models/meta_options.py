@@ -17,6 +17,7 @@ import dataclasses
 import inspect
 import sys
 from collections.abc import Iterable
+from difflib import get_close_matches
 from functools import cache
 from typing import Any, Self
 
@@ -68,14 +69,19 @@ def refuse_unknown_options(
     model = declaring_class()
     where = f" (in the class {model})" if model else ""
     sentences = []
+    options: dict[str, tuple[str, ...]] = {}
     for name in unknown:
         renamed = RENAMED.get(name)
         if renamed is not None and renamed in known:
             hint = f" It is now {renamed!r}."
+            options[name] = (renamed,)
         else:
             hint = did_you_mean(name, sorted(known))
+            options[name] = tuple(
+                get_close_matches(name, sorted(known), n=3, cutoff=0.6)
+            )
         sentences.append(f"{meta_class.__name__} has no option {name!r}{where}.{hint}")
-    raise PanglossMetaError(" ".join(sentences))
+    raise PanglossMetaError(" ".join(sentences), options=options)
 
 
 @cache

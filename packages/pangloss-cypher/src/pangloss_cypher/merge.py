@@ -2207,3 +2207,17 @@ async def unfinished_merges(tx: Transaction) -> list[MergeRecord]:
         "MATCH (m:PGMerge) WHERE m.state = 'running' RETURN properties(m) AS merge ORDER BY m.id"
     )
     return [_record(row["merge"]) for row in await result.data()]
+
+
+@read_transaction
+async def merges_of_classes(tx: Transaction, classes: list[str]) -> list[MergeRecord]:
+    """The merges that stand (done, or still running) of entities of these classes, by the class names the merge
+    recorded: what a migration that deletes the classes would leave with nothing to undo or go on with (`pangloss
+    migrate` refuses it until they are undone)"""
+    result = await tx.run(
+        "MATCH (m:PGMerge) WHERE m.state IN ['done', 'running'] "
+        "AND (m.survivor_type IN $classes OR m.survivor_type_before IN $classes OR m.absorbed_type IN $classes) "
+        "RETURN properties(m) AS merge ORDER BY m.id",
+        classes=list(classes),
+    )
+    return [_record(row["merge"]) for row in await result.data()]

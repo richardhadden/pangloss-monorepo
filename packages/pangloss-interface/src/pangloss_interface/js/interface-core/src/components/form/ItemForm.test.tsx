@@ -1702,3 +1702,108 @@ test("the properties of an edge are edited under a document that is at its end, 
   expect(sent).toHaveLength(0);
 });
 
+
+// (a factoid whose meeting a published argument cites, and whose transfer, in a Negative space, another does; a
+// third statement is cited only by a document not yet published, which protects nothing)
+const citedFactoid = {
+  id: "f1",
+  type: "Factoid",
+  label: "F",
+  year: 476,
+  statements: [
+    meeting,
+    { type: "Negative", id: "n1", label: "", contents: [{ type: "Transfer", id: "t1", label: "Gold", item: "gold" }] },
+    { type: "Activity", id: "a2", label: "Talk", text: "talked" },
+  ],
+};
+const citedRows = [
+  { citation: "c1", target: "a1", targetLabel: "Meeting", changed: false, id: "x1", type: "Argument", label: "Why", published: true, hidden: false },
+  { citation: "c2", target: "a1", targetLabel: "Meeting", changed: true, id: "x2", type: "Argument", label: "Because", published: true, hidden: false },
+  { citation: "c3", target: "t1", targetLabel: "Gold", changed: false, id: "x3", type: "Argument", label: "Gold kept", published: true, hidden: false },
+  { citation: null, target: "a2", targetLabel: "Talk", changed: false, id: null, type: null, label: null, published: false, hidden: true },
+];
+
+function citedClient() {
+  const made = fakeClient(() => ({ id: "f1", type: "Factoid", label: "F" }));
+  const get = made.client.get;
+  made.client.get = (async (path: string, params?: Parameters<ApiClient["get"]>[1]) =>
+    path === "/Factoid/f1/cited" ? structuredClone(citedRows) : get(path, params)) as ApiClient["get"];
+  return made;
+}
+
+const headButtons = (fold: Element) =>
+  [...fold.parentElement!.parentElement!.querySelectorAll<HTMLButtonElement>("button")];
+
+both("a part that published documents cite has a lock that shows who, and it and what holds it cannot be removed or cut", async () => {
+  const { client } = citedClient();
+  show(client, { initial: citedFactoid, version: 3 });
+  await settle();
+  const [meetingFold, talkFold] = [...document.body.querySelectorAll('[aria-label="Fold or unfold Activity"]')];
+  // (the meeting: its lock, and remove and cut off, saying why)
+  const lock = byLabel<HTMLButtonElement>("Cited as evidence by 2");
+  expect(meetingFold!.parentElement!.parentElement!.contains(lock)).toBe(true);
+  const remove = headButtons(meetingFold!).find((b) => b.getAttribute("aria-label") === "Remove Activity")!;
+  expect(remove.disabled).toBe(true);
+  expect(remove.title).toBe("Cited as evidence: it cannot be removed while it is cited");
+  expect(byLabel<HTMLButtonElement>("Cut Meeting").disabled).toBe(true);
+  // (copied it may be)
+  expect(byLabel<HTMLButtonElement>("Copy Meeting").disabled).toBe(false);
+  // (pressed, the lock shows who cites it, as chips that lead to them, and a mark on one changed since)
+  expect(document.body.querySelector("[data-cited-lock-by]")).toBeNull();
+  click(lock);
+  await settle();
+  const shown = document.body.querySelector<HTMLElement>("[data-cited-lock-by]")!;
+  expect([...shown.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+    ["ArgumentWhy", "/Argument/x1"],
+    ["ArgumentBecause", "/Argument/x2"],
+  ]);
+  expect(shown.textContent).toContain("changed since cited");
+  click(lock);
+  await settle();
+  expect(document.body.querySelector("[data-cited-lock-by]")).toBeNull();
+  // (the space that holds the cited transfer is not removed either; the transfer has its own lock)
+  const spaceRemove = byLabel<HTMLButtonElement>("Remove Negative");
+  expect(spaceRemove.disabled).toBe(true);
+  expect(byLabel("Cited as evidence by 1")).not.toBeNull();
+  // (what only a document not yet published cites has no lock, and is removed as anything else)
+  expect(headButtons(talkFold!).some((b) => b.hasAttribute("data-cited-lock") || b.closest("[data-cited-lock]"))).toBe(false);
+  const talkRemove = headButtons(talkFold!).find((b) => b.getAttribute("aria-label") === "Remove Activity")!;
+  expect(talkRemove.disabled).toBe(false);
+});
+
+both("a save that changes a cited part asks first, naming who cites it, and Save anyway sends it acknowledged", async () => {
+  const { client, sent } = citedClient();
+  show(client, { initial: citedFactoid, version: 3 });
+  await settle();
+  const text = [...document.body.querySelectorAll<HTMLInputElement>('[aria-label="text"]')][0]!;
+  text.value = "met again";
+  text.dispatchEvent(new InputEvent("input", { bubbles: true }));
+  await settle(inRoom() ? 40 : 0);
+  click(button("Save"));
+  await settle(inRoom() ? 40 : 0);
+  // (nothing sent: asked first)
+  expect(sent.filter((call) => call.method === "PUT")).toHaveLength(0);
+  const dialog = document.body.querySelector<HTMLElement>("[data-cited-dialog]")!;
+  expect(dialog).not.toBeNull();
+  expect(dialog.textContent).toContain("“Meeting”, by");
+  expect([...dialog.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/Argument/x1", "/Argument/x2"]);
+  click(button("Save anyway"));
+  await settle(inRoom() ? 40 : 0);
+  const puts = sent.filter((call) => call.method === "PUT");
+  expect(puts).toHaveLength(1);
+  expect(puts[0]!.path).toBe("/Factoid/f1?acknowledge_citations=changes");
+});
+
+both("a save that changes nothing cited does not ask, and is sent as any other", async () => {
+  const { client, sent } = citedClient();
+  show(client, { initial: citedFactoid, version: 3 });
+  await settle();
+  type("year", "477");
+  await settle(inRoom() ? 40 : 0);
+  click(button("Save"));
+  await settle(inRoom() ? 40 : 0);
+  expect(document.body.querySelector("[data-cited-dialog]")).toBeNull();
+  const puts = sent.filter((call) => call.method === "PUT");
+  expect(puts).toHaveLength(1);
+  expect(puts[0]!.path).toBe("/Factoid/f1");
+});

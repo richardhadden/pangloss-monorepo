@@ -120,15 +120,15 @@ def _text(value: Any) -> str:
     return str(value)
 
 
-def _fixed_offset(value: datetime.datetime) -> datetime.datetime:
-    """An aware datetime as it is stored: the instant and its offset, not the name of a zone (`Europe/Berlin`). The
-    same on every backend: Memgraph keeps a zone's name, Neo4j too, but the driver sends a datetime of a `ZoneInfo`
-    an hour out in summer (it asks the zone the offset of its own `DateTime`, which the C `zoneinfo` cannot read;
-    found 2026-12-16), and what is read back is then what the JSON of the value says (`+02:00`)"""
-    offset = value.utcoffset()
-    if offset is None or type(value.tzinfo) is datetime.timezone:
+def _utc(value: datetime.datetime) -> datetime.datetime:
+    """An aware datetime as it is stored: its instant, in UTC (`datetime.UTC`), so that both databases compare and
+    order the values of a field by the instant (each compares two aware datetimes at different offsets by their wall
+    times: `03:00+02:00` is not `01:00Z`, measured 2026-12-17). The offset it was written at is kept beside it
+    (`offsets_beside`, `OFFSET_SUFFIX`). A naive datetime is stored as it is. (Not the zone's name: the driver sent a
+    datetime of a `ZoneInfo` an hour out in summer, found 2026-12-16; in UTC there is no zone to send)"""
+    if value.tzinfo is None:
         return value
-    return value.replace(tzinfo=datetime.timezone(offset))
+    return value.astimezone(datetime.UTC)
 
 
 # The natives first, each exact (a `bool` is an `int`, an `IntEnum` is an `int`, a `ByteSize` is an `int`), then the
@@ -143,7 +143,7 @@ NATIVE_CODECS: tuple[LiteralCodec, ...] = (
         (datetime.datetime,),
         "datetime",
         search_kind="temporal",
-        to_storage=_fixed_offset,
+        to_storage=_utc,
     ),
     LiteralCodec((datetime.date,), "date", search_kind="temporal"),
     LiteralCodec((datetime.time,), "time", search_kind="temporal"),
@@ -245,6 +245,120 @@ def to_storage(value: Any) -> Any:
     return value
 
 
+# --- the offset an aware datetime was written at ---------------------------------------------------------------------
+#
+# An aware datetime is stored as its instant in UTC (`_utc`), and the offset it was written at, in seconds, in a
+# property beside it named by `offset_name`: `born` and `born#offset`. No field can be called so (a `#` is not in a
+# Python name), and the property is no field: nothing that reads by the fields' names sees it, and what reads a node
+# through the models has it taken away as the value is made again (`written_at_offsets`, called on every map the
+# database gives, `hooks.convert_from_database`). It is there only when the offset is not 0: a datetime written in UTC
+# has none, and is read back in UTC. Beside a list of datetimes is a list of offsets, one for each item (0 for one in
+# UTC, None for a naive one), when any is not 0. In a map (an annotated value, a `TypedDict`) it is a key of the map,
+# beside the key of the value (`value#offset`). An offset with seconds in it (a zone's local mean time before 1900,
+# `+00:19:32`) is refused when the model is validated (`OffsetInSecondsError`): the JSON of a datetime (pydantic's, what
+# the API, the SDK and history give) keeps only its minutes, and cannot be read with seconds.
+
+OFFSET_SUFFIX = "#offset"
+
+
+class OffsetInSecondsError(ValueError):
+    """An aware datetime given for a field at an offset that is not a whole number of minutes (`+00:19:32`): refused
+    when the model is validated (a pydantic `ValidationError` names it). Pydantic's JSON of a datetime, which the API,
+    the SDK and history give, keeps only the minutes of an offset, and refuses to read one with seconds, so the value
+    could not be given back as it was written; and the database driver refuses one too"""
+
+
+def offset_name(name: str) -> str:
+    """The property beside `name` that holds the offset(s) its aware datetime(s) were written at"""
+    return f"{name}{OFFSET_SUFFIX}"
+
+
+def is_offset_name(name: Any) -> bool:
+    return isinstance(name, str) and name.endswith(OFFSET_SUFFIX)
+
+
+def _offset_seconds(value: datetime.datetime) -> int | None:
+    """The offset of an aware datetime in seconds; None for a naive one"""
+    offset = value.utcoffset()
+    if offset is None:
+        return None
+    if offset % datetime.timedelta(minutes=1):
+        raise OffsetInSecondsError(
+            f"{value.isoformat()} is at an offset that is not a whole number of minutes, which cannot be given back "
+            "as it was written (the JSON of a datetime keeps only the minutes of its offset). Give it at a whole "
+            "number of minutes, or in UTC"
+        )
+    return int(offset.total_seconds())
+
+
+def offsets_beside(value: Any) -> int | list[int | None] | None:
+    """What is stored beside a property whose value is `value` (as it is given, before `to_storage`): the offset of an
+    aware datetime in seconds, if it is not 0; for a list (a set, a tuple) the offset of each item, if one is not 0
+    (0 for an aware datetime in UTC, None for any other item); otherwise None, and nothing is stored"""
+    if isinstance(value, datetime.datetime):
+        return _offset_seconds(value) or None
+    if isinstance(value, (list, tuple, set, frozenset)):
+        offsets = [
+            _offset_seconds(item) if isinstance(item, datetime.datetime) else None
+            for item in value
+        ]
+        if not any(offsets):
+            return None
+        return offsets
+    return None
+
+
+def stored_properties(properties: dict[str, Any]) -> dict[str, Any]:
+    """The properties beside those of `properties` (by name, as given) that hold the offsets of their aware datetimes
+    (`offsets_beside`), to be written with them. (The values themselves are made what is stored by `to_storage`)"""
+    return {
+        offset_name(name): offsets
+        for name, value in properties.items()
+        if not is_offset_name(name) and (offsets := offsets_beside(value)) is not None
+    }
+
+
+def at_offset(value: Any, seconds: Any) -> Any:
+    """A stored datetime (in UTC, or its text, which a list of maps on Neo4j keeps) at the offset it was written at"""
+    if not isinstance(seconds, int | float) or isinstance(seconds, bool):
+        return value
+    if isinstance(value, str):
+        try:
+            value = datetime.datetime.fromisoformat(value)
+        except ValueError:
+            return value
+    if isinstance(value, datetime.datetime) and value.tzinfo is not None:
+        return value.astimezone(
+            datetime.timezone(datetime.timedelta(seconds=seconds))
+            if seconds
+            else datetime.UTC
+        )
+    return value
+
+
+def written_at_offsets(properties: dict[str, Any]) -> dict[str, Any]:
+    """Properties as the database gives them made what was written: each aware datetime with an offset beside it at
+    that offset, and the offsets taken away (`offset_name`). Properties with none are given back as they are"""
+    if not any(is_offset_name(name) for name in properties):
+        return properties
+    written = {
+        name: value for name, value in properties.items() if not is_offset_name(name)
+    }
+    for name, offsets in properties.items():
+        if not is_offset_name(name) or offsets is None:
+            continue
+        held = name[: -len(OFFSET_SUFFIX)]
+        value = written.get(held)
+        if isinstance(value, list) and isinstance(offsets, list):
+            written[held] = [
+                at_offset(item, offsets[place]) if place < len(offsets) else item
+                for place, item in enumerate(value)
+            ]
+        elif value is not None:
+            written[held] = at_offset(value, offsets)
+    return written
+
+
 # --- what a type is --------------------------------------------------------------------------------
 
 
@@ -259,8 +373,9 @@ class AwareTimeError(ValueError):
 
 
 def _has_time(tp: Any, seen: set[int]) -> bool:
+    """Whether a type has a `time` or a `datetime` in it, whose values a validator looks at (`refuse_unstorable_times`)"""
     tp = _plain(tp)
-    if tp is datetime.time:
+    if tp is datetime.time or tp is datetime.datetime:
         return True
     if id(tp) in seen or (isinstance(tp, type) and issubclass(tp, pydantic.BaseModel)):
         # (a model checks its own fields)
@@ -277,9 +392,9 @@ def _has_time(tp: Any, seen: set[int]) -> bool:
 _TIME_FIELDS: dict[type, tuple[Any, tuple[str, ...]]] = {}
 
 
-def fields_with_time(model: type[pydantic.BaseModel]) -> tuple[str, ...]:
-    """The fields of a model whose type has a `time` in it (kept for the model as it is now: a model made again has
-    its fields looked at again)"""
+def fields_with_times(model: type[pydantic.BaseModel]) -> tuple[str, ...]:
+    """The fields of a model whose type has a `time` or a `datetime` in it (kept for the model as it is now: a model
+    made again has its fields looked at again)"""
     schema = model.__dict__.get("__pydantic_core_schema__")
     known = _TIME_FIELDS.get(model)
     if known is not None and known[0] is schema:
@@ -293,9 +408,15 @@ def fields_with_time(model: type[pydantic.BaseModel]) -> tuple[str, ...]:
     return found
 
 
-def refuse_aware_time(value: Any, model: type, name: str) -> None:
+def refuse_unstorable_times(value: Any, model: type, name: str) -> None:
     """Raise `AwareTimeError` if the value of the field `name` has a `time` with an offset in it (in a list, a set, a
-    tuple or a `TypedDict`'s map)"""
+    tuple or a `TypedDict`'s map), and `OffsetInSecondsError` if it has a datetime at an offset with seconds"""
+    if isinstance(value, datetime.datetime):
+        try:
+            _offset_seconds(value)
+        except OffsetInSecondsError as error:
+            raise OffsetInSecondsError(f"{model.__name__}.{name}: {error}") from None
+        return
     if isinstance(value, datetime.time) and value.tzinfo is not None:
         raise AwareTimeError(
             f"{model.__name__}.{name}: {value.isoformat()} is a time with an offset, which cannot be stored (Memgraph "
@@ -304,10 +425,10 @@ def refuse_aware_time(value: Any, model: type, name: str) -> None:
         )
     if isinstance(value, dict):
         for item in value.values():
-            refuse_aware_time(item, model, name)
+            refuse_unstorable_times(item, model, name)
     elif isinstance(value, (list, tuple, set, frozenset)):
         for item in value:
-            refuse_aware_time(item, model, name)
+            refuse_unstorable_times(item, model, name)
 
 
 # What wraps a type without changing what it is: `Annotated[X, ...]`, and in a `TypedDict` `Required[X]`,

@@ -1,6 +1,9 @@
 """How errors from the database and models are reported to a client"""
 
+import gzip
+import json
 import logging
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -29,6 +32,7 @@ from pangloss_models import (
     PanglossWriteError,
     PanglossWriteRefused,
 )
+from pangloss_core.app_settings import hide_current_secrets
 from pangloss_users import (
     PanglossInvalidUserError,
     PanglossLastAdminError,
@@ -36,6 +40,7 @@ from pangloss_users import (
     PanglossUserError,
     PanglossUserExistsError,
 )
+from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from pangloss_api.migration_watch import moved_after_failure, refusal
@@ -184,3 +189,80 @@ class ServerErrorResponder:
                 )
             )
             await response(scope, receive, send)
+
+
+def _hidden_in(value: Any) -> Any:
+    """Every string of a JSON value with the secrets of the settings hidden"""
+    if isinstance(value, str):
+        return hide_current_secrets(value)
+    if isinstance(value, list):
+        return [_hidden_in(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _hidden_in(item) for key, item in value.items()}
+    return value
+
+
+def without_secrets(body: bytes, content_type: str) -> bytes:
+    """The body of an answer with the value of each secret setting hidden (`hide_current_secrets`): JSON string by
+    string (a value with a quote in it is escaped in the text), anything else as text"""
+    if "json" in content_type:
+        try:
+            parsed = json.loads(body)
+        except ValueError:
+            pass
+        else:
+            hidden = _hidden_in(parsed)
+            if hidden == parsed:
+                return body
+            return json.dumps(
+                hidden, ensure_ascii=False, separators=(",", ":")
+            ).encode()
+    text = body.decode("utf-8", errors="replace")
+    hidden = hide_current_secrets(text)
+    return body if hidden == text else hidden.encode()
+
+
+class HideSecrets:
+    """No answer of an error (a status of 400 or more) shows the value of a secret setting, whatever raised it and
+    however it was written: an exception handler's `detail`, a route's `HTTPException`, an app's middleware. The
+    value is hidden by the setting's name, as `pangloss_core.app_settings.hide_secrets` hides it (a value of fewer
+    than `SHORTEST_HIDDEN` characters only where it stands as a word of its own). Outermost, so it sees every answer:
+    one that `GZipMiddleware` compressed is read and compressed again. Other answers pass untouched, and are not held"""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        start: Message | None = None
+        chunks: list[bytes] = []
+
+        async def send_hidden(message: Message) -> None:
+            nonlocal start
+            if message["type"] == "http.response.start":
+                if message["status"] < 400:
+                    await send(message)
+                    return
+                start = message
+                return
+            if start is None or message["type"] != "http.response.body":
+                await send(message)
+                return
+            chunks.append(message.get("body", b""))
+            if message.get("more_body", False):
+                return
+            headers = MutableHeaders(scope=start)
+            body = b"".join(chunks)
+            compressed = headers.get("content-encoding") == "gzip"
+            plain = gzip.decompress(body) if compressed else body
+            hidden = without_secrets(plain, headers.get("content-type", ""))
+            if hidden is not plain:
+                body = gzip.compress(hidden) if compressed else hidden
+                headers["content-length"] = str(len(body))
+            await send(start)
+            await send({"type": "http.response.body", "body": body})
+
+        await self.app(scope, receive, send_hidden)

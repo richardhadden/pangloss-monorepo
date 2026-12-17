@@ -151,3 +151,44 @@ test("once saved, the mention is its chip with the spanner, not a box", async ()
   expect(button("Reconcile Anne of Ghent")).toBeTruthy();
   expect(button("Remove Unreconciled")).toBeTruthy();
 });
+
+test("the box of a new mention is the same box, with what was typed, all the while the room's answers come back late", async () => {
+  // (the feed brings the draft with the mention before the room's answer to the change comes back: in between, a form
+  // that asked only its store whether the mention was saved drew it as saved for a moment, and the box again, under
+  // what was being typed. Watched the whole time, not only at the end)
+  shown = showEditorForm({
+    definitions: DEFINITIONS,
+    modules: MODULES,
+    initial: LETTER,
+    version: 1,
+    late: () => settle(30),
+  });
+  await addMention();
+  const input = box()!;
+  const editor = input.closest<HTMLElement>('[data-testid="unreconciled-editor"]')!;
+  let lost = 0;
+  let chips = 0;
+  const watching = new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.removedNodes) if (node === input || (node instanceof Element && node.contains(input))) lost += 1;
+      for (const node of record.addedNodes)
+        if (node instanceof Element && (node.matches('[data-testid="mention-chip"]') || node.querySelector('[data-testid="mention-chip"]')))
+          chips += 1;
+    }
+  });
+  watching.observe(editor, { childList: true, subtree: true });
+  const text = "Anne of Ghent";
+  for (let at = 1; at <= text.length; at += 1) {
+    type(input, text.slice(0, at));
+    await settle(5);
+    // (the box the reader types in is still on the page, and has what they typed)
+    expect(box()).toBe(input);
+    expect(input.value).toBe(text.slice(0, at));
+  }
+  await vi.waitFor(() => expect(drafted()[0]?.label).toBe(text));
+  await settle(100);
+  watching.disconnect();
+  expect([lost, chips]).toEqual([0, 0]);
+  expect(box()).toBe(input);
+  expect(input.value).toBe(text);
+});

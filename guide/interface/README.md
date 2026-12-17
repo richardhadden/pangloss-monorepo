@@ -158,7 +158,8 @@ unreconciled mentions do). The typology and calendar packages are built this way
 modules are found and built into the application is in [Interface modules](../../implementation_docs/interface-modules-implementation.md).
 `pangloss interface check` reports a model that names a component no module has, and a module whose manifest does
 not fit the shape `interface-core` gives it (an unknown part or key, a missing key, a value of the wrong kind, a part
-given to a place whose file cannot be imported or does not compile), naming the module, the place and what is wrong. A
+whose file cannot be imported or does not compile, a name a file imports that the file it imports from does not
+export), naming the module, the place or file and what is wrong. A
 part that throws as it is loaded outside the application is a warning, unless it is a `live()` feed or server function,
 which work only in the application and are passed over.
 

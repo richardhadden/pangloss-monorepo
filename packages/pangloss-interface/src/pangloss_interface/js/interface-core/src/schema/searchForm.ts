@@ -147,6 +147,29 @@ export function widensOf(definitions: ModelDefinitions, field: SearchField): str
   return [...keys].sort();
 }
 
+/**
+ * The edge models an item of a relation's way (`via`) can be: each of the field's `edges` (the edge models on the way)
+ * followed by those below it, as the search takes a subclass of an edge model of the way too (its properties are
+ * tested as the edge's). Each once, a model before the models below it, those of one parent in alphabetical order;
+ * only those with a search pattern (`edgePatterns`), which is what the form asks their fields by
+ */
+export function edgeModelsOf(definitions: ModelDefinitions, field: SearchField): string[] {
+  const edges = Object.values(definitions.models).filter((model) => model.kind === "EdgeModel");
+  const below = (parent: string): string[] =>
+    edges
+      .filter((model) => model.parent === parent)
+      .map((model) => model.name)
+      .sort((a, b) => a.localeCompare(b))
+      .flatMap((name) => [name, ...below(name)]);
+  const found = new Set<string>();
+  for (const edge of field.edges ?? []) {
+    for (const name of [edge, ...below(edge)]) {
+      if (definitions.edgePatterns?.[name] !== undefined || name === edge) found.add(name);
+    }
+  }
+  return [...found];
+}
+
 /** What a key that widens an entity is called where no translation names it: its key in words ("Same as") */
 export const widenWords = (key: string): string => flagWords(key);
 

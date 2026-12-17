@@ -710,3 +710,74 @@ def test_a_reverse_name_that_is_a_field_of_the_target_is_underlined_at_the_name(
         12,
         len('"name"'),
     )
+
+
+def test_an_unknown_meta_option_is_underlined_at_its_keyword_with_the_nearest_as_a_fix(
+    project: Path,
+):
+    write(
+        project,
+        "fakeapp/models.py",
+        """
+        from pangloss_models import Entity
+
+
+        class Person(Entity):
+            _meta = Entity.Meta(
+                abstract=False, create_on_refrence=True
+            )
+        """,
+    )
+
+    (error,) = report()["diagnostics"]
+    assert (
+        "has no option 'create_on_refrence' (in the class Person)" in error["message"]
+    )
+    assert (error["line"], error["column"], error["end_column"]) == (7, 24, 42)
+    (fix,) = error["fixes"]
+    assert fix["title"] == "Change to `create_on_reference`"
+    (edit,) = fix["edits"]
+    assert (edit["old_text"], edit["new_text"]) == (
+        "create_on_refrence",
+        "create_on_reference",
+    )
+
+
+def test_a_renamed_meta_option_is_offered_its_new_name(project: Path):
+    write(
+        project,
+        "fakeapp/models.py",
+        """
+        from pangloss_models import Entity
+
+
+        class Person(Entity):
+            _meta = Entity.Meta(create_inline=True)
+        """,
+    )
+
+    (error,) = report()["diagnostics"]
+    assert "It is now 'create_on_reference'" in error["message"]
+    assert (error["line"], error["column"]) == (6, 24)
+    (fix,) = error["fixes"]
+    assert fix["edits"][0]["new_text"] == "create_on_reference"
+
+
+def test_an_unknown_meta_option_close_to_nothing_is_underlined_with_no_fix(
+    project: Path,
+):
+    write(
+        project,
+        "fakeapp/models.py",
+        """
+        from pangloss_models import Entity
+
+
+        class Person(Entity):
+            _meta = Entity.Meta(zzzzqqq=True)
+        """,
+    )
+
+    (error,) = report()["diagnostics"]
+    assert (error["line"], error["column"], error["end_column"]) == (6, 24, 31)
+    assert error["fixes"] == []

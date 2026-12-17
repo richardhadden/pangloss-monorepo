@@ -564,6 +564,9 @@ def test_a_manifest_read_in_node_is_checked_against_the_shape_core_gives(
         "name, requires, components, routes, collapseRules, labelFormatters, consoleActions, jsonLinkIn, "
         "newItemActions, newItemFields, editItemFields, itemSections, itemNotices, resultMarks, partActions, "
         "incomingViews, userHref, notOffered, listLabels, listFilters, slots, places)",
+        # (every part is loaded: this one loads the manifest itself)
+        "listFilters.Status.component: gives no component: the default export of what it loads is an object, "
+        "where it should be a component",
     )
 
 
@@ -678,16 +681,86 @@ def test_a_part_that_cannot_be_imported_is_a_problem_and_one_that_runs_only_in_t
         problem.split(":")[0].removeprefix("slots.nav."): problem
         for problem in found.shape_problems
     }
-    assert sorted(said) == ["Distant", "Unparsed", "Unresolved"]
+    assert sorted(said) == [
+        "Distant",
+        "Unparsed",
+        "Unresolved",
+        "src/parts/Misnamed.tsx",
+    ]
     assert said["Unparsed"].startswith(
         "slots.nav.Unparsed: could not be loaded: Unexpected token"
     )
     assert "Unparsed.tsx" in said["Unparsed"]
     assert "no-such-package-of-pangloss" in said["Unresolved"]
     assert "./gone" in said["Distant"]
-    # (Live runs only in the application: passed over; Misnamed cannot be told by loading it, as Vite's loader gives
-    # a name a file does not export as undefined)
+    # (Vite's loader gives a name a file does not export as undefined: found in what it compiled)
+    assert said["src/parts/Misnamed.tsx"] == (
+        'src/parts/Misnamed.tsx: imports "notThere" from "./helper.ts", which does not export it'
+    )
+    # (Live runs only in the application: passed over)
     assert found.shape_warnings == (
         "slots.nav.Throws: threw as it was loaded, outside the application (it may work in it, or be wrong): "
         "the top of this file throws",
     )
+
+
+def test_every_part_of_a_module_is_loaded_and_a_name_it_imports_that_is_not_exported_is_found(
+    apps, tmp_path
+):
+    """Not only the parts given to named places: a component, a console action, an item section. A broken import
+    deep in a part (a file that is there, importing one that is not), a stylesheet that is not there (which the type
+    check cannot see), and a name imported from a file, or from core, that does not export it"""
+    from pangloss_interface.modules import read_manifests
+
+    make_module(apps)
+    source = apps / "withmod" / "interface" / "src"
+    (source / "parts").mkdir(exist_ok=True)
+    parts = {
+        "helper.ts": "export const there = 1;\n",
+        "deep.ts": "import gone from './gone';\nexport const deep = gone;\n",
+        "Deep.tsx": "import { deep } from './deep';\nexport default function Deep() { return <a>{String(deep)}</a>; }\n",
+        "Styled.tsx": "import './missing.css';\nexport default function Styled() { return <a>x</a>; }\n",
+        "Misnamed.tsx": (
+            "import { notThere, there } from './helper';\n"
+            "import { noSuchThingInCore } from '@pangloss/interface-core';\n"
+            "export default function Misnamed() { return <a>{String(notThere)}{there}{String(noSuchThingInCore)}</a>; }\n"
+        ),
+        "Fine.tsx": "import { there } from './helper';\nexport default function Fine() { return <a>{there}</a>; }\n",
+    }
+    for name, text in parts.items():
+        (source / "parts" / name).write_text(text)
+    index = source / "index.ts"
+    index.write_text(
+        index.read_text()
+        .replace(
+            "components: {",
+            "components: {\n    Deep: () => import('./parts/Deep'),\n    Fine: () => import('./parts/Fine'),",
+        )
+        .replace(
+            "  routes: [",
+            "  consoleActions: { Styled: { loggedIn: true, load: () => import('./parts/Styled') } },\n"
+            "  itemSections: { Misnamed: () => import('./parts/Misnamed') },\n"
+            "  routes: [",
+        )
+    )
+    modules = discover(["withmod"])
+    directory = node_workspace(tmp_path, modules)
+    found = read_manifests(find_runtime(), directory, modules)["withmod"]
+    said = {problem.split(": ")[0]: problem for problem in found.shape_problems}
+    assert sorted(said) == [
+        "components.Deep",
+        "consoleActions.Styled.load",
+        "src/parts/Misnamed.tsx",
+    ]
+    assert "./gone" in said["components.Deep"]
+    assert "missing.css" in said["consoleActions.Styled.load"]
+    notthere, core = [
+        p for p in found.shape_problems if p.startswith("src/parts/Misnamed.tsx")
+    ]
+    assert notthere == (
+        'src/parts/Misnamed.tsx: imports "notThere" from "./helper.ts", which does not export it'
+    )
+    assert core.startswith(
+        'src/parts/Misnamed.tsx: imports "noSuchThingInCore" from "'
+    ) and core.endswith('interface-core/src/index.ts", which does not export it')
+    assert found.shape_warnings == ()

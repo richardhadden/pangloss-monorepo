@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { ModuleManifest } from "../types";
-import { checkManifest, checkSlots, MODULE_SHAPE, placesOf, type ShapeOf } from "./moduleShape";
+import { checkManifest, checkParts, checkSlots, loadersOf, MODULE_SHAPE, placesOf, type ShapeOf } from "./moduleShape";
 
 const loader = () => Promise.resolve({ default: () => null });
 const Mark = () => null;
@@ -217,6 +217,56 @@ describe("the places modules declare", () => {
     ]);
     expect(await told(admin, [admin, other])).toEqual([
       'places: "admin" is declared by pangloss_admin and other: a place is drawn by one module only',
+    ]);
+  });
+});
+
+describe("every part of a manifest", () => {
+  const every = {
+    name: "app",
+    components: { Page: loader },
+    consoleActions: { Plain: loader, Mine: { loggedIn: true, load: loader, applies: () => true } },
+    incomingViews: { Timeline: { takes: () => true, component: loader } },
+    listFilters: { Status: { params: ["status"], component: loader } },
+    resultMarks: { Flag: Mark },
+    labelFormatters: { seal: () => "a seal" },
+    slots: { admin: { Jobs: loader } },
+  };
+
+  test("its loaders are where the shape says a loader goes, and nothing else is", () => {
+    expect(loadersOf(every).map(([path]) => path.join("."))).toEqual([
+      "components.Page",
+      "consoleActions.Plain",
+      "consoleActions.Mine.load",
+      "incomingViews.Timeline.component",
+      "listFilters.Status.component",
+      "slots.admin.Jobs",
+    ]);
+    expect(loadersOf(null)).toEqual([]);
+  });
+
+  test("each part not given to a place is loaded and checked as a place's part is", async () => {
+    const told = async (manifest: unknown) =>
+      (await checkParts(manifest)).map(
+        ({ path, problem, warning }) => `${warning ? "warning " : ""}${path.join(".")}: ${problem}`,
+      );
+    expect(await told(every)).toEqual([]);
+    expect(
+      await told({
+        name: "app",
+        components: {
+          Gone: () => Promise.reject(new Error("Failed to load url ./gone (resolved id: ./gone). Does the file exist?")),
+          Live: () => Promise.reject(new Error("live expects a server function reference")),
+        },
+        itemSections: { Named: () => Promise.resolve({ Section: () => null }) },
+        consoleActions: { Mine: { load: () => Promise.reject(new Error("the top of this file throws")) } },
+        // (a place's parts are `checkSlots`' to load)
+        slots: { nav: { Text: () => Promise.resolve({ default: "a link" }) } },
+      }),
+    ).toEqual([
+      "components.Gone: could not be loaded: Failed to load url ./gone (resolved id: ./gone). Does the file exist?",
+      "warning consoleActions.Mine.load: threw as it was loaded, outside the application (it may work in it, or be wrong): the top of this file throws",
+      "itemSections.Named: gives no component: the default export of what it loads is undefined, where it should be a component",
     ]);
   });
 });

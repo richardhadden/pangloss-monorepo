@@ -36,7 +36,7 @@ import json
 import typing
 import uuid
 
-from pangloss_models import ModelRegistry, hooks
+from pangloss_models import ModelRegistry, hooks, literals
 from pangloss_models.citations import (
     BASIS,
     CITATION,
@@ -444,6 +444,14 @@ def _own_properties(node: dict[str, typing.Any]) -> dict[str, typing.Any]:
         for name, definition in fields.items()
         if name in node and not definition.db_field and not is_computed(definition)
     }
+    # (and the offsets aware datetimes were written at, which are their content too: `literals.offset_name`)
+    kept.update(
+        {
+            literals.offset_name(name): node[literals.offset_name(name)]
+            for name in list(kept)
+            if literals.offset_name(name) in node
+        }
+    )
     if "label" in node and getattr(cls._meta, "label_template", None) is None:
         kept["label"] = node["label"]
     return kept

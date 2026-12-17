@@ -431,6 +431,39 @@ def as_recorded() -> Generator[None]:
         recorded_classes.reset(token)
 
 
+# The class of each node a `create_heads` writes (the heads, and what is in them), by its id, while their
+# `@before_create`s run: these run before anything is written, so a check of what a citation names in the same batch
+# reads the class it is to be here, not the class the citation names, which may be a parent of it (`made_together`)
+_made_together: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar(
+    "made_together", default=None
+)
+
+
+@contextlib.contextmanager
+def writing_together(instances: Any) -> Generator[None]:
+    """(`create_heads`) Around the checks before the write of several heads: the class of each node they make, by
+    id, known to `made_together`"""
+    from pangloss_models.write_checks import nodes_of
+
+    classes = {
+        str(node.id): str(node.type)
+        for instance in instances
+        for _, node in nodes_of(instance)
+        if getattr(node, "id", None) is not None and getattr(node, "type", None)
+    }
+    token = _made_together.set(classes)
+    try:
+        yield
+    finally:
+        _made_together.reset(token)
+
+
+def made_together(id: Any) -> str | None:
+    """The class of what has this id among the heads being made with the one being checked (`writing_together`), or
+    None: not one of them, or no `create_heads` under way"""
+    return (_made_together.get() or {}).get(str(id))
+
+
 @contextlib.contextmanager
 def acknowledging(what: Acknowledgement | bool) -> Generator[None]:
     """The writes made inside the block acknowledge the citations of what they change"""

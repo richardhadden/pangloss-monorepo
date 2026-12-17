@@ -10,8 +10,8 @@ from pydantic import BaseModel
 
 from pangloss_zotero import config
 from pangloss_zotero.client import ZoteroClient
-from pangloss_zotero.link import LinkError, base_on, fallback, link_item, unlink_item
-from pangloss_zotero.mapping import build_table, concrete_classes
+from pangloss_zotero.link import LinkError, base_on, link_item, unlink_item
+from pangloss_zotero.mapping import build_table
 from pangloss_zotero.store import ModelStore
 from pangloss_zotero.watch import watch
 
@@ -37,19 +37,6 @@ async def status(request: Request) -> dict[str, Any]:
         "watcher": supervisor.status().get("zotero") if supervisor else None,
         "item_types": table.describe(),
         "fallback": table.fallback.__name__,
-    }
-
-
-@router.get("/classes")
-async def classes() -> dict[str, Any]:
-    """The class of the items no project class stands for (`fallback`), and the classes a person can make one into
-    (`targets`: `base-on`, `link`)"""
-    plain = fallback()
-    return {
-        "fallback": plain.__name__,
-        "targets": sorted(
-            c.__name__ for c in concrete_classes() if c.__name__ != plain.__name__
-        ),
     }
 
 

@@ -227,3 +227,36 @@ def test_a_citation_that_does_not_protect_says_so():
     assert type_name_of({"type": "PGCitation"}) == "PGCitation"
     assert type_name_of(Note.Create(label="n")) == "Note"
     assert type_name_of(object()) is None
+
+
+def test_the_class_of_each_node_written_together_is_known_while_their_checks_run():
+    """(`citations.writing_together`, around the `@before_create`s of `create_heads`) A check of what a citation in
+    the batch names reads the class it is made as, a head's or a nested document's, not the class the citation says,
+    which may be a parent of it; outside a batch, nothing is known"""
+    from pangloss_models import Document, initialise
+    from pangloss_models.citations import made_together, writing_together
+
+    class Statement(Document):
+        pass
+
+    class Transfer(Statement):
+        given: str
+
+    class Factoid(Document):
+        statements: list[Statement]
+
+    initialise()
+
+    factoid = Factoid.Create(
+        label="a giving",
+        statements=[{"type": "Transfer", "label": "gave", "given": "a ring"}],
+    )._to_db_model()
+    other = Statement.Create(label="said")._to_db_model()
+    transfer = factoid.statements[0]
+
+    assert made_together(transfer.id) is None
+    with writing_together([factoid, other]):
+        assert made_together(transfer.id) == "Transfer"
+        assert made_together(str(factoid.id)) == "Factoid"
+        assert made_together(other.id) == "Statement"
+    assert made_together(transfer.id) is None

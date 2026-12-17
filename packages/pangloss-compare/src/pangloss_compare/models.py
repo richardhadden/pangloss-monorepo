@@ -150,17 +150,24 @@ async def _stored_classes(ids: list[str]) -> dict[str, type]:
 
 
 def _named_classes(citations: list[Any]) -> dict[str, type]:
-    """The class each citation says its statement is (`target_type`), by the id it cites: for a statement not
-    stored yet, made in the same `create_heads` before the judgement (whose `@before_create`s all run before
-    anything is written). The citation's own check, in the write, refuses an id that is not there by then, or a
-    class that is neither the class of what is there nor a parent class of it (`pangloss_cypher.citations`), so
-    the fields are never taken as those of a class the statement is not"""
+    """The class of each statement not stored yet, made in the same `create_heads` before the judgement (whose
+    `@before_create`s all run before anything is written), by the id it cites: the class it is made as there
+    (`made_together`), else the class the citation says (`target_type`, which may be a parent of it). The
+    citation's own check, in the write, refuses an id that is not there by then, or a class that is neither the
+    class of what is there nor a parent class of it (`pangloss_cypher.citations`), so the fields are never taken as
+    those of a class the statement is not"""
+    from pangloss_models.citations import made_together
+
     models = ModelRegistry._model_dict
     named: dict[str, type] = {}
     for citation in citations:
         id = getattr(citation, "target_id", None)
-        model = models.get(str(getattr(citation, "target_type", None)))
-        if id is not None and isinstance(model, type):
+        if id is None:
+            continue
+        model = models.get(
+            made_together(id) or str(getattr(citation, "target_type", None))
+        )
+        if isinstance(model, type):
             named.setdefault(str(id), model)
     return named
 

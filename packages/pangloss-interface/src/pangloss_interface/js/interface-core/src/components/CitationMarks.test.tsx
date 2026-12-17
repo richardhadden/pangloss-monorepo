@@ -2,8 +2,8 @@
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
 import { expect, test, vi } from "vitest";
-import { ComponentsProvider, ModelsProvider } from "../context";
-import type { ComponentMap, ModelDefinitions } from "../types";
+import { ComponentsProvider, ModelsProvider, ModulesProvider } from "../context";
+import type { ComponentMap, ModelDefinitions, ModuleManifest, PartActionProps } from "../types";
 import { CitationChips, CitationMarks } from "./Citation";
 import { ReferenceChip } from "./ReferenceChip";
 
@@ -63,4 +63,39 @@ test("the chips without their marks, for a caller that draws them elsewhere", ()
   // (and with them, as before)
   expect(shown(() => <CitationChips value={citation({ changedSinceCited: true })} />).textContent).toContain("changed since cited");
   expect(shown(() => <CitationChips value={citation({ targetState: "removed" })} />).textContent).toContain("removed since cited");
+});
+
+test("after changed since cited, what the modules add beside a citation as a part (`partActions` at inline), given it", () => {
+  const given: PartActionProps[] = [];
+  const Beside = (props: PartActionProps) => {
+    given.push({ ...props });
+    return <a href="/beside">beside</a>;
+  };
+  const modules = [{ name: "app", partActions: { Beside } } as unknown as ModuleManifest];
+  const marked = (value: Record<string, unknown>, onSeen?: () => void) => {
+    const root = document.createElement("div");
+    render(
+      () => (
+        <ComponentsProvider components={{ ReferenceChip } as ComponentMap}>
+          <ModelsProvider definitions={{ models: {}, enums: {} } as unknown as ModelDefinitions}>
+            <ModulesProvider modules={modules}>
+              <CitationMarks value={value} onSeen={onSeen} />
+            </ModulesProvider>
+          </ModelsProvider>
+        </ComponentsProvider>
+      ),
+      root,
+    );
+    flush();
+    return root;
+  };
+  const root = marked(citation({ changedSinceCited: true, citedVersion: 2 }));
+  expect(root.querySelector('a[href="/beside"]')).not.toBeNull();
+  expect(given[0]).toMatchObject({ type: "PGCitation", page: "item", place: "inline", item: { citedVersion: 2 } });
+  // (in a form, of the form)
+  marked(citation({ changedSinceCited: true }), () => undefined);
+  expect(given[1]).toMatchObject({ page: "edit", place: "inline" });
+  // (nothing beside a citation of what is as it was cited, or removed since)
+  expect(marked(citation()).querySelector('a[href="/beside"]')).toBeNull();
+  expect(marked(citation({ targetState: "removed", changedSinceCited: true })).querySelector('a[href="/beside"]')).toBeNull();
 });

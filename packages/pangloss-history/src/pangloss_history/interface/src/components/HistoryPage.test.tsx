@@ -79,3 +79,29 @@ test("every version side by side, row by row, each cell marked against the one t
   expect(text.querySelector('[data-kind="added"]')!.textContent).toBe("emperor");
   expect(document.querySelector('[data-row=".places[p1]"][data-mark="added"]')!.textContent).toContain("Rome");
 });
+
+test("from a version on (`?from=`, as a citation changed since cited links here): that version and those after it, to now", () => {
+  const three = { ...CONTENTS, currentVersion: 3, versions: [...CONTENTS.versions, version(3, { type: "Factoid", label: "Crowned", text: "Crowned again", places: [] })] };
+  expect(columnsOf(three, undefined, 2).map((c) => c.version)).toEqual([2, 3]);
+  // (not recorded since: what the item is now comes after)
+  expect(columnsOf({ ...CONTENTS, currentVersion: 3 }, { type: "Factoid", label: "Now" }, 2).map((c) => [c.version, c.current])).toEqual([
+    [2, false],
+    [3, true],
+  ]);
+  const container = document.createElement("div");
+  document.body.append(container);
+  dispose = render(
+    () => (
+      <ComponentsProvider components={defaultComponents}>
+        <ModelsProvider definitions={DEFINITIONS}>
+          <ModulesProvider modules={[]}>
+            <Compare type="Factoid" contents={three} from={2} />
+          </ModulesProvider>
+        </ModelsProvider>
+      </ComponentsProvider>
+    ),
+    container,
+  );
+  const columns = [...document.querySelectorAll<HTMLElement>('[data-testid="history-column"]')];
+  expect(columns.map((c) => c.dataset.version)).toEqual(["2", "3"]);
+});

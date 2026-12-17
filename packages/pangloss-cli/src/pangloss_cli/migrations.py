@@ -616,6 +616,7 @@ def go_backwards(
     no_check: bool,
     check: bool,
     batch_size: int | None = None,
+    acknowledge_citations: bool = False,
 ) -> None:
     """Undo the migrations of `app` after `wanted` (and what follows them): their changes are
     undone by the changes that `reverse_changes` makes, the last applied first"""
@@ -695,7 +696,11 @@ def go_backwards(
     # at nothing afterwards that did not before, said after)
     lost_before: set[str] | None = None
     if lossy and not fake:
-        warn_of_cited_classes(project, deleted_classes(undoing))
+        refuse_removing_what_stands(
+            project,
+            deleted_classes(undoing),
+            acknowledge_citations=acknowledge_citations,
+        )
         lost_before = citations_lost(project)
     if lossy and not fake and backup is None:
         fail(
@@ -827,6 +832,12 @@ def migrate(
         "--check",
         help="Apply nothing; exit with an error if migrations are to be applied",
     ),
+    acknowledge_citations: bool = typer.Option(
+        False,
+        "--acknowledge-citations",
+        help="Delete a class whose nodes are cited: each citation then cites nothing, and says "
+        '"removed since cited". Without it such a migration is refused',
+    ),
 ) -> None:
     """Apply the migrations that the database has not had"""
     project: Project = ctx.obj
@@ -884,6 +895,7 @@ def migrate(
                 no_check=no_check,
                 check=check,
                 batch_size=batch_size,
+                acknowledge_citations=acknowledge_citations,
             )
             return
     elif target is not None:
@@ -933,7 +945,9 @@ def migrate(
     # afterwards that did not before, said after)
     lost_before: set[str] | None = None
     if lossy and not fake:
-        warn_of_cited_classes(project, deleted_classes(todo))
+        refuse_removing_what_stands(
+            project, deleted_classes(todo), acknowledge_citations=acknowledge_citations
+        )
         lost_before = citations_lost(project)
     if lossy and not fake and backup is None:
         fail(
@@ -1414,16 +1428,49 @@ def _say_citations(rows: list, heading: str) -> None:
         typer.secho(f"  ... and {len(rows) - 20} more", fg="yellow", err=True)
 
 
-def warn_of_cited_classes(project: Project, classes: list[str]) -> None:
-    """Before a migration that deletes classes: the citations of their nodes, which it would leave citing nothing
-    (each then says "removed since cited")"""
-    cited = _citation_operation(project, "citations_of_classes", classes) or []
-    if cited:
-        _say_citations(
-            cited,
-            f"{len(cited)} citations cite nodes of {', '.join(classes)}, which these migrations delete: "
-            'each will cite nothing, and say "removed since cited"',
+def refuse_removing_what_stands(
+    project: Project, classes: list[str], *, acknowledge_citations: bool
+) -> None:
+    """Before a migration that deletes classes: refused while a merge of entities of them stands (its undo would
+    have nothing to put back), and while citations cite nodes of them, unless `--acknowledge-citations` (as an
+    admin's delete of what is cited takes `acknowledge_citations`), each citation then saying "removed since
+    cited" """
+    if not classes:
+        return
+    merges = _citation_operation(project, "merges_of_classes", classes) or []
+    if merges:
+        typer.secho(
+            f"{len(merges)} merges of entities of {', '.join(classes)}, which these migrations delete, stand:",
+            fg="red",
+            err=True,
         )
+        for merge in merges[:20]:
+            typer.secho(
+                f"  {merge.id} ({merge.state}): {merge.absorbed_type} {merge.absorbed} into "
+                f"{merge.survivor_type} {merge.survivor}",
+                fg="red",
+                err=True,
+            )
+        if len(merges) > 20:
+            typer.secho(f"  ... and {len(merges) - 20} more", fg="red", err=True)
+        fail(
+            "Undo each first (`pangloss unmerge MERGE_ID --user U`), then migrate. A merge that is still "
+            "running can be gone on with instead (`pangloss merge ... --large`) and then undone"
+        )
+    cited = _citation_operation(project, "citations_of_classes", classes) or []
+    if not cited:
+        return
+    heading = f"{len(cited)} citations cite nodes of {', '.join(classes)}, which these migrations delete"
+    if acknowledge_citations:
+        _say_citations(
+            cited, f'{heading}: each will cite nothing, and say "removed since cited"'
+        )
+        return
+    _say_citations(cited, f"{heading}:")
+    fail(
+        f"Change or remove these {len(cited)} citations first, or give --acknowledge-citations to go on: each "
+        'will then cite nothing, and say "removed since cited"'
+    )
 
 
 def citations_lost(project: Project) -> set[str]:

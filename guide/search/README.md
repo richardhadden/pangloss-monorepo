@@ -133,6 +133,8 @@ the two can be mixed.
 | annotated value (`WithCertainty[str]`), or a list of them | **cannot be searched yet**: a pattern that names one is refused ("this kind of field cannot be searched yet"), and the search form does not offer it |
 | relation to an entity | `{"is": id}`, `{"is_any": [ids]}`, `{"exists": true}`, or a nested pattern `{"type": …, "where": …}`; and `through`, `edge`, `via` (below) |
 | relation to a document | the same: `is`, `is_any`, `exists`, or a nested pattern |
+
+A datetime with a zone is compared by its instant: `Compare(eq=datetime(2024, 7, 1, 3, tzinfo=timezone(timedelta(hours=2))))` finds the value written as `01:00` in UTC, and an order puts them by the instant too; each value is still given back at the offset it was written at. A datetime without a zone and one with a zone are never equal and are not ordered against each other: give a condition as the field's values are written. An offset with seconds (`+00:19:32`, a local mean time before 1900) is refused, in a value and in a search.
 | embedded object (a date) | a nested pattern, `{"type": "JulianExactDate", "where": {"sort_day": {"between": [a, b]}}}`, or `{"exists": true}` |
 
 Several keys in one `where` must all hold. Combine with `$all`, `$any_of` (lists of `where`) and `$not`.

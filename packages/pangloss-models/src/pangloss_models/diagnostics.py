@@ -25,6 +25,7 @@ from pangloss_models.exceptions import (
     MODEL_ERRORS,
     AtString,
     FixGiven,
+    PanglossMetaError,
     PanglossModelWarning,
 )
 
@@ -775,6 +776,11 @@ def diagnostic_of_exception(error: BaseException, root: Path) -> Diagnostic:
     for frame in reversed(traceback.extract_tb(error.__traceback__)):
         path = Path(frame.filename).resolve()
         if path.is_relative_to(root) and ".venv" not in path.parts:
+            options = getattr(error, "options", None)
+            if isinstance(error, PanglossMetaError) and options:
+                at_keyword = _option_diagnostic(message, path, frame, options)
+                if at_keyword is not None:
+                    return at_keyword
             lines = path.read_text().splitlines()
             line = frame.lineno or 1
             text = lines[line - 1] if line <= len(lines) else ""
@@ -783,6 +789,43 @@ def diagnostic_of_exception(error: BaseException, root: Path) -> Diagnostic:
                 "error", message, str(path), line, column, line, len(text)
             )
     return Diagnostic("error", message)
+
+
+def _option_diagnostic(
+    message: str,
+    path: Path,
+    frame: traceback.FrameSummary,
+    options: Mapping[str, tuple[str, ...]],
+) -> Diagnostic | None:
+    """An option a meta class does not have, refused while its class is declared: at the keyword in the call the frame
+    was running, with a fix for each name the refusal offers (`PanglossMetaError.options`)"""
+    tree, source = _parsed(str(path), path.stat().st_mtime_ns)
+    lines = source.splitlines()
+    first = frame.lineno or 1
+    last = frame.end_lineno or first
+    keywords = [
+        keyword
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and first <= node.lineno
+        and (node.end_lineno or node.lineno) <= last
+        for keyword in node.keywords
+        if keyword.arg in options
+    ]
+    if not keywords:
+        return None
+    keyword = min(keywords, key=lambda k: (k.lineno, k.col_offset))
+    assert keyword.arg is not None  # (only a named keyword is in `options`)
+    start = _start(lines, keyword)
+    end = (start[0], start[1] + len(keyword.arg))
+    fixes = tuple(
+        Fix(
+            f"Change to `{name}`",
+            (_text_edit(path, lines, start, end, name),),
+        )
+        for name in options[keyword.arg]
+    )
+    return Diagnostic("error", message, str(path), start[0], start[1], *end, fixes)
 
 
 def _is_ours(error: BaseException) -> bool:

@@ -1288,8 +1288,10 @@ class Worker:
             return 0
         done: list[str] = []
         try:
-            toolchain = await ready()
+            # (held from the claim on: what `ready` asks of the database, the toolchain user made if absent, is in
+            # time the claims are renewed through, so a stall there cannot outlast them)
             async with self.held(claimed):
+                toolchain = await ready()
                 seen = await self.seen(toolchain)
                 for each in claimed:
                     outcome = await self.process(each, seen)

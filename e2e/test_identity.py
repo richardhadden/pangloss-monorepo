@@ -352,3 +352,52 @@ def test_the_comparison_before_a_merge_warns_of_what_says_the_two_are_different(
     hydrated(page)
     expect(page.get_by_test_id("merge-start")).to_be_visible()
     expect(page.get_by_test_id("merge-identity-warnings")).to_have_count(0)
+
+
+def test_the_comparison_before_a_merge_warns_of_a_large_group_and_of_two_in_it_said_to_be_different(logged_in: Page, data):
+    """The comparison of two entities, each in a group of three said to be the same: merged, they would be one group of
+    six, more than the setting warns of (`IDENTITY_CLUSTER_WARNING`, 5); and in one of the groups a statement in `Not`
+    says that two of it are different, which the merge would keep together"""
+    forget("PGMerge", "PGMergeMove")
+    page = logged_in
+    api = data.api
+
+    def person(label: str) -> str:
+        return api.ok("POST", "/api/Person", {"label": label, "has_role": []})["id"]
+
+    def ref(id: str) -> dict:
+        return {"type": "Person", "id": id}
+
+    a1, a2, a3 = (person(f"Gerard of Ath {n}") for n in (1, 2, 3))
+    b1, b2, b3 = (person(f"Baldwin of Mons {n}") for n in (1, 2, 3))
+    api.ok("POST", "/api/Alias", {"label": "Ath 1 alias 2", "entities": [ref(a1), ref(a2)]})
+    api.ok("POST", "/api/Alias", {"label": "Ath 2 alias 3", "entities": [ref(a2), ref(a3)]})
+    denial = api.ok(
+        "POST",
+        "/api/Ledger",
+        {
+            "label": "Ledger of Ath",
+            "entries": [
+                {"type": "Not", "contents": [{"type": "SameEntity", "label": "Ath 1 is not Ath 3", "target": [ref(a1), ref(a3)]}]}
+            ],
+        },
+    )["id"]
+    api.ok("POST", "/api/Alias", {"label": "Mons 1 alias 2", "entities": [ref(b1), ref(b2)]})
+    api.ok("POST", "/api/Alias", {"label": "Mons 2 alias 3", "entities": [ref(b2), ref(b3)]})
+
+    page.goto(f"/Person/{a2}/merge/{b1}")
+    hydrated(page)
+    warnings = page.get_by_test_id("merge-identity-warnings")
+    expect(warnings.get_by_test_id("merge-group-large")).to_contain_text("one of a group of 6 entities")
+    # (no statement says that the two merged are different: only the two of one group)
+    expect(warnings.get_by_test_id("merge-said-different")).to_have_count(0)
+    contradiction = warnings.get_by_test_id("merge-group-contradiction")
+    expect(contradiction).to_have_count(1)
+    expect(contradiction).to_contain_text("though a statement says they are different")
+    expect(contradiction.get_by_role("link", name=re.compile("Gerard of Ath 1"))).to_have_attribute("href", f"/Person/{a1}")
+    expect(contradiction.get_by_role("link", name=re.compile("Gerard of Ath 3"))).to_have_attribute("href", f"/Person/{a3}")
+    expect(contradiction.get_by_role("link", name=re.compile("Ath 1 is not Ath 3"))).to_have_attribute(
+        "href", re.compile(rf"^/Ledger/{denial}\?show=[0-9a-f-]+$")
+    )
+    # (a warning, not a refusal)
+    expect(page.get_by_test_id("merge-start")).to_be_enabled()

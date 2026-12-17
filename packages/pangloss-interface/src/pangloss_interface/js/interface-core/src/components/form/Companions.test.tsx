@@ -156,7 +156,11 @@ afterEach(() => {
   made.length = 0;
 });
 
-function mount(content: () => JSX.Element, answer?: (path: string, body: unknown) => unknown) {
+function mount(
+  content: () => JSX.Element,
+  answer?: (path: string, body: unknown) => unknown,
+  models: ModelDefinitions = definitions,
+) {
   const posted: { path: string; body: unknown }[] = [];
   const client = {
     baseUrl: "/api",
@@ -175,7 +179,7 @@ function mount(content: () => JSX.Element, answer?: (path: string, body: unknown
     () => (
       <ComponentsProvider components={{ Console, ReferenceChip, Modal } as unknown as ComponentMap}>
         <SessionProvider user={() => undefined}>
-          <ModelsProvider definitions={definitions}>
+          <ModelsProvider definitions={models}>
             <ModulesProvider modules={[]}>
               <ApiProvider client={client}>
                 <NavExpandedProvider>
@@ -414,4 +418,92 @@ test("the page of a new document, or of an item being edited, has no companions"
   ));
   await settle(30);
   expect(document.body.querySelector("[data-companion]")).toBeNull();
+});
+
+// --- a companion whose part holds the entity through a wrapper (implementation_docs/companion-documents.md, "Through
+// wrappers"): as on the page of a new entity, at the level of the form
+
+const inRole: RelationOption = { kind: "reifiedRelation", type: "InRole", edgeModel: null, params: {} };
+const meetingCompanion: CompanionDefinition = {
+  ...namingAndGender,
+  name: "meeting",
+  copies: [],
+  offered: [{ kind: "standalone" }],
+  parts: [{ type: "Meeting", entityField: { name: "met_by", key: "metBy" }, through: ["InRole"], space: null }],
+};
+const wrapped: ModelDefinitions = {
+  enums: {},
+  models: {
+    ...definitions.models,
+    Person: model("Person", "Entity", { companions: [meetingCompanion] }),
+    InRole: model("InRole", "ReifiedRelation", {
+      fields: [text("role", true), relation("target", "target", [entity("Person")], { many: true })],
+    }),
+    Meeting: model("Meeting", "Document", {
+      requireLabel: false,
+      fields: [relation("met_by", "metBy", [inRole], { many: true }), text("place")],
+    }),
+    Factoid: model("Factoid", "Document", {
+      requireLabel: false,
+      fields: [relation("statements", "statements", [documentOption("Meeting")], { many: true })],
+    }),
+  },
+};
+const meetingSection = () => document.body.querySelector<HTMLElement>('[data-companion="meeting"]');
+
+function newPersonWrapped(answer?: (path: string, body: unknown) => unknown) {
+  return mount(
+    () => (
+      <>
+        <ConsoleBar />
+        <ItemForm type="Person" initial={{ type: "Person" }} onSaved={() => {}} onCancel={() => {}} />
+      </>
+    ),
+    answer,
+    wrapped,
+  );
+}
+
+test("a companion through a wrapper shows the wrapper's own field, the new entity in it, and sends the wrapper without the entity", async () => {
+  const { posted } = newPersonWrapped();
+  await settle(30);
+  expect(meetingSection()).not.toBeNull();
+  type(entityLabel(), "Katherine Swynford");
+  await settle();
+  // (the wrapper is given, with its own field to fill in, and the new person in it as a chip, not a search)
+  const role = inputIn(meetingSection(), "role");
+  expect(role).not.toBeNull();
+  expect(meetingSection()!.textContent).toContain("Katherine Swynford");
+  expect(meetingSection()!.querySelector('input[aria-label^="Find Person"]')).toBeNull();
+  type(role, "host");
+  type(inputIn(meetingSection(), "place"), "Kenilworth");
+  await settle();
+  click(button("Save"));
+  await settle(30);
+  expect(posted.map((p) => p.path)).toEqual(["/Person/with-companions"]);
+  const body = posted[0]!.body as { item: Record<string, unknown>; companions: { document: Record<string, unknown> }[] };
+  expect(body.item.label).toBe("Katherine Swynford");
+  const [meeting] = body.companions[0]!.document.statements as Record<string, unknown>[];
+  expect(meeting).toMatchObject({ type: "Meeting", place: "Kenilworth" });
+  // (the wrapper with its own field; the server puts the entity in it)
+  expect(meeting!.metBy).toEqual([expect.objectContaining({ type: "InRole", role: "host" })]);
+  expect((meeting!.metBy as Record<string, unknown>[])[0]).not.toHaveProperty("target");
+});
+
+test("a refusal of the server at a place inside the wrapper is shown in the companion's form", async () => {
+  const detail = JSON.stringify([
+    { loc: ["body", "companions", 0, "document", "statements", 0, "metBy", 0, "role"], msg: "Not a role" },
+  ]);
+  newPersonWrapped(() => {
+    throw new ApiError(422, detail);
+  });
+  await settle(30);
+  type(entityLabel(), "Katherine Swynford");
+  type(inputIn(meetingSection(), "role"), "nobody");
+  await settle();
+  click(button("Save"));
+  await settle(30);
+  const problem = meetingSection()!.querySelector("[data-problem]");
+  expect(problem).not.toBeNull();
+  expect(problem!.querySelector('input[aria-label="role"]')).not.toBeNull();
 });

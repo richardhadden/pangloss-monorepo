@@ -65,11 +65,15 @@ class _BaseObject(BaseModel):
     )
 
     @model_validator(mode="after")
-    def _no_time_with_an_offset(self) -> Self:
+    def _no_time_that_cannot_be_stored(self) -> Self:
         """A `time` with an offset is refused: Memgraph has no such type, and a time is stored the same on every
-        backend (`pangloss_models.literals.refuse_aware_time`). Only the fields whose type has a `time` are looked at"""
-        for name in literals.fields_with_time(type(self)):
-            literals.refuse_aware_time(getattr(self, name, None), type(self), name)
+        backend; and a `datetime` at an offset with seconds, which its JSON cannot say
+        (`pangloss_models.literals.refuse_unstorable_times`). Only the fields whose type has a `time` or a `datetime`
+        are looked at"""
+        for name in literals.fields_with_times(type(self)):
+            literals.refuse_unstorable_times(
+                getattr(self, name, None), type(self), name
+            )
         return self
 
 

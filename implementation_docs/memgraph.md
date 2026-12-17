@@ -255,7 +255,15 @@ expression that makes the value again (`localDateTime(...)`), only at the places
 (rows of one shape share an expression); a query without one is sent as it is. This is done by the transaction the
 dialect gives (`MemgraphDialect.wrap_transaction`), so every write, search and migration has it. The driver's
 reading of a datetime is mended when the package is imported (`temporal.install`: a fraction below 0 is taken as
-Memgraph means it), for every connection made after. Measured 2026-12-17 on the test Memgraph, 20 nodes of 10
+Memgraph means it), for every connection made after. The driver's own `neo4j.time.DateTime` (what a read gives, and a
+migration may send again) is caught as Python's `datetime` is (since 2026-12-17; its nanoseconds cut to the
+microseconds Memgraph keeps). The driver (6.2.0) has no public way to add a reader of a type: the mend replaces
+`hydrate_datetime` in its private modules `neo4j._codec.hydration.v1.temporal` and `.v2.temporal`, which each Bolt
+version's handler (v1, v2 and v3) reads when a connection opens. `pangloss-memgraph/tests/test_memgraph_temporal.py`
+(`test_the_driver_still_has_the_private_readers_the_mend_replaces`) fails, naming the driver's version and what to
+change, if a new driver moves them or a handler takes a reader the mend did not replace. An aware datetime is stored
+in UTC with its offset beside it on both backends ([relations.md](relations.md#dates-and-times--2026-12-17)), so
+only naive values go this way. Measured 2026-12-17 on the test Memgraph, 20 nodes of 10
 properties with three datetimes each (`CREATE ... SET node = row.properties`, median of 200): 2.1 ms with dates after
 1970 sent as they are, 1.0 ms with the same dates before 1970 sent as text and made in the query (the driver's packing
 of a datetime costs more than Memgraph's `localDateTime`); looking for such a value costs about 30 µs a write of 20

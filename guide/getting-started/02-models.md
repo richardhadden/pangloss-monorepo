@@ -36,7 +36,7 @@ There are other kinds ([Defining models](../../implementation_docs/models.md) ha
 
 ## Fields
 
-`name: str` and `text: str` are **literal** fields: a plain value stored on the node. Besides `str` you can use `int`, `float`, `bool`, `Decimal`, `date`, `datetime`, `time`, `timedelta`, `UUID`, pydantic's URL and email types, enums, `Literal["a", "b"]`, a `TypedDict`, and lists (or sets, or tuples) of these. `X | None` makes a literal optional, and a default (`year: int = 0`) means it can be left out, as in any pydantic model. Constraints work as in pydantic too: `Annotated[int, Ge(1)]`, `Field(pattern=...)`, `PositiveInt`.
+`name: str` and `text: str` are **literal** fields: a plain value stored on the node. Besides `str` you can use `int`, `float`, `bool`, `Decimal`, `date`, `datetime`, `time`, `timedelta`, `UUID`, pydantic's URL and email types, enums, `Literal["a", "b"]`, a `TypedDict`, and lists (or sets, or tuples) of these. `X | None` makes a literal optional, and a default (`year: int = 0`) means it can be left out, as in any pydantic model. A `datetime` with a zone is given back at the offset it was written at (`+02:00`, not the zone's name), and searched and ordered by its instant; an offset with seconds, and a `time` with a zone, are refused. Constraints work as in pydantic too: `Annotated[int, Ge(1)]`, `Field(pattern=...)`, `PositiveInt`.
 
 `sent_by: Person` is a **relation**: a field whose type is another model. It is stored as an edge from the letter to the person, and the person is *referred to*, not copied. Every `Letter` must have exactly one `sent_by` and one `sent_to`.
 

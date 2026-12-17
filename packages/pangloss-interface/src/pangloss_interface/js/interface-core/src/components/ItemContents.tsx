@@ -310,7 +310,21 @@ function ObjectValue(props: {
   if (isCitation(untrack(type))) return <CitationChips value={props.value} />;
   // (something derived that was cited: what was chosen, and the citations of what it rests on)
   if (untrack(type) === CITED_BASIS) return <CitedBasisChips value={props.value} />;
-  return (
+  // (a relation with properties on its edge has them whatever is at its end: an entity's are on its chip; a document's,
+  // a description's or a reified relation's are its edge model's rows under the part, as the form has them)
+  const edgeModel = () =>
+    props.field?.kind === "relation" && type() !== undefined
+      ? getModel(definitions, edgeModelFor(props.field.options ?? [], type()!) ?? "")
+      : undefined;
+  const edgeProperties = () =>
+    !isChip() && isObject(props.value.edgeProperties) && edgeModel()
+      ? (props.value.edgeProperties as Data)
+      : undefined;
+  const edgeFilled = () => {
+    const edge = edgeProperties();
+    return edge !== undefined && (edgeModel()?.fields ?? []).some((field) => !isEmpty(edge[field.key]));
+  };
+  const part = () => (
     // (a card that the model names for itself shows an embedded item or a block; a chip is the reference's card)
     <Customised
       slot="viewCard"
@@ -529,6 +543,16 @@ function ObjectValue(props: {
         </Switch>
       }
     />
+  );
+  return (
+    <Show when={edgeFilled()} fallback={part()}>
+      <div class="flex w-full min-w-0 flex-col items-start" data-edge-of={type()}>
+        {part()}
+        <div class={["ml-2 w-full pt-3", nestedClass, rule()]}>
+          <Fields value={edgeProperties()!} model={edgeModel()} depth={props.depth} />
+        </div>
+      </div>
+    </Show>
   );
 }
 

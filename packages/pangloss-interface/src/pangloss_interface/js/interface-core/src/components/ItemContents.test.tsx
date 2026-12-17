@@ -1201,3 +1201,70 @@ test("a relation shown without its head is not folded as well: there is no marke
   const listed = show({ id: "g2", type: "Gloss", label: "A gloss", source: atPage("s2"), cites: [atPage("s3")] });
   expect(listed.querySelectorAll("button[aria-label='Show the whole AtPage']").length).toBe(1);
 });
+
+// (a relation with an edge model to a document and to a reified relation: the edge's rows under the part)
+const withEdges: ModelDefinitions = {
+  ...definitions,
+  models: {
+    ...definitions.models,
+    Likelihood: model("Likelihood", "EdgeModel", [field("probability", "probability")]),
+    Report: model("Report", "Document", [
+      {
+        ...field("grounds", "grounds", "relation"),
+        many: true,
+        options: [
+          { kind: "document", type: "Activity", edgeModel: "Likelihood", params: {} },
+          { kind: "reifiedRelation", type: "Involves", edgeModel: "Likelihood", params: {} },
+          { kind: "entity", type: "Person", edgeModel: "Likelihood", params: {} },
+        ],
+      } as unknown as FieldDefinition,
+    ]),
+  },
+};
+
+function showWithEdges(item: Record<string, unknown>) {
+  const container = document.createElement("div");
+  document.body.append(container);
+  dispose = render(
+    () => (
+      <ConsoleMountProvider>
+        <ComponentsProvider components={{ ReferenceChip } as ComponentMap}>
+          <ModelsProvider definitions={withEdges}>
+            <ModulesProvider modules={[]}>
+              <ItemContents item={item} />
+            </ModulesProvider>
+          </ModelsProvider>
+        </ComponentsProvider>
+      </ConsoleMountProvider>
+    ),
+    container,
+  );
+  return container;
+}
+
+test("the properties of the edge to a document or a reified relation are its edge model's rows under the part; an entity's stay on its chip", () => {
+  const host = showWithEdges({
+    id: "r1",
+    type: "Report",
+    grounds: [
+      { id: "a1", type: "Activity", label: "A crowning", note: "at Aachen", edgeProperties: { probability: 0.7 } },
+      { id: "i1", type: "Involves", target: [jones], edgeProperties: { probability: 0.4 } },
+      { ...smith, edgeProperties: { probability: 0.9 } },
+      // (an edge with nothing said on it: no rows)
+      { id: "a2", type: "Activity", label: "A burial", note: "at Rome", edgeProperties: { probability: null } },
+    ],
+  });
+  const edged = [...host.querySelectorAll<HTMLElement>("[data-edge-of]")];
+  expect(edged.map((each) => each.dataset.edgeOf)).toEqual(["Activity", "Involves"]);
+  // (the part first, then the edge's row, named by its field, under it)
+  const [crowning, involves] = edged;
+  const rows = (each: HTMLElement) =>
+    [...each.querySelectorAll(":scope > div:last-child dt")].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
+  expect(rows(crowning!)).toEqual([["probability", "0.7"]]);
+  expect(crowning!.firstElementChild!.textContent).toContain("A crowning");
+  expect(rows(involves!)).toEqual([["probability", "0.4"]]);
+  // (the entity's, on its chip as before, not as a row)
+  const chip = host.querySelector('a[href="/Person/p1"]')!.parentElement!;
+  expect(chip.textContent).toContain("probability 0.9");
+  expect(host.textContent).toContain("A burial");
+});

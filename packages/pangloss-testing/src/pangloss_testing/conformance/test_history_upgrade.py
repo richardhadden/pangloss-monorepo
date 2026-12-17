@@ -15,7 +15,14 @@ import pytest
 from pangloss_core import backend as core_backend
 from pangloss_cypher.migrations.conversion import convert_expression
 from pangloss_history.upgrade import apply_migrations
-from pangloss_models import Document, Entity, PanglossMigrationNotSupported, hooks
+from pangloss_models import (
+    AnnotatedValue,
+    Document,
+    Entity,
+    PanglossMigrationNotSupported,
+    hooks,
+    literals,
+)
 from pangloss_models.migrations import Migration, PossibleRename, data_view
 from pangloss_models.migrations.conversion import convert_value
 from pangloss_testing.backends import under_test
@@ -24,6 +31,9 @@ from .helpers import DATABASE_NAME
 from .migration_support import declare, migrate, with_answers
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
+
+# (an offset of the aware datetimes converted: a whole number of minutes that is not of hours)
+OFFSET = datetime.timedelta(hours=5, minutes=30)
 
 
 @pytest.fixture
@@ -235,6 +245,25 @@ def migration_dialect():
         (datetime.datetime, datetime.datetime(2024, 1, 2, 3, 4, 5)),
         (datetime.datetime, datetime.datetime(2024, 1, 2, 3, 4, 5, 250000)),
         (datetime.datetime, datetime.datetime(2024, 1, 2, 3, 4, 5, 7)),
+        # (at the offset it was written at, which is kept beside the instant: the text of both is that offset's)
+        (
+            datetime.datetime,
+            datetime.datetime(
+                2024,
+                1,
+                2,
+                3,
+                4,
+                5,
+                tzinfo=datetime.timezone(datetime.timedelta(hours=2)),
+            ),
+        ),
+        (
+            datetime.datetime,
+            datetime.datetime(
+                1956, 5, 7, 3, 48, 18, 250000, tzinfo=datetime.timezone(-OFFSET)
+            ),
+        ),
         (datetime.time, datetime.time(3, 4, 5)),
         (datetime.time, datetime.time(3, 4, 5, 250000)),
         (datetime.timedelta, datetime.timedelta(days=1, hours=2)),
@@ -285,29 +314,63 @@ def values_to_write(kind: str) -> list:
     chance = random.Random(kind)
     if kind == "datetime":
         # (Memgraph drops the connection for some datetimes before 1970, as a parameter: not a conversion's fault)
-        return [
-            datetime.datetime(2024, 1, 2, 3, 4, 5),
-            datetime.datetime(2024, 1, 2, 3, 4, 5, 250000),
-            datetime.datetime(2024, 1, 2, 3, 4, 5, 7),
-            datetime.datetime(1, 1, 1),
-            datetime.datetime(800, 12, 25),
-            datetime.datetime(9999, 12, 31, 23, 59, 59, 999999),
-            datetime.datetime(2024, 1, 2, 3, 4, 5, tzinfo=datetime.UTC),
-            datetime.datetime(
-                2024,
-                1,
-                2,
-                3,
-                4,
-                5,
-                120,
-                tzinfo=datetime.timezone(datetime.timedelta(hours=-5, minutes=-30)),
-            ),
-        ] + [
-            datetime.datetime(1970, 1, 1, 0, 0, 1)
-            + datetime.timedelta(microseconds=chance.randrange(4 * 10**15))
-            for _ in range(30)
-        ]
+        return (
+            [
+                datetime.datetime(2024, 1, 2, 3, 4, 5),
+                datetime.datetime(2024, 1, 2, 3, 4, 5, 250000),
+                datetime.datetime(2024, 1, 2, 3, 4, 5, 7),
+                datetime.datetime(1, 1, 1),
+                datetime.datetime(800, 12, 25),
+                datetime.datetime(9999, 12, 31, 23, 59, 59, 999999),
+                datetime.datetime(2024, 1, 2, 3, 4, 5, tzinfo=datetime.UTC),
+                datetime.datetime(
+                    2024,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5,
+                    120,
+                    tzinfo=datetime.timezone(datetime.timedelta(hours=-5, minutes=-30)),
+                ),
+                # (aware ones are stored in UTC with the offset beside them: the text is at that offset)
+                datetime.datetime(
+                    1956, 5, 7, 3, 48, 18, 250000, tzinfo=datetime.timezone(-OFFSET)
+                ),
+                datetime.datetime(1, 1, 1, 12, tzinfo=datetime.timezone(OFFSET)),
+                datetime.datetime(
+                    9999,
+                    12,
+                    31,
+                    1,
+                    tzinfo=datetime.timezone(datetime.timedelta(hours=-12)),
+                ),
+                datetime.datetime(
+                    2024,
+                    12,
+                    31,
+                    23,
+                    59,
+                    tzinfo=datetime.timezone(datetime.timedelta(hours=14)),
+                ),
+            ]
+            + [
+                (
+                    datetime.datetime(1, 1, 2, tzinfo=datetime.UTC)
+                    + datetime.timedelta(microseconds=chance.randrange(6 * 10**16))
+                ).astimezone(
+                    datetime.timezone(
+                        datetime.timedelta(minutes=chance.randrange(-720, 841))
+                    )
+                )
+                for _ in range(30)
+            ]
+            + [
+                datetime.datetime(1970, 1, 1, 0, 0, 1)
+                + datetime.timedelta(microseconds=chance.randrange(4 * 10**15))
+                for _ in range(30)
+            ]
+        )
     if kind == "time":
         return [
             datetime.time(3, 4, 5),
@@ -401,12 +464,26 @@ async def test_the_database_makes_the_text_python_makes(db_driver, kind, to):
         with pytest.raises(PanglossMigrationNotSupported):
             convert_expression(old, new, "$value", {}, dialect=dialect)
         return
-    expression, params = convert_expression(old, new, "$value", {}, dialect=dialect)
+    # (a datetime as it is stored: its instant in UTC, and the offset it was written at beside it)
+    expression, params = convert_expression(
+        old,
+        new,
+        "$value",
+        {},
+        dialect=dialect,
+        offset="$offset" if kind == "datetime" else None,
+    )
     differ = []
     for value in values_to_write(kind):
+        stored = {"value": value}
+        if kind == "datetime":
+            stored = {
+                "value": literals.to_storage(value),
+                "offset": literals.offsets_beside(value),
+            }
         records, _, _ = db_driver.execute_query(
             f"RETURN {expression} AS text",
-            parameters_={**params, "value": value},
+            parameters_={**params, **stored},
             database_=DATABASE_NAME,
         )
         text = records[0]["text"]
@@ -644,3 +721,93 @@ async def test_a_list_that_becomes_a_single_value_keeps_the_one(
         answer=with_answers(AlterCardinality={"keep": "first"}),
     )
     assert problems == []
+
+
+@no_type_check
+async def test_an_annotated_value_changed_is_the_same_in_the_database_and_in_a_version(
+    db_driver, clear_database, written
+):
+    """`AlterAnnotatedValue`: another class (a field kept, one lost, one given by default) holding another type (an
+    aware datetime made text, at the offset it was written at), in one value and in a list of them"""
+
+    def v1():
+        class WithCertainty[T](AnnotatedValue[T]):
+            certainty: int
+            note: str | None = None
+
+        class Person(Entity):
+            met: WithCertainty[datetime.datetime]
+            meetings: list[WithCertainty[datetime.datetime]]
+
+        return ns(Person=Person)
+
+    def v2():
+        class WithSource[T](AnnotatedValue[T]):
+            certainty: int
+            source: str
+
+        class Person(Entity):
+            met: WithSource[str]
+            meetings: list[WithSource[str]]
+
+        return ns(Person=Person)
+
+    at = datetime.timezone(OFFSET)
+    old_models, old = declare(v1)
+    saved = await old_models.Person.Create(
+        label="Ann",
+        met={
+            "value": datetime.datetime(1956, 5, 7, 3, 48, 18, tzinfo=at),
+            "certainty": 3,
+            "note": "so",
+        },
+        meetings=[
+            {
+                "value": datetime.datetime(2024, 7, 1, 12, 0, 0, 500000, tzinfo=at),
+                "certainty": 1,
+            },
+            {
+                "value": datetime.datetime(2024, 7, 1, 12, tzinfo=datetime.UTC),
+                "certainty": 2,
+            },
+        ],
+    ).save()
+    new_models, new = declare(v2)
+
+    not_a_rename = PossibleRename(what="model", old="WithCertainty", new="WithSource")
+    changes = await migrate(
+        old,
+        new,
+        declined=[not_a_rename],
+        answer=with_answers(AlterAnnotatedValue={"defaults": {"source": "unknown"}}),
+    )
+    assert "AlterAnnotatedValue" in [change.kind for change in changes]
+    result = apply_migrations(
+        written[str(saved.id)],
+        data_view(old),
+        [Migration(app="t", name="0002_change", changes=tuple(changes))],
+    )
+    read = await new_models.Person.get(id=saved.id)
+    upgraded = new_models.Person.Update.model_validate(result.data)
+
+    def plain(value):
+        return value.model_dump(exclude={"type"})
+
+    assert (
+        plain(upgraded.met)
+        == plain(read.met)
+        == {
+            "value": "1956-05-07T03:48:18+05:30",
+            "certainty": 3,
+            "source": "unknown",
+        }
+    )
+    assert [plain(v) for v in upgraded.meetings] == [plain(v) for v in read.meetings]
+    assert [v.value for v in read.meetings] == [
+        "2024-07-01T12:00:00.500000+05:30",
+        "2024-07-01T12:00:00Z",
+    ]
+    # (the note the new class has not is said, and not blocking)
+    assert [(p.kind, p.old_value, p.blocking) for p in result.problems] == [
+        ("removed-field", "so", False)
+    ]

@@ -137,3 +137,44 @@ def test_configure_from_settings(stream):
         if getattr(h, logs.HANDLER_MARKER, False)
     )
     assert isinstance(handler.formatter, logs.JsonFormatter)
+
+
+def test_the_value_of_a_secret_setting_is_hidden_in_a_line_and_its_traceback(
+    stream, monkeypatch, tmp_path
+):
+    """Whoever wrote the message: the value of each secret setting of the settings in use, by the setting's name"""
+    monkeypatch.chdir(tmp_path)  # (no `.env`)
+    from pangloss_core import settings as core_settings
+    from pydantic import AnyHttpUrl
+
+    made_up = "made-up-key-value-90c2d1"
+
+    class Project(core_settings.BaseSettings[core_settings.DatabaseSettings]):
+        PROJECT_NAME: str = "Test"
+        BACKEND_CORS_ORIGINS: list = []
+        INSTALLED_APPS: list[str] = []
+        STORAGE: str | None = "somewhere:storage"
+        DATABASE: core_settings.DatabaseSettings = core_settings.DatabaseSettings()
+        AUTHJWT_SECRET_KEY: str = "a secret for the tests, of a decent length"
+        ENTITY_BASE_URL: AnyHttpUrl = AnyHttpUrl("http://test.com/")
+        SERVICE_KEY: str = made_up
+
+    saved = core_settings.__dict__.get("SETTINGS")
+    try:
+        Project()
+        logs.configure_logging("INFO", "json", stream=stream)
+        logger = logging.getLogger("pangloss.test")
+        try:
+            raise RuntimeError(f"the service refused {made_up}")
+        except RuntimeError:
+            logger.exception("calling with %s", made_up)
+    finally:
+        if saved is None:
+            core_settings.__dict__.pop("SETTINGS", None)
+        else:
+            core_settings.SETTINGS = saved
+
+    entry = json.loads(stream.getvalue())
+    assert made_up not in stream.getvalue()
+    assert entry["message"] == "calling with <SERVICE_KEY: (a secret, not shown)>"
+    assert "RuntimeError: the service refused <SERVICE_KEY" in entry["exception"]

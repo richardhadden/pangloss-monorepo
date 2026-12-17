@@ -29,6 +29,8 @@
   "history_with": { "en": "{who} with {others}", "de": "{who} mit {others}", "fr": "{who} avec {others}" },
   "history_current": { "en": "Current", "de": "Aktuell", "fr": "Actuelle" },
   "history_compare": { "en": "Every version", "de": "Alle Versionen", "fr": "Toutes les versions" },
+  "history_from": { "en": "The versions from version {version} on.", "de": "Die Versionen ab Version {version}.", "fr": "Les versions à partir de la version {version}." },
+  "history_cited_changes": { "en": "What changed", "de": "Was sich geändert hat", "fr": "Ce qui a changé" },
   "history_empty": { "en": "Nothing to show", "de": "Nichts anzuzeigen", "fr": "Rien à afficher" },
   "history_back": { "en": "Back to the item", "de": "Zurück zum Eintrag", "fr": "Retour à l’élément" },
   "history_page_title": { "en": "History of {label}", "de": "Verlauf von {label}", "fr": "Historique de {label}" },

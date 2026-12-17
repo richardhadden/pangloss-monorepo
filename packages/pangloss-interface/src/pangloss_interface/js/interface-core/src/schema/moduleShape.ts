@@ -359,9 +359,9 @@ const nearly = (known: string, name: string) =>
  * that is passed over (`OUTSIDE_THE_APP`); anything else it throws is a warning (`warning: true`), as it may be either.
  *
  * What cannot be checked so: what the component draws (that a part of `nav` is a `NavPartLink` under a
- * `NavPartSection`, so that the bar's filter and keys reach it), and whom it shows to. Nor a name a part imports that
- * the file it imports from does not export: Vite's loader gives it as `undefined`, and it fails only where it is used.
- * Nor which module reads a place: `useModules().slot(name)` does not know its caller, so the development build warns
+ * `NavPartSection`, so that the bar's filter and keys reach it), and whom it shows to. A name a part imports that
+ * the file it imports from does not export is not seen by loading (Vite's loader gives it as `undefined`): the type
+ * check finds it, and `read-manifests.mjs` looks for it in what Vite's loader has loaded. Nor which module reads a place: `useModules().slot(name)` does not know its caller, so the development build warns
  * only of a place that no module declares at all.
  */
 export async function checkSlots(manifest: unknown, places?: ReadonlyMap<string, readonly string[]>): Promise<ManifestProblem[]> {
@@ -405,32 +405,85 @@ export async function checkSlots(manifest: unknown, places?: ReadonlyMap<string,
     for (const [name, load] of Object.entries(parts)) {
       // (one that is not a loader is said by the shape)
       if (typeof load !== "function") continue;
-      try {
-        const loaded: unknown = await (load as () => unknown)();
-        const given = isObject(loaded) || typeof loaded === "function" ? (loaded as { default?: unknown }).default : undefined;
-        if (typeof given !== "function") {
-          found.push({
-            path: ["slots", place, name],
-            problem: `gives no component: the default export of what it loads is ${what(given)}, where it should be a component`,
-          });
-        }
-      } catch (error) {
-        const why = whyNotLoaded(error);
-        let message = error instanceof Error ? error.message : String(error);
-        // (a file that does not compile: Vite's message may not say which file)
-        const file = isObject(error) && typeof error.id === "string" ? error.id : undefined;
-        if (file && !message.includes(file)) message = `${message} (in ${file})`;
-        if (why === "not imported") {
-          found.push({ path: ["slots", place, name], problem: `could not be loaded: ${message}` });
-        } else if (why === "threw") {
-          found.push({
-            path: ["slots", place, name],
-            problem: `threw as it was loaded, outside the application (it may work in it, or be wrong): ${message}`,
-            warning: true,
-          });
-        }
-      }
+      found.push(...(await checkLoader(["slots", place, name], load as () => unknown)));
     }
+  }
+  return found;
+}
+
+/**
+ * What is wrong with one part as it is loaded (`checkSlots`, `checkParts`): what it loads must have a component as its
+ * default export; one that cannot be imported is a problem, one that throws as it runs is told apart (`whyNotLoaded`)
+ */
+async function checkLoader(path: string[], load: () => unknown): Promise<ManifestProblem[]> {
+  try {
+    const loaded: unknown = await load();
+    const given = isObject(loaded) || typeof loaded === "function" ? (loaded as { default?: unknown }).default : undefined;
+    if (typeof given !== "function") {
+      return [
+        {
+          path,
+          problem: `gives no component: the default export of what it loads is ${what(given)}, where it should be a component`,
+        },
+      ];
+    }
+  } catch (error) {
+    const why = whyNotLoaded(error);
+    let message = error instanceof Error ? error.message : String(error);
+    // (a file that does not compile: Vite's message may not say which file)
+    const file = isObject(error) && typeof error.id === "string" ? error.id : undefined;
+    if (file && !message.includes(file)) message = `${message} (in ${file})`;
+    if (why === "not imported") return [{ path, problem: `could not be loaded: ${message}` }];
+    if (why === "threw") {
+      return [
+        { path, problem: `threw as it was loaded, outside the application (it may work in it, or be wrong): ${message}`, warning: true },
+      ];
+    }
+  }
+  return [];
+}
+
+function collectLoaders(shape: Shape, value: unknown, path: string[], found: [string[], () => unknown][]): void {
+  if (value === undefined || value === null) return;
+  if (shape.kind === "loader") {
+    if (typeof value === "function") found.push([path, value as () => unknown]);
+  } else if (shape.kind === "either") {
+    const member = shape.of.find((each) => fits(each, value));
+    if (member) collectLoaders(member, value, path, found);
+  } else if (shape.kind === "list" && Array.isArray(value)) {
+    value.forEach((item, index) => collectLoaders(shape.of, item, [...path, String(index)], found));
+  } else if (shape.kind === "record" && isObject(value)) {
+    for (const [key, item] of Object.entries(value)) collectLoaders(shape.of, item, [...path, key], found);
+  } else if (shape.kind === "object" && isObject(value)) {
+    for (const [key, each] of Object.entries(shape.keys)) collectLoaders(each, value[key], [...path, key], found);
+  }
+}
+
+/**
+ * Every loader of a manifest with where it is (`["components", "Card"]`, `["consoleActions", "Review", "load"]`), where
+ * `MODULE_SHAPE` says a loader goes; what is not a loader there is said by the shape (`checkManifest`)
+ */
+export function loadersOf(manifest: unknown): [string[], () => unknown][] {
+  const found: [string[], () => unknown][] = [];
+  if (!isObject(manifest)) return found;
+  for (const [key, shape] of Object.entries(MODULE_SHAPE as { readonly [key: string]: Shape })) {
+    collectLoaders(shape, manifest[key], [key], found);
+  }
+  return found;
+}
+
+/**
+ * Every part of a manifest that is not given to a named place (those `checkSlots` loads), loaded as the application
+ * would load it, and checked as `checkSlots` checks a part: a file, or a file or package it imports, that is not
+ * there or does not compile is a problem; a default export that is not a component too. So what the type check
+ * cannot see (an import of a stylesheet or other asset that is not there) is found in every part, not only in a
+ * place's. Loading them all adds about 0.6 s to the check of the repository's modules (2026-12-17)
+ */
+export async function checkParts(manifest: unknown): Promise<ManifestProblem[]> {
+  const found: ManifestProblem[] = [];
+  for (const [path, load] of loadersOf(manifest)) {
+    if (path[0] === "slots") continue;
+    found.push(...(await checkLoader(path, load)));
   }
   return found;
 }

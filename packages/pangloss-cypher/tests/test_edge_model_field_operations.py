@@ -118,9 +118,12 @@ def test_the_statements_select_the_edges_of_the_edge_model_both_of_each_pair():
         "MATCH ()-[e]->() WHERE e.pg_edge_model = $_edge_model AND (e.`note` IS NULL) SET e.`note` = $default "
         "RETURN count(e) AS done",
         "MATCH ()-[e]->() WHERE e.pg_edge_model = $_edge_model AND (e.`level` IS NOT NULL) SET e.`level` = null "
-        "RETURN count(e) AS done",
+        # (and the offset an aware datetime was written at, kept beside the value: `literals.offset_name`)
+        "REMOVE e.`level#offset` RETURN count(e) AS done",
         "MATCH ()-[e]->() WHERE e.pg_edge_model = $_edge_model AND (e.`level` IS NOT NULL) "
-        "SET e.`grade` = e.`level` REMOVE e.`level` RETURN count(e) AS done",
+        "SET e.`grade` = e.`level` FOREACH (pg_o IN CASE WHEN e.`level#offset` IS NULL THEN [] "
+        "ELSE [e.`level#offset`] END | SET e.`grade#offset` = pg_o) "
+        "REMOVE e.`level`, e.`level#offset` RETURN count(e) AS done",
     ]
     assert [params["_edge_model"] for _, params in tx.ran] == ["Certainty"] * 3
     assert tx.ran[0][1]["default"] == 5

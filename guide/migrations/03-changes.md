@@ -44,7 +44,7 @@ These conversions are understood:
 | `float` | `int`, `str`, `Decimal` (the text Python writes, `1e+20`, `3.0`; on Neo4j only: Memgraph cannot write a float's text exactly, so there `str` and `Decimal` are refused) |
 | `bool` | `str`, `int` |
 | `Decimal` | `str`, `float`, `int` |
-| `date`, `datetime`, `time`, `timedelta` | `str` (the text Python writes: `2024-01-02T03:04:05`, `03:04:05.250000`, `P1DT2H`, on both databases) |
+| `date`, `datetime`, `time`, `timedelta` | `str` (the text Python writes: `2024-01-02T03:04:05`, `03:04:05.250000`, `P1DT2H`, on both databases; a datetime with a zone at the offset it was written at, `2024-01-02T03:04:05+05:30`) |
 | `UUID`, a URL, an email address, a path, a `Literal` of strings | `str`, and back: nothing to convert (the same text is stored; the migration says `StateOnly`) |
 | an enum | `str` (the member's value as text), another enum (by member name, or by `mapping` of member names) |
 

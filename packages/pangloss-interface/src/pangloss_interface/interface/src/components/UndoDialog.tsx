@@ -1,6 +1,6 @@
 import { ApiError, buttonClass, Modal, useApi, useToasts, useTranslations } from "@pangloss/interface-core";
 import { createMemo, createSignal, Errored, Loading, Show } from "solid-js";
-import { undoMerge } from "../api";
+import { mergeHref, undoMerge } from "../api";
 import type { MergeRecord, UnmergeResult } from "../api";
 import { absorbedOf, HeadChip, Notice, reasonOf, survivorOf } from "./parts";
 
@@ -30,12 +30,16 @@ function DryRun(props: { record: MergeRecord }) {
 /**
  * The dialog that asks before a merge is undone, naming the two, with what the undo would do (`result`, the dry run
  * the page has made, or read here), then undoes it. If the database was migrated since the merge, it says so and the
- * undo is asked for a second time. `onUndone` is given what the undo did; a refusal is said in a red toast and closes
+ * undo is asked for a second time, pointing to the list of what can still be put back: on the page, where the page
+ * that opens the dialog shows it (`listed`, the merge's own page), or else by a link to the merge's page (history's
+ * panel, which has no such list). `onUndone` is given what the undo did; a refusal is said in a red toast and closes
  * the dialog
  */
 export function UndoDialog(props: {
   record: MergeRecord;
   result?: UnmergeResult;
+  /** (the page that opens the dialog lists what can still be put back: the merge's page) */
+  listed?: boolean;
   onClose: () => void;
   onUndone: (result: UnmergeResult) => void;
 }) {
@@ -83,10 +87,29 @@ export function UndoDialog(props: {
         </Show>
         <Show when={migrated()}>
           <Notice tone="waiting" testid="merge-undo-migrated">
-            {t(
-              "merge_undo_migrated",
-              "The database has been migrated since this merge, so some of what it moved may be in fields that have changed. What can still be put back is listed on the page. Undo again to go on.",
-            )}
+            <Show
+              when={props.listed}
+              fallback={
+                <>
+                  {t(
+                    "merge_undo_migrated_elsewhere",
+                    "The database has been migrated since this merge, so some of what it moved may be in fields that have changed. What can still be put back is listed on the merge's page. Undo again to go on.",
+                  )}{" "}
+                  <a
+                    class={buttonClass("quiet")}
+                    href={mergeHref(props.record.id)}
+                    data-testid="merge-undo-migrated-open"
+                  >
+                    {t("merges_open", "Look at it")}
+                  </a>
+                </>
+              }
+            >
+              {t(
+                "merge_undo_migrated",
+                "The database has been migrated since this merge, so some of what it moved may be in fields that have changed. What can still be put back is listed on the page. Undo again to go on.",
+              )}
+            </Show>
           </Notice>
         </Show>
         <div class="flex justify-end gap-2">

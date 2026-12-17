@@ -76,18 +76,22 @@ MODELS = textwrap.dedent(
         Degree,
         DegreeStep,
         Document,
+        EdgeModel,
         Entity,
         FieldBinding,
         FieldSubclassing,
         Ground,
         Modal,
+        PanglossWriteRefused,
         ReifiedRelation,
         ReifiedRelationDocument,
         RelationConfig,
         Searchable,
         SemanticSpace,
         Standalone,
+        ViaEdge,
         Within,
+        before_create,
     )
     from pangloss_calendar import DateCharacterisation
     from pangloss_compare import CompareMeta, EventJudgement
@@ -198,6 +202,45 @@ MODELS = textwrap.dedent(
         archive: str
         clauses: list[NameClause]
         witnessed_by: list[Noble]
+
+
+    # (a companion whose part holds the new entity through a wrapper: a steward made on their own page is offered a
+    # household's office, the steward in its `Posting`, with the posting's own title to fill in; an office whose duties
+    # are "none" is refused by the server at its duties, shown in the companion's form. `test_companions.py`)
+    class Steward(Entity):
+        _meta = Entity.Meta(
+            companions=[
+                Companion(
+                    name="appointment",
+                    document="Household",
+                    field="offices",
+                    parts=[CompanionPart(type="Office", entity_field="holder")],
+                    offered=[Standalone()],
+                )
+            ]
+        )
+
+
+    class Posting[T](ReifiedRelation[T]):
+        title: str
+
+
+    class Office(Document):
+        _meta = Document.Meta(create_directly=False, require_label=False)
+
+        holder: Posting[Steward]
+        duties: str = ""
+
+        @before_create
+        async def has_duties(self):
+            if self.duties.strip().lower() == "none":
+                raise PanglossWriteRefused("An office has duties", field="duties")
+
+
+    class Household(Document):
+        _meta = Document.Meta(require_label=False)
+
+        offices: list[Office]
 
 
     # (only ever part of a report: it cannot be made on its own)
@@ -478,6 +521,32 @@ MODELS = textwrap.dedent(
         # (who was seen again, later: perhaps the same one as one of `seen`, which a description says with a mark shared by
         # the two places, `same_one`)
         seen_again: Person | MatchesCriteria[Person] | None = None
+
+
+    # (a description in a relation with properties on its edge: the form gives the edge's field under it, and its page
+    # shows it under the description's card, as the edge's rows; `test_criteria.py`)
+    class Credence(EdgeModel):
+        percent: int
+
+
+    class Rumour(Document):
+        heard_of: list[ViaEdge[Person | MatchesCriteria[Person], Credence]]
+
+
+    # (criteria that name a class whose label is worked out by a template: the form's labeller and the server's leave
+    # the pattern as it is; `test_criteria.py`)
+    class Retinue(Document):
+        _meta = Document.Meta(label_template="{member} in {company}")
+
+        member: Person
+        company: Group
+
+
+    # (a document whose label is worked out from what holds a description: named by what the source says)
+    class Errand(Document):
+        _meta = Document.Meta(label_template="Errand by {carried_out_by}")
+
+        carried_out_by: Person | MatchesCriteria[Person]
 
 
     class Dossier(Document):

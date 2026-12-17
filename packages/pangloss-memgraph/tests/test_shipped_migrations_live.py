@@ -84,8 +84,10 @@ async def test_the_ends_of_a_date_range_are_renamed(db_driver, clear_database):
     import importlib
 
     from pangloss_dates import julian, models
+    from pangloss_memgraph.databases.memgraph.initialise_database import (
+        initialise_database,
+    )
     from pangloss_models import Document, ModelRegistry, initialise
-    from pangloss_testing.live import initialise_database
 
     ModelRegistry._reset()
     for module in (models, julian):
@@ -95,7 +97,8 @@ async def test_the_ends_of_a_date_range_are_renamed(db_driver, clear_database):
         when: julian.JulianDate
 
     initialise()
-    await initialise_database()
+    # (Memgraph's own, not the backend under test's: these are Memgraph's tests, whatever PANGLOSS_TEST_BACKEND says)
+    await initialise_database(current())
     saved = await Factoid.Create(
         label="x",
         when={

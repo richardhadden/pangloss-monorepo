@@ -817,6 +817,133 @@ def test_going_back_marks_the_search_text_and_names_the_citations_as_going_forwa
     assert told == []
 
 
+V1_PLACE = (
+    V1
+    + """
+    class Place(Entity):
+        name: str
+"""
+)
+
+CITED_PLACE = {
+    "citation": "c1",
+    "type": "Note",
+    "id": "n1",
+    "label": "A note",
+    "target_type": "Place",
+    "target": "p1",
+}
+
+
+@pytest.fixture
+def place_deleted(models_project: Path):
+    """The class Place made and applied, then deleted from the models: the migration to apply deletes a class"""
+    set_models(models_project, V1_PLACE)
+    assert invoke("makemigrations")[0] == 0
+    assert invoke("migrate")[0] == 0
+    set_models(models_project, V1)
+    assert invoke("makemigrations", "--noinput")[0] == 0
+    return models_project
+
+
+def answers(monkeypatch, **rows: list) -> list[tuple]:
+    """What the database says of citations and merges (by the operation's name), and what was asked"""
+    import pangloss_cli.migrations as module
+
+    asked: list[tuple] = []
+
+    def citation_operation(project, name, *args):
+        asked.append((name, *args))
+        return rows.get(name, [])
+
+    monkeypatch.setattr(module, "_citation_operation", citation_operation)
+    return asked
+
+
+def test_a_migration_that_deletes_a_cited_class_is_refused_without_the_acknowledgement(
+    place_deleted: Path, monkeypatch
+):
+    asked = answers(monkeypatch, citations_of_classes=[CITED_PLACE])
+    applied = dict(backend().APPLIED)
+
+    exit_code, output = invoke("migrate", "--no-backup", "--yes")
+
+    assert exit_code != 0
+    assert ("citations_of_classes", ["Place"]) in asked
+    assert "1 citations cite nodes of Place" in output
+    assert "Note n1 (A note) cites Place p1" in output
+    assert "--acknowledge-citations" in output
+    assert backend().APPLIED == applied
+
+    exit_code, output = invoke(
+        "migrate", "--no-backup", "--yes", "--acknowledge-citations"
+    )
+    assert exit_code == 0, output
+    assert 'each will cite nothing, and say "removed since cited"' in output
+    assert len(backend().APPLIED) == len(applied) + 1
+
+
+def test_going_back_over_the_making_of_a_cited_class_is_refused_as_going_forwards_is(
+    models_project: Path, monkeypatch
+):
+    assert invoke("makemigrations")[0] == 0
+    set_models(models_project, V1_PLACE)
+    assert invoke("makemigrations")[0] == 0
+    assert invoke("migrate")[0] == 0
+    answers(monkeypatch, citations_of_classes=[CITED_PLACE])
+
+    exit_code, output = invoke("migrate", "fakeapp", "0001", "--no-backup", "--yes")
+    assert exit_code != 0
+    assert "1 citations cite nodes of Place" in output
+    assert len(backend().APPLIED) == 2
+
+    exit_code, output = invoke(
+        "migrate", "fakeapp", "0001", "--no-backup", "--yes", "--acknowledge-citations"
+    )
+    assert exit_code == 0, output
+    assert len(backend().APPLIED) == 1
+
+
+def test_a_migration_that_deletes_a_class_is_refused_while_a_merge_of_it_stands(
+    place_deleted: Path, monkeypatch
+):
+    from uuid import UUID
+
+    from pangloss_models.merging import MergeRecord
+
+    merge = MergeRecord(
+        id=UUID("01930000-0000-7000-8000-000000000001"),
+        survivor=UUID("01930000-0000-7000-8000-000000000002"),
+        absorbed=UUID("01930000-0000-7000-8000-000000000003"),
+        state="done",
+        survivor_type="Place",
+        absorbed_type="Place",
+    )
+    asked = answers(monkeypatch, merges_of_classes=[merge])
+    applied = dict(backend().APPLIED)
+
+    # (no acknowledgement goes past a merge: its undo would have nothing to put back)
+    exit_code, output = invoke(
+        "migrate", "--no-backup", "--yes", "--acknowledge-citations"
+    )
+
+    assert exit_code != 0
+    assert ("merges_of_classes", ["Place"]) in asked
+    assert "1 merges of entities of Place" in output
+    assert str(merge.id) in output
+    assert "pangloss unmerge MERGE_ID" in output
+    assert backend().APPLIED == applied
+
+
+def test_a_migration_that_deletes_a_class_nothing_cites_or_merged_goes_on(
+    place_deleted: Path, monkeypatch
+):
+    answers(monkeypatch)
+    exit_code, output = invoke("migrate", "--no-backup", "--yes")
+    assert exit_code == 0, output
+    assert "citations cite nodes" not in output
+
+
 def test_a_target_has_to_be_one_migration_of_an_app(two_migrations: Path):
     exit_code, output = invoke("migrate", "fakeapp", "0009")
     assert exit_code != 0 and "not one migration" in output

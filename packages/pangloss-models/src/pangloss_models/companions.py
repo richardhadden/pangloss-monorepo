@@ -15,6 +15,21 @@ from pangloss_models import hooks
 from pangloss_models.meta_options import MetaOptions
 
 
+# (names that start with a vowel letter and are said with a consonant: "a Unit", "a User", "a European")
+_SAID_WITH_A = ("uni", "use", "usu", "uti", "eu", "one", "once")
+
+
+def a_or_an(name: object, capital: bool = False) -> str:
+    """The name with its article, for a message: `an Identification`, `a Person`"""
+    text = str(name)
+    lowered = text.lower()
+    vowel = lowered[:1] in ("a", "e", "i", "o", "u") and not lowered.startswith(
+        _SAID_WITH_A
+    )
+    article = "an" if vowel else "a"
+    return f"{article.capitalize() if capital else article} {text}"
+
+
 def _tuple(value: Any) -> tuple:
     return (
         tuple(value) if isinstance(value, (list, tuple, set, frozenset)) else (value,)
@@ -189,14 +204,14 @@ def entity_way(holder: type, field_name: str, entity: type) -> tuple[Step, ...]:
             for o in definition.type_options
         )
         raise ValueError(
-            f"{holder.__name__}.{field_name} cannot hold a {entity.__name__}, directly or in a reified relation "
+            f"{holder.__name__}.{field_name} cannot hold {a_or_an(entity.__name__)}, directly or in a reified relation "
             f"(it holds {', '.join(held)})"
         )
     shortest = min(len(way) for way in ways)
     ways = list(dict.fromkeys(way for way in ways if len(way) == shortest))
     if len(ways) > 1:
         raise ValueError(
-            f"{holder.__name__}.{field_name} can hold a {entity.__name__} in "
+            f"{holder.__name__}.{field_name} can hold {a_or_an(entity.__name__)} in "
             + " or ".join("[".join(step.type for step in way) for way in ways)
             + ": say which with `RelationConfig(default_reified_type=...)` on the field"
         )
@@ -271,7 +286,7 @@ def companion_create(
     given_type = data.get("type")
     if given_type is not None and given_type != companion.document:
         raise _refused(
-            f"The companion {name!r} is a {companion.document}, not a {given_type}",
+            f"The companion {name!r} is {a_or_an(companion.document)}, not {a_or_an(given_type)}",
             "type",
         )
     data["type"] = companion.document
@@ -315,7 +330,7 @@ def companion_create(
         step, rest = way[0], way[1:]
         if given is not None and given.get("type") not in (None, step.type):
             raise _refused(
-                f"The new {entity.__name__} is put in a {step.type} here, not a {given.get('type')}",
+                f"The new {entity.__name__} is put in {a_or_an(step.type)} here, not {a_or_an(given.get('type'))}",
                 *path,
                 "type",
             )
@@ -382,11 +397,11 @@ def companion_create(
             part = declared.get(item_type) if isinstance(item_type, str) else None
             if part is None or part.space != (space or {}).get("type"):
                 if part is not None and part.space is not None:
-                    says = f"The part {item_type} is held in a {part.space}"
+                    says = f"The part {item_type} is held in {a_or_an(part.space)}"
                 elif part is not None:
-                    says = f"The part {item_type} is not held in a {(space or {}).get('type')}"
+                    says = f"The part {item_type} is not held in {a_or_an((space or {}).get('type'))}"
                 else:
-                    says = f"A {item_type} is not one of its parts (they are: {', '.join(declared)})"
+                    says = f"{a_or_an(item_type, capital=True)} is not one of its parts (they are: {', '.join(declared)})"
                 raise _refused(says, *at, "type")
             assert isinstance(item_type, str)  # (it names a declared part)
             if item_type in seen:

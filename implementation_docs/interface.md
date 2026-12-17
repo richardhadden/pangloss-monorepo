@@ -265,11 +265,24 @@ manifest first) and core's:
   at the top of its file, as the admin sections have: `OUTSIDE_THE_APP`) is passed over, and anything else is a
   **warning**, as it may work in the application or be wrong. Calling the loaders adds about 0.1 s to reading every
   module of the repository (0.97 s against 0.88 s, the median of five runs of the test that reads them all).
+- ✅ (2026-12-17) **every** part of a manifest is loaded and checked so, not only those of `slots`: a component, a
+  console action's `load`, an item section, a list filter's `component`... (`checkParts`, `loadersOf`: wherever
+  `MODULE_SHAPE` says a loader goes). This finds what the type check that `pangloss interface check` runs first
+  cannot see, such as a stylesheet a part imports that is not there; a broken import (a file a part imports that is
+  not there, or one deeper) the type check finds too.
+- ✅ (2026-12-17) **a name imported that its file does not export.** Vite's loader gives it as `undefined` and goes
+  on, so after every part is loaded `read-manifests.mjs` reads what the loader compiled of each file of a module
+  (`__vite_ssr_import__(url, {importedNames})`) and asks the file imported from, if the loader evaluated it, for each
+  name (`missingNames`): one it lacks is a problem of the module at the file, `src/parts/X.tsx: imports "notThere"
+  from "./helper.ts", which does not export it` (from core too). A file that failed as it ran is not asked, nor a
+  package Node loads. In TypeScript the type check finds it first (`TS2305`, checked 2026-12-17); this finds it in
+  what the type check passes over (a part loaded with `any`, a `// @ts-ignore`). Loading every part and looking for
+  names takes reading the repository's 18 modules from 0.95–1.1 s to 1.38–1.45 s (three runs each, 2026-12-17,
+  `read_manifests` alone).
 Not checked: which module reads a place (`slot(name)` does not know its caller; in Solid's development build it warns in
 the console, once a place, when no installed module declares the place read, nor core), what a part draws (that a part of
 `nav` draws `NavPartLink` under `NavPartSection`, so that the bar's filter and keys reach it, is only seen in a browser),
-whom it shows to, and a name a part imports that its file does not export (Vite's loader gives it as `undefined`, so
-it fails only where it is used). Spec and what is built: [interface-modules-implementation.md](interface-modules-implementation.md).
+and whom it shows to. Spec and what is built: [interface-modules-implementation.md](interface-modules-implementation.md).
 
 ## Packaging
 

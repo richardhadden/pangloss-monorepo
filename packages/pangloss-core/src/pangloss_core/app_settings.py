@@ -337,6 +337,18 @@ def hide_secrets(text: str, settings: typing.Any) -> str:
     return text
 
 
+def hide_current_secrets(text: str) -> str:
+    """`text` with the secrets of the settings in use hidden (`hide_secrets`): for what is said outside the code that
+    read them, whatever raised it (a log line, `pangloss_core.logs`; the answer to a request that failed, pangloss-api's
+    `HideSecrets`). Nothing to hide, or no settings yet: `text` as it is"""
+    from pangloss_core import settings as core_settings
+
+    settings = core_settings.__dict__.get("SETTINGS")
+    if settings is None:
+        return text
+    return hide_secrets(text, settings)
+
+
 def _hidden(said: str) -> typing.Callable[[re.Match[str]], str]:
     """What a match of `secret_pattern` is replaced by: `said`, after what it keeps (the setting's name)"""
 
@@ -852,6 +864,7 @@ __all__ = [
     "closest",
     "collect",
     "declarations_of",
+    "hide_current_secrets",
     "hide_secrets",
     "looks_like_a_setting",
     "markdown",

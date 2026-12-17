@@ -282,10 +282,8 @@ def allowed_type_names(type_options: typing.Iterable[RelationOption]) -> list[st
 def convert_edge_properties_for_writing(
     edge_properties: EdgeModel,
 ) -> dict[str, typing.Any]:
-    edge_properties_dict = edge_properties.model_dump()
-    for k, v in edge_properties_dict.items():
-        edge_properties_dict[k] = convert_type_for_writing(v)
-    return edge_properties_dict
+    # (as a map: an aware datetime's offset is written beside it, `literals.stored_properties`)
+    return convert_type_for_writing(edge_properties.model_dump())
 
 
 def default_reverse_name(field_name: str) -> str:
@@ -348,7 +346,8 @@ def get_node_fields_as_writable_dict(
             # (what the server computes is written by `set_computed` alone)
             continue
         if (value := getattr(instance, field_name)) is not None:
-            node_data[field_name] = convert_type_for_writing(value)
+            # (as a map of one: an aware datetime's offset is written beside it, `literals.stored_properties`)
+            node_data.update(convert_type_for_writing({field_name: value}))
 
     # An annotated value (a value with extra literal fields) is stored on the node
     # as a map, e.g. {value: "John", certainty: 2}
@@ -358,7 +357,7 @@ def get_node_fields_as_writable_dict(
                 [item.model_dump() for item in annotated_value]
                 if definition.many
                 else annotated_value.model_dump()
-            )
+            )  # (each map with the offsets of its aware datetimes in it: `value#offset`)
 
     # The words of its fields marked `Searchable()`, which the text index `search_text` is on (none: no property, so
     # an update that empties the fields takes it away)

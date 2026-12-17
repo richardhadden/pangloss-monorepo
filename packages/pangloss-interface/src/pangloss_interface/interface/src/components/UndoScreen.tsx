@@ -459,6 +459,7 @@ export function UndoScreen(props: {
         <UndoDialog
           record={record()}
           result={plan().result}
+          listed
           onClose={() => setConfirming(false)}
           onUndone={(result) => void undone(result)}
         />

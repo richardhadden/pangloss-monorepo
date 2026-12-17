@@ -18,6 +18,7 @@ from pangloss_models import (
 )
 from pangloss_models.migrations import PossibleRename
 
+from ..backends import under_test
 from .helpers import run
 from .migration_support import declare, migrate, with_answers
 
@@ -410,3 +411,50 @@ async def test_an_enum_of_floats_becomes_text_as_python_writes_it(
     await migrate(old, new)
     assert (await new_models.Item.get(id=whole.id)).kind == "1.0"
     assert (await new_models.Item.get(id=huge.id)).kind == "1e+20"
+
+
+def many_annotated(enum: type[Enum]):
+    """A list of annotated values with the enum in each"""
+
+    def declare_models():
+        class Weighted[T](AnnotatedValue[T]):
+            shade: enum
+
+        class Item(Entity):
+            notes: list[Weighted[str]]
+
+        return ns(Item=Item)
+
+    return declare_models
+
+
+@no_type_check
+async def test_a_value_that_changes_is_changed_in_each_of_a_list_of_annotated_values(
+    db_driver, clear_database
+):
+    old_enum, new_enum = shade(**V1), shade(**{**V1, "GREEN": "verde"})
+    old_models, old = declare(many_annotated(old_enum))
+    saved = await old_models.Item.Create(
+        label="a",
+        notes=[
+            {"value": "green", "shade": old_enum.GREEN},
+            {"value": "x", "shade": old_enum.BLUE},
+            {"value": "y", "shade": old_enum.GREEN},
+        ],
+    ).save()
+    new_models, new = declare(many_annotated(new_enum))
+
+    if under_test().name == "neo4j":
+        # (Neo4j keeps a list of maps as JSON text, which Cypher cannot change a part of: refused, as for a list of
+        # `TypedDict`s, and nothing is changed)
+        with pytest.raises(PanglossMigrationNotSupported, match="JSON text"):
+            await migrate(old, new)
+        return
+    changes = await migrate(old, new)
+    assert [c.kind for c in changes] == ["AlterEnumMemberValue"]
+    read = await new_models.Item.get(id=saved.id)
+    assert [(n.value, n.shade) for n in read.notes] == [
+        ("green", new_enum.GREEN),
+        ("x", new_enum.BLUE),
+        ("y", new_enum.GREEN),
+    ]

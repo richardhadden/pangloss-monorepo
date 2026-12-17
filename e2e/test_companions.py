@@ -113,3 +113,76 @@ def test_the_link_to_a_companion_is_for_someone_logged_in_and_only_where_there_i
     page.goto(f"/Person/{data.marie}")
     hydrated(page)
     expect(page.get_by_role("link", name=re.compile(r"^New \w+ with "))).to_have_count(0)
+
+
+# --- a companion whose part holds the new entity through a wrapper (companion-documents.md, "Through wrappers") ------
+
+
+def households(data) -> list[dict]:
+    return data.api.ok("GET", "/api/Household")["results"]
+
+
+def test_a_steward_is_made_with_a_household_office_holding_them_through_a_posting(logged_in: Page, data):
+    """The steward's new page offers the household's office (`Steward`'s companion), the steward in its `Posting`, a
+    reified relation with a title of its own: the posting is given, with the new steward in it as a chip, and its
+    title is the user's to fill in; saved, the server puts the steward inside the posting"""
+    page = logged_in
+    before = len(households(data))
+    page.goto("/Steward/new")
+    hydrated(page)
+    companion = page.locator('[data-companion="appointment"]')
+    expect(companion).to_be_visible()
+    page.get_by_label("Label", exact=True).first.fill("Hugh of Ely")
+    # (the steward in the posting, as a chip: no search for one)
+    expect(companion.locator('[data-type-info="Posting"]').first).to_be_visible()
+    expect(companion.locator('[data-type-info="Steward"]').first).to_be_visible()
+    expect(companion).to_contain_text("Hugh of Ely")
+    expect(companion.get_by_role("combobox", name=re.compile("^Find Steward"))).to_have_count(0)
+    companion.get_by_label("Title", exact=True).fill("Steward of the household")
+    companion.get_by_label("Duties", exact=True).fill("the accounts")
+    with page.expect_response(
+        lambda response: response.request.method == "POST" and response.url.endswith("/api/Steward/with-companions")
+    ) as answer:
+        page.get_by_role("button", name="Save", exact=True).click()
+    assert answer.value.ok, answer.value.text()
+    expect(page.get_by_role("heading", name="Hugh of Ely")).to_be_visible()
+    steward = page.url.rstrip("/").split("/")[-1]
+
+    made = households(data)
+    assert len(made) == before + 1
+    household = data.api.ok("GET", f"/api/Household/{answer.value.json()['companions'][0]['id']}")
+    office = household["offices"][0]
+    assert office["duties"] == "the accounts"
+    assert (office["holder"]["type"], office["holder"]["title"]) == ("Posting", "Steward of the household")
+    assert [(each["type"], each["id"]) for each in office["holder"]["target"]] == [("Steward", steward)]
+
+
+def test_a_refusal_of_the_server_inside_a_companion_is_shown_at_its_field_in_the_companion(logged_in: Page, data):
+    """An office whose duties are "none" is refused by its `@before_create`, at `duties`: the 422 names its place under
+    the companion (`loc`: body, companions, 0, document, offices, 0, duties), and the form shows it there; nothing is
+    made, neither the steward nor the household"""
+    page = logged_in
+    before = len(households(data))
+    page.goto("/Steward/new")
+    hydrated(page)
+    companion = page.locator('[data-companion="appointment"]')
+    page.get_by_label("Label", exact=True).first.fill("Walter the Idle")
+    companion.get_by_label("Title", exact=True).fill("Under-steward")
+    companion.get_by_label("Duties", exact=True).fill("none")
+    with page.expect_response(
+        lambda response: response.request.method == "POST" and response.url.endswith("/api/Steward/with-companions")
+    ) as answer:
+        page.get_by_role("button", name="Save", exact=True).click()
+    assert answer.value.status == 422, answer.value.text()
+    detail = answer.value.json()["detail"]
+    assert [each["loc"] for each in detail] == [["body", "companions", 0, "document", "offices", 0, "duties"]], detail
+
+    # (in the companion, at its field; the page is still the new steward's)
+    # (the innermost row marked: that of the duties)
+    problem = companion.locator("[data-problem]:not(:has([data-problem]))")
+    expect(problem).to_have_count(1)
+    expect(problem.get_by_label("Duties", exact=True)).to_be_visible()
+    expect(page.get_by_text("An office has duties").first).to_be_visible()
+    expect(page).to_have_url(re.compile(r"/Steward/new$"))
+    assert len(households(data)) == before
+    assert not [s for s in data.api.ok("GET", "/api/Steward")["results"] if s["label"] == "Walter the Idle"]

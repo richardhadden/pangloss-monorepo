@@ -50,6 +50,7 @@ from pangloss_cypher.merge import (
     stray_references as stray_references,
     move_stray_references as move_stray_references,
     unfinished_merges as unfinished_merges,
+    merges_of_classes as merges_of_classes,
     settle_second_passes as settle_second_passes,
 )
 from pangloss_cypher.search_text_worker import (
@@ -139,6 +140,7 @@ __all__ = [
     "stray_references",
     "move_stray_references",
     "unfinished_merges",
+    "merges_of_classes",
     "settle_second_passes",
     "empty_page",
     "list_items",

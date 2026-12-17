@@ -29,6 +29,7 @@ from pangloss_models import (
     PanglossWriteError,
     hooks,
 )
+from pangloss_models import literals
 from pangloss_models.citations import CITATION_TYPES, WRITTEN_BY_SERVER
 from pangloss_models.citations import WORKED_OUT as CITATION_WORKED_OUT
 from pangloss_models.computed import (
@@ -532,6 +533,8 @@ async def write(
                 id=str(node_id),
                 # (a value of None takes the property away; said apart, as a backend's encoding may leave it out)
                 properties={
+                    # (the offset an aware datetime was written at is beside it, and goes when it is in UTC now)
+                    **{literals.offset_name(k): None for k in properties},
                     **convert_type_for_writing(
                         dialect().encode_properties(
                             {k: v for k, v in properties.items() if v is not None},

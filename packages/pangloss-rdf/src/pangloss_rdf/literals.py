@@ -134,4 +134,6 @@ def to_literal(value: Any, language: str | None = None) -> Lit:
     datatype = (
         _DATATYPES.get((codec.storage, codec.format)) or _DATATYPES[(codec.storage, "")]
     )
-    return Lit(_LEXICAL[codec.storage](to_storage(value)), datatype)
+    # (a datetime as it was written, at its offset: what is stored is its instant in UTC, `literals._utc`)
+    stored = value if codec.storage == "datetime" else to_storage(value)
+    return Lit(_LEXICAL[codec.storage](stored), datatype)

@@ -6,9 +6,11 @@ The values are those the databases or the driver got wrong (found 2026-12-16): a
 time of day, which Memgraph's Bolt decoder refuses by dropping the connection; one before 1970 with a fraction of a
 second, which Memgraph sends back with a negative fraction that the driver cannot read; a datetime in a named zone in
 summer, which the driver sent an hour out (it asks a `ZoneInfo` the offset of its own `DateTime`, and the C `zoneinfo`
-reads the `fold` of that object's memory). What Pangloss stores of an aware datetime is the instant and its offset:
-the zone's name is not kept, on either backend (`implementation_docs/models.md`, "Literals"). A time with an offset is
-refused when the model is validated: Memgraph has no such type."""
+reads the `fold` of that object's memory). What Pangloss stores of an aware datetime is its instant in UTC, with the
+offset it was written at beside it (`born#offset`): the zone's name is not kept, on either backend, and a search
+compares instants (`implementation_docs/relations.md`, "Dates and times"; the offsets at every place are
+`test_datetime_offsets.py`). A time with an offset is refused when the model is validated: Memgraph has no such
+type."""
 
 import datetime
 import zoneinfo
@@ -151,9 +153,19 @@ async def test_a_datetime_is_written_and_read_back_at_every_place(
     saved = await record(Record, **everywhere(value, person)).save()
     check_everywhere(await Record.get(saved.id), value)
 
-    # (and what the database holds is the value: Memgraph's own text of it, read without the driver's types)
-    stored = run(db_driver, "MATCH (n:Record) RETURN n.at AS at")[0]["at"]
-    same(native(stored), value)
+    # (and what the database holds is the value: a naive one as it is, an aware one its instant in UTC with the offset
+    # it was written at beside it, unless that is 0)
+    row = run(db_driver, "MATCH (n:Record) RETURN n.at AS at, n.`at#offset` AS offset")[
+        0
+    ]
+    stored = native(row["at"])
+    if value.tzinfo is None:
+        same(stored, value)
+        assert row["offset"] is None
+    else:
+        assert stored == value and stored.utcoffset() == datetime.timedelta(0)
+        offset = int(value.utcoffset().total_seconds())
+        assert row["offset"] == (offset or None)
 
     # (an update writes them all again)
     later = value + datetime.timedelta(hours=1, microseconds=7)
@@ -268,11 +280,11 @@ async def test_aware_datetimes_are_searched_by_instant_and_offset(clear_database
         await find(at=Compare(lt=datetime.datetime(2024, 7, 1, 1, 4, 4, tzinfo=UTC)))
         == []
     )
-    # (but to both databases the same instant at another offset is another value: not equal, and after it. Said in
-    # `implementation_docs/models.md`, "Literals")
+    # (and the same instant at another offset is the same value, on both databases: what is stored, and what is
+    # searched for, is the instant in UTC. Said in `implementation_docs/relations.md`, "Dates and times")
     same_instant = datetime.datetime(2024, 7, 1, 1, 4, 5, tzinfo=UTC)
-    assert await find(at=Compare(eq=same_instant)) == []
-    assert await find(at=Compare(gt=same_instant)) == ["summer"]
+    assert await find(at=Compare(eq=same_instant)) == ["summer"]
+    assert await find(at=Compare(gt=same_instant)) == []
 
 
 @no_type_check

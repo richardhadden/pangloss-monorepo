@@ -216,7 +216,7 @@ companions are declared on `Entity.Meta(companions=...)` only, and a companion n
 document can be named from outside only by a citation, so a companion of a document would have to cite it
 (a `Cites[...]` slot in place of `entity_field`), with `Document.Meta(companions=)`, its checks, export and route.
 
-- [ ] **Park it (recommended):** no project has asked for it; what belongs with a new document is usually
+- [X] **Park it (recommended):** no project has asked for it; what belongs with a new document is usually
   contained in it. The item stays in `TODO.md` marked as waiting for a need.
 - [ ] Build it: `Document.Meta(companions=)`, the companion cites the new document.
 - [ ] Drop the item.
@@ -227,7 +227,7 @@ Found 2026-12-17. A datetime with a zone is stored with its offset. In a search,
 and `01:00Z` are the same instant but are not equal, and an order by such a field goes by the written time, not
 the instant.
 
-- [ ] **Store every aware datetime in UTC, and keep its offset beside it (recommended):** searches and orders
+- [X] **Store every aware datetime in UTC, and keep its offset beside it (recommended):** searches and orders
   go by the instant, and a read gives back the offset it was written with. One more property per aware
   datetime; a migration for projects with such fields (the demo can be reset).
 - [ ] Store in UTC and drop the offset: simplest, but a read no longer says what offset was written.
@@ -240,10 +240,66 @@ Measured 2026-12-17 on Memgraph: an update made right after a create takes about
 the drain commits while the save's transaction is open, the save loses and is retried. A drain that only
 completes the mark at its end made no real difference.
 
-- [ ] **Leave it (recommended):** a second is paid rarely, nothing is lost, and both mends touch every save.
+- [X] **Leave it (recommended):** a second is paid rarely, nothing is lost, and both mends touch every save.
 - [ ] The save writes its mark first thing in its transaction, so the drain loses instead: a change to the core
   write path, about one more write per save.
 - [ ] One mark node per write, not per head: a change of the design of pending marks.
+
+## 24. The search form's edge menu and the classes below an edge model
+
+Built 2026-12-17 as `TODO.md` asked: under "On the relation itself" the menu now offers each edge model on the way
+and the classes below it. But a write refuses a value of a class below the edge model a field declares
+(`refuse_edge_models_below`), so on such a field a search by a class below can find nothing.
+
+- [X] **Take the classes below out again (recommended):** the menu lists only what can be stored; the earlier
+  doc said this was right.
+- [ ] Keep them: harmless, and right if a field of a parent class is ever searched across subclasses that
+  declare narrower edge models.
+
+## 25. "Cite…" from the page of the document to be cited
+
+Not built: it needs a choice. Today a citation is made from the citing document's form, by finding the document.
+
+- [X] **A "Cite" action that puts a citation on the clipboard (recommended):** on a document's page and its
+  parts; pasted into a `Cites` field of a form. As `entity-identity.md` planned; the clipboard bar must show on
+  item pages and a paste must check the class against the field.
+- [ ] The citation picker offers recently viewed documents first: smaller, no clipboard work.
+- [ ] Leave it.
+
+## 26. Removing a cited part in the form
+
+Built 2026-12-17: a part that something cites has a lock in the form; a change to it asks first ("Save anyway");
+its remove and cut buttons are off for everyone. An admin can still remove it over the API.
+
+- [X] **Keep it so (recommended):** nothing cited is lost from a form by a slip.
+- [ ] Leave remove on for admins in the form, through the existing "Remove anyway" dialog.
+
+## 27. A list that mixes datetimes with and without a zone
+
+Found 2026-12-17, older than the change of question 22: Memgraph stores such a list, Neo4j refuses it with a
+database error.
+
+- [X] **Refuse it at validation on both (recommended):** a typed error naming the field; the two backends agree.
+- [ ] Leave it.
+
+## 28. On Neo4j, a change of enum values inside a list of annotated values
+
+Neo4j keeps a list of annotated values (and of `TypedDict`s) as JSON text. A migration that changes an enum's
+values inside one is now refused there (`PanglossMigrationNotSupported`; before, it ran, changed nothing, and the
+next read failed). Memgraph rewrites each item.
+
+- [ ] **Leave it refused until a project needs it (recommended).**
+- [X] Build the rewrite for Neo4j (in Python, a page at a time, as `AlterAnnotatedValue` does).
+
+## 29. A migration that removes a class while a merge of it stands
+
+Built 2026-12-17: such a migration is refused, with the merges listed; the way on is to undo each merge. There is
+no way to force it, and no "finish a merge" (close it and give up its undo). (A migration that removes a *cited*
+class is refused too, unless `pangloss migrate --acknowledge-citations` is given.)
+
+- [X] **Leave it (recommended):** build "finish a merge" when a project needs it, not a flag.
+- [ ] Build "finish a merge" now.
+- [ ] A flag to force the migration past standing merges.
 
 ## Decided today, here for the record
 

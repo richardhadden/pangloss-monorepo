@@ -18,6 +18,8 @@ from collections.abc import Awaitable, Callable, Generator, Iterable, Mapping
 from typing import Any, Literal
 from uuid import UUID
 
+from pangloss_models import literals
+
 logger = logging.getLogger("pangloss.models.hooks")
 
 
@@ -387,6 +389,21 @@ class ResolvedCitation:
 type CitationResolver = Callable[[str, UUID, Any], Awaitable[ResolvedCitation | None]]
 
 resolve_citation: list[CitationResolver] = []
+
+
+# The classes an app's resolver (`resolve_citation`) may make a basis of: what a citation may name, and be cited through
+# what it rests on, and what it records as chosen (`via`, the whole of a part). Each function gives the names of
+# classes. For what has to know before any write which classes a basis can be of: `pangloss-criteria` joins them to
+# what a `Cites` field holds (`holders.reached`), so that a write of one leaves work for its worker
+cited_through: list[Callable[[], Iterable[str]]] = []
+
+
+def cited_through_classes() -> list[str]:
+    """The names of the classes a cited basis may be made of (`cited_through`), sorted"""
+    names: set[str] = set()
+    for function in cited_through:
+        names.update(function())
+    return sorted(names)
 
 
 async def resolved_citation(
@@ -809,7 +826,13 @@ def _convert(data: Any) -> Any:
     if isinstance(data, _Converted):
         return data
     if isinstance(data, dict):
-        return _Converted((key, _convert(value)) for key, value in data.items())
+        # (an aware datetime is stored in UTC with the offset it was written at beside it: made again here, wherever
+        # it is, a field, an edge's properties, a map: `literals.written_at_offsets`)
+        return _Converted(
+            literals.written_at_offsets(
+                {key: _convert(value) for key, value in data.items()}
+            )
+        )
     if isinstance(data, list):
         return [_convert(value) for value in data]
     for converter in from_database:

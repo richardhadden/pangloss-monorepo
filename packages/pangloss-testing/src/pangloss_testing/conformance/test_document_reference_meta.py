@@ -170,6 +170,34 @@ async def test_a_head_document_and_a_nested_one_have_the_same_meta_everywhere(
 
 
 @no_type_check
+async def test_what_save_gives_of_a_create_says_the_time_a_read_gives(clear_database):
+    """`created_when` of what `save()` gives is the time of the record of creation, which every read gives, not the
+    end of the save; of an entity, of a document, and of each head `create_heads` makes"""
+    from pangloss_models import create_heads
+
+    Person, Statement, Factoid = models()
+    person, factoid = await made(Person, Factoid)
+
+    assert person.meta.created_when == (await Person.get(person.id)).meta.created_when
+    assert (
+        factoid.meta.created_when == (await Factoid.get(factoid.id)).meta.created_when
+    )
+    [listed] = (await Factoid.list()).results
+    assert listed.meta.created_when == factoid.meta.created_when
+
+    other, again = await create_heads(
+        Person.Create(label="Bob Jones"),
+        Factoid.Create(
+            label="Bob in Graz",
+            concerns={"type": "Person", "id": person.id},
+            statements=[],
+        ),
+    )
+    assert other.meta.created_when == (await Person.get(other.id)).meta.created_when
+    assert again.meta.created_when == (await Factoid.get(again.id)).meta.created_when
+
+
+@no_type_check
 async def test_what_refers_to_an_entity_says_whether_its_head_is_published(
     clear_database,
 ):

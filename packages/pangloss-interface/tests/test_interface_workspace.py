@@ -112,10 +112,11 @@ def test_what_is_in_a_directory_named_with_a_dot_is_not_the_packages(tmp_path):
 def test_what_stryker_makes_is_not_copied(tmp_path):
     """Stryker's copies of the code (`.stryker-tmp`, where the package's or a module's configuration puts it) and its
     reports at the top (`reports/mutation/`, `reports/stryker-incremental.json`) are not the package's, nor a
-    module's; a folder of the source called `reports` is"""
+    module's; a folder of the source called `reports` is. Nor are its configurations: Stryker is not in a project"""
     files = {
         "package.json": "{}",
         "stryker.config.json": "{}",
+        "stryker.module.config.json": "{}",
         "interface-core/src/index.ts": "export {};",
         "interface-core/src/reports/mutation/table.tsx": "export {};",
         ".stryker-tmp/sandbox-1/interface-core/src/index.ts": "mutated",
@@ -128,8 +129,39 @@ def test_what_stryker_makes_is_not_copied(tmp_path):
         "interface-core/src/index.ts",
         "interface-core/src/reports/mutation/table.tsx",
         "package.json",
-        "stryker.config.json",
     ]
     assert workspace.package_files(make_source(tmp_path / "package", files)) == expected
     # (a module's files are chosen the same way)
     assert workspace.module_files(make_source(tmp_path / "module", files)) == expected
+
+
+def test_a_project_s_package_json_has_no_stryker(tmp_path):
+    """The working directory's `package.json` is the package's without Stryker's packages and script, so that
+    `npm install` in a project does not fetch it; the rest is as it was, with the modules as workspaces"""
+    source = make_source(
+        tmp_path,
+        {
+            "package.json": json.dumps(
+                {
+                    "workspaces": ["interface-core", "interface-app"],
+                    "scripts": {
+                        "test": "vitest",
+                        "mutation": "stryker run stryker.config.json",
+                    },
+                    "devDependencies": {
+                        "@stryker-mutator/core": "^10.1.1",
+                        "@stryker-mutator/vitest-runner": "^10.1.1",
+                        "typescript": "^5.9.2",
+                    },
+                }
+            )
+        },
+    )
+    written = json.loads(workspace.workspace_package_json(True, source))
+    assert written == {
+        "workspaces": ["interface-core", "interface-app", "modules/*"],
+        "scripts": {"test": "vitest"},
+        "devDependencies": {"typescript": "^5.9.2"},
+    }
+    # (the package's own is as it was: `npm run mutation` works in the source)
+    assert "mutation" in json.loads((source / "package.json").read_text())["scripts"]

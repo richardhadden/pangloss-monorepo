@@ -627,7 +627,8 @@ and `pending_status()` says how many wait so (`waiting_for_vectors`). These are 
 
 **One worker at a time** (a lease on the `PGReconcileWorker` node, renewed between batches; a second worker waits for
 it), few heads claimed at once (`Settings.batch`, 5), the lease and the claims held 30 s and renewed every quarter of
-that while it works (a mention asked takes 1 to 2.5 s at size); it looks for work every 10 s when nothing wakes it,
+that while it works, from the claim on (since 2026-12-17 the check of the toolchain user, `ready`, is inside the
+renewal too: a stall there cannot outlast the claims) (a mention asked takes 1 to 2.5 s at size); it looks for work every 10 s when nothing wakes it,
 every second while it waits for the vectors. In the server (`RECONCILE_WORKER_IN_SERVER`, a background task, woken by
 the writes of the classes it marks and by `hooks.emit_work_marked`) or apart: `pangloss reconcile worker [--batch N]
 [--once]` (`--once`: what can be done now, say how many, and stop). Only once

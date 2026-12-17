@@ -704,6 +704,12 @@ problems) is a red toast, and the list is read again.
 per version, oldest on the left, each `w-[26rem]`, with a sticky header (version, op, who, when). If the graph is ahead
 of the history (a gap at the end), a last column "Current (not recorded)" from the item's own read.
 
+**From a version** (2026-12-17): `?from=N` shows only the columns of version N and after (the first compared with
+nothing before it), with a line "From version N on" and a link to every version. A citation marked "changed since
+cited" links here, from the version it cited: `CitedVersions`, a part action of the class `PGCitation` (the manifest's
+`partActions`, place `inline`), which the core draws after the mark without naming this module
+([entity-identity.md](entity-identity.md), "Changed since cited links to what changed").
+
 **Alignment** (`align.ts`; core's `interface-core/src/schema/align.ts` since step 7.5 of the spaces plan, shared with
 comparison's page of two statements, which pairs parts by place where two statements share no ids): the versions are merged into one tree of rows. For an object, its model's fields in the
 model's order; a list of objects with ids is the union of the ids, in the order they first appear; a list of entity

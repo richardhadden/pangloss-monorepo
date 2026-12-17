@@ -55,7 +55,8 @@ These are the facts that most mistakes come from not knowing.
    node with its own history. Do not write "inline", "embedded" or "nested" of an entity.
    A document names another document without containing it only by **citing** it: `evidence: list[Cites[Statement]]`
    (a `PGCitation` node of the citing document, with the id; `implementation_docs/entity-identity.md`, part 3). What is cited
-   cannot be changed without `acknowledge_citations`, nor removed. Any other relation to a document is containment.
+   cannot be changed without `acknowledge_citations`, nor removed (the form locks it: no ✕ or ✂, and asks before a save
+   that changes it). Any other relation to a document is containment.
 3. **Everything that is not a literal is a node.** Documents, entities, embedded objects, reified relations, semantic
    spaces and conjunctions are nodes; literals are properties. Every relation is two edges: `field_name` forward and a
    reverse edge with `reverse: true`. The top-level document or entity is the *head node*; what is nested in it
@@ -95,7 +96,8 @@ These are the facts that most mistakes come from not knowing.
    with `core_setting(name, settings)`; never `getattr` with a default of its own); they are read from the environment
    and `.env`, and checked against their types, at `initialise()`. No message shows a secret's value: quote a value
    with `X.quote(value)` (`implementation_docs/settings.md`, "An app's settings", "Secret settings"; `pangloss
-   settings` lists them).
+   settings` lists them); as a last guard a log line (`logs.redact`) and an API error response (`HideSecrets`) hide
+   any secret's value whatever raised.
 10. **A changed model with data behind it is a migration** (`pangloss makemigrations`, then `pangloss migrate`). The
     API will not start with migrations pending. What is not data (field bindings, markers, interface settings) is not
     seen by migrations.

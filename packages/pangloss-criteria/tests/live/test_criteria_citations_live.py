@@ -455,3 +455,80 @@ async def test_explain_a_description_with_a_cited_anchor(clear_database):
     assert told.in_full.startswith(
         f"from the anchor {court.letters.id} (1 hops): 1 heads"
     )
+
+
+@no_type_check
+async def test_a_cited_basis_made_of_a_part_is_found_when_its_head_is_written(
+    clear_database,
+):
+    """A cited basis whose `via` is a part of a head (an app resolved a citation of the part through what it rests on,
+    recording the part as chosen): the worker's `cited_parts` gives the part's id when that head is written, so a
+    description that names it is chosen, as for a part that a citation names"""
+    import uuid
+
+    from pangloss_criteria.worker import cited_parts, database
+    from pangloss_models import ModelRegistry, citations, hooks
+
+    importlib.reload(pangloss_criteria.models)
+    parts: dict[str, str] = {}
+
+    async def resolver(type_name, id, tx):
+        if type_name != "Note" or str(id) not in parts:
+            return None
+        return hooks.ResolvedCitation(
+            targets=(("Source", parts[str(id)]),),
+            rule="note",
+            key=f"key-{id}",
+            label="A note",
+            via=("Note", uuid.UUID(str(id))),
+        )
+
+    before = citations._basis_enabled
+    hooks.resolve_citation.append(resolver)
+    citations.enable_cited_basis()
+    try:
+
+        class Source(Document):
+            pass
+
+        class Note(Document):
+            text: str = ""
+
+        class Notebook(Document):
+            """(a head whose notes are its parts)"""
+
+            notes: list[Note]
+
+        class Argument(Document):
+            evidence: list[Cites[Source]]  # ty: ignore[invalid-type-form]
+
+        initialise()
+
+        source = await Source.Create(label="Letters").save()
+        notebook = await Notebook.Create(
+            label="Notebook", notes=[{"type": "Note", "label": "On the letters"}]
+        ).save(detail=True)
+        note = notebook.notes[0]
+        parts[str(note.id)] = str(source.id)
+        await Argument.Create(
+            label="Argued", evidence=[{"type": "Note", "id": note.id}]
+        ).save()
+        db = database()
+
+        @db.read_transaction
+        async def read(tx):
+            return await cited_parts(tx, [str(notebook.id)])
+
+        assert await read() == [str(note.id)]
+        # (and a head that holds no part a basis is made of gives nothing)
+        other = await Notebook.Create(label="Empty", notes=[]).save()
+
+        @db.read_transaction
+        async def none(tx):
+            return await cited_parts(tx, [str(other.id)])
+
+        assert await none() == []
+    finally:
+        hooks.resolve_citation.remove(resolver)
+        citations._basis_enabled = before
+        ModelRegistry._reset()

@@ -1,5 +1,5 @@
-import { ApiError, badgeClass, ConsoleButton, getItem, ItemHeading, numberBadgeClass, PageTitle, RequireLogin, useApi, useComponent, useModels, useTranslations, PageFrame } from "@pangloss/interface-core";
-import { useNavigate } from "@solidjs/router";
+import { ApiError, badgeClass, buttonClass, ConsoleButton, firstParam, getItem, ItemHeading, numberBadgeClass, PageTitle, RequireLogin, useApi, useComponent, useModels, useTranslations, PageFrame } from "@pangloss/interface-core";
+import { useNavigate, useSearchParams } from "@solidjs/router";
 import type { RouteProps } from "@solidjs/router";
 import { createMemo, Errored, For, Loading, onSettled, Show } from "solid-js";
 import { align } from "../align";
@@ -20,9 +20,12 @@ interface Column {
   current: boolean;
 }
 
-/** The columns, oldest first: each recorded version with content, and what the item is now if it is not one of them */
-export function columnsOf(contents: Contents, now?: Content): Column[] {
-  const columns: Column[] = contents.versions.map((version) => ({
+/**
+ * The columns, oldest first: each recorded version with content, and what the item is now if it is not one of them.
+ * `from`: only the versions from that one on (the version a citation was of, to now: `?from=`)
+ */
+export function columnsOf(contents: Contents, now?: Content, from?: number): Column[] {
+  const columns: Column[] = contents.versions.filter((version) => from === undefined || version.version >= from).map((version) => ({
     record: version,
     version: version.version,
     content: version.content,
@@ -126,11 +129,14 @@ function Cells(props: { row: AlignedRow; last: boolean }) {
   );
 }
 
-/** Every version side by side, in a box that scrolls sideways, starting at the right (the newest) */
-export function Compare(props: { type: string; contents: Contents; now?: Content }) {
+/**
+ * Every version side by side, in a box that scrolls sideways, starting at the right (the newest); with `from`, those
+ * from that version on
+ */
+export function Compare(props: { type: string; contents: Contents; now?: Content; from?: number }) {
   const definitions = useModels();
   const { t } = useTranslations();
-  const columns = createMemo(() => columnsOf(props.contents, props.now));
+  const columns = createMemo(() => columnsOf(props.contents, props.now, props.from));
   const rows = createMemo(() =>
     align(
       definitions,
@@ -170,7 +176,7 @@ export function Compare(props: { type: string; contents: Contents; now?: Content
   );
 }
 
-function Loaded(props: { type: string; id: string }) {
+function Loaded(props: { type: string; id: string; from?: number }) {
   const api = useApi();
   const { t } = useTranslations();
   const contents = createMemo(() => getContents(api, props.type, props.id));
@@ -200,7 +206,18 @@ function Loaded(props: { type: string; id: string }) {
       <ItemHeading
         text={t("history_page_title", "History of {label}", { label: (item()?.label as string | undefined) ?? props.id })}
       />
-      <Compare type={props.type} contents={contents()} now={item() as Content | undefined} />
+      {/* (from a version on: the one a citation was of, from its "changed since cited") */}
+      <Show when={props.from}>
+        {(from) => (
+          <p class="mb-3 flex flex-wrap items-center gap-3 text-sm text-slate-700" data-testid="history-from">
+            {t("history_from", "The versions from version {version} on.", { version: from().toLocaleString() })}
+            <a class={buttonClass("quiet")} href={`/${props.type}/${encodeURIComponent(props.id)}/history`}>
+              {t("history_compare", "Every version")}
+            </a>
+          </p>
+        )}
+      </Show>
+      <Compare type={props.type} contents={contents()} now={item() as Content | undefined} from={props.from} />
     </>
   );
 }
@@ -210,6 +227,12 @@ export default function HistoryPage(props: RouteProps<"/:type/:id/history">) {
   const ErrorMessage = useComponent("ErrorMessage");
   const { t } = useTranslations();
   const navigate = useNavigate();
+  // (`?from=N`: the versions from N on, as a citation's "changed since cited" links here; read in the body)
+  const [search] = useSearchParams();
+  const from = () => {
+    const given = Number(firstParam(search.from));
+    return Number.isInteger(given) && given > 0 ? given : undefined;
+  };
   return (
     // (giving up logging in goes back to the item)
     <RequireLogin onCancel={() => navigate(`/${props.params.type}/${encodeURIComponent(props.params.id)}`, { replace: true })}>
@@ -226,7 +249,7 @@ export default function HistoryPage(props: RouteProps<"/:type/:id/history">) {
         >
           <Loading fallback={<p>{t("loading", "Loading…")}</p>}>
             <Show when={props.params.id} keyed>
-              {(id) => <Loaded type={props.params.type} id={id} />}
+              {(id) => <Loaded type={props.params.type} id={id} from={from()} />}
             </Show>
           </Loading>
         </Errored>

@@ -552,31 +552,87 @@ async def test_a_judgement_made_with_its_statements_in_one_create_heads_has_its_
 async def test_a_judgement_in_a_batch_whose_citation_names_the_wrong_class_is_refused(
     clear_database, db_driver
 ):
-    """Its fields are checked against the class its citation names (the statement is not stored yet), so a wrong
-    class could let through a field of neither statement: the write's own check of a citation's `target_type`
-    refuses it (`pangloss_cypher.citations`), and nothing of the batch is written"""
-    from pangloss_models import PanglossReferenceError, create_heads
+    """Its fields are checked against the class the statement is made as in the batch, so a field of the class the
+    citation wrongly names is refused as a field of neither statement; with fields of the true class, the write's
+    own check of a citation's `target_type` refuses the citation (`pangloss_cypher.citations`); either way nothing
+    of the batch is written"""
+    from pangloss_models import (
+        PanglossReferenceError,
+        PanglossWriteRefused,
+        create_heads,
+    )
 
     from pangloss_testing.similar_models import declare
 
     m = kept(declare, compared=True)
     ids = await entities(m)
-    born = m.Factoid.Create(label="a birth", statements=[birth("Ada is born", ids["ada"], ids["mill"])])._to_db_model()  # fmt: skip
-    gave = m.Factoid.Create(label="a giving", statements=[giving("gave", ids["doer"], ids["receiver"])])._to_db_model()  # fmt: skip
-    judgement = m.StatementJudgement.Create(
-        label="j",
-        verdict="disagree",
-        statement={"type": "Birth", "id": born.statements[0].id},
-        # (a Transfer, said to be a MemberOf: `member` is a field of neither the birth nor the giving)
-        other={"type": "MemberOf", "id": gave.statements[0].id},
-        fields=["member"],
-    )
+
+    def batch(fields: list[str]):
+        born = m.Factoid.Create(label="a birth", statements=[birth("Ada is born", ids["ada"], ids["mill"])])._to_db_model()  # fmt: skip
+        gave = m.Factoid.Create(label="a giving", statements=[giving("gave", ids["doer"], ids["receiver"])])._to_db_model()  # fmt: skip
+        judgement = m.StatementJudgement.Create(
+            label="j",
+            verdict="disagree",
+            statement={"type": "Birth", "id": born.statements[0].id},
+            # (a Transfer, said to be a MemberOf: `member` is a field of neither the birth nor the giving)
+            other={"type": "MemberOf", "id": gave.statements[0].id},
+            fields=fields,
+        )
+        return born, gave, judgement
 
     before = await settled(db_driver)
+    with pytest.raises(
+        PanglossWriteRefused, match="'member' is not a field of Birth or Transfer"
+    ):
+        await create_heads(*batch(["member"]))
+    assert counts(db_driver) == before
     with pytest.raises(PanglossReferenceError, match="is a Transfer, not a MemberOf") as refused:  # fmt: skip
-        await create_heads(born, gave, judgement)
+        await create_heads(*batch(["givenTo"]))
     assert refused.value.item_index == 2
     assert counts(db_driver) == before
+
+
+@pytest.mark.kept_models
+@no_type_check
+async def test_a_judgement_in_a_batch_whose_citation_names_a_parent_class_has_its_fields_checked_against_the_class_made(
+    clear_database, db_driver
+):
+    """A citation may name a parent class of what it cites (`Statement` of a Transfer): in a `create_heads` the fields
+    are checked against the class the statement is made as in the batch (`citations.made_together`), not the parent,
+    which has none of a Transfer's own fields"""
+    from pangloss_models import PanglossWriteRefused, create_heads
+
+    from pangloss_testing.similar_models import declare
+
+    m = kept(declare, compared=True)
+    ids = await entities(m)
+
+    def made_with_judgement(fields: list[str]):
+        born = m.Factoid.Create(label="a birth", statements=[birth("Ada is born", ids["ada"], ids["mill"])])._to_db_model()  # fmt: skip
+        gave = m.Factoid.Create(label="a giving", statements=[giving("gave", ids["doer"], ids["receiver"])])._to_db_model()  # fmt: skip
+        judgement = m.StatementJudgement.Create(
+            label="j",
+            verdict="disagree",
+            statement={"type": "Birth", "id": born.statements[0].id},
+            # (a Transfer, cited as a Statement: a parent class of it)
+            other={"type": "Statement", "id": gave.statements[0].id},
+            fields=fields,
+        )
+        return born, gave, judgement
+
+    *_, made = await create_heads(*made_with_judgement(["givenTo"]))
+    (row,) = run(
+        db_driver,
+        "MATCH (j:StatementJudgement {id: $id}) RETURN j.fields AS fields",
+        id=str(made.id),
+    )
+    assert list(row["fields"]) == ["given_to"]
+
+    # (and a field of neither class made is still refused, named by the classes made)
+    with pytest.raises(
+        PanglossWriteRefused, match="is not a field of Birth or Transfer"
+    ):
+        await create_heads(*made_with_judgement(["colourOfEyes"]))
 
 
 @pytest.mark.kept_models

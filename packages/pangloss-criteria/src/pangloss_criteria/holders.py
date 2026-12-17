@@ -3,7 +3,8 @@ those a description can be inside, and those the criteria of some description co
 
 from typing import Any
 
-from pangloss_models import ModelRegistry
+from pangloss_models import ModelRegistry, hooks
+from pangloss_models.citations import BASIS
 from pangloss_models.field_definitions import (
     RelationToCitation,
     RelationToDocument,
@@ -133,6 +134,13 @@ def reached() -> set[type]:
             for cited in getattr(option, "cited", ()):
                 if cited in declared:
                     found.add(cited)
+            # (and what a cited basis beside it was made of, its `via`, which a search matches by its id: of any
+            # class an installed app makes bases of, `hooks.cited_through`, not only those the field cites)
+            if getattr(target, "__name__", None) == BASIS:
+                for name in hooks.cited_through_classes():
+                    through = models.get(name)
+                    if through is not None and through in declared:
+                        found.add(through)
             if isinstance(base, type):
                 inside = described or (
                     bool(descriptions) and issubclass(base, descriptions)

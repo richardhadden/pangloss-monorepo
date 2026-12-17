@@ -1,4 +1,5 @@
-import { createMemo, createSignal, Errored, For, Loading, Show } from "solid-js";
+import { createContext, createMemo, createSignal, Errored, For, Loading, onSettled, Show, useContext } from "solid-js";
+import type { Accessor } from "solid-js";
 import { ApiError, citedBy, getItem } from "../api";
 import type { CitedBy, CitingDocument } from "../api";
 import {
@@ -11,11 +12,14 @@ import {
   useTranslations,
 } from "../context";
 import { badgeClass, buttonClass } from "../primitives";
-import { CITATION, CITED_BASIS, getModel, isCitation, itemHref, UNPROTECTED_CITATION } from "../schema";
+import { CITATION, CITED_BASIS, comparableItem, getModel, isCitation, itemHref, sameValue, UNPROTECTED_CITATION } from "../schema";
 export { CITED_BASIS };
+import type { FormData } from "../schema";
 import type { ModelDefinitions } from "../types";
+import { PartActions } from "./Customised";
 import { chipActionClass, joinedRemoveClass } from "./form/styles";
 import { GlobalSearch } from "./GlobalSearch";
+import { holdsId } from "./nesting";
 
 // (the classes of a citation are the schema's: `align` asks too)
 export { CITATION, UNPROTECTED_CITATION, isCitation };
@@ -102,7 +106,9 @@ export function citedIn(holder: unknown): string[] {
 /**
  * The marks of a citation (`Cites[T]`): that what it cites has been removed since, or changed since; in a form (with
  * `onSeen`), "Seen", which takes the second off. Nothing for a citation of what is there as it was cited. Drawn by
- * `CitationChips` after the chips, or apart from them where they are not on a line of their own (a summary).
+ * `CitationChips` after the chips, or apart from them where they are not on a line of their own (a summary). After
+ * "changed since cited", what the interface modules add beside the citation as a part (`partActions` at `inline`,
+ * given the citation: history's link to its page of versions from the one cited)
  */
 export function CitationMarks(props: {
   value: Data;
@@ -122,6 +128,7 @@ export function CitationMarks(props: {
         <span class={`${badgeClass} border-amber-700/60 text-amber-900`}>
           {t("citation_changed", "changed since cited")}
         </span>
+        <PartActions type={CITATION} item={props.value} page={props.onSeen ? "edit" : "item"} place="inline" />
         <Show when={props.onSeen}>
           <button
             type="button"
@@ -424,6 +431,194 @@ const byPart = (rows: CitedBy[]): CitedPart[] => {
 };
 
 /**
+ * The citations that protect what they cite (`implementation_docs/entity-identity.md`, part 3): those in a published
+ * document. One in a document not yet published refuses nothing (it is marked, if what it cites changes)
+ */
+export const protecting = (rows: readonly CitedBy[]): CitedBy[] =>
+  rows.filter((row) => row.published && !row.hidden && !!row.id && !!row.type);
+
+/** The node of `value` with the id `id` (a document or a part of one; never an entity, which is not part of it) */
+export function nodeWithId(definitions: ModelDefinitions, value: unknown, id: string): FormData | undefined {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = nodeWithId(definitions, item, id);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (typeof value !== "object" || value === null) return undefined;
+  const data = value as Data;
+  const type = text(data.type);
+  if (type && getModel(definitions, type)?.kind === "Entity") return undefined;
+  if (data.id === id) return data;
+  for (const [key, held] of Object.entries(data)) {
+    if (key === "meta" || typeof held !== "object") continue;
+    const found = nodeWithId(definitions, held, id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * What of a part is compared to tell whether a save changes it, as near as the form can tell to the server's normal
+ * form: what would be sent (`comparableItem`), without the ids of the nodes in it and their `meta` (an entity is kept
+ * as it is: by its id). The server decides in the end: what the form misses (a field of the head the class is
+ * `cited_with`) is refused by the save, and asked about then
+ */
+function citedContent(definitions: ModelDefinitions, part: FormData): unknown {
+  const strip = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(strip);
+    if (typeof value !== "object" || value === null) return value;
+    const data = value as Data;
+    const type = text(data.type);
+    if (type && getModel(definitions, type)?.kind === "Entity") return data;
+    return Object.fromEntries(
+      Object.entries(data)
+        .filter(([key]) => key !== "id" && key !== "meta")
+        .map(([key, inner]) => [key, strip(inner)]),
+    );
+  };
+  return strip(comparableItem(definitions, part));
+}
+
+/**
+ * What a save of `now` would change or remove of what published documents cite, from `base` (the saved version the
+ * form is based on), by the citations `rows` (`citedBy` of the head `headId`): each citing document of each such part,
+ * as the API names them when it refuses (`citedRefusal`). A part `base` has not is not compared
+ */
+export function citedChanges(
+  definitions: ModelDefinitions,
+  base: FormData,
+  now: FormData,
+  rows: readonly CitedBy[],
+  headId: string,
+): { changed: CitingDocument[]; removed: CitingDocument[] } {
+  const changed: CitingDocument[] = [];
+  const removed: CitingDocument[] = [];
+  for (const part of byPart(protecting(rows))) {
+    const before = part.target === headId ? base : nodeWithId(definitions, base, part.target);
+    if (!before) continue;
+    const after = part.target === headId ? now : nodeWithId(definitions, now, part.target);
+    const citing = part.by.map((row) => ({
+      target: part.target,
+      targetLabel: part.label,
+      id: row.id!,
+      type: row.type!,
+      label: row.label ?? "",
+    }));
+    if (!after) removed.push(...citing);
+    else if (!sameValue(citedContent(definitions, before), citedContent(definitions, after))) changed.push(...citing);
+  }
+  return { changed, removed };
+}
+
+/**
+ * What a form knows of the citations of its item (`CitedPartsProvider`, given by `ItemForm`): who cites each part, and
+ * whether something holds a cited part (it is not removed, cut, or put elsewhere then: the save would be refused)
+ */
+export interface CitedParts {
+  /** The published documents that cite the part with this id (reactive; none until they are read) */
+  of: (id: string) => CitedBy[];
+  /** Whether `value` is, or holds, a part that a published document cites (reactive) */
+  within: (value: unknown) => boolean;
+}
+
+const CitedPartsContext = createContext<CitedParts>({ of: () => [], within: () => false });
+export const useCitedParts = () => useContext(CitedPartsContext);
+// (in Solid 2 the context is its own provider)
+export const CitedPartsProvider = CitedPartsContext;
+
+/** The `CitedParts` of the citations `rows` of the head `headId` (the head itself is not a part: it is not removed in a form) */
+export function citedPartsOf(rows: Accessor<readonly CitedBy[]>, headId: string | undefined): CitedParts {
+  const parts = createMemo(() => byPart(protecting(rows())).filter((part) => part.target !== headId));
+  return {
+    of: (id) => parts().find((part) => part.target === id)?.by ?? [],
+    within: (value) => parts().some((part) => holdsId(value, part.target)),
+  };
+}
+
+/**
+ * A lock on the head bar of a part that published documents cite (`by`): it cannot be removed, and a change of it is
+ * confirmed when the form is saved. Its title says how many; pressed, it shows who, as chips, until it is pressed
+ * again, a click lands elsewhere, or Escape
+ */
+export function CitedLock(props: { by: CitedBy[]; class: string }) {
+  const ReferenceChip = useComponent("ReferenceChip");
+  const { t } = useTranslations();
+  const [open, setOpen] = createSignal(false);
+  let root: HTMLDivElement | undefined;
+  onSettled(() => {
+    const away = (event: MouseEvent) => {
+      if (root && !root.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("click", away);
+    return () => document.removeEventListener("click", away);
+  });
+  const said = () => t("cited_lock", "Cited as evidence by {count}", { count: props.by.length.toLocaleString() });
+  return (
+    <div
+      class="relative flex"
+      ref={root}
+      data-cited-lock
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open()) {
+          event.stopPropagation();
+          setOpen(false);
+        }
+      }}
+    >
+      <button
+        type="button"
+        class={props.class}
+        aria-label={said()}
+        title={said()}
+        aria-expanded={open() ? "true" : "false"}
+        onClick={() => setOpen(!open())}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          class="size-4 select-none fill-none stroke-current stroke-[1.75]"
+          stroke-linecap="square"
+          aria-hidden="true"
+        >
+          <path d="M5.5 11h13v9h-13zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11" />
+        </svg>
+      </button>
+      <Show when={open()}>
+        <div
+          role="dialog"
+          aria-label={t("cited_heading", "Cited as evidence")}
+          class="absolute top-full right-0 z-30 mt-1 flex w-max max-w-[min(28rem,80vw)] flex-col gap-2 rounded-xs border-[0.5px] border-slate-400/70 bg-white p-3 text-sm shadow-lg"
+          data-cited-lock-by
+        >
+          <h3 class="text-xs font-semibold text-slate-600 uppercase select-none">{t("cited_heading", "Cited as evidence")}</h3>
+          <ul class="flex flex-col items-start gap-2">
+            <For each={props.by}>
+              {(row) => (
+                <li class="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+                  <ReferenceChip type={row.type!} label={row.label ?? ""} href={itemHref({ type: row.type!, id: row.id! })} />
+                  <Show when={row.changed}>
+                    <span class={`${badgeClass} border-amber-700/60 text-amber-900`}>
+                      {t("citation_changed", "changed since cited")}
+                    </span>
+                  </Show>
+                </li>
+              )}
+            </For>
+          </ul>
+          <p class="text-slate-700">
+            {t(
+              "cited_lock_text",
+              "A change to it is confirmed when you save, and marks each citation as changed. It cannot be removed while it is cited.",
+            )}
+          </p>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+/**
  * Says, of a document, which of it is cited as evidence and by what: a line for the document or each part that is
  * cited, with the citing documents as chips. Nothing for a document that nothing cites. In a form (`editing`) it
  * also says what that means for a change.
@@ -434,12 +629,15 @@ export function CitedByNotice(props: {
   editing?: boolean;
   /** (on a page that does not space what it holds, as a form does: the space below it) */
   class?: string;
+  /** The citations, where they are read already (the form, which locks what they cite): not read again here */
+  rows?: Accessor<CitedBy[]>;
 }) {
   const api = useApi();
   const ReferenceChip = useComponent("ReferenceChip");
   const { t } = useTranslations();
   const session = useSessionKey();
   const rows = createMemo(() => {
+    if (props.rows) return props.rows();
     session();
     return citedBy(api, props.type, props.id).catch(() => [] as CitedBy[]);
   });

@@ -21,17 +21,30 @@ import re
 from typing import Any
 
 import neo4j
+import neo4j.time
 
 EPOCH = datetime.datetime(1970, 1, 1)
 NANOSECONDS = 1_000_000_000
 
 
 def refused(value: Any) -> bool:
-    """A value Memgraph's decoder may refuse: a naive datetime before 1970. (Only those with a time of day are
-    refused; midnight is sent as text too, so the rule is simple and the same for every value of a field)"""
+    """A value Memgraph's decoder may refuse: a naive datetime before 1970, Python's or the driver's own
+    (`neo4j.time.DateTime`, which a value read is, and may be sent again: a migration's rewrite of annotated values
+    does). (Only those with a time of day are refused; midnight is sent as text too, so the rule is simple and the same
+    for every value of a field)"""
+    if isinstance(value, neo4j.time.DateTime):
+        return value.tzinfo is None and value.year < EPOCH.year
     return (
         isinstance(value, datetime.datetime) and value.tzinfo is None and value < EPOCH
     )
+
+
+def text_of(value: Any) -> str:
+    """The ISO text of a naive datetime, Python's or the driver's (its nanoseconds cut to microseconds, which is what
+    Memgraph keeps)"""
+    if isinstance(value, neo4j.time.DateTime):
+        value = value.to_native()
+    return value.isoformat()
 
 
 def holds_refused(value: Any) -> bool:
@@ -50,7 +63,7 @@ def rebuilt(value: Any, ref: str, depth: int = 0) -> tuple[Any, str]:
     """What is sent for `value` (which holds a refused datetime), and a Cypher expression that makes the value again
     from what is sent, which is at `ref`"""
     if refused(value):
-        return value.isoformat(), f"localDateTime({ref})"
+        return text_of(value), f"localDateTime({ref})"
     if isinstance(value, dict):
         sent: dict[str, Any] = {}
         entries = []

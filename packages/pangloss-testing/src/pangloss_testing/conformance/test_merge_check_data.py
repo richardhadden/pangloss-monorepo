@@ -154,3 +154,21 @@ async def test_a_large_merge_that_stopped_is_reported_as_unfinished(
     await m.Person.merge(absorb=b.id, into=a.id, allow_large=True)
     assert await ops().unfinished_merges() == []
     assert await ops().stray_references() == []
+
+
+@no_type_check
+async def test_the_merges_that_stand_of_a_class_are_found_until_they_are_undone(
+    db_driver, clear_database
+):
+    """(what `pangloss migrate` asks before it deletes a class: a merge of its entities that stands is refused)"""
+    m = declare()
+    a, b = await person(m, "A"), await person(m, "B")
+    merge = (await m.Person.merge(absorb=b.id, into=a.id)).merge
+
+    assert [found.id for found in await ops().merges_of_classes(["Person"])] == [
+        merge.id
+    ]
+    assert await ops().merges_of_classes(["Mention"]) == []
+
+    await m.Person.unmerge(merge.id)
+    assert await ops().merges_of_classes(["Person"]) == []

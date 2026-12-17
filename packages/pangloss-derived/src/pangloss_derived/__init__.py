@@ -162,6 +162,14 @@ async def resolve_citation(type_name: str, id: Any, tx: Any) -> Any:
     return await resolve(type_name, id, tx)
 
 
+def cited_through_classes() -> list[str]:
+    """(`hooks.cited_through`) a basis is made of a derived document, or of a part of one: the derived document
+    classes, and what the templates of the rules write"""
+    from pangloss_derived.citing import classes_inside
+
+    return sorted(classes_inside())
+
+
 async def mark_citations(tx: Any, op: str, model: type, id: Any) -> None:
     """(`hooks.in_write`) the citations made through a derived document follow what the worker does to it"""
     from pangloss_derived.citing import mark_citations as mark
@@ -259,6 +267,7 @@ def _install() -> None:
     hooks.references_not_counted.append(uncounted_classes)
     hooks.edges_of_no_field.append(has_shortcut_classes)
     hooks.resolve_citation.append(resolve_citation)
+    hooks.cited_through.append(cited_through_classes)
     hooks.work_marked.append(wake_for_marked)
     hooks.after_write.append(wake_worker)
     hooks.head_view_extras.append(derived_section)

@@ -46,7 +46,18 @@ class _Refusal(Exception):
 
 
 class PanglossMetaError(_Refusal):
-    pass
+    """An option a meta class does not have (`pangloss_models.meta_options`). Raised while the class is declared, so
+    there is no class to give a `fix` of: `options` says, for each option refused, the names it may be changed to
+    (its new name, or the nearest), and `pangloss check` offers those as fixes at the keyword"""
+
+    def __init__(
+        self,
+        *args: object,
+        options: dict[str, tuple[str, ...]] | None = None,
+        **kwargs,
+    ):
+        super().__init__(*args, **kwargs)
+        self.options = options or {}
 
 
 class PanglossAwaitingInitialisation(Exception):

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import {
+  ApiError,
   ApiProvider,
   ComponentsProvider,
   defaultComponents,
@@ -60,7 +61,15 @@ const ENTRIES = [
 ];
 
 function show(
-  options: { model?: ModelDefinition; id?: string; merges?: MergeRecord[]; direct?: boolean; user?: string; entries?: typeof ENTRIES } = {},
+  options: {
+    model?: ModelDefinition;
+    id?: string;
+    merges?: MergeRecord[];
+    direct?: boolean;
+    user?: string;
+    entries?: typeof ENTRIES;
+    migrated?: boolean;
+  } = {},
 ) {
   const api = {
     baseUrl: "/api",
@@ -69,8 +78,12 @@ function show(
       if (path === "/merges/permissions") return { direct: options.direct ?? true, large: false, limit: 1000 };
       throw new Error(`not expected: GET ${path}`);
     }),
-    post: vi.fn(async (path: string, body: { dryRun?: boolean }) => {
+    post: vi.fn(async (path: string, body: { dryRun?: boolean; confirmMigrated?: boolean }) => {
       if (path === "/merges/m1/undo") {
+        // (as the API refuses an undo of a merge the database was migrated since, until it is asked again)
+        if (options.migrated && !body.dryRun && !body.confirmMigrated) {
+          throw new ApiError(409, "The database was migrated since the merge: undo again to go on");
+        }
         return { merge: merge({ state: body.dryRun ? "done" : "undone" }), restored: 2, heads: 1, unmatched: [], madeSince: [], fieldsRestored: true };
       }
       throw new Error(`not expected: POST ${path}`);
@@ -206,4 +219,23 @@ test("nothing for a merge undone, nor for a document, whose merges are not asked
   await settle();
   expect($('[data-testid="history-merge-entry"]')).toBeNull();
   expect(api.get).not.toHaveBeenCalled();
+});
+
+test("an undo refused as the database was migrated since points to the merge's page, which lists what can go back, not to a list not on view", async () => {
+  const { api, changed } = show({ migrated: true });
+  await settle();
+  $('[data-testid="history-merge-undo"]')!.click();
+  await settle();
+  $('[data-testid="merge-undo-confirm"]')!.click();
+  await settle();
+  const notice = $('[data-testid="merge-undo-migrated"]')!;
+  expect(notice.textContent).toContain("listed on the merge's page");
+  expect(notice.textContent).not.toContain("listed on the page.");
+  expect($('[data-testid="merge-undo-migrated-open"]')!.getAttribute("href")).toBe("/merges/m1");
+  expect(changed).not.toHaveBeenCalled();
+  // (asked again, it is undone)
+  $('[data-testid="merge-undo-confirm"]')!.click();
+  await settle();
+  expect(api.post).toHaveBeenLastCalledWith("/merges/m1/undo", { confirmMigrated: true });
+  expect(changed).toHaveBeenCalledTimes(1);
 });

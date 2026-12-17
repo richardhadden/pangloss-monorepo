@@ -147,7 +147,19 @@ whose name is of a secret's form (below) is taken as secret, marked or not.
   stands alone), it is
   raised again as a `PanglossInitialisationError` with each value replaced by `<NAME: (a secret, not shown)>`, from
   nothing (`told_without_secrets`, `model_registry.running_an_apps_check`). So `pangloss check` and the server's start
-  show none either. An accessor an app calls later (in a request) is not wrapped: it is to use `quote`.
+  show none either. An accessor an app calls later (in a request) is not wrapped: it is to use `quote`; but see the
+  next point.
+- **Nor what a request or a log line says** ✅ (2026-12-17). Whatever raises while a request is answered, and however
+  its message was written, the answer of an error (a status of 400 or more: an exception handler's `detail`, a
+  route's `HTTPException`, a 500, an app's middleware) is passed through `pangloss_api.errors.HideSecrets`, the
+  outermost middleware, which hides each value of `secret_values` by the same rule (`hide_current_secrets`; JSON
+  string by string, an answer `GZipMiddleware` compressed read and compressed again; an answer below 400 is not
+  held or read). Every line the `pangloss` loggers write, its traceback too, is hidden the same way in
+  `pangloss_core.logs.redact` (about 18 µs a line, measured 2026-12-17 on the core's own settings). A value under 8
+  characters is hidden as everywhere else: only where it stands as a word of its own, quoted, or after its
+  setting's name, so that a short secret does not eat ordinary words (inside another word, "aq7xb", it is left).
+  Not covered: what uvicorn itself logs (an error in an app's middleware outside the API's own, which uvicorn's
+  loggers write) and a client's own logs.
 - **A name of a secret's form is marked.** `LOOKS_SECRET` (`*_KEY`, `*_SECRET*`, `*_PASSWORD*`, `*_TOKEN*`,
   `PASSWORD`, `TOKEN`) is no rule of the settings, but the framework's test
   (`packages/pangloss-cli/tests/test_secret_settings.py`) fails for a setting of the core, a database, the client or a

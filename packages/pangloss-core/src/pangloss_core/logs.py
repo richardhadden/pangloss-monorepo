@@ -9,7 +9,9 @@ What is logged follows these rules:
 
 - Never a password, a token, an `Authorization` header, or the content of a document or entity: ids,
   model names, counts and parameter names. A secret that gets into a message anyway is replaced by
-  `[redacted]` on the way out (`redact`), as a last defence.
+  `[redacted]` on the way out (`redact`), as a last defence; and so is the value of a secret setting
+  (`Setting(..., secret=True)`, a `*_PASSWORD`, `*_KEY`...: `app_settings.hide_current_secrets`), in the message and in
+  the traceback, whoever wrote it.
 - What comes from a client (a username) is logged with `%r`, so that it cannot make a line of its own.
 - A failure is logged once, where it is dealt with.
 - Each record has the `request_id` of the request it was made in (`request_id`), if there is one.
@@ -46,7 +48,11 @@ SECRET_PATTERNS = [
 
 
 def redact(text: str) -> str:
-    """`text` with anything that looks like a secret replaced"""
+    """`text` with anything that looks like a secret replaced, and the value of each secret setting of the settings
+    in use (`app_settings.hide_current_secrets`: by the setting's name)"""
+    from pangloss_core.app_settings import hide_current_secrets
+
+    text = hide_current_secrets(text)
     for pattern in SECRET_PATTERNS:
         if pattern.groups == 1:
             text = pattern.sub(lambda match: f"{match.group(1)} {REDACTED}", text)

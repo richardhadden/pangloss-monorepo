@@ -179,6 +179,34 @@ test("a relation whose way has an edge model offers conditions on the edge's fie
   expect(compileSearch(said.at(-1))).toEqual({ sender: { exists: false } });
 });
 
+test("the menu of edges offers the edge models below the one on the way, with their own fields", async () => {
+  const withFiner = {
+    ...definitions,
+    models: { ...definitions.models, FirmCertainty: { ...model("FirmCertainty", "EdgeModel"), parent: "Certainty" } },
+    edgePatterns: {
+      ...definitions.edgePatterns,
+      FirmCertainty: {
+        fields: { level: { operators: "compare", value: { type: "int" } }, note: { operators: "text", value: { type: "str" } } },
+      },
+    },
+  } as unknown as ModelDefinitions;
+  const { said } = show({ order: false, definitions: withFiner });
+  add("sender");
+  const edges = menuOptions("Add a condition on the relation itself, for sender");
+  expect(edges.map((option) => option.textContent)).toEqual(["Certainty", "FirmCertainty"]);
+  click(edges[1]);
+  const box = document.body.querySelector<HTMLElement>('[data-search-node="FirmCertainty"]')!;
+  expect(box).not.toBeNull();
+  const inner = box.querySelector<HTMLElement>('[role="combobox"][aria-label="Add a filter"]')!;
+  click(inner);
+  const fields = [...document.getElementById(inner.getAttribute("aria-controls")!)!.querySelectorAll<HTMLElement>('[role="option"]')];
+  expect(fields.map((option) => option.textContent)).toEqual(["level", "note"]);
+  click(fields[1]);
+  type("note", "sure");
+  await settle(300);
+  expect(compileSearch(said.at(-1))).toEqual({ sender: { via: [{ type: "FirmCertainty", where: { note: { contains: "sure" } } }] } });
+});
+
 test("a form with a `via` is shown with its edges, which can be taken out", async () => {
   const initial: NodeSearch = {
     type: "Letter",

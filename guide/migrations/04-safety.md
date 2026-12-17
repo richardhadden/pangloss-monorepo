@@ -75,6 +75,8 @@ pangloss restore PATH            # put the database back to one (replaces everyt
 
 `--backup` takes a backup of the whole database just before applying (after taking the lock, so nothing else is migrating). If taking it fails, nothing is applied. A migration with a `[LOSES DATA]` change *requires* you to choose one of the two flags: there is no default, so that "I didn't think about it" is not an option. `--no-backup` is for when you have your own arrangements (a database copy, a cloud snapshot) and want to be explicit about it.
 
+A migration that deletes a class (going forwards, or going back over the one that made it) is refused while other documents cite nodes of that class (`Cites[...]`): it says how many and which. Change or remove those citations first, or give `--acknowledge-citations` to go on, and each will then cite nothing and say "removed since cited". It is refused too while a merge of entities of that class stands, and no flag goes past that: undo the merge first (`pangloss unmerge MERGE_ID --user U`).
+
 **`restore` replaces everything in the database with what the backup has.** Data written since is lost, and so is the record of migrations since (so the database is where the backup was: run `pangloss showmigrations`, and `pangloss migrate` with the code that goes with it). It asks first.
 
 What a backup *is*, where it is kept and how long it lasts depend on the database, and only Memgraph has one Pangloss can take: on Neo4j `--backup` is refused, and you make your own and give `--no-backup`. Read [chapter 9](09-memgraph.md): on Memgraph **a backup can be gone within minutes.**

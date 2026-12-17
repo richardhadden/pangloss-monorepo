@@ -307,6 +307,10 @@ def test_what_the_admin_page_refuses_it_says_and_puts_back(logged_in: Page, data
     expect(row).to_have_attribute("data-admin", "true")
     row.get_by_role("button", name="Remove admin").click()
     expect(row).to_have_attribute("data-admin", "false")
+    # (the row changes at once, before the API has answered: the API is asked until it says so)
+    deadline = time.monotonic() + 10
+    while types.admin().ok("GET", f"/api/users/{name}")["admin"] and time.monotonic() < deadline:
+        time.sleep(0.1)
     assert types.admin().ok("GET", f"/api/users/{name}")["admin"] is False
 
 

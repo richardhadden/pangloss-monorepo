@@ -1,7 +1,7 @@
-import { action, createEffect, createOptimistic, createSignal, For, onSettled, Show, untrack } from "solid-js";
-import { ApiError, citedRefusal, createItem, createWithCompanions, updateItem } from "../../api";
-import type { CitingDocument } from "../../api";
-import { CitedByNotice, CitedDialog } from "../Citation";
+import { action, createEffect, createMemo, createOptimistic, createSignal, For, onSettled, Show, untrack } from "solid-js";
+import { ApiError, citedBy, citedRefusal, createItem, createWithCompanions, updateItem } from "../../api";
+import type { CitedBy, CitingDocument } from "../../api";
+import { citedChanges, CitedByNotice, CitedDialog, CitedPartsProvider, citedPartsOf } from "../Citation";
 import type { Summary } from "../../api";
 import {
   createItemFormState,
@@ -149,6 +149,7 @@ export function ItemForm(props: ItemFormProps) {
       if (done || !latest || typeof saved !== "number" || saved === untrack(version)) return;
       const by = typeof meta?.updatedBy === "string" && meta.updatedBy !== "" ? meta.updatedBy : undefined;
       const result = state.takeIn(latest, by);
+      citedBase = latest;
       setVersion(saved);
       // (what a save was refused for is no longer so: it is based on the new version now)
       setStale(false);
@@ -164,8 +165,29 @@ export function ItemForm(props: ItemFormProps) {
     Object.keys(part.ours)
       .filter((key) => key !== "meta" && JSON.stringify(part.ours[key]) !== JSON.stringify(part.base[key]))
       .map((key) => ({ key, value: part.ours[key] }));
-  // (what a save was refused for, if it changes what other documents cite: `CitedDialog` asks)
+  // (what a save would change, or was refused for, of what other documents cite: `CitedDialog` asks)
   const [cited, setCited] = createSignal<{ changed: CitingDocument[]; removed: CitingDocument[] }>();
+  // Who cites the document and its parts, read once for the notice above the fields, the locks on the parts cited
+  // (`CitedLock`: not removed or cut), and the question before a save that changes one. Nothing until it is read
+  const headId = untrack(() => (props.version === undefined ? undefined : String(props.initial.id)));
+  const citing = createMemo(
+    (): CitedBy[] | Promise<CitedBy[]> =>
+      headId === undefined || model()?.kind !== "Document"
+        ? []
+        : citedBy(api, props.type, headId).then(
+            (rows) => (Array.isArray(rows) ? rows : []),
+            // (a help: without it the save's refusal still asks)
+            (): CitedBy[] => [],
+          ),
+    { loadingValue: [] as CitedBy[] },
+  );
+  const citedParts = citedPartsOf(citing, headId);
+  // (the saved version the form is based on, which a save is compared with: the one it was opened at, then each it
+  // took in. In a room, the one it was opened at while the room is still based on it: after another's save the form
+  // does not have it, and the save's refusal asks instead)
+  let citedBase: FormData | undefined = untrack(() => props.initial);
+  const openedAt = untrack(() => props.version);
+  const basedOn = (): FormData | undefined => (room ? (room.now().version === openedAt ? citedBase : undefined) : citedBase);
   let formElement: HTMLFormElement | undefined;
   const checks = useSaveChecks(state, () => formElement);
   const creating = () => props.version === undefined;
@@ -364,6 +386,16 @@ export function ItemForm(props: ItemFormProps) {
     // which would save the entity without it)
     const companionsSent = companions ? companions.prepare() : [];
     if (companionsSent === null) return;
+    // (it changes or removes what published documents cite: asked first, and saved with the answer. What the form
+    // cannot tell is refused by the save, and asked then)
+    const base = acknowledge === undefined && headId !== undefined ? basedOn() : undefined;
+    if (base) {
+      const found = citedChanges(definitions, base, state.plain(), untrack(citing), headId!);
+      if (found.changed.length > 0 || found.removed.length > 0) {
+        setCited(found);
+        return;
+      }
+    }
     if (companionsSent.length > 0 && sender) {
       // (a module sends the entity its own way: what is written with it cannot go that way too)
       toasts?.show(
@@ -429,21 +461,63 @@ export function ItemForm(props: ItemFormProps) {
   return (
     <RevealProvider value={() => untrack(() => props.show ?? null)}>
       <ItemFormProvider state={state}>
-        <Console
-          type={props.type}
-          label={label()}
-          formMode={creating() ? "new" : "edit"}
-          meta={props.meta}
-          item={creating() ? undefined : { type: props.type, id: String(props.initial.id) }}
-          page="edit"
-        >
-          <Show when={room}>
-            {(joined) => <RoomEditors present={joined().room().present} self={joined().room().member} />}
-          </Show>
-          <Show when={state.folds.any()}>
+        <CitedPartsProvider value={citedParts}>
+          <Console
+            type={props.type}
+            label={label()}
+            formMode={creating() ? "new" : "edit"}
+            meta={props.meta}
+            item={creating() ? undefined : { type: props.type, id: String(props.initial.id) }}
+            page="edit"
+          >
+            <Show when={room}>
+              {(joined) => <RoomEditors present={joined().room().present} self={joined().room().member} />}
+            </Show>
+            <Show when={state.folds.any()}>
+              <ConsoleButton
+                label={state.folds.allFolded() ? t("unfold_all", "Unfold all") : t("fold_all", "Fold all")}
+                onClick={state.folds.toggle}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  class="size-5 select-none fill-none stroke-current stroke-[1.5]"
+                  stroke-linecap="square"
+                  aria-hidden="true"
+                >
+                  <path d={state.folds.allFolded() ? "M7 9l5-5 5 5M7 15l5 5 5-5" : "M7 4l5 5 5-5M7 20l5-5 5 5"} />
+                </svg>
+              </ConsoleButton>
+            </Show>
+            <Show when={creating() && model()}>
+              {(made) => <NewItemActions type={props.type} model={made()} form={newItemForm} />}
+            </Show>
+            <Show when={!creating() && props.onDeleted}>
+              <DeleteButton
+                type={props.type}
+                id={String(props.initial.id)}
+                // (what to call it: the label, or the start of its text; read when the dialog opens)
+                label={itemTitle(definitions, { ...state.plain(), type: props.type })}
+                version={room ? room.room().version : (version() ?? props.version)}
+                onDeleted={() => {
+                  done = true;
+                  props.onDeleted?.();
+                }}
+              />
+            </Show>
+            <ConsoleButton label={t("cancel", "Cancel")} onClick={props.onCancel} tone="danger">
+              <CloseIcon />
+            </ConsoleButton>
+            <Show when={canStash() && props.onStashed}>
+              <ConsoleButton label={t("stash_this", "Stash this")} disabled={!state.edited()} onClick={stashFromButton}>
+                <StashIcon class="size-5" />
+              </ConsoleButton>
+            </Show>
             <ConsoleButton
-              label={state.folds.allFolded() ? t("unfold_all", "Unfold all") : t("fold_all", "Fold all")}
-              onClick={state.folds.toggle}
+              label={t("save", "Save")}
+              text
+              disabled={saving() || !state.changed()}
+              tone={model()?.kind === "Entity" ? "entity" : "document"}
+              onClick={() => void save()}
             >
               <svg
                 viewBox="0 0 24 24"
@@ -451,258 +525,218 @@ export function ItemForm(props: ItemFormProps) {
                 stroke-linecap="square"
                 aria-hidden="true"
               >
-                <path d={state.folds.allFolded() ? "M7 9l5-5 5 5M7 15l5 5 5-5" : "M7 4l5 5 5-5M7 20l5-5 5 5"} />
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
               </svg>
             </ConsoleButton>
-          </Show>
-          <Show when={creating() && model()}>
-            {(made) => <NewItemActions type={props.type} model={made()} form={newItemForm} />}
-          </Show>
-          <Show when={!creating() && props.onDeleted}>
-            <DeleteButton
-              type={props.type}
-              id={String(props.initial.id)}
-              // (what to call it: the label, or the start of its text; read when the dialog opens)
-              label={itemTitle(definitions, { ...state.plain(), type: props.type })}
-              version={room ? room.room().version : (version() ?? props.version)}
-              onDeleted={() => {
-                done = true;
-                props.onDeleted?.();
-              }}
-            />
-          </Show>
-          <ConsoleButton label={t("cancel", "Cancel")} onClick={props.onCancel} tone="danger">
-            <CloseIcon />
-          </ConsoleButton>
-          <Show when={canStash() && props.onStashed}>
-            <ConsoleButton label={t("stash_this", "Stash this")} disabled={!state.edited()} onClick={stashFromButton}>
-              <StashIcon class="size-5" />
-            </ConsoleButton>
-          </Show>
-          <ConsoleButton
-            label={t("save", "Save")}
-            text
-            disabled={saving() || !state.changed()}
-            tone={model()?.kind === "Entity" ? "entity" : "document"}
-            onClick={() => void save()}
+          </Console>
+          <form
+            ref={formElement}
+            class="@container flex flex-col gap-6"
+            aria-label={t("edit_form", "{type} form", { type: modelName(props.type) })}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save();
+            }}
           >
-            <svg
-              viewBox="0 0 24 24"
-              class="size-5 select-none fill-none stroke-current stroke-[1.5]"
-              stroke-linecap="square"
-              aria-hidden="true"
-            >
-              <path d="M5 12.5l4.5 4.5L19 7.5" />
-            </svg>
-          </ConsoleButton>
-        </Console>
-        <form
-          ref={formElement}
-          class="@container flex flex-col gap-6"
-          aria-label={t("edit_form", "{type} form", { type: modelName(props.type) })}
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <Show when={props.stashed && props.stashed.gone.length > 0}>
-            <div
-              role="alert"
-              class="flex flex-wrap items-center gap-2 rounded-xs border-[0.5px] border-amber-700/60 bg-amber-100/70 p-3 text-sm"
-            >
-              <span>
-                {t("stash_gone", "These were referred to when this was stashed, and are no longer there: they have been taken out.")}
-              </span>
-              <For each={props.stashed!.gone}>
-                {(reference) => <ReferenceChip type={reference.type} label={nameOf(reference)} />}
-              </For>
-            </div>
-          </Show>
-          <Show when={cited()}>
-            {(citing) => (
-              <CitedDialog
-                changed={citing().changed}
-                removed={citing().removed}
-                onClose={() => setCited(undefined)}
-                onSave={(acknowledge) => void save(acknowledge)}
-              />
-            )}
-          </Show>
-          <Show when={!creating() && model()?.kind === "Document"}>
-            <CitedByNotice type={props.type} id={String(props.initial.id)} editing />
-          </Show>
-          <Show when={stale()}>
-            <div
-              role="alert"
-              class="flex items-center gap-4 rounded-xs border-[0.5px] border-amber-700/60 bg-amber-100/70 p-3 text-sm"
-            >
-              <Show
-                when={!room}
-                fallback={
-                  <span data-testid="stale-taken-in">
+            <Show when={props.stashed && props.stashed.gone.length > 0}>
+              <div
+                role="alert"
+                class="flex flex-wrap items-center gap-2 rounded-xs border-[0.5px] border-amber-700/60 bg-amber-100/70 p-3 text-sm"
+              >
+                <span>
+                  {t("stash_gone", "These were referred to when this was stashed, and are no longer there: they have been taken out.")}
+                </span>
+                <For each={props.stashed!.gone}>
+                  {(reference) => <ReferenceChip type={reference.type} label={nameOf(reference)} />}
+                </For>
+              </div>
+            </Show>
+            <Show when={cited()}>
+              {(citing) => (
+                <CitedDialog
+                  changed={citing().changed}
+                  removed={citing().removed}
+                  onClose={() => setCited(undefined)}
+                  onSave={(acknowledge) => void save(acknowledge)}
+                />
+              )}
+            </Show>
+            <Show when={!creating() && model()?.kind === "Document"}>
+              <CitedByNotice type={props.type} id={String(props.initial.id)} editing rows={citing} />
+            </Show>
+            <Show when={stale()}>
+              <div
+                role="alert"
+                class="flex items-center gap-4 rounded-xs border-[0.5px] border-amber-700/60 bg-amber-100/70 p-3 text-sm"
+              >
+                <Show
+                  when={!room}
+                  fallback={
+                    <span data-testid="stale-taken-in">
+                      {t(
+                        "stale_taken_in",
+                        "Not saved: this item was saved by someone else just before. Nothing was overwritten. What they saved is in the form now, with the changes made here kept: look at it, and save again.",
+                      )}
+                    </span>
+                  }
+                >
+                  <span>
                     {t(
-                      "stale_taken_in",
-                      "Not saved: this item was saved by someone else just before. Nothing was overwritten. What they saved is in the form now, with the changes made here kept: look at it, and save again.",
+                      "stale_version",
+                      "Someone has saved this item since you opened it. Nothing was overwritten: load the new version, and make your changes again.",
                     )}
                   </span>
-                }
+                  <button type="button" class={buttonClass("ordinary")} onClick={() => props.onReload?.()}>
+                    {t("reload", "Load the new version")}
+                  </button>
+                </Show>
+              </div>
+            </Show>
+            <Show when={keptShown()}>
+              {(kept) => (
+                <div
+                  role="alert"
+                  data-testid="kept-draft"
+                  class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xs border-[0.5px] border-amber-700/60 bg-amber-100/70 p-3 text-sm"
+                >
+                  <span>
+                    <Show
+                      when={kept().by.length > 0}
+                      fallback={t(
+                        "kept_draft_unnamed",
+                        "This form has changes that were not saved, left here {when}. They are in the form now: save them, go on from them, or discard them.",
+                        { when: readableTime(new Date(kept().since).toISOString(), language()) },
+                      )}
+                    >
+                      {t(
+                        "kept_draft",
+                        "This form has changes that were not saved, made by {users} and left here {when}. They are in the form now: save them, go on from them, or discard them.",
+                        { users: kept().by.join(", "), when: readableTime(new Date(kept().since).toISOString(), language()) },
+                      )}
+                    </Show>
+                  </span>
+                  <Show
+                    when={room!.room().editors.length <= 1}
+                    fallback={<span>{t("kept_draft_others", "Others are in the form now, so nothing can be discarded.")}</span>}
+                  >
+                    <button
+                      type="button"
+                      class={buttonClass("danger")}
+                      onClick={() =>
+                        void discardDraft().then((discarded) => {
+                          if (!discarded) return;
+                          setKeptClosed(true);
+                          toasts?.show(t("toast_discarded", "Changes discarded"));
+                        })
+                      }
+                    >
+                      {t("discard_changes", "Discard changes")}
+                    </button>
+                  </Show>
+                  <button type="button" class={buttonClass("ordinary")} onClick={() => setKeptClosed(true)}>
+                    {t("set_aside_close", "Close this notice")}
+                  </button>
+                </div>
+              )}
+            </Show>
+            <Show when={asideShown().length > 0}>
+              <div
+                role="alert"
+                data-set-aside=""
+                class="flex flex-col items-start gap-2 rounded-xs border-[0.5px] border-amber-700/60 bg-amber-100/70 p-3 text-sm"
               >
                 <span>
                   {t(
-                    "stale_version",
-                    "Someone has saved this item since you opened it. Nothing was overwritten: load the new version, and make your changes again.",
+                    "set_aside",
+                    "You had changed these parts, and the version saved meanwhile no longer has them. What you had written in them is not in the form, and will not be saved:",
                   )}
                 </span>
-                <button type="button" class={buttonClass("ordinary")} onClick={() => props.onReload?.()}>
-                  {t("reload", "Load the new version")}
-                </button>
-              </Show>
-            </div>
-          </Show>
-          <Show when={keptShown()}>
-            {(kept) => (
-              <div
-                role="alert"
-                data-testid="kept-draft"
-                class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xs border-[0.5px] border-amber-700/60 bg-amber-100/70 p-3 text-sm"
-              >
-                <span>
-                  <Show
-                    when={kept().by.length > 0}
-                    fallback={t(
-                      "kept_draft_unnamed",
-                      "This form has changes that were not saved, left here {when}. They are in the form now: save them, go on from them, or discard them.",
-                      { when: readableTime(new Date(kept().since).toISOString(), language()) },
+                <ul class="flex flex-col gap-1.5">
+                  <For each={asideShown()}>
+                    {(part) => (
+                      <li class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span class="text-xs font-semibold text-slate-600 uppercase">{wherePath(part.path)}</span>
+                        <SavedValue value={part.ours} />
+                        <For each={writtenIn(part)}>
+                          {(written) => (
+                            <span class="inline-flex flex-wrap items-center gap-1">
+                              <span class="text-xs text-slate-600">{fieldName(String(part.ours.type ?? ""), written.key)}:</span>
+                              <SavedValue value={written.value} />
+                            </span>
+                          )}
+                        </For>
+                      </li>
                     )}
-                  >
-                    {t(
-                      "kept_draft",
-                      "This form has changes that were not saved, made by {users} and left here {when}. They are in the form now: save them, go on from them, or discard them.",
-                      { users: kept().by.join(", "), when: readableTime(new Date(kept().since).toISOString(), language()) },
-                    )}
-                  </Show>
-                </span>
-                <Show
-                  when={room!.room().editors.length <= 1}
-                  fallback={<span>{t("kept_draft_others", "Others are in the form now, so nothing can be discarded.")}</span>}
-                >
-                  <button
-                    type="button"
-                    class={buttonClass("danger")}
-                    onClick={() =>
-                      void discardDraft().then((discarded) => {
-                        if (!discarded) return;
-                        setKeptClosed(true);
-                        toasts?.show(t("toast_discarded", "Changes discarded"));
-                      })
-                    }
-                  >
-                    {t("discard_changes", "Discard changes")}
-                  </button>
-                </Show>
-                <button type="button" class={buttonClass("ordinary")} onClick={() => setKeptClosed(true)}>
+                  </For>
+                </ul>
+                <button type="button" class={buttonClass("ordinary")} onClick={closeAside}>
                   {t("set_aside_close", "Close this notice")}
                 </button>
               </div>
+            </Show>
+            <Show when={model()}>
+              <ItemFields
+                model={model()!}
+                path={() => []}
+                focusLabel={creating()}
+                title
+                newItem={creating() ? newItemForm : undefined}
+                editing={!creating()}
+              />
+            </Show>
+            <Show when={companions && companions.forms.length > 0}>
+              <CompanionSections forms={companions!.forms} entity={props.type} />
+            </Show>
+          </form>
+          <Show when={room && asking()}>
+            {(open) => (
+              <LeaveRoomDialog
+                keepMs={room!.room().keepMs}
+                onLeave={() => {
+                  const leave = open().leave;
+                  done = true;
+                  setAsking(undefined);
+                  leave?.();
+                }}
+                onDiscard={() => {
+                  const leave = open().leave;
+                  setAsking(undefined);
+                  void discardDraft().then((discarded) => {
+                    if (!discarded) return;
+                    done = true;
+                    toasts?.show(t("toast_discarded", "Changes discarded"));
+                    leave?.();
+                  });
+                }}
+                onClose={() => setAsking(undefined)}
+              />
             )}
           </Show>
-          <Show when={asideShown().length > 0}>
-            <div
-              role="alert"
-              data-set-aside=""
-              class="flex flex-col items-start gap-2 rounded-xs border-[0.5px] border-amber-700/60 bg-amber-100/70 p-3 text-sm"
-            >
-              <span>
-                {t(
-                  "set_aside",
-                  "You had changed these parts, and the version saved meanwhile no longer has them. What you had written in them is not in the form, and will not be saved:",
-                )}
-              </span>
-              <ul class="flex flex-col gap-1.5">
-                <For each={asideShown()}>
-                  {(part) => (
-                    <li class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span class="text-xs font-semibold text-slate-600 uppercase">{wherePath(part.path)}</span>
-                      <SavedValue value={part.ours} />
-                      <For each={writtenIn(part)}>
-                        {(written) => (
-                          <span class="inline-flex flex-wrap items-center gap-1">
-                            <span class="text-xs text-slate-600">{fieldName(String(part.ours.type ?? ""), written.key)}:</span>
-                            <SavedValue value={written.value} />
-                          </span>
-                        )}
-                      </For>
-                    </li>
-                  )}
-                </For>
-              </ul>
-              <button type="button" class={buttonClass("ordinary")} onClick={closeAside}>
-                {t("set_aside_close", "Close this notice")}
-              </button>
-            </div>
-          </Show>
-          <Show when={model()}>
-            <ItemFields
-              model={model()!}
-              path={() => []}
-              focusLabel={creating()}
-              title
-              newItem={creating() ? newItemForm : undefined}
-              editing={!creating()}
-            />
-          </Show>
-          <Show when={companions && companions.forms.length > 0}>
-            <CompanionSections forms={companions!.forms} entity={props.type} />
-          </Show>
-        </form>
-        <Show when={room && asking()}>
-          {(open) => (
-            <LeaveRoomDialog
-              keepMs={room!.room().keepMs}
-              onLeave={() => {
-                const leave = open().leave;
-                done = true;
-                setAsking(undefined);
-                leave?.();
-              }}
-              onDiscard={() => {
-                const leave = open().leave;
-                setAsking(undefined);
-                void discardDraft().then((discarded) => {
-                  if (!discarded) return;
+          <Show when={!room && asking()}>
+            {(open) => (
+              <StashDialog
+                type={props.type}
+                label={label()}
+                leaving={open().leave !== undefined}
+                canStash={canStash()}
+                onStash={(given) => {
+                  const leave = open().leave;
+                  stashNow(given);
+                  setAsking(undefined);
+                  if (leave) leave();
+                  else props.onStashed?.();
+                }}
+                onLeave={() => {
+                  const leave = open().leave;
                   done = true;
-                  toasts?.show(t("toast_discarded", "Changes discarded"));
+                  setAsking(undefined);
                   leave?.();
-                });
-              }}
-              onClose={() => setAsking(undefined)}
-            />
-          )}
-        </Show>
-        <Show when={!room && asking()}>
-          {(open) => (
-            <StashDialog
-              type={props.type}
-              label={label()}
-              leaving={open().leave !== undefined}
-              canStash={canStash()}
-              onStash={(given) => {
-                const leave = open().leave;
-                stashNow(given);
-                setAsking(undefined);
-                if (leave) leave();
-                else props.onStashed?.();
-              }}
-              onLeave={() => {
-                const leave = open().leave;
-                done = true;
-                setAsking(undefined);
-                leave?.();
-              }}
-              onClose={() => setAsking(undefined)}
-            />
-          )}
-        </Show>
+                }}
+                onClose={() => setAsking(undefined)}
+              />
+            )}
+          </Show>
+        </CitedPartsProvider>
       </ItemFormProvider>
     </RevealProvider>
   );

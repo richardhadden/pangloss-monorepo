@@ -9,7 +9,7 @@ import neo4j
 import pytest
 from pangloss_cypher.transactions import ConflictReported, current, dialect
 
-pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.requires("cypher")]
+pytestmark = [pytest.mark.requires("cypher")]
 
 MEMGRAPH_WORDS = "Trying to access labels from a node that doesn't exist."
 
@@ -31,6 +31,7 @@ async def first_raising(error: Exception) -> tuple[object, int]:
 
 
 @no_type_check
+@pytest.mark.asyncio(loop_scope="session")
 async def test_a_conflict_reported_as_another_error_is_run_again_and_nothing_else_is():
     reported = neo4j.exceptions.ClientError(MEMGRAPH_WORDS)
     outcome, tries = await first_raising(reported)

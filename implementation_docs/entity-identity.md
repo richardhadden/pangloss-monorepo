@@ -464,11 +464,22 @@ an entity is never offered, nor a class of entity as a type chip; 2026-11-13), i
 may be cited here, less what the part of the form that holds the citation cites already, in that field or another of
 its own (`citedIn`: an expectation's statement is not offered as its ground, nor a ground twice, which the save would
 refuse; 2026-12-07). `PGCitation` is kept out of the navigation bar. (Not built: offering the statements an entity typed
-into the search is named in.) A document that is cited says so above its contents, and in its form. **The form does not lock
-what is cited** (the plan's badge, read-only fields and "Edit anyway"): it saves, and if the server refuses, a dialog
-names the citing documents and offers **Save anyway** (or, for a removal, only an admin's **Remove anyway**). The
-server then decides what counts as a change, and nothing in the form has to guess. "Seen" on a marked citation takes
-the mark off when the citing document is saved.
+into the search is named in.) A document that is cited says so above its contents, and in its form. "Seen" on a
+marked citation takes the mark off when the citing document is saved.
+
+**The lock in the form** (2026-12-17, `Citation.tsx`'s `CitedLock`, `citedChanges` and `CitedPartsProvider`;
+`ItemForm`, `ModelFields`). The form of a saved document reads `GET /api/NAME/{id}/cited` once; a part that a
+published citer cites (a hidden citer does not count, as on the server) has a **lock** in its head bar, "Cited as
+evidence by N", whose popover lists the citers as `ReferenceChip`s, each marked "changed since cited" where it is. The
+part, and what holds it (a reified relation, a conjunction, a semantic space), **cannot be removed or cut** in the
+form, admins included (the ✕ and ✂ are off, titled "Cited as evidence: it cannot be removed while it is cited"); an
+admin who must remove one does it over the API (`?acknowledge_citations=removals`). It can be edited, retyped (↧/↥)
+and put in or out of a "not" toggle: at **Save**, the form compares each cited part with what it was when the form
+was opened (or last took in a saved version), as the server does (without `id` and `meta`, an entity by its id), and
+if one has changed it asks first, with the same dialog the server's refusal opens, naming the citers; **Save anyway**
+sends `?acknowledge_citations=changes`. In a room the comparison is made only while the room is at the version the
+form was opened at; after that, and for a head's `cited_with` fields (which the export does not say), the server's
+refusal still asks. Module edit cards (`editCard`) are not locked.
 
 **The demo** has `Inference(Statement)` with `evidence: list[Cites[Statement]]`, and `Factoid` is `cited_with` its
 source (`demo_app` 0019: the demo database needs `pangloss migrate`, the user's to run). Since 2026-11-13 it also has
@@ -477,10 +488,15 @@ source (`demo_app` 0019: the demo database needs `pangloss migrate`, the user's 
 Charlemagne, citing two statements, one in `Hypothetical`), and the guide shows it (`guide/merging`, "With the
 evidence").
 
-**Not built**: the lock in the form (above); "Cite…" from the cited document's own page, through the clipboard;
-↧/↥ and cut refused beforehand (the save refuses them); a link from "changed since cited" to history's compare page;
-a refusal of a migration that removes a cited class (it is warned of, and reported: "Measured after building"); an
-RDF triple between the two documents (a citation is exported as the nested document it is); a
+**"Changed since cited" links to what changed** (2026-12-17): a marked citation draws the part actions of the class
+`PGCitation` (`partActions`, place `inline`) after its mark, and `pangloss_history` gives one, `CitedVersions`:
+**What changed**, to the cited document's history from the version cited (`/NAME/{id}/history?from=N`, which shows the
+columns from version N on, with a link back to all of them). The core names no module; without history there is no
+link.
+
+**Not built**: "Cite…" from the cited document's own page, through the clipboard; ↧/↥ refused beforehand (the save
+asks); the versions in the notice "Cited by" and in the lock's popover (`/cited` does not give `citedVersion`);
+an between the two documents (a citation is exported as the nested document it is); a
 derived rule that follows citations to what is cited (`evidence={"target_id": …}` works, as for any nested document).
 A search follows them: since 2026-12-10 an `is`/`is_any` on a `Cites` field names the cited document, and since
 2026-12-15 a node pattern of a cited class is of the cited document and `$incoming` of a document is what cites it,
@@ -531,7 +547,10 @@ chosen (`via_id`, `via_type`, `via_rule`, `via_key`, `via_label`; `derivation_st
 - **`hooks.resolve_citation`**: functions `(type_name, id, tx) -> ResolvedCitation | None` (the documents it rests
   on, and the rule, key and label to record). `citations.resolve(instance)` runs before a `Create` or `Update` is
   made what is written, and replaces each citation an app resolves by a basis. So the payload names what was chosen
-  (`{"type": "DerivedFactoid", "id": "…"}`), and a read gives the basis.
+  (`{"type": "DerivedFactoid", "id": "…"}`), and a read gives the basis. ✅ (2026-12-17) An app that resolves also
+  names, in `hooks.cited_through`, the classes it makes bases of (`pangloss-derived`: its derived document classes
+  and what its rules write), since a basis may be of a class the field does not cite: what must know that before
+  any write reads it (`pangloss-criteria`'s `holders.reached`).
 - **Any basis, in any `Cites` field**: the citations inside a basis are not checked against the field's classes.
   They are `PGCitation`s like any other, so protection and "who cites this" find them with no change. What was
   chosen is not cited: nothing protects it. A field of one (`Cites[X] | None`) holds one node.
@@ -758,7 +777,13 @@ packages. (The tests are on small databases, where a scan costs nothing, which i
   and a migration made by `makemigrations` that would remove statements from a document's list stops ("write it by
   hand"). But nothing said that citations would be left citing nothing. **Now** it names, before it asks, the
   citations of each class the migrations delete, and after a migration that lost data, the citations that cite nothing
-  now and did not before (a migration written by hand, with `RunCypher`, was tried: both were said).
+  now and did not before (a migration written by hand, with `RunCypher`, was tried: both were said). **Since
+  2026-12-17** the first is a refusal, not a warning: a migration (forwards, or going back over the making of a class)
+  that deletes a class whose nodes are cited stops, with how many citations and which, unless
+  `--acknowledge-citations` is given (as an admin's delete of what is cited takes `acknowledge_citations`). A class
+  deleted while a merge of its entities stands (done, or still running) is refused too, with the merges' ids, and no
+  flag goes past it: undo them first. Tests: `pangloss-cli/tests/test_migrations_cli.py` (the CLI, with the
+  database's answers made up) and `conformance/test_merge_check_data.py` (`merges_of_classes`).
 - **A merge of entities named in a cited statement** changes no citation (a conformance test of step 4).
 - **Concurrency**: clusters read while claims are written and while a merge is made (conformance tests of step 5);
   merges racing writes (part A's).
@@ -1186,7 +1211,8 @@ may not be removed (nor its factoid deleted) while it is cited. As follows:
   …"), until the citations are changed.
 - **Restoring** the cited head to a version without the cited node is the same refusal; restore-as-draft lists it.
 - **Migrations**: a migration that changes a cited class must keep node ids (to check: does wrap/unwrap?), and a
-  removal of a cited class is refused while citations to it exist. The planner knows `Cites` fields from the models.
+  removal of a cited class is refused while citations to it exist (built: `pangloss migrate` refuses it unless
+  `--acknowledge-citations`). The planner knows `Cites` fields from the models.
 
 ### What else changes
 
@@ -1264,7 +1290,10 @@ so an undo brings back an entity that does not validate.
   them, which citations (part 3) need as well.
 - A migration that removes a class, or changes `Entity` to another kind, is refused while an active merge involves
   that class ("undo the merge, or finish it", the second meaning to make it permanent: its `PGMerge` is closed and can
-  no longer be undone).
+  no longer be undone). **Built in part** (2026-12-17): a migration that deletes a class is refused while a merge
+  (done or running) recorded with that class as the survivor's or the absorbed entity's stands, and says to undo it.
+  Finishing a merge (making it permanent) is not built, so undoing is the only way on; a change of `Entity` to
+  another kind is not checked.
 
 ### 3. A write that skips the resolution hides data
 

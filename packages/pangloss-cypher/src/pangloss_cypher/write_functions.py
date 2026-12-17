@@ -2,6 +2,7 @@
 every Cypher backend. A backend's `exposed_functions` gives these, with its reads."""
 
 import contextlib
+import dataclasses
 import datetime
 from collections.abc import Awaitable, Callable, Generator, Iterable, Mapping, Sequence
 from typing import Any, Literal, cast
@@ -47,7 +48,7 @@ from pangloss_users import UserInDB, current_request_username
 from pangloss_users.models import AccessTokenRecord
 from pydantic import AnyHttpUrl, ValidationError
 
-from pangloss_models.citations import Acknowledgement, acknowledging
+from pangloss_models.citations import Acknowledgement, acknowledging, writing_together
 
 from pangloss_cypher import citations, computed, fragments, pending, review, users
 from pangloss_cypher.build_update_query import build_replace_head_query
@@ -306,7 +307,9 @@ async def _write_new_head(
 ) -> tuple[tuple[Any, ...], StoredState]:
     plan, existing = await _check_new_head(tx, db_instance)
 
-    await run_statements(tx, render(plan, existing))
+    # (the time of its record of creation, chosen here so that what `save()` gives says what a read will)
+    created_when = datetime.datetime.now(datetime.UTC)
+    await run_statements(tx, render(plan, existing, created_when))
     await citations.record(tx, db_instance)
     await citations.check_bases(tx, db_instance)
     created = plan.created_entities(existing)
@@ -317,7 +320,8 @@ async def _write_new_head(
     await hooks.run_in_write(tx, "create", db_instance._owner, db_instance.id)
     # (what the plan put on the head is what was written: `published` and the review status an app asked for,
     # `hooks.properties_for_new_head`; no read is needed)
-    return created, StoredState.of(plan.head.properties)
+    stored = StoredState.of(plan.head.properties)
+    return created, dataclasses.replace(stored, created_when=created_when)
 
 
 @write_transaction
@@ -468,13 +472,13 @@ def _created_meta(
 ) -> _DocumentReferenceViewAPIMeta:
     """The `meta` of the reference view a create gives (the rule: implementation_docs/models.md, "What a reference's
     `meta` holds"): a head, made by those it names or the user of the write, at the time of the save (the server's
-    clock, as the record of its creation has it, within the write); never updated; published or not, and its review
-    status, as the write stored them (`state`)"""
+    clock: the time of the record of its creation, `state.created_when`, as a read gives it); never updated; published
+    or not, and its review status, as the write stored them (`state`)"""
     return _DocumentReferenceViewAPIMeta(
         is_head_node=True,
         created_by=creators or current_request_username.get(),
         uploaded_by=current_request_username.get() if creators else None,
-        created_when=datetime.datetime.now(datetime.UTC),
+        created_when=state.created_when or datetime.datetime.now(datetime.UTC),
         published=state.published,
         review_status=state.review_status,
     )
@@ -638,9 +642,11 @@ async def create_heads(
             await fill_labels(db_instance, labels)
         if isinstance(getattr(db_instance, "label", None), str):
             known[str(db_instance.id)] = db_instance.label
-    for index, db_instance in enumerate(db_instances):
-        with _about_item(index):
-            await check_before_create(db_instance)
+    # (a check of what a citation names among them reads the class each is made as: `citations.made_together`)
+    with writing_together(db_instances):
+        for index, db_instance in enumerate(db_instances):
+            with _about_item(index):
+                await check_before_create(db_instance)
 
     with (
         hooks.requesting_review_status(

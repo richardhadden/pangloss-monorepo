@@ -264,7 +264,8 @@ CHOOSE_QUERY = f"""
 
 # The parts of the written heads that something cites (by the index on `target_head_id`): criteria that name one
 # through a `Cites` field are evaluated in full when its head is written (deleted, undeleted, published), as for a
-# head they name, since the search reads whether the reader may see what is cited
+# head they name, since the search reads whether the reader may see what is cited; and those a cited basis was made
+# of (`_via_parts_query`)
 def _cited_parts_query(label: str) -> str:
     return f"""
     UNWIND $heads AS head_id
@@ -273,15 +274,32 @@ def _cited_parts_query(label: str) -> str:
     """
 
 
+# The parts of the written heads that a cited basis was made of (`via_id`, by its index): a basis has no head of what
+# it names, so the parts are found by the index on `head_node_id` and each looked for by `via_id`. (A head itself is
+# among the written ids already)
+def _via_parts_query(label: str) -> str:
+    return f"""
+    UNWIND $heads AS head_id
+    MATCH (part:PGIndexableNode {{head_node_id: head_id}})
+    MATCH (basis:{label} {{via_id: part.id}})
+    RETURN collect(DISTINCT basis.via_id) AS cited
+    """
+
+
 async def cited_parts(tx: Transaction, heads: list[str]) -> list[str]:
-    """The ids of the nodes of these heads that a citation names"""
-    from pangloss_models.citations import CITATION_TYPES, naming_nodes
+    """The ids of the nodes of these heads that a citation names, or that a cited basis was made of"""
+    from pangloss_models.citations import BASIS, CITATION_TYPES, naming_nodes
 
     found: set[str] = set()
     for label, _ in naming_nodes():
         if label in CITATION_TYPES:
-            async for row in await tx.run(_cited_parts_query(label), heads=heads):
-                found.update(str(id) for id in row["cited"])
+            query = _cited_parts_query(label)
+        elif label == BASIS:
+            query = _via_parts_query(label)
+        else:
+            continue
+        async for row in await tx.run(query, heads=heads):
+            found.update(str(id) for id in row["cited"])
     return sorted(found)
 
 

@@ -247,3 +247,46 @@ def test_what_is_reached_is_forgotten_with_the_models():
 
     initialise()
     assert holders.reached() == set()
+
+
+def test_what_a_cited_basis_can_be_made_of_is_reached_from_a_cites_field(
+    monkeypatch,
+):
+    """A `Cites` field that takes a cited basis (an app resolves citations, `citations.enable_cited_basis`) may hold
+    one made of a class it does not cite (a derived document, cited through what it rests on): the search matches the
+    basis by its `via_id`, so a write of that class can change who a description finds. The classes an app makes
+    bases of (`hooks.cited_through`) are joined to the field's holder"""
+    from pangloss_models import Cites, citations, hooks
+
+    monkeypatch.setattr(citations, "_basis_enabled", False)
+    citations.enable_cited_basis()
+    monkeypatch.setattr(hooks, "cited_through", [lambda: ["Digest"]])
+    MatchesCriteria = criteria_class()
+
+    class Person(Entity):
+        pass
+
+    class Statement(Document):
+        pass
+
+    class Digest(Document):
+        """Not a statement, and held by nothing: what a citation is resolved through"""
+
+        text: str = ""
+
+    class Argument(Document):
+        by: list[Person]
+        evidence: list[Cites[Statement]]  # ty: ignore[invalid-type-form]
+
+    class Activity(Document):
+        carried_out_by: list[Person | MatchesCriteria[Person]]
+
+    initialise()
+
+    assert "Digest" in names(holders.reached())
+    assert holders.pending_work_of(Digest) == [holders.KIND]
+
+    # (with no app that makes bases of it, a digest is joined to nothing described)
+    monkeypatch.setattr(hooks, "cited_through", [])
+    holders._reached = None
+    assert "Digest" not in names(holders.reached())

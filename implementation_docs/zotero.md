@@ -228,11 +228,12 @@ it writes the item's fields and adds the address to the node's URLs.
 Built 2026-11-05; the decisions are in [Zotero items as sources and as subjects](zotero-sources.md#turning-an-item-into-a-project-class-by-hand-).
 Leave the types unclaimed, and every item comes in as `ZoteroObject` (the fallback); a person then makes one a `Book`
 (any concrete `ZoteroBacked` class but the fallback), and it stays an item that the sync keeps up to date. In
-`link.py`, behind routes that need a login (the refusal's status and reason as `detail`):
+`link.py`, behind routes that need a login (the refusal's status and reason as `detail`). Which classes are targets,
+and which is the fallback, is in the export (`extras.zoteroTarget`, `extras.zoteroFallback`); the route
+`GET /api/zotero/classes` that said it was removed 2026-12-17, nothing reading it:
 
 | Route | Does |
 |-------|------|
-| `GET /api/zotero/classes` | `{fallback, targets}`: the class of the items, and the classes one can be made into |
 | `POST /api/zotero/base-on` `{model, item, data}` | The item (its id or address; it must be of the fallback class, or 409 "already in the database as …") becomes a `model` **in place** (`changing_class_from`): same id, URLs and what refers to it, with what `data` (the form of a new one) holds. The fields the sync owns come from the item. 409 if something refers to it by a relation that cannot hold the class |
 | `POST /api/zotero/link` `{model, id, zotero_url}` | As above for an item that is not a node; for one that is, the two become one, keeping **the node something refers to** (the hand-made one takes the item's fields and address, and the item's node is deleted; or the item's node becomes the class, with the hand-made one's fields and URLs, and that one is deleted). 409 if both are referred to, naming what refers to each. Gives `{id, type, label}` of the node kept |
 | `POST /api/zotero/unlink` `{model, id}` | The node keeps its id, its own fields and what refers to it, and loses the Zotero fields and the address; the item is made again as a node of the fallback class (`zotero_synced_entity_version` 1: as if the sync had made it). Gives that node |

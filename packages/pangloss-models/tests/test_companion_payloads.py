@@ -16,7 +16,7 @@ from pangloss_models import (
     SemanticSpace,
     initialise,
 )
-from pangloss_models.companions import companion_create
+from pangloss_models.companions import a_or_an, companion_create
 from pydantic import ValidationError
 
 
@@ -402,7 +402,7 @@ def test_a_part_declared_in_a_space_is_put_in_its_one_content():
                 "label": "W",
                 "witness": {"type": "InRole", "role": "r"},
             },
-            "put in a Identification here, not a InRole",
+            "put in an Identification here, not an InRole",
             ("statements", 0, "witness", "type"),
         ),
     ],
@@ -419,3 +419,21 @@ def test_what_a_wrapped_place_does_not_allow_is_refused_at_its_place(
 
     assert says in str(error.value)
     assert tuple(error.value.path or ()) == path
+
+
+@pytest.mark.parametrize(
+    "name, said",
+    [
+        ("Identification", "an Identification"),
+        ("InRole", "an InRole"),
+        ("Person", "a Person"),
+        ("Unit", "a Unit"),
+        ("UserNote", "a UserNote"),
+        ("Unreconciled", "an Unreconciled"),
+        ("Event", "an Event"),
+        ("EuropeanCity", "a EuropeanCity"),
+    ],
+)
+def test_a_class_named_in_a_refusal_has_the_article_it_is_said_with(name, said):
+    assert a_or_an(name) == said
+    assert a_or_an(name, capital=True) == said[0].upper() + said[1:]

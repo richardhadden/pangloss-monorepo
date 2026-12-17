@@ -33,6 +33,12 @@ EXCLUDED_DIRECTORIES = {"node_modules", "dist"}
 # what an incremental run keeps (`reports/stryker-incremental.json`)
 STRYKER_DIRECTORY = ".stryker-tmp"
 STRYKER_OUTPUTS = ("reports/mutation/", "reports/stryker-incremental.json")
+# Stryker is for working on Pangloss, not on a project: a project's copy has neither its configurations nor its
+# packages and script (`workspace_package_json`), so that `npm install` there does not fetch it. In the source, `npm run
+# mutation` and the module configuration work as before (implementation_docs/mutation-testing.md)
+STRYKER_CONFIGURATIONS = {"stryker.config.json", "stryker.module.config.json"}
+STRYKER_PACKAGES = "@stryker-mutator/"
+STRYKER_SCRIPTS = {"mutation"}
 # (where `gather` puts the translations, next to the models, for the interface to import)
 TRANSLATIONS_PATH = "interface-app/src/generated/translations.json"
 # (the modules of the installed apps, and where the application imports them from)
@@ -83,6 +89,8 @@ def package_files(source: Path = JS_ROOT) -> list[str]:
         if relative.name in EXCLUDED_FILES or relative.as_posix() in EXCLUDED_FILES:
             continue
         if relative.suffix == ".tsbuildinfo":
+            continue
+        if relative.as_posix() in STRYKER_CONFIGURATIONS:
             continue
         files.append(relative.as_posix())
     return sorted(files)
@@ -156,8 +164,19 @@ def module_files(root: Path) -> list[str]:
 
 
 def workspace_package_json(has_modules: bool, source: Path = JS_ROOT) -> bytes:
-    """`package.json` of the working directory: the package's, with the modules as workspaces if there are any"""
+    """`package.json` of the working directory: the package's, with the modules as workspaces if there are any, and
+    without Stryker (`STRYKER_PACKAGES`, `STRYKER_SCRIPTS`)"""
     package = json.loads((source / "package.json").read_text())
+    package["devDependencies"] = {
+        name: version
+        for name, version in package.get("devDependencies", {}).items()
+        if not name.startswith(STRYKER_PACKAGES)
+    }
+    package["scripts"] = {
+        name: command
+        for name, command in package.get("scripts", {}).items()
+        if name not in STRYKER_SCRIPTS
+    }
     if has_modules:
         package["workspaces"] = [*package["workspaces"], "modules/*"]
     return (json.dumps(package, indent=2) + "\n").encode()
