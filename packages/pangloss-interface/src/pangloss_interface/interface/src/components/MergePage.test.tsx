@@ -43,7 +43,16 @@ const settle = async () => {
 
 const definitions = {
   models: {
-    Person: { name: "Person", kind: "Entity", fields: [], incoming: [], abstract: false, concreteTypes: ["Person"] },
+    Person: {
+      name: "Person",
+      kind: "Entity",
+      fields: [
+        { name: "born", key: "born", description: null, dbField: false, computed: false, required: false, nullable: true, kind: "literal", type: { type: "str" }, validators: [], markers: [], default: null, readOnly: false },
+      ],
+      incoming: [],
+      abstract: false,
+      concreteTypes: ["Person"],
+    },
     Factoid: { name: "Factoid", kind: "Document", fields: [], incoming: [], abstract: false, concreteTypes: ["Factoid"] },
   },
   enums: {},
@@ -103,7 +112,12 @@ function Toasts() {
   );
 }
 
-function show(put: (path: string, body: unknown, options?: unknown) => Promise<unknown>, migrated = false) {
+function show(
+  put: (path: string, body: unknown, options?: unknown) => Promise<unknown>,
+  migrated = false,
+  result: UnmergeResult = undone,
+  found: { id: string; type: string; label: string }[] = [],
+) {
   let state: MergeRecord["state"] = "done";
   const api = {
     baseUrl: "/api",
@@ -119,8 +133,9 @@ function show(put: (path: string, body: unknown, options?: unknown) => Promise<u
           throw new ApiError(409, "The database was migrated since the merge: undo again to go on");
         }
         if (!body.dryRun) state = "undone";
-        return undone;
+        return result;
       }
+      if (path === "/references") return { found };
       throw new Error(`not expected: POST ${path}`);
     }),
     put: vi.fn(put),
@@ -238,4 +253,69 @@ test("an undo refused as the database was migrated since says that what can go b
   expect($('[data-testid="merge-undo-migrated-open"]')).toBeNull();
   // (the list it means is on the page, under the dialog)
   expect($('[data-testid="merge-undo-screen"]')).not.toBeNull();
+});
+
+// (as `pangloss_cypher.merge` answers an undo that cannot put everything back: a document since deleted, one whose
+// holder is gone altogether, one changed since; and a survivor changed since the merge, whose fields stay as they are)
+const partly: UnmergeResult = {
+  ...undone,
+  restored: 3,
+  heads: 2,
+  madeSince: [],
+  unmatched: [
+    { reason: "deleted", source: "s1", sourceType: "Factoid", head: "f3", field: "said_by" },
+    { reason: "gone", source: "s2", sourceType: "Factoid", head: "f4", field: "about" },
+    { reason: "changed", source: "s3", sourceType: "Factoid", head: "f5", field: "witnesses" },
+  ],
+  fieldsRestored: false,
+  draft: { label: "Jon Smyth of Leith", born: "1580" },
+  draftType: "Person",
+  draftReason: null,
+};
+
+test("before an undo, what cannot be put back is listed, each by its document where it is still there, and why", async () => {
+  show(async () => ({}), false, partly, [
+    { id: "f3", type: "Factoid", label: "A sale" },
+    { id: "f5", type: "Factoid", label: "A hearing" },
+  ]);
+  await settle();
+  expect($('[data-testid="merge-undo-restored"]')!.textContent).toBe("3 references go back, in 2 documents and entities.");
+  expect(document.body.textContent).toContain("Cannot be put back (3)");
+  const rows = $$('[data-testid="merge-undo-unmatched"] li');
+  expect(rows).toHaveLength(3);
+  expect(rows[0]!.querySelector("a")!.getAttribute("href")).toBe("/Factoid/f3");
+  expect(rows[0]!.textContent).toContain("A sale");
+  expect(rows[0]!.textContent).toContain("said by: deleted since");
+  // (a document no longer there: said by its class)
+  expect(rows[1]!.querySelector("a")).toBeNull();
+  expect(rows[1]!.textContent).toContain("Factoid");
+  expect(rows[1]!.textContent).toContain("about: no longer there");
+  expect(rows[2]!.textContent).toContain("witnesses: changed since, and no longer refers to the survivor there");
+});
+
+test("an undo that cannot put the survivor's fields back shows what they were, to put back by hand", async () => {
+  show(async () => ({}), false, partly);
+  await settle();
+  expect($('[data-testid="merge-undo-fields"]')).toBeNull();
+  expect($('[data-testid="merge-undo-draft"]')!.textContent).toBe(
+    "The survivor has changed since the merge. What they were before the merge, to put back by hand where it is wanted:",
+  );
+  const shown = $('[data-testid="merge-undo-draft"]')!.nextElementSibling!.textContent!;
+  expect(shown).toContain("Jon Smyth of Leith");
+  expect(shown).toContain("1580");
+});
+
+test("the chips of what cannot be put back are a help: when they cannot be read, each is still listed, by its class", async () => {
+  const api = show(async () => ({}), false, partly);
+  const post = api.post as ReturnType<typeof vi.fn>;
+  const before = post.getMockImplementation()! as (path: string, body: unknown) => Promise<unknown>;
+  post.mockImplementation(async (path: string, body: unknown) => {
+    if (path === "/references") throw new Error("unreachable");
+    return before(path, body);
+  });
+  await settle();
+  const rows = $$('[data-testid="merge-undo-unmatched"] li');
+  expect(rows).toHaveLength(3);
+  expect(rows.every((row) => row.querySelector("a") === null)).toBe(true);
+  expect(rows[0]!.textContent).toContain("said by: deleted since");
 });

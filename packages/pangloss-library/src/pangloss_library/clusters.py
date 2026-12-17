@@ -39,6 +39,9 @@ MAX_STEPS = 10
 MAX_MEMBERS = 200
 """The most members read: a cluster is a few entities, and one of hundreds is a mistake in the data"""
 
+MAX_WRAPPERS = 3
+"""How many wrappers deep a claim is followed to the entity it names (`InRole[Person]` is one)"""
+
 DEFAULT_WARNING_SIZE = CLUSTER_WARNING.default
 """From more members than this on, a cluster is `large` (the setting `IDENTITY_CLUSTER_WARNING`)"""
 
@@ -161,13 +164,25 @@ def _claims_query(edges: list[str]) -> str:
 
     fragments = backend.current().fragments
     types = "|".join(fragments.field_edge(edge) for edge in sorted(edges))
+    # (a claim may reach each entity through wrappers, `list[Person | InRole[Person]]`: the edge of the claim's field
+    # to a reified relation's node, and on by `target`, at most `MAX_WRAPPERS` deep; with none, straight to it)
+    target = fragments.field_edge("target")
+
+    def wrapped(path: str, wrappers: str) -> str:
+        return f"""all(r IN relationships({path}) WHERE NOT coalesce(r.reverse, false))
+          AND all(n IN {wrappers} WHERE n:ReifiedRelation)"""
+
     return f"""
     UNWIND $ids AS id
-    MATCH (named:PGIndexableNode {{id: id}})<-[edge:{types}]-(claim)
+    MATCH inward = (named:PGIndexableNode {{id: id}})<-[:{target}*0..{MAX_WRAPPERS}]-(near)
+    WHERE {wrapped("inward", "tail(nodes(inward))")}
+    MATCH (near)<-[edge:{types}]-(claim)
     WHERE NOT coalesce(edge.reverse, false)
-    MATCH (claim)-[other_edge:{types}]->(other:Entity)
-    WHERE type(other_edge) = type(edge) AND NOT coalesce(other_edge.reverse, false) AND other.id <> id
-          AND {fragments.not_deleted("other")}
+    MATCH (claim)-[other_edge:{types}]->(far)
+    WHERE type(other_edge) = type(edge) AND NOT coalesce(other_edge.reverse, false)
+    MATCH outward = (far)-[:{target}*0..{MAX_WRAPPERS}]->(other:Entity)
+    WHERE other.id <> id AND {fragments.not_deleted("other")}
+          AND {wrapped("outward", "reverse(tail(reverse(nodes(outward))))")}
     OPTIONAL MATCH (head:HeadNode {{id: claim.head_node_id}})
     WITH id, claim, type(edge) AS field, other, coalesce(head, claim) AS top
     WHERE {fragments.visible("top")}

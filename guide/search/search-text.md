@@ -10,6 +10,7 @@ those names too. The design, with measurements, is in
 `Searchable()` marks a field of text as something a search of the class reads besides the label. It goes on a field of
 the item itself: text, optional text, or a list of text.
 
+<!-- example: searchable -->
 ```python
 from typing import Annotated
 
@@ -27,6 +28,7 @@ class Source(Entity):
 `Searchable(of="named")` marks text that a document says *of an entity*. The field is on the document; `of` names the
 relation that reaches the entity. So a naming makes its names count for the person it names:
 
+<!-- example: searchable -->
 ```python
 class Naming(Document):
     named: Person
@@ -59,6 +61,7 @@ an alias: "charlem karolus" finds Charlemagne. What has every word in its label 
 An item whose label lacks a word says what it was found by. The words are the stored ones, in lower case and without
 accents, at most five:
 
+<!-- example: searchable -->
 ```python
 page = await Person.list(search_terms="karolus")
 page.found_by        # {"<Charlemagne's id>": ["karolus"]}, or None when every label has every word

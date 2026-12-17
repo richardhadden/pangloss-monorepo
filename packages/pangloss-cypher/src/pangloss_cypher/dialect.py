@@ -12,6 +12,11 @@ from pangloss_models.migrations import changes as c
 
 from pangloss_cypher.transaction import Transaction
 
+# The key of the metadata a write transaction of Pangloss is tagged with (`Database.run_write`): its value the name of
+# the function the transaction runs. `migrate`, once it holds its lock, waits for the writes so tagged that were
+# already running (`migrations.record.wait_for_writes`, by `Dialect.running_writes`)
+WRITE_TAG = "pangloss_write"
+
 
 class SearchTerm(TypedDict):
     """A word of a search: the pattern the text index is asked for, and the word in it (`Dialect.search_terms`)"""
@@ -143,6 +148,12 @@ class Dialect(Protocol):
     def is_unique_violation(self, error: Exception) -> bool:
         """Whether a write was refused at its commit for breaking a uniqueness constraint (an id or a URL that another
         write took at the same moment)"""
+        ...
+
+    async def running_writes(self, session: Any, database_name: str) -> dict[str, str]:
+        """The write transactions of Pangloss running now on the database (those `Database.run_write` tagged with
+        `transactions.WRITE_TAG` in their metadata), by the database's id of each: the name of the function each runs.
+        Read by `SHOW TRANSACTIONS`, in `session`"""
         ...
 
     retry_on_check_conflict: bool

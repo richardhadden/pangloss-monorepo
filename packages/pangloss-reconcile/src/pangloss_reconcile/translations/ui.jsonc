@@ -21,7 +21,10 @@
   "reconcile_learn_count_read": { "en": "examples read", "de": "Beispiele gelesen", "fr": "exemples lus" },
   "reconcile_learn_count_other": { "en": "of other vectors or weights", "de": "anderer Vektoren oder Gewichte", "fr": "d’autres vecteurs ou poids" },
   "reconcile_learn_count_lacking": { "en": "lacking a part", "de": "ohne einen Teil", "fr": "sans une partie" },
+  "reconcile_learn_count_suggestions_left_out": { "en": "of confirmed suggestions, left out", "de": "aus bestätigten Vorschlägen, ausgelassen", "fr": "de suggestions confirmées, laissés de côté" },
   "reconcile_learn_count_decisions": { "en": "decisions", "de": "Entscheidungen", "fr": "décisions" },
+  "reconcile_learn_count_suggested": { "en": "of them of confirmed suggestions", "de": "davon aus bestätigten Vorschlägen", "fr": "dont de suggestions confirmées" },
+  "reconcile_learn_count_judged": { "en": "of those changed by a project's judge", "de": "davon vom Prüfer des Projekts geändert", "fr": "dont modifiées par le juge du projet" },
   "reconcile_learn_count_undisplayed": { "en": "with nothing displayed", "de": "ohne angezeigte Vorschläge", "fr": "sans suggestion affichée" },
   // (the admin job that leaves the documents stored for the worker that suggests, its option and its counts)
   "reconcile_suggest_title": { "en": "Suggest identifications in stored documents", "de": "Identifizierungen in gespeicherten Dokumenten vorschlagen", "fr": "Suggérer des identifications dans les documents enregistrés" },

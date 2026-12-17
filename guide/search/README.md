@@ -11,6 +11,7 @@ Three ways to find things, from simplest to most precise. All work on the server
 
 ## Lists
 
+<!-- example: search -->
 ```python
 page = await Person.list(search_terms="charl", page_size=20, page_number=1)
 page.results        # reference views: id, type, label, meta
@@ -24,7 +25,7 @@ Every word of `search_terms` has to occur in the label, at the start or in the m
 `Transfer` statements.
 
 A list of an entity type that is not searched is in the order of the labels, with case and accents ignored ("élan"
-comes between "eagle" and "ember"; on Neo4j only case is ignored, and an accented first letter comes after z). A list of a
+comes between "eagle" and "ember"), on both backends. A list of a
 document type has the newest made first. That is the type's own order. Another may be asked for with `order=`
 (`?order=` over HTTP): `"label"` (the labels), `"newest"` (the newest made first), `"recent"` (what was last made or
 changed first) and `"oldest"` (the same last). `"recent"` and `"oldest"` read the record of every item of the type, so
@@ -56,6 +57,7 @@ To go through everything: `pangloss_sdk.iterate(Person.list, page_size=100)`.
 
 ## Autocomplete
 
+<!-- example: search -->
 ```python
 await Person.autocomplete("smi")                             # Persons (and subclasses) whose label has "smi"
 await Entity.autocomplete("smi", types=[Agent, Place])       # either
@@ -71,6 +73,7 @@ and not its label comes after, alphabetically, each item with `found_by`. A `typ
 A pattern written as JSON, compiled to one query on the server. Only names of fields in your models are used; values are
 always parameters.
 
+<!-- example: search -->
 ```python
 from pangloss_models import Match
 
@@ -90,6 +93,7 @@ Each document, entity and embedded model has a `Where` with a field for each of 
 editor completes them and a type checker (with the stubs: `pangloss make-stubs`, or the SDK's) says when a field is not
 there or the operator is not one it takes. It is the same search: it is made into the JSON above.
 
+<!-- example: search -->
 ```python
 import datetime
 from pangloss_models import Compare, Rel, Text
@@ -133,9 +137,9 @@ the two can be mixed.
 | annotated value (`WithCertainty[str]`), or a list of them | **cannot be searched yet**: a pattern that names one is refused ("this kind of field cannot be searched yet"), and the search form does not offer it |
 | relation to an entity | `{"is": id}`, `{"is_any": [ids]}`, `{"exists": true}`, or a nested pattern `{"type": …, "where": …}`; and `through`, `edge`, `via` (below) |
 | relation to a document | the same: `is`, `is_any`, `exists`, or a nested pattern |
+| embedded object (a date) | a nested pattern, `{"type": "JulianExactDate", "where": {"sort_day": {"between": [a, b]}}}`, or `{"exists": true}` |
 
 A datetime with a zone is compared by its instant: `Compare(eq=datetime(2024, 7, 1, 3, tzinfo=timezone(timedelta(hours=2))))` finds the value written as `01:00` in UTC, and an order puts them by the instant too; each value is still given back at the offset it was written at. A datetime without a zone and one with a zone are never equal and are not ordered against each other: give a condition as the field's values are written (a list of values, `in_` or `between`, with both is refused). An offset with seconds (`+00:19:32`, a local mean time before 1900) is refused, in a value and in a search.
-| embedded object (a date) | a nested pattern, `{"type": "JulianExactDate", "where": {"sort_day": {"between": [a, b]}}}`, or `{"exists": true}` |
 
 Several keys in one `where` must all hold. Combine with `$all`, `$any_of` (lists of `where`) and `$not`.
 
@@ -159,6 +163,7 @@ has to be; `edge` is of the edge that reaches what the relation points at, by th
 (`ViaEdge[Person, Certainty]`); `via` ([below](#a-relation-by-the-way-it-goes-via)) asks of any place of the way, in
 order, whether it is an edge or a wrapper.
 
+<!-- example: search -->
 ```python
 # given by Smith, as an alternative of 60 per cent or more
 Transfer.Where(given_by=Rel(
@@ -190,6 +195,7 @@ class or one below it.
 lists the places of the relation's way, in the order the annotation nests them, and each place is either an edge
 model or a wrapper. Other places may lie between; the order matters.
 
+<!-- example: search -->
 ```python
 class Doc(Document):
     person_involved: list[ViaEdge[InRole[Person], Certainty]]   # a sure edge into a role, then the person
@@ -220,8 +226,9 @@ Doc.Where(person_involved=Rel(
 To leave wrappers out, for the whole search: `exclude_wrappers`. What a relation would reach only through one of them
 is not found ("the transfers this person is named in, not those where they are one of several alternatives"):
 
+<!-- example: search -->
 ```python
-await Transfer.search(Match(where=Transfer.Where(given_by=maximilian), exclude_wrappers=["WeightedAlternative"]))
+await Transfer.search(Match(where=Transfer.Where(given_by=Rel(is_=maximilian)), exclude_wrappers=["WeightedAlternative"]))
 ```
 
 ```json
@@ -241,7 +248,11 @@ unpublished document, whatever it asks; `published` and `review_status` are cond
 
 Every class of document and entity has a label index. Fields you search often can ask for one:
 
+<!-- example: indexes -->
 ```python
+from pangloss_models import Document
+
+
 class Factoid(Document):
     _meta = Document.Meta(indexes=["year"])
     year: int

@@ -31,5 +31,7 @@
   "vectors_unavailable": { "en": "Unavailable", "de": "Nicht verfügbar", "fr": "Indisponible" },
   // (the admin job, as the Jobs section of /admin names it and its option)
   "vectors_rebuild_title": { "en": "Rebuild the similarity data", "de": "Ähnlichkeitsdaten neu aufbauen", "fr": "Reconstruire les données de similarité" },
-  "vectors_rebuild_option_part": { "en": "Part", "de": "Teil", "fr": "Partie" }
+  "vectors_rebuild_option_part": { "en": "Part", "de": "Teil", "fr": "Partie" },
+  // (its other values are the names of the parts, as the section shows them)
+  "vectors_rebuild_part_all": { "en": "All", "de": "Alle", "fr": "Toutes" }
 }

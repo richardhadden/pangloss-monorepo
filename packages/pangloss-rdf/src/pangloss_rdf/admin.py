@@ -47,5 +47,6 @@ jobs = [
             Flag("include_unused"),
             Flag("include_derived"),
         ),
+        counts=("items", "quads"),
     )
 ]

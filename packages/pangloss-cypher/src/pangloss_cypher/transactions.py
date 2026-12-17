@@ -16,7 +16,7 @@ from pangloss_core.settings import core_setting
 from pangloss_models import PanglossReadOnlyError, PanglossSearchTimeoutError
 
 from pangloss_cypher.build_tree import NodeRemovedWhileRead
-from pangloss_cypher.dialect import Dialect
+from pangloss_cypher.dialect import WRITE_TAG, Dialect
 from pangloss_cypher.transaction import Transaction as Transaction
 
 
@@ -157,6 +157,11 @@ def translating_timeouts(work, is_timeout: Callable[[Exception], bool]):
     return translated
 
 
+def write_name(func: Callable[..., Any]) -> str:
+    """The name a write transaction is tagged with (`WRITE_TAG`): the module and name of the function it runs"""
+    return f"{getattr(func, '__module__', '?')}.{getattr(func, '__qualname__', repr(func))}"
+
+
 class ReadAgain(neo4j.exceptions.TransientError):
     """What a transaction read was changed under it by a write that committed meanwhile, so that it does not hang
     together (`build_tree.NodeRemovedWhileRead`): the driver runs the transaction again, as for a transient error"""
@@ -270,13 +275,16 @@ class Database:
                     raise ConflictReported(error) from error
                 raise
 
+        # (tagged, so that a migration that takes its lock while this runs waits for it: `WRITE_TAG`)
+        work = neo4j.unit_of_work(metadata={WRITE_TAG: write_name(func)})(
+            logging_queries(not_while_migrating, self)
+        )
+
         async def run() -> T:
             async with driver.session(
                 database=self.settings.DATABASE.DATABASE_NAME
             ) as session:
-                return await session.execute_write(
-                    logging_queries(not_while_migrating, self), *args, **kwargs
-                )
+                return await session.execute_write(work, *args, **kwargs)
 
         return await timed(self, "write", func, run)
 
@@ -388,7 +396,8 @@ def write_transaction[T, **P](
 async def refuse_while_migrating(tx: neo4j.AsyncManagedTransaction) -> None:
     """Raise `PanglossReadOnlyError` if a migration is running (it holds a `PGMigrationLock`). Called
     in the transaction of a write, so a write that began after the lock was taken is refused;
-    one that was already running when it was taken is not waited for."""
+    one that was already running when it was taken is waited for by the migration, which goes on only once it has
+    ended (`migrations.record.wait_for_writes`)."""
     result = await tx.run("MATCH (l:PGMigrationLock) RETURN count(l) AS locked")
     row = await result.single()
     if row and row["locked"]:

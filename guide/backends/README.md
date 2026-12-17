@@ -19,6 +19,7 @@ because it adds its own commands.
 
 ## Memgraph
 
+<!-- example: memgraph-settings -->
 ```python
 from pangloss_core import BaseSettings
 from pangloss_memgraph import MemgraphDatabaseSettings
@@ -41,8 +42,11 @@ pangloss memgraph bulk-load FILE   # a JSON Lines file into an EMPTY database, i
 
 ## Neo4j
 
+<!-- example: neo4j-settings -->
 ```python
+from pangloss_core import BaseSettings
 from pangloss_neo4j.databases.neo4j.settings import Neo4jDatabaseSettings
+
 
 class Settings(BaseSettings[Neo4jDatabaseSettings]):
     INSTALLED_APPS: list[str] = ["pangloss_neo4j", "my_app"]
@@ -58,8 +62,10 @@ What differs, that you may notice:
   dump`, offline).
 - A property cannot be a map, so Pangloss flattens `meta` and annotated values on writing and rebuilds them on reading.
   You do not see this, but a hand-written Cypher query does.
-- Text search on Neo4j is a full-text (Lucene) index that folds accents: `zurich` finds "Zürich". On Memgraph it does
-  not. The two answer the same search differently until one is changed (on the [TODO](../../TODO.md)).
+- Text search on Neo4j is a full-text (Lucene) index; on Memgraph a text index (Tantivy) on the label with its accents
+  folded. Both fold accents (`zurich` finds "Zürich"), but they do not always answer alike: Memgraph's index keeps no
+  word of 40 bytes or more, so a label's word that long (or some 20 letters of a script such as Greek, two bytes each)
+  cannot be found there; Neo4j's keeps words up to 256.
 
 ## Which one?
 
@@ -79,6 +85,7 @@ project's SDK and writes through another's does it, a record at a time. Do not p
 
 An add-on package that needs a live database tests it on either backend with `pangloss-testing`:
 
+<!-- example: live-conftest -->
 ```python
 # tests/live/conftest.py
 from pangloss_testing.live import *  # noqa: F403

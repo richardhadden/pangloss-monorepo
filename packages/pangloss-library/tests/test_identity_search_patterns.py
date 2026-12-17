@@ -57,3 +57,39 @@ def test_same_as_is_offered_for_the_entities_a_claim_of_identity_can_name_and_th
     assert "widens" not in patterns["Factoid"]
     # (it is no yes-or-no filter)
     assert "flags" not in patterns["Person"]
+
+
+def test_same_as_is_offered_for_an_entity_a_claim_names_only_through_a_wrapper():
+    """(`clusters` follows a claim through wrappers to its entity: the search form offers the key for that class too)"""
+    from typing import Annotated
+
+    from annotated_types import MaxLen, MinLen
+    from pangloss_library.identity import IdentityClaim
+    from pangloss_models import ReifiedRelation
+
+    class Person(Entity):
+        pass
+
+    class Ruler(Entity):
+        pass
+
+    class Place(Entity):
+        pass
+
+    class InRole[T](ReifiedRelation[T]):
+        role: str = ""
+
+    class Alias(Document):
+        entities: Annotated[
+            list[Person | InRole[Ruler]],  # ty: ignore[invalid-type-form]
+            MinLen(2),
+            MaxLen(2),
+            IdentityClaim(),
+        ]
+        places: list[InRole[Place]]  # ty: ignore[invalid-type-form]
+
+    initialise()
+    patterns = export_search_patterns(ModelRegistry.all_models().values())
+    assert patterns["Person"]["widens"] == ["$same_as"]
+    assert patterns["Ruler"]["widens"] == ["$same_as"]
+    assert "widens" not in patterns["Place"]

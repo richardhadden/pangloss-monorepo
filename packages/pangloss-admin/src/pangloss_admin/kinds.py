@@ -2,10 +2,11 @@
 
     async def rebuild(context: JobContext) -> None: ...
 
-    jobs = [JobKind("myapp_rebuild", rebuild, options=(Flag("everything"),))]
+    jobs = [JobKind("myapp_rebuild", rebuild, options=(Flag("everything"),), counts=("rebuilt",))]
 
 The options are data, so that the admin page can draw their form: an app needs no interface code for a job, only the
-words (`{kind}_title`, `{kind}_option_{name}`, `{kind}_{name}_{value}`, `{kind}_count_{key}` in its `ui.jsonc`).
+words (`{kind}_title`, `{kind}_option_{name}`, `{kind}_{name}_{value}`, `{kind}_count_{key}` in its `ui.jsonc`). The
+keys of the counts a run gives are declared too (`counts`), so that their words can be checked as the options' are.
 """
 
 import importlib
@@ -64,6 +65,10 @@ class JobKind:
     offered: Callable[[], bool] | None = None
     """Whether the page offers it now (asked at each listing and start, with the models initialised): a job that has
     nothing to do in some projects (the search text's rebuild, where the models declare none). None: always"""
+    counts: tuple[str, ...] = ()
+    """The keys of the counts a run gives (`context.progress(counts=...)`), each shown with its words,
+    `{kind}_count_{key}`. Declared, as the options are, so that a test can check that each has its words (pangloss-admin's
+    `test_admin_job_words.py`); a run may give fewer. Not sent to the page"""
 
     def __post_init__(self) -> None:
         if not NAME.match(self.name):

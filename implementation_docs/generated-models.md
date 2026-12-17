@@ -97,7 +97,11 @@ Kept as they are (nothing here was changed); each is something a later decision 
 
 1. **A declared default on a list of relations is dropped.** `tags: list[str] = []` may be left out of a `Create`,
    but `ps: list[P] = []` and `neg: list[Negative[Statement]] = []` are required there (pydantic: "Field required").
-   [Defaults](relations.md#defaults) says a declared default is carried; for relations it is not.
+   [Defaults](relations.md#defaults) says a declared default is carried; for relations it is not. It is lost twice:
+   the relation's definition has no default to keep (`initialise_field_definitions.py`, where `RelationFieldDefinition`
+   is made, never reads `field_info.default`), and the relation fields of `builder.add_fields` set only `None` or the
+   read side's empty list. Whether to carry it is QUESTIONS.md 32; `tests/generated_models/test_list_relation_default.py`
+   is the test of it, `xfail(strict=True)` until then.
 2. **`Entity.View` has no `meta`, `Document.View` has.** An entity read inside something else is a `ReferenceView`
    (with `meta`), so the bare `View` of an entity is seldom seen, but the two kinds differ.
 3. **A `ReifiedRelationDocument`'s `ReferenceView` has no `meta`**, where a document's and an entity's have; an

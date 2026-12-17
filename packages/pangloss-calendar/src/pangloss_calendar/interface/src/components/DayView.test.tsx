@@ -233,3 +233,12 @@ test("a day that no long period covers has no such section", () => {
   );
   expect(container.querySelector("[data-testid=calendar-covering]")).toBeNull();
 });
+
+test("a day the server cut short says so; one it did not says nothing", () => {
+  show({ report: report({ truncated: true }) });
+  expect(document.body.textContent).toContain("More dates were found than are shown");
+  dispose?.();
+  document.body.innerHTML = "";
+  show();
+  expect(document.body.textContent).not.toContain("More dates were found than are shown");
+});

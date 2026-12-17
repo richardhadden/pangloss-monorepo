@@ -11,7 +11,6 @@ authors = [
 requires-python = ">=3.15"
 dependencies = [
     "fastapi>=0.115",
-    "pangloss-api",
     "pangloss-core",
     "pangloss-cypher",
     "pangloss-models",
@@ -19,6 +18,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# (the server side, `api.py`: an SDK client installs the models without it; `pangloss-framework` brings it)
+server = ["pangloss-api"]
 # derived edges drawn as network graphs (`pangloss_derived.network.DerivedEdges`, a source of `pangloss-network`)
 network = ["pangloss-network"]
 

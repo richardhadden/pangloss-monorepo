@@ -616,3 +616,91 @@ test("a relation to entities is offered what its targets are widened by, and one
   expect(widensOf(withWidens, field("Letter", "year"))).toEqual([]);
   expect(widensOf(withEdges, field("Letter", "sender"))).toEqual([]);
 });
+
+// (the definitions with a relation to two kinds of thing, and a subclass of Activity that can be searched and one that
+// cannot: what the type of a nested form is checked against)
+const twoTargets = (() => {
+  const given = structuredClone(definitions) as unknown as {
+    models: Record<string, unknown>;
+    searchPatterns: Record<string, { fields: Record<string, unknown> }>;
+  };
+  given.models.Meeting = model("Meeting", { kind: "Document", parent: "Activity" } as never);
+  given.models.Hidden = model("Hidden", { kind: "Document", parent: "Activity" } as never);
+  given.searchPatterns.Meeting = { kind: "document", fields: {}, orderBy: [] } as never;
+  given.searchPatterns.Letter!.fields.about = { operators: "relation", targets: ["Person", "Activity"] };
+  return given as unknown as ModelDefinitions;
+})();
+
+test("a nested form may be of any target of its relation, or of a subclass of one that can be searched", () => {
+  // (of the second target: one of them is enough)
+  expect(whereToForm(twoTargets, "Letter", { about: { type: "Activity" } })).toEqual({
+    type: "Letter",
+    fields: { about: { op: "match", node: { type: "Activity" } } },
+  });
+  // (below a target)
+  expect(whereToForm(twoTargets, "Letter", { about: { type: "Meeting" } })?.fields?.about?.node?.type).toBe("Meeting");
+  // (below a target, but not to be searched)
+  expect(whereToForm(twoTargets, "Letter", { about: { type: "Hidden" } })).toBeNull();
+});
+
+test("a relation asked of only by the wrappers it passes through is a match with nothing in it, or any of no entities", () => {
+  expect(whereToForm(definitions, "Letter", { statements: { through: ["Negative"] } })).toEqual({
+    type: "Letter",
+    fields: { statements: { op: "match", through: ["Negative"] } },
+  });
+  expect(whereToForm(definitions, "Letter", { sender: { through: ["Negative"] } })).toEqual({
+    type: "Letter",
+    fields: { sender: { op: "any", entities: [], through: ["Negative"] } },
+  });
+  // (an empty `through` is none the form makes)
+  expect(whereToForm(definitions, "Letter", { sender: { is: "p1", through: [] } })).toBeNull();
+});
+
+test("values the form cannot hold are no form", () => {
+  const none = (where: Record<string, unknown>) => expect(whereToForm(definitions, "Letter", where)).toBeNull();
+  none({ year: { between: [1500] } });
+  none({ year: { between: [1500, { gte: 1 }] } });
+  none({ kind: { in: [] } });
+  none({ kind: { in: ["a", { b: 1 }] } });
+  none({ sender: { is_any: ["p1", 2] } });
+  none({ sender: { is_any: [] } });
+  none({ year: { exists: "yes" } });
+  none({ $all: [{}] });
+  none({ $all: [{ year: { eq: 1 } }, "x"] });
+  none({ $all: { year: { eq: 1 } } });
+  // (but each of these the form holds)
+  expect(whereToForm(definitions, "Letter", { year: { between: [1500, 1600] } })?.fields?.year).toEqual({ op: "between", value: [1500, 1600] });
+  expect(whereToForm(definitions, "Letter", { kind: { in: ["a", "b"] } })?.fields?.kind).toEqual({ op: "in", value: ["a", "b"] });
+  expect(whereToForm(definitions, "Letter", { year: { exists: true } })?.fields?.year).toEqual({ op: "exists" });
+  expect(whereToForm(definitions, "Letter", { year: { exists: false } })?.fields?.year).toEqual({ op: "missing" });
+  expect(whereToForm(definitions, "Letter", { year: { eq: 1 }, $all: [{ year: { lt: 5 } }] })?.fields?.year).toEqual({
+    op: "eq",
+    value: 1,
+    and: [{ op: "lt", value: 5 }],
+  });
+});
+
+test("no where at all is a form of the type with nothing in it", () => {
+  expect(whereToForm(definitions, "Letter", null)).toEqual({ type: "Letter" });
+  expect(whereToForm(definitions, "Letter", undefined)).toEqual({ type: "Letter" });
+});
+
+test("the entities picked in what refers to it, somewhere, and in a nested form are found and labelled", () => {
+  const form: NodeSearch = {
+    type: "Person",
+    incoming: [{ field: "sender", not: true, node: { type: "Letter", mentions: { op: "any", entities: [{ type: "", id: "i1", label: "" }] } } }],
+    somewhere: [{ not: true, node: { type: "Letter", fields: { sender: { op: "all", entities: [{ type: "Person", id: "s1", label: "" }] } } } }],
+    fields: { knows: { op: "match", node: { type: "Person", fields: { knows: { op: "all", entities: [{ type: "Person", id: "n1", label: "" }] } } } } },
+  };
+  expect(pickedIds(form).sort()).toEqual(["i1", "n1", "s1"]);
+  const labelled = withLabels(form, [
+    { id: "i1", type: "Place", label: "Rome" },
+    { id: "s1", type: "Person", label: "Smith" },
+    { id: "n1", type: "Person", label: "Nash" },
+  ]);
+  expect(labelled.incoming?.[0]).toMatchObject({ field: "sender", not: true });
+  expect(labelled.incoming?.[0]?.node.mentions?.entities).toEqual([{ type: "Place", id: "i1", label: "Rome" }]);
+  expect(labelled.somewhere?.[0]?.not).toBe(true);
+  expect(labelled.somewhere?.[0]?.node.fields?.sender?.entities).toEqual([{ type: "Person", id: "s1", label: "Smith" }]);
+  expect(labelled.fields?.knows?.node?.fields?.knows?.entities).toEqual([{ type: "Person", id: "n1", label: "Nash" }]);
+});

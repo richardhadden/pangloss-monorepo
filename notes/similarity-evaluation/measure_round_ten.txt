@@ -1,0 +1,156 @@
+nodes 66962 edges 137544
+cluster claims query, before (straight edges only), Name1 Smith (0 rows): median 1.1 ms (min 0.9, max 1.3)
+cluster claims query, before (straight edges only), Name5025 Smith (0 rows): median 0.9 ms (min 0.9, max 1.6)
+  PROFILE, Name5025 Smith:
+    * Distinct hits 1 time   0.001534 ms
+    * Produce {named, field, claim, claim_type, claim_label, argument, spaces, path, head, head_type, head_label, other, other_type, other_label, other_merged_into} hits 1 time   0.002557 ms
+    * CacheProperties {claim.id -> anon4, claim.type -> anon5, claim.label -> anon6, claim.argument -> anon7, other.id -> anon8, other.type -> anon9, other.label -> anon10, other.merged_into -> anon11} hits 1 time   0.001875 ms
+    * Filter Generic {top} hits 1 time   0.000170 ms
+    * Produce {id, claim, field, other, top} hits 1 time   0.000085 ms
+    * Optional hits 1 time   0.003665 ms
+    * Filter (other :Entity), Generic {edge, other_edge}, Generic {id, other}, Generic {other_edge}, Generic {other} hits 1 time   0.001875 ms
+    * Expand (claim)-[other_edge:entities|:target]->(other) hits 4 time   0.000724 ms
+    * Filter Generic {edge} hits 3 time   0.000895 ms
+    * Expand (named)<-[edge:entities|:target]-(claim) hits 3 time   0.001662 ms
+    * ScanAllByLabelProperties (named :PGIndexableNode {id}) hits 2 time   0.001364 ms
+    * Unwind hits 2 time   0.002173 ms
+    * Once hits 2 time   0.000085 ms
+cluster claims query, after (through wrappers), Name1 Smith (1 rows): median 0.9 ms (min 0.9, max 1.1)
+cluster claims query, after (through wrappers), Name5025 Smith (2 rows): median 0.9 ms (min 0.9, max 1.2)
+  PROFILE, Name5025 Smith:
+    * Distinct hits 3 time   0.002155 ms
+    * Produce {named, field, claim, claim_type, claim_label, argument, spaces, path, head, head_type, head_label, other, other_type, other_label, other_merged_into} hits 3 time   0.003338 ms
+    * CacheProperties {claim.id -> anon10, claim.type -> anon11, claim.label -> anon12, claim.argument -> anon13, other.id -> anon14, other.type -> anon15, other.label -> anon16, other.merged_into -> anon17} hits 3 time   0.002704 ms
+    * Filter Generic {top} hits 3 time   0.000380 ms
+    * Produce {id, claim, field, other, top} hits 3 time   0.000423 ms
+    * Optional hits 3 time   0.001437 ms
+    |\ hits  time 
+    | * ScanAllByLabelProperties (head :HeadNode {id}) hits 2 time   0.000211 ms
+    | * Once hits 4 time   0.000042 ms
+    * Filter Generic {outward} hits 3 time   0.002282 ms
+    * ConstructNamedPath hits 3 time   0.001733 ms
+    * Filter (other :Entity), Generic {id, other}, Generic {other} hits 3 time   0.002071 ms
+    * ExpandVariable (far)-[anon6:target]->(other) hits 8 time   0.001563 ms
+    * Filter Generic {edge, other_edge}, Generic {other_edge} hits 6 time   0.001648 ms
+    * Expand (claim)-[other_edge:entities|:target]->(far) hits 6 time   0.001056 ms
+    * Filter Generic {edge} hits 4 time   0.000930 ms
+    * Expand (near)<-[edge:entities|:target]-(claim) hits 4 time   0.000845 ms
+    * Filter Generic {inward} hits 3 time   0.000718 ms
+    * ConstructNamedPath hits 3 time   0.000549 ms
+    * ExpandVariable (named)<-[anon1:target]-(near) hits 3 time   0.001690 ms
+    * ScanAllByLabelProperties (named :PGIndexableNode {id}) hits 2 time   0.001606 ms
+    * Unwind hits 2 time   0.002409 ms
+    * Once hits 2 time   0.000000 ms
+cluster() whole, Name1 Smith (size 2): median 2.6 ms (min 2.3, max 2.8)
+cluster() whole, Name5000 Smith (size 11): median 8.6 ms (min 8.4, max 9.9)
+reasons, hub place (~2000 documents) and a person: 3 rows: median 266.8 ms (min 240.3, max 276.4)
+  PROFILE:
+    * Produce {cid, xid, documents} hits 4 time   0.003458 ms
+    * Aggregate {COUNT-1} {xid, cid} hits 4 time   0.184004 ms
+    * Filter Generic {cid, xid}, Generic {heads, hid} hits 1003 time  100.469569 ms
+    * Produce {cid, hid, xid, heads} hits 2017 time  51.029508 ms
+    * Unwind hits 2017 time   0.245422 ms
+    * Filter (h :Document:HeadNode), Generic {h} hits 1009 time   0.303256 ms
+    * ScanAllByLabelProperties (h :HeadNode {id}) hits 1009 time   2.187043 ms
+    * Filter Generic {hid} hits 1009 time   0.080168 ms
+    * Distinct hits 1009 time  36.673808 ms
+    * Produce {xs, hs, cid, hid} hits 1009 time  78.667429 ms
+    * Filter (n1 :PGIndexableNode), Generic {e1} hits 1009 time   0.503135 ms
+    * Expand (c)<-[e1]-(n1) hits 1012 time   0.036751 ms
+    * ScanAllByLabelProperties (c :PGIndexableNode {id}) hits 4 time   0.009334 ms
+    * Unwind hits 4 time   0.000792 ms
+    * Produce {xs, hs} hits 2 time   0.100960 ms
+    * Aggregate {COLLECT-1, COLLECT-1} {} hits 2 time   0.062960 ms
+    * Produce {xid, heads} hits 3 time   0.112252 ms
+    * Aggregate {DISTINCT COLLECT-1} {xid} hits 3 time   0.745640 ms
+    * Filter (n2 :PGIndexableNode), Generic {e2} hits 2162 time   0.560469 ms
+    * Expand (x)<-[e2]-(n2) hits 2164 time   0.054501 ms
+    * Filter Generic {x} hits 3 time   0.002583 ms
+    * ScanAllByLabelProperties (x :PGIndexableNode {id}) hits 3 time   0.015792 ms
+    * Unwind hits 3 time   0.001917 ms
+    * Once hits 2 time   0.000083 ms
+reasons, hub person as entity: 1 rows: median 54.2 ms (min 51.8, max 64.7)
+  PROFILE:
+    * Produce {cid, xid, documents} hits 2 time   0.003834 ms
+    * Aggregate {COUNT-1} {xid, cid} hits 2 time   0.005876 ms
+    * Filter Generic {cid, xid}, Generic {heads, hid} hits 2 time   0.363704 ms
+    * Produce {cid, hid, xid, heads} hits 1009 time  15.413444 ms
+    * Unwind hits 1009 time   0.150432 ms
+    * Filter (h :Document:HeadNode), Generic {h} hits 1009 time   0.194978 ms
+    * ScanAllByLabelProperties (h :HeadNode {id}) hits 1009 time   1.338970 ms
+    * Filter Generic {hid} hits 1009 time   0.051964 ms
+    * Distinct hits 1009 time  13.431575 ms
+    * Produce {xs, hs, cid, hid} hits 1009 time  14.343002 ms
+    * Filter (n1 :PGIndexableNode), Generic {e1} hits 1009 time   0.209105 ms
+    * Expand (c)<-[e1]-(n1) hits 1012 time   0.028128 ms
+    * ScanAllByLabelProperties (c :PGIndexableNode {id}) hits 4 time   0.008584 ms
+    * Unwind hits 4 time   0.000667 ms
+    * Produce {xs, hs} hits 2 time   0.022252 ms
+    * Aggregate {COLLECT-1, COLLECT-1} {} hits 2 time   0.012293 ms
+    * Produce {xid, heads} hits 2 time   0.015335 ms
+    * Aggregate {DISTINCT COLLECT-1} {xid} hits 2 time   0.330617 ms
+    * Filter (n2 :PGIndexableNode), Generic {e2} hits 1002 time   0.302948 ms
+    * Expand (x)<-[e2]-(n2) hits 1003 time   0.020669 ms
+    * Filter Generic {x} hits 2 time   0.002084 ms
+    * ScanAllByLabelProperties (x :PGIndexableNode {id}) hits 2 time   0.005417 ms
+    * Unwind hits 2 time   0.000958 ms
+    * Once hits 2 time   0.000042 ms
+search everything 'smith' labels=None: count 19900: median 100.1 ms (min 93.1, max 108.5)
+search everything 'smith' labels=['Person']: count 19900: median 100.6 ms (min 97.3, max 112.3)
+search everything 'name19950' labels=None: count 1: median 2.1 ms (min 1.8, max 2.3)
+  PROFILE search everything 'smith' Person:
+    * Produce {response} hits 2 time   0.006626 ms
+    * Produce {pageNodes, total, totalPages} hits 2 time   0.598843 ms
+    * Produce {allNodes, total, totalPages} hits 2 time   3.366745 ms
+    * Produce {allNodes} hits 2 time   3.275946 ms
+    * Aggregate {COLLECT-1} {} hits 2 time   6.285577 ms
+    * OrderBy {n, mergedLabel, connections} hits 10001 time   4.426919 ms
+    * Produce {n, mergedLabel, connections} hits 10001 time   0.664682 ms
+    * Aggregate {COUNT-1} {mergedLabel, n} hits 10001 time   2.210355 ms
+    * Optional hits 16878 time   0.268773 ms
+    |\ hits  time 
+    | * Expand (n)-[edge]->(anon5) hits 24611 time   0.608302 ms
+    | * Once hits 20000 time   0.025961 ms
+    * Produce {n, mergedLabel} hits 10001 time   1.465958 ms
+    * Filter Generic {n, n_head}, Generic {n} hits 10001 time   1.207978 ms
+    * Produce {n, hits, n_head} hits 10001 time   1.010461 ms
+    * Optional hits 10001 time   0.216768 ms
+    |\ hits  time 
+    | * ScanAllByLabelProperties (n_head :HeadNode {id}) hits 10000 time   0.792317 ms
+    | * Once hits 20000 time   0.042920 ms
+    * Produce {n, hits} hits 10001 time   1.499253 ms
+    * Aggregate {COLLECT-1} {found} hits 10001 time   3.531634 ms
+    * Filter Generic {found} hits 10001 time   5.218736 ms
+    * Produce {hit, found} hits 10001 time   0.410743 ms
+    * Apply (drop row) hits 10001 time   0.227519 ms
+    |\ hits  time 
+    | * Distinct hits 20000 time   0.332403 ms
+    | * Union {found : found} hits 20000 time   0.726062 ms
+    |\ hits  time 
+    | | * Produce {found} hits 10000 time   0.065047 ms
+    | | * Optional hits 10000 time   0.064714 ms
+    | | * Optional hits 10000 time   0.065589 ms
+    | | * ScanAllByLabelProperties (s1 :PGIndexableNode {id}) hits 10000 time   0.048504 ms
+    | | * Filter (n :Entity), Generic {n}, {n.merged_into} hits 10000 time   0.540879 ms
+    | | * Produce {n} hits 20000 time   0.154930 ms
+    | | * Once hits 20000 time   0.046671 ms
+    | * Produce {found} hits 20000 time   0.506793 ms
+    | * Filter Generic {n} hits 20000 time   0.613427 ms
+    | * Produce {n} hits 20000 time   0.171056 ms
+    | * Once hits 20000 time   0.027419 ms
+    * Filter Generic {matchedPatterns} hits 10001 time   0.499584 ms
+    * Produce {n, matchedPatterns} hits 10001 time   0.363448 ms
+    * Aggregate {DISTINCT COUNT-1} {n} hits 10001 time   2.182102 ms
+    * Produce {n, pattern} hits 10001 time   0.349446 ms
+    * CallProcedure<text_search.regex_search> {node} hits 10001 time   4.335202 ms
+    * Unwind hits 2 time   0.000542 ms
+    * Once hits 2 time   0.000042 ms
+  the same query as text, with _survivor: median 54.0 ms (min 46.6, max 55.2)
+  the same query as text, _survivor taken out: median 42.7 ms (min 40.4, max 54.0)
+read_labels of 6 ids: median 1.2 ms (min 0.9, max 2.2)
+  PROFILE read_labels:
+    * Produce {id, label} hits 7 time   0.002559 ms
+    * CacheProperties {node.id -> anon2, node.label -> anon3} hits 7 time   0.002462 ms
+    * ScanAllByLabelProperties (node :PGIndexableNode {id}) hits 7 time   0.005359 ms
+    * Unwind hits 7 time   0.003572 ms
+    * Once hits 2 time   0.000048 ms

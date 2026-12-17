@@ -184,6 +184,7 @@ your own database another port.
 | `MIGRATION_CHECK` | `"error"` | What the server does at start if migrations are pending: not start (`"error"`), start and warn (`"warn"`), not look (`"off"`) ([migrations](../migrations/README.md)) |
 | `LOG_LEVEL`, `LOG_FORMAT`, `SLOW_QUERY_MS`, `SLOW_REQUEST_MS` | `"INFO"`, `"text"`, `500`, `2000` | [Logging](../logging/README.md) |
 | `MERGE_DIRECTLY` | `"admin"` | Who may merge two entities without a second person ([merging](../merging/README.md)) |
+| `MIGRATE_WAIT_FOR_WRITES_SECONDS` | `30` | How long `migrate` waits for the writes already running when it takes its lock ([migrations](../migrations/04-safety.md)) |
 | `SEARCH_TIMEOUT_SECONDS` | `30` | The longest a search may take in the database before it is stopped with a `504` ([searching](../search/README.md)) |
 
 "None" is no default: the setting has to be given. Every other setting of the core (the limit on wrong passwords, the

@@ -576,7 +576,21 @@ section had). ✅ built, ❓ open.
 | A project's own code otherwise: an interface module in a project app | ✅ an installed app of the project with an `interface/` folder is a module like any add-on's (the demo's `demo_app/interface`) | [modules](interface-modules-implementation.md) |
 | **Project overrides**: a folder of the project's files laid over `.pangloss/interface` when it is prepared | ❓ not built | below |
 | `@pangloss/interface-core` stays in the wheel (not published to npm) | ✅ for now | `pangloss_interface/js/` |
-| `Fulfils` in the export | ❓ not exported; the interface knows nothing of it | `pangloss_interface/meta.py` |
+| `Fulfils` in the export | ❓ not exported; what it would need and do is below | `pangloss_interface/meta.py`, `pangloss_models/export.py` |
+
+**`Fulfils`: what the interface would need, and what it would do** (2026-12-17, not built). A class that fulfils
+another (`Activity(Document, Fulfils[PersonInPlace])`, [relations](relations.md#fulfils)) is already drawn correctly
+where it is its own class: its form has the fulfilled class's fields (they are its fields in the export), and a list or
+search of `PersonInPlace` that finds an `Activity` gives it as an `Activity`, which the interface shows by its own
+type. What it cannot say is *why* it is there, or offer it where a reader looks from the fulfilled side. The export
+would need two things: on the model, `fulfils: ["PersonInPlace"]` (and, on the fulfilled one, `fulfilledBy:
+["Activity"]`, as `get_listed_types` works it out); on a field that stands in for one of the fulfilled class's
+(`subclasses_parent_fields`), `standsFor: {model: "PersonInPlace", field: "located_person"}`. With them the interface
+would: (1) let the list page and the search form of `PersonInPlace` narrow to `Activity` too (their type menus offer
+`concreteTypes` only, so the fulfilling class is found but cannot be chosen); (2) say on the form and the page of an
+`Activity` that it is also a `PersonInPlace`, and on `person_responsible` that it is that class's `located_person`;
+(3) leave relation fields alone: a relation to `PersonInPlace` takes the class and its subclasses only, not a class
+that fulfils it (`get_listed_types`' docstring), so the pickers and the paste checks are right as they are.
 
 **Project overrides: what exists instead, and the question.** A project already changes its interface without a
 folder laid over the copy: a model's pages and cards by `InterfaceMeta` naming a module's components; anything a

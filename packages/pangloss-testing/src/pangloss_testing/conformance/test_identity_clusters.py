@@ -18,6 +18,7 @@ from pangloss_models import (
     Entity,
     Match,
     PanglossSearchError,
+    ReifiedRelation,
     Rel,
     SemanticSpace,
     initialise,
@@ -831,3 +832,81 @@ async def test_the_sdk_reads_the_cluster_the_server_does(
     with pytest.raises(clusters.NoSuchEntity):
         missing = str(uuid4())
         clusters._answer(await client.send(clusters._call(missing, "all")), missing)
+
+
+def wrapped_models():
+    """A claim whose entities may each be wrapped (`list[Person | InRole[Person]]`): it reaches the entity through the
+    wrapper's node, by `target`"""
+    import pangloss_library.models
+    from pangloss_library.identity import IdentityClaim
+
+    importlib.reload(pangloss_library.models)
+
+    class Person(Entity):
+        pass
+
+    class InRole[T](ReifiedRelation[T]):
+        role: str = ""
+
+    class Alias(Document):
+        entities: Annotated[
+            list[Person | InRole[Person]],  # ty: ignore[invalid-type-form]
+            MinLen(2),
+            MaxLen(2),
+            IdentityClaim(),
+        ]
+
+    class Mention(Document):
+        target: list[Person]
+
+    initialise()
+    return SimpleNamespace(Person=Person, Alias=Alias, Mention=Mention)
+
+
+def in_role(id, role="the king") -> dict:
+    return {"type": "InRole", "role": role, "target": [ref(id)]}
+
+
+@no_type_check
+async def test_a_claim_through_a_wrapper_joins_as_one_straight_to_the_entity(
+    clear_database,
+):
+    from pangloss_library.clusters import cluster
+
+    m = wrapped_models()
+    a, b, c, d = await people(m, "ABCD")
+    # (A plain, B in a role; then B and C both in roles; D named by nothing)
+    await m.Alias.Create(label="A is B", entities=[ref(a), in_role(b)]).save()
+    await m.Alias.Create(label="B is C", entities=[in_role(b), in_role(c)]).save()
+
+    assert shape(await cluster(a)) == {"B": (1, []), "C": (2, ["B"])}
+    found = await cluster(c)
+    assert shape(found) == {"B": (1, []), "A": (2, ["B"])}
+    assert between(found, found.claims) == [
+        ("A is B", ("A", "B"), ()),
+        ("B is C", ("B", "C"), ()),
+    ]
+    assert shape(await cluster(b, steps="one")) == {"A": (1, []), "C": (1, [])}
+    assert shape(await cluster(d)) == {}
+
+    # (the search key agrees: what names any of the cluster)
+    for id, label in ((a, "of A"), (b, "of B"), (c, "of C"), (d, "of D")):
+        await m.Mention.Create(label=label, target=[ref(id)]).save()
+    found = await m.Mention.search(m.Mention.Where(target=m.Person.Where(same_as_=c)))
+    assert sorted(r.label for r in found.results) == ["of A", "of B", "of C"]
+
+
+@no_type_check
+async def test_a_claim_through_a_wrapper_counts_a_merge_as_a_straight_one_does(
+    clear_database,
+):
+    from pangloss_library.clusters import cluster
+
+    m = wrapped_models()
+    a, b, c = await people(m, "ABC")
+    await m.Alias.Create(label="A is B", entities=[ref(a), in_role(b)]).save()
+    # (B merged into C: the claim through the wrapper is now one of A and C)
+    await m.Person.merge(absorb=b, into=c)
+
+    assert shape(await cluster(a)) == {"C": (1, [])}
+    assert shape(await cluster(b)) == {"A": (1, [])}

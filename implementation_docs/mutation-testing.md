@@ -41,6 +41,7 @@ again, and what to check next. The work is on branch `mutmut-test`.
 | pangloss-cypher `search_query.py`, with 13 live conformance files on Memgraph | 630 | 149 | (tests added after) | 76% | under an hour, one mutant at a time |
 | pangloss-dates `rules.py`, `query.py`, with the dates' live tests | 239 | 95 (most hidden by a cache) | 14 | 94% | ~10 min, one mutant at a time |
 | pangloss-derived `compile.py`, with the derived live tests (and Neo4j by hand) | 368 | 82 (153 "timeouts" rerun by hand) | 57, all equivalent | 85% | ~2.5 h + ~2.5 h of reruns, one mutant at a time |
+| interface `schema/clipboard.ts`, `searchForm.ts`, `whereToForm.ts` (Stryker) | 2260 | 441 (+31 with no test) | 360 (+7) | 84% (91%, 92%, 77%) | ~1 to 2.5 min each |
 
 - In **pangloss-dates** the arithmetic was mostly well tested, but by samples. Two slips that are wrong in only a
   few years or days would have passed: one in Gregorian Easter (9 years in 14,800) and one in `from_jdn` (37 days,
@@ -588,7 +589,7 @@ write plan, `fragments`, `build_tree`, literals, merging, write checks, citation
 |---|---|---|---|
 | the rest of `search.py` and `search_where.py` | | | the 258 above |
 | the rest of the migrations | | `tests/migrations`, 4 s | `split_app`, and the inverses of the changes made by hand (above) |
-| the interface, with Stryker (installed: above) | | Vitest | `interface-core/src/schema/` (`labelTemplate.ts`, `collapse.ts`, `clipboard.ts`, `fillEmbedded.ts`), the valibot form checks, `pangloss_dates/interface/src/format.ts` and `dating.ts` |
+| the interface, with Stryker (installed: above) | | Vitest | `interface-core/src/schema/` (`labelTemplate.ts`, `collapse.ts`, `fillEmbedded.ts`; `clipboard.ts`, `searchForm.ts` and `whereToForm.ts` are done, below), the valibot form checks, `pangloss_dates/interface/src/format.ts` and `dating.ts` |
 
 **Other modules only the live tests reach** (the list query, the write
 and read queries of pangloss-cypher) can be run as `search_query.py` was: the tests linked into the package, one
@@ -642,6 +643,40 @@ the 39 mutants of `listOrder.ts` in about two seconds: 38 killed, 1 survived (`v
 here!"`, the same: neither text is an order). 5 of the 39 were *static* (made when the module is loaded) and run with
 every test. `npm run mutation -- --dryRunOnly` (the 33 files of `schema/`, no mutant run) ran 1073 tests, those of the
 shared cases among them, and passed.
+
+**The search form and the clipboard (2026-12-17).** One bounded run of each file, then tests for the survivors that
+showed a real gap, then a second run:
+
+| File | Mutants | Score before | Survived (no test) before | Score after | Survived (no test) after |
+|---|---|---|---|---|---|
+| `clipboard.ts` | 266 | 82.7% | 44 (2) | 91.4% | 23 (0) |
+| `searchForm.ts` | 757 | 85.7% | 95 (13) | 92.1% | 57 (3) |
+| `whereToForm.ts` | 1237 | 74.3% | 302 (16) | 77.0% | 280 (4) |
+
+No bug was found. The gaps were untested edges, now tested in `clipboard.test.ts`, `searchForm.test.ts` and
+`whereToForm.test.ts`:
+
+- **The clipboard:** a field of one taking a list; a list where only some items fit; an id met twice, or not a
+  text, in `forPaste` and `nodeIds`; where `outline` stops (an entity, an unknown class, the depth).
+- **The search form:** the operators of each kind of field; `widensOf`, `compileOrder`, `orderFieldsOf` and
+  `documentTypesOf`, which had no direct test; an empty `in`; a single alternative not written as `$any_of`; words
+  split on runs of spaces.
+- **Reading a pattern back (`whereToForm`):**
+  - a nested form of the second target of a relation, or of a subclass that cannot be searched;
+  - a relation asked of only by its `through` (a `match` with nothing in it);
+  - `between`, `in` and `is_any` with values the form cannot hold;
+  - a malformed `$all`;
+  - no `where` at all;
+  - the ids and labels of entities picked under `$incoming`, `$somewhere` and a nested form.
+
+**What survives is mostly equivalent:**
+
+- **`whereToForm`:** 217 of its 280 survivors are a guard that returns `null` early: a mutant turning it to
+  `if (false)` or loosening its test. The function ends by compiling the form back and comparing it with the
+  pattern it was given, and returns `null` when they differ. A pattern a guard should have refused is refused there
+  instead. Those guards only save work.
+- **The other two:** the survivors are `?? []` and optional-chaining defaults ("Stryker was here"), and props that
+  are `undefined` either way.
 
 **Whether to run it regularly.** It is too slow for every commit. On the pure modules it is fast enough to run by
 hand after a change to them (1 to 7 minutes). mutmut and Stryker are dev dependencies, and each package tried has its

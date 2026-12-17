@@ -78,8 +78,43 @@ afterEach(() => {
 const get = vi.fn();
 const post = vi.fn();
 
+// (the same letter where a person is also allowed to be left unreconciled, `ReviewMeta(allow_unreconciled=True)`: its
+// `names` also takes an `Unreconciled`, as the export gives it, with the class it stands in for)
+const UNRECONCILED_MODEL = {
+  name: "Unreconciled",
+  kind: "Document",
+  abstract: false,
+  description: null,
+  parent: null,
+  concreteTypes: ["Unreconciled"],
+  typeParameters: [],
+  createWithId: false,
+  createDirectly: false,
+  acceptUrlAsId: false,
+  globalSearch: false,
+  requireLabel: true,
+  useInSemanticSpaceLabel: true,
+  fields: [
+    {"name": "unreconciled_type", "key": "unreconciledType", "description": null, "dbField": false, "computed": false, "required": true, "nullable": false, "kind": "literal", "type": {"type": "str"}, "validators": [], "markers": [], "default": null, "readOnly": false},
+    {"name": "uris", "key": "uris", "description": null, "dbField": false, "computed": false, "required": false, "nullable": false, "kind": "list", "item": {"type": "str", "format": "url"}, "validators": [], "itemValidators": [], "default": [], "readOnly": false},
+  ],
+  incoming: [],
+  traits: [],
+  semanticTraits: [],
+  interfaceMeta: {"colour": "rose", "navSection": null, "listPage": null, "itemPage": null, "viewCard": {"module": "pangloss_review", "name": "UnreconciledCard"}, "editCard": {"module": "pangloss_review", "name": "UnreconciledEditor"}, "collapse": null, "headless": null, "hideOnForms": null, "listUsedOnly": null},
+};
+const WITH_UNRECONCILED = (() => {
+  const definitions = structuredClone(SUGGESTION_DEFINITIONS) as unknown as {
+    models: Record<string, { fields: { name: string; options?: unknown[] }[] }>;
+  };
+  definitions.models.Unreconciled = UNRECONCILED_MODEL as never;
+  const names = definitions.models.Letter!.fields.find((field) => field.name === "names")!;
+  names.options!.push({ kind: "document", type: "Unreconciled", edgeModel: null, standsInFor: ["Person"] });
+  return definitions as unknown as typeof SUGGESTION_DEFINITIONS;
+})();
+
 /** The form of `initial`, the API answering as `answers` say */
-function showForm(initial: Record<string, unknown>, answers: Answers = {}) {
+function showForm(initial: Record<string, unknown>, answers: Answers = {}, definitions = SUGGESTION_DEFINITIONS) {
   get.mockReset();
   post.mockReset();
   get.mockImplementation(async (path: string) => {
@@ -95,7 +130,7 @@ function showForm(initial: Record<string, unknown>, answers: Answers = {}) {
     throw new Error(`not expected: POST ${path}`);
   });
   shown = showEditorForm({
-    definitions: SUGGESTION_DEFINITIONS,
+    definitions,
     modules: MODULES,
     initial,
     version: 1,
@@ -297,6 +332,64 @@ test("an unreconciled mention elsewhere that names its URI is reconciled with th
   await vi.waitFor(() => expect(drafted().names[0]!.type).toBe("Identification"));
 });
 
+test("an unreconciled mention in the same document that names its URI is put in place as the one it is of, in the form", async () => {
+  const mentioned = { type: "Unreconciled", id: id(60), label: "J. Smith", unreconciledType: "Person", uris: [URI] };
+  const mention: Mention = {
+    id: mentioned.id,
+    label: mentioned.label,
+    unreconciledType: "Person",
+    uris: [URI],
+    holder: LETTER_REF,
+    head: LETTER_REF,
+    assignedTo: null,
+    known: [],
+  };
+  const form = showForm(
+    letter([part(S1, [JOHN], { uris: [URI] }), mentioned]),
+    { suggestion: (at) => saved(at, { uris: [URI] }), mentions: [mention] },
+    WITH_UNRECONCILED,
+  );
+  await ready();
+  confirmButtons()[0]!.click();
+  await vi.waitFor(() => expect(all("confirm-mentions-row")).toHaveLength(1));
+  expect(all("confirm-mentions-row")[0]!.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
+  one("confirm-submit")!.click();
+  await vi.waitFor(() => expect(drafted().names[0]!.type).toBe("Identification"));
+  // (the mention is the person now, where it was in the letter: nothing asked of the server for it)
+  expect(drafted().names[1]).toEqual({ type: "Person", id: JOHN.id, label: "John Smith" });
+  expect(post).not.toHaveBeenCalled();
+  expect(toasts()).toEqual([
+    ["Confirmed: it is saved with the document", "success"],
+    ["1 more in this document are done with it", "success"],
+  ]);
+  await settle();
+  button("Save")!.click();
+  await vi.waitFor(() => expect(form.sent).toHaveLength(1));
+  const names = form.sent[0]!.body.names as Record<string, unknown>[];
+  expect(names[1]).toMatchObject({ type: "Person", id: JOHN.id });
+});
+
+test("an unreconciled mention in the same document is left alone when it is not ticked", async () => {
+  const mentioned = { type: "Unreconciled", id: id(60), label: "J. Smith", unreconciledType: "Person", uris: [URI] };
+  const mention: Mention = { ...mentioned, holder: LETTER_REF, head: LETTER_REF, assignedTo: null, known: [] };
+  showForm(
+    letter([part(S1, [JOHN], { uris: [URI] }), mentioned]),
+    { suggestion: (at) => saved(at, { uris: [URI] }), mentions: [mention] },
+    WITH_UNRECONCILED,
+  );
+  await ready();
+  confirmButtons()[0]!.click();
+  await vi.waitFor(() => expect(all("confirm-mentions-row")).toHaveLength(1));
+  const box = all("confirm-mentions-row")[0]!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  box.click();
+  await settle();
+  expect(box.checked).toBe(false);
+  one("confirm-submit")!.click();
+  await vi.waitFor(() => expect(drafted().names[0]!.type).toBe("Identification"));
+  expect(drafted().names[1]).toMatchObject({ type: "Unreconciled", id: mentioned.id, label: "J. Smith" });
+  expect(toasts()).toEqual([["Confirmed: it is saved with the document", "success"]]);
+});
+
 test("with several candidates it is asked: confirmed as one of them alone, that one is all it is of", async () => {
   const alternatives = {
     type: "WeightedAlternative",
@@ -410,7 +503,10 @@ test("what the server refuses of the others is said; the one in the form is conf
   await vi.waitFor(() =>
     expect(toasts()).toEqual([
       ["Confirmed: it is saved with the document", "success"],
-      ["Not confirmed: You may not edit Another letter", "error"],
+      [
+        "This one is confirmed, and saved with the document; the others, in other documents, were not: You may not edit Another letter",
+        "error",
+      ],
     ]),
   );
 });

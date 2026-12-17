@@ -125,6 +125,15 @@ and an entity is never unpublished, so there is no unpublished candidate to leav
 
 ## Reasons ✅
 
+**Measured at some size (2026-12-17).** Measured 2026-12-17 on a scratch Memgraph 3.15.0 (`pangloss-scratch-measure`, removed after) holding 66,962 nodes and 137,544 edges written through the models (20,000 people, 50 places, 10,000 factoids each naming two people and a place, place 0 in every fifth and person 0 in every tenth, 2,050 aliases half through wrappers, 100 merges; `notes/similarity-evaluation/measure_round_ten.py` and `.txt`; client times, the median of 5 to 20): for three candidates, the payload naming the hub place
+(about 2,000 documents) and a person, 267 ms; naming only the hub person (about 1,000 documents), 54 ms. The plan
+seeks every node by the id index (`ScanAllByLabelProperties`) and expands their edges: no scan an index would
+replace. The time is in the work per document: `hid IN heads` (a list of a hub's heads, tested for each document of
+a candidate: 90 ms of the 267) and the rows made and deduplicated (about 150 ms). So it grows with how many
+documents name the payload's entities times how many name the candidates; unbounded, as the review said. Not
+mended: a hub of tens of thousands of documents would take seconds, and the place to cut it (a hub left out, or the
+heads matched by a join rather than a list) is a choice to make with numbers of a real project.
+
 For each candidate found, `shared` (`reasons.py`): the entities the payload names that are also named in a
 stored document together with the candidate. The entities of the payload are every reference of its plan and every
 entity it names to be created on reference that exists already, resolved as the write would resolve them

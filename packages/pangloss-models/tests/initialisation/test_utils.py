@@ -23,7 +23,6 @@ from pangloss_models import (
 from pangloss_models.model_bases.base_models import _BaseObject, _DeclaredClass
 from pangloss_models.model_bases.document import DocumentMeta
 from pangloss_models.model_bases.embedded import EmbeddedMeta
-from pangloss_models.model_bases.relation import Relation
 from pangloss_models.model_bases.trait import _Trait
 from pangloss_models.utils import (
     generic_get_subclasses,
@@ -271,7 +270,6 @@ def test_usable_declared_classes():
             ReifiedRelation,
             ReifiedRelationDocument,
             SemanticSpace,
-            Relation,
             Trait,
             NonHeritableTrait,
             SemanticTrait,

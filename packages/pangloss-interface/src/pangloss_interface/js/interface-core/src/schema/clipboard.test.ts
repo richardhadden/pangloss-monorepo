@@ -157,3 +157,77 @@ test("what the server works out (a computed field) is not pasted, at any level, 
   expect(fitsRelation(withComputed, odd, [described], {})).toBe(true);
   expect(fitsRelation(withComputed, { type: "Holder", who: [odd] }, [doc("Holder")], {})).toBe(true);
 });
+
+// (found by Stryker, 2026-12-17: what fits was not checked for a field of one, a list with one wrong item, or a value
+// left empty; ids met twice, or that are no ids; and where the outline stops)
+const withOne = {
+  ...definitions,
+  models: {
+    ...definitions.models,
+    Witnessing: model("Witnessing", { fields: [relation("witness", [{ ...person, edgeModel: null }], false)] }),
+    Gathering: model("Gathering", { fields: [relation("people", [{ ...person, edgeModel: null }])] }),
+  },
+} as unknown as ModelDefinitions;
+const alice = { type: "Person", id: "p1", label: "Alice" };
+const bob = { type: "Person", id: "p2", label: "Bob" };
+
+test("a field of one takes one thing, never a list, and only what is offered there", () => {
+  const fits = (value: Record<string, unknown>) => fitsRelation(withOne, value, [doc("Witnessing")], {});
+  expect(fits({ type: "Witnessing", witness: alice })).toBe(true);
+  expect(fits({ type: "Witnessing", witness: [alice] })).toBe(false);
+  expect(fits({ type: "Witnessing", witness: { type: "Transfer" } })).toBe(false);
+  // (left empty, or never given: it fits, as the form has it so)
+  expect(fits({ type: "Witnessing", witness: null })).toBe(true);
+  expect(fits({ type: "Witnessing" })).toBe(true);
+});
+
+test("a list fits only if every one of it does", () => {
+  const fits = (people: unknown[]) => fitsRelation(withOne, { type: "Gathering", people }, [doc("Gathering")], {});
+  expect(fits([alice, bob])).toBe(true);
+  expect(fits([alice, { type: "Transfer" }])).toBe(false);
+  expect(fits([{ type: "Transfer" }, alice])).toBe(false);
+  // (an entity without an id is no reference)
+  expect(fits([{ type: "Person", label: "Nobody" }])).toBe(false);
+  expect(fits(["p1"])).toBe(false);
+});
+
+test("pasted into its own document, an id met twice is kept the first time only; what is no id is never kept", () => {
+  const part = { type: "Transfer", id: "t1" };
+  const pasted = forPaste(definitions, { type: "Negative", contents: [part, { ...part }, { type: "Transfer", id: 7 }] }, true, new Set());
+  expect(pasted).toEqual({ type: "Negative", contents: [{ type: "Transfer", id: "t1" }, { type: "Transfer" }, { type: "Transfer" }] });
+});
+
+test("the ids of a document leave out an empty one, one that is no text, and what is in `meta`", () => {
+  const ids = nodeIds(definitions, {
+    type: "Negative",
+    id: "",
+    meta: { type: "Transfer", id: "m1" },
+    contents: [{ type: "Transfer", id: 3 }, { type: "Transfer", id: "t1" }],
+  });
+  expect([...ids]).toEqual(["t1"]);
+});
+
+test("an entity is kept as a reference without a label that is no text", () => {
+  expect(clipValue(definitions, { type: "Person", id: "p1", label: 3 })).toEqual({ type: "Person", id: "p1" });
+});
+
+test("the outline does not go inside an entity, nor one whose class is not known, nor below the depth asked for", () => {
+  const value = {
+    type: "Gathering",
+    label: "A gathering",
+    people: [{ ...alice, people: [bob] }],
+  };
+  expect(outline(withOne, value).map((line) => [line.depth, line.type, line.label])).toEqual([
+    [0, "Gathering", "A gathering"],
+    [1, "Person", "Alice"],
+  ]);
+  expect(outline(withOne, { type: "Unknown", people: [alice] })).toEqual([{ depth: 0, type: "Unknown", label: undefined, field: undefined }]);
+  expect(outline(withOne, value, 0)).toHaveLength(1);
+  // (what has no type is not a line, and a label that is no text is not given)
+  expect(outline(withOne, { label: "x" })).toEqual([]);
+  expect(outline(withOne, { type: "Gathering", label: 5 })[0]!.label).toBeUndefined();
+});
+
+test("an entity reference without relation properties is given back as it is", () => {
+  expect(fitEdge(alice, [person], {}, null)).toBe(alice);
+});

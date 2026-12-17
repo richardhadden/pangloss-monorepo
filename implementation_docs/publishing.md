@@ -64,12 +64,12 @@ uv run scripts/release.py publish --pypi     # upload to PyPI (UV_PUBLISH_TOKEN 
   the packages are on an index, a project made from an installed `pangloss` gets no sources, and the getting-started
   guide's "use a checkout" can go.
 - **The add-ons and the server** (2026-12-17, from the smoke test of 2026-11-06, point 1): `pangloss-admin`,
-  `-calendar`, `-criteria`, `-history`, `-rdf`, `-review`, `-typology` and `-zotero` have `pangloss-api` as the
-  extra `server`, not a dependency (only their `api.py` imports it; `pangloss-framework` depends on `pangloss-api`
-  itself), so an SDK client installs their models without the API. Checked by
-  `pangloss-sdk-server/tests/test_addons_without_the_api.py`. Not yet: `pangloss-derived` (the same is clean there,
-  but it was another builder's this round), so `pangloss-library` (through `-derived`) and `pangloss-names`
-  (through `-vectors`, whose dependency was not looked at) still bring it; their other dependencies
+  `-calendar`, `-criteria`, `-derived`, `-history`, `-rdf`, `-review`, `-typology`, `-vectors` and `-zotero` have
+  `pangloss-api` as the extra `server`, not a dependency (only their `api.py` imports it; `pangloss-framework`
+  depends on `pangloss-api` itself), so an SDK client installs their models without the API; `pangloss-library`
+  and `pangloss-names` never depended on it, and no longer reach it through `-derived` and `-vectors`. Checked by
+  `pangloss-sdk-server/tests/test_addons_without_the_api.py`. Not yet: `pangloss-reconcile` still depends on it
+  (only its `api.py` imports it, so the same change would be clean); the add-ons' other dependencies
   (`pangloss-cypher`, `pangloss-users`, `fastapi`) are still plain ones. A built SDK's `requires` still leaves out
   every `pangloss*` package but `pangloss-sdk` (`pangloss_sdk_server.builder.requirements_for`): listing the add-ons
   there waits for them to be on an index.

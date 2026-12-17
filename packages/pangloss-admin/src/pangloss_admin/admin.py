@@ -46,5 +46,10 @@ async def run_search_text_rebuild(context: JobContext) -> None:
 
 
 jobs = [
-    JobKind("search_text_rebuild", run_search_text_rebuild, offered=search_text_offered)
+    JobKind(
+        "search_text_rebuild",
+        run_search_text_rebuild,
+        offered=search_text_offered,
+        counts=("nodes", "folded", "entities", "arriving"),
+    )
 ]

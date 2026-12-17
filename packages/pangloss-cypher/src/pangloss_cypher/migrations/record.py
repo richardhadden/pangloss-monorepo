@@ -2,7 +2,8 @@
 but for what is the database's own (the constraints of the record, the indexes, snapshots), which each backend has.
 
 - `applied()`, `has_data()`: what the record says, and whether the database holds data (model nodes, users);
-- `lock()` / `unlock()`: a `PGMigrationLock` node, which a uniqueness constraint lets only one `migrate` make;
+- `lock()` / `unlock()`: a `PGMigrationLock` node, which a uniqueness constraint lets only one `migrate` make; once
+  it is taken, the writes already running are waited for (`wait_for_writes`);
 - `apply()` / `unapply()`: the migrations in order, each recorded as `running`, then `applied` or `failed`;
 - `dry_run()`: what each change would do to the data, changing nothing;
 - `record_edge_models_of()`: the edge model of every edge, by the models given (not a migration).
@@ -12,6 +13,7 @@ CLI and the API find them. What is logged goes to the backend's own logger (`pan
 did when each backend had a copy of this. See `implementation_docs/migrations.md`.
 """
 
+import asyncio
 import datetime
 import logging
 import time
@@ -19,6 +21,7 @@ from collections.abc import Callable
 from typing import Any
 
 import neo4j
+from pangloss_core.settings import core_setting
 from pangloss_models import PanglossMigrationError
 from pangloss_models.migrations import Migration
 from pangloss_models.migrations import apply_change as apply_to_snapshot
@@ -84,9 +87,75 @@ async def applied(
     return {(r["app"], r["name"]): r for r in records}
 
 
-async def lock(who: str | None = None, database: Database | None = None) -> None:
+# How often, in seconds, the writes a migration waits for are looked at again
+WRITES_POLL = 0.2
+
+
+async def wait_for_writes(database: Database, within: float) -> None:
+    """(with the lock held) Wait until the write transactions of Pangloss that were running when it was taken have
+    ended: those running at the first look (`Dialect.running_writes`, by `SHOW TRANSACTIONS`; a write that began after
+    the lock was taken is refused, and ends at once). `PanglossMigrationError`, naming them, when some are still
+    running after `within` seconds; nothing is waited for at 0"""
+    if within <= 0:
+        return
+    name = database.settings.DATABASE.DATABASE_NAME
+    async with open_session(database) as session:
+        before = await database.dialect.running_writes(session, name)
+    if not before:
+        return
+    logger_of(database).info(
+        "Waiting up to %s s for %s write(s) begun before the migration lock: %s",
+        within,
+        len(before),
+        ", ".join(sorted(set(before.values()))),
+    )
+    deadline = time.monotonic() + within
+    while True:
+        await asyncio.sleep(WRITES_POLL)
+        async with open_session(database) as session:
+            now = await database.dialect.running_writes(session, name)
+        left = {id: function for id, function in before.items() if id in now}
+        if not left:
+            return
+        if time.monotonic() >= deadline:
+            names = ", ".join(sorted(set(left.values())))
+            logger_of(database).error(
+                "%s write(s) begun before the migration lock still running after %s s: %s",
+                len(left),
+                within,
+                names,
+            )
+            raise PanglossMigrationError(
+                f"{len(left)} write(s) that began before the migration still running after {within:g} s "
+                f"(MIGRATE_WAIT_FOR_WRITES_SECONDS): {names}. Nothing was changed; try again once they have ended"
+            )
+
+
+async def lock(
+    who: str | None = None,
+    database: Database | None = None,
+    wait_for: float | None = None,
+) -> None:
+    """Take the migration lock (`PGMigrationLock`): from then on a write is refused (`PanglossReadOnlyError`). Then
+    wait for the writes already running to end, up to `wait_for` seconds (`MIGRATE_WAIT_FOR_WRITES_SECONDS`, 30, if
+    not given: `wait_for_writes`); if some are still running then, the lock is given up and `PanglossMigrationError`
+    names them. `PanglossMigrationError` too if another holds the lock"""
     database = database or current()
     await database.ensure_driver()
+    await _take_lock(who, database)
+    within = (
+        core_setting("MIGRATE_WAIT_FOR_WRITES_SECONDS", database.settings)
+        if wait_for is None
+        else wait_for
+    )
+    try:
+        await wait_for_writes(database, float(within))
+    except BaseException:
+        await unlock(database)
+        raise
+
+
+async def _take_lock(who: str | None, database: Database) -> None:
     async with open_session(database) as session:
         try:
             result = await session.run(

@@ -81,11 +81,28 @@ def check_same_as(model: type, value: Any, top: bool, path: str) -> Checked:
 
 
 def claimed_classes() -> list[type]:
-    """The classes of entity that a relation marked `IdentityClaim()` can name, as its options say them"""
+    """The classes of entity that a relation marked `IdentityClaim()` can name, as its options say them: straight, or
+    through wrappers (`list[Person | InRole[Person]]`, as `clusters` follows them)"""
     from pangloss_models import ModelRegistry
-    from pangloss_models.field_definitions import RelationToEntity
+    from pangloss_models.field_definitions import (
+        RelationToEntity,
+        RelationToReifiedRelation,
+    )
+
+    from pangloss_library.clusters import MAX_WRAPPERS
 
     found: list[type] = []
+
+    def entities(options: Any, depth: int = 0) -> list[type]:
+        named: list[type] = []
+        for option in options:
+            if isinstance(option, RelationToEntity):
+                named.append(option.annotated_type)
+            elif isinstance(option, RelationToReifiedRelation) and depth < MAX_WRAPPERS:
+                for parameter in option.parameter_type_options.values():
+                    named.extend(entities(parameter.type_options, depth + 1))
+        return named
+
     for model in ModelRegistry.all_models().values():
         fields = getattr(getattr(model, "_meta", None), "fields", None)
         relations = getattr(fields, "relation_fields", None)
@@ -93,11 +110,7 @@ def claimed_classes() -> list[type]:
             continue
         for definition in relations.values():
             if any(isinstance(m, IdentityClaim) for m in definition.markers):
-                found.extend(
-                    option.annotated_type
-                    for option in definition.type_options
-                    if isinstance(option, RelationToEntity)
-                )
+                found.extend(entities(definition.type_options))
     return found
 
 

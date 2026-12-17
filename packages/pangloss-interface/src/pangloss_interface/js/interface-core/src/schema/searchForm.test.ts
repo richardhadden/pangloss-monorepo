@@ -429,3 +429,149 @@ test("a yes-or-no filter an installed app adds is a key of the where, as it is s
   expect(encodeSearchForm({ type: "AbstractFactoid", flags: {} })).toBeUndefined();
   expect(compileSearch({ type: "AbstractFactoid", flags: {} })).toBeUndefined();
 });
+
+// (found by Stryker, 2026-12-17: the operators of a list of values, the keys that widen an entity, the order of what
+// can refer to an entity, which rows a form has, a group's first alternatives, empty and malformed values, and what
+// the address may hold)
+import {
+  compileOrder,
+  documentTypesOf,
+  newRow,
+  orderFieldsOf,
+  targetsEntities,
+  widensOf,
+} from "./searchForm";
+
+const widening = {
+  ...definitions,
+  searchPatterns: {
+    ...definitions.searchPatterns,
+    Person: { ...definitions.searchPatterns!.Person!, widens: ["$same_as", "$kin"] },
+    Group: { kind: "entity", fields: {}, orderBy: ["label"], widens: ["$same_as"] },
+  },
+} as unknown as ModelDefinitions;
+
+test("each kind of field has its operators, the first the one it starts with", () => {
+  expect(operatorsOf(definitions, { name: "x", operators: "text", value: { type: "str" } } as never)).toEqual([
+    "contains", "starts_with", "eq", "exists", "missing",
+  ]);
+  expect(operatorsOf(definitions, { name: "x", operators: "choice" } as never)).toEqual(["in", "exists", "missing"]);
+  expect(operatorsOf(definitions, { name: "x", operators: "items" } as never)).toEqual(["contains", "exists", "missing"]);
+});
+
+test("an entity picked is widened by the keys the export names for every target, each once, in order; none where a target is no entity", () => {
+  const field = (targets: string[] | undefined) => ({ name: "x", operators: "relation", targets }) as never;
+  expect(widensOf(widening, field(["Person", "Group"]))).toEqual(["$kin", "$same_as"]);
+  expect(widensOf(widening, field(["Person", "Activity"]))).toEqual([]);
+  expect(widensOf(widening, field([]))).toEqual([]);
+  expect(widensOf(widening, field(undefined))).toEqual([]);
+  // (a relation with no targets, or one target that is no entity, is described, not picked)
+  expect(targetsEntities(widening, field([]))).toBe(false);
+  expect(targetsEntities(widening, field(["Person", "Activity"]))).toBe(false);
+  expect(targetsEntities(widening, field(["Person", "Group"]))).toBe(true);
+});
+
+test("what can refer to an entity is in order of the class, then the field", () => {
+  const two = {
+    ...definitions,
+    models: {
+      ...definitions.models,
+      Person: model("Person", {
+        incoming: [
+          { name: "b", key: "b", sources: [{ model: "Letter", field: "sender", viaReified: false }] },
+          { name: "a", key: "a", sources: [{ model: "Activity", field: "doer", viaReified: false }, { model: "Letter", field: "about", viaReified: false }] },
+        ],
+      }),
+    },
+  } as unknown as ModelDefinitions;
+  expect(incomingSourcesOf(two, "Person")).toEqual([
+    { model: "Activity", field: "doer" },
+    { model: "Letter", field: "about" },
+    { model: "Letter", field: "sender" },
+  ]);
+  expect(incomingSourcesOf(two, "Nothing")).toEqual([]);
+});
+
+test("an entity nothing can refer to has no row for it; a nested document has no row of spaces where there are none", () => {
+  const lonely = {
+    ...definitions,
+    models: { ...definitions.models, Person: model("Person") },
+  } as unknown as ModelDefinitions;
+  expect(extraRowsOf(lonely, "Person", {})).not.toContain("incoming");
+  expect(extraRowsOf(definitions, "Person", {})).toContain("incoming");
+  expect(extraRowsOf(definitions, "Activity", { spaces: [] })).not.toContain("spaces");
+  expect(extraRowsOf(definitions, "Activity", { spaces: ["Negative"] })).toContain("spaces");
+});
+
+test("a group of alternatives starts with two of the type, each its own; other rows start empty", () => {
+  const group = newRow(definitions, "Letter", "anyOf") as unknown[][];
+  expect(group).toEqual([[{ type: "Letter" }, { type: "Letter" }]]);
+  expect(group[0]![0]).not.toBe(group[0]![1]);
+  expect(newRow(definitions, "Letter", "incoming")).toEqual([]);
+});
+
+test("the order of a search: each field chosen, ascending unless said; one without a field is left out", () => {
+  expect(
+    compileOrder({ type: "Letter", order: [{ field: "year" }, { field: "label", direction: "desc" }, { field: "" }] } as never),
+  ).toEqual([
+    { field: "year", direction: "asc" },
+    { field: "label", direction: "desc" },
+  ]);
+  expect(compileOrder(undefined)).toEqual([]);
+  expect(orderFieldsOf(widening, "Group")).toEqual(["label"]);
+  expect(orderFieldsOf(widening, "Nothing")).toEqual([]);
+  expect(documentTypesOf(definitions)).toEqual(["Activity", "Letter"]);
+});
+
+test("an empty choice, a negated condition with nothing in it, and a flag that is not yes or no are no conditions", () => {
+  const search = (fields: Record<string, unknown>, more: Record<string, unknown> = {}) =>
+    compileSearch({ type: "Letter", fields, ...more } as never);
+  expect(search({ kind: { op: "in", value: [] } })).toBeUndefined();
+  expect(search({ kind: { op: "in", value: ["a"] } })).toEqual({ kind: { in: ["a"] } });
+  expect(search({ year: { op: "eq", value: "", not: true } })).toBeUndefined();
+  expect(search({}, { flags: { $derived_document: "yes" } })).toBeUndefined();
+  expect(search({}, { flags: { $derived_document: false } })).toEqual({ $derived_document: false });
+});
+
+test("the edges of a relation's way leave out an item with no type", () => {
+  expect(
+    compileSearch({
+      type: "Letter",
+      fields: { sender: { op: "any", entities: [smith], via: [null, { type: "" }, { type: "Likelihood" }] } },
+    } as never),
+  ).toEqual({ sender: { is_any: ["p1"], via: [{ type: "Likelihood" }] } });
+});
+
+test("a group of alternatives with one that has something in it is that one, not an $any_of", () => {
+  const year = (value: number) => ({ type: "Letter", fields: { year: { op: "eq", value } } });
+  expect(compileSearch({ type: "Letter", anyOf: [[year(1500), { type: "Letter" }]] } as never)).toEqual({ year: { eq: 1500 } });
+});
+
+test("all of no entities, with no way asked of, is no condition", () => {
+  expect(compileSearch({ type: "Letter", fields: { sender: { op: "all", entities: [] } } } as never)).toBeUndefined();
+  expect(compileSearch({ type: "Letter", fields: { sender: { op: "all" } } } as never)).toBeUndefined();
+});
+
+test("the words of the text box are split on any run of space", () => {
+  const form = { type: "Letter", fields: { year: { op: "eq", value: 1500 } } } as never;
+  // (three words, whatever is between them: no empty word, no word that is a space)
+  expect(compileSearch(form, "  John   of\tLeith ")).toEqual({
+    year: { eq: 1500 },
+    label: { contains: "John" },
+    $all: [{ label: { contains: "of" } }, { label: { contains: "Leith" } }],
+  });
+});
+
+test("a form kept in the address only when something is in it; what the address holds is read only as a form of the type", () => {
+  expect(encodeSearchForm({ type: "Letter", incoming: [{ node: { type: "Person" } }] } as never)).toBeDefined();
+  expect(encodeSearchForm({ type: "Letter", somewhere: [{ node: { type: "Activity" } }] } as never)).toBeDefined();
+  expect(encodeSearchForm({ type: "Letter", anyOf: [[{ type: "Letter" }]] } as never)).toBeDefined();
+  expect(encodeSearchForm({ type: "Letter", flags: { $x: true } } as never)).toBeDefined();
+  expect(encodeSearchForm({ type: "Letter" } as never)).toBeUndefined();
+  expect(decodeSearchForm("", "Letter")).toBeUndefined();
+  expect(decodeSearchForm("null", "Letter")).toBeUndefined();
+  expect(decodeSearchForm("[]", "Letter")).toBeUndefined();
+  expect(decodeSearchForm("3", "Letter")).toBeUndefined();
+  expect(decodeSearchForm("{not json", "Letter")).toBeUndefined();
+  expect(decodeSearchForm('{"type":"Letter"}', "Letter")).toEqual({ type: "Letter" });
+});

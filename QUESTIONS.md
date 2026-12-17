@@ -341,6 +341,19 @@ found nine inconsistencies, all recorded there, none changed. One looks like a f
 - [ ] Mend it, and also give `Entity.View` and a reified relation document's `ReferenceView` their `meta`.
 - [ ] Leave all as recorded.
 
+## 33. A long word in a label is never found on Memgraph
+
+Memgraph's text index keeps no word of 40 bytes or more (still so in 3.15.0). A search for such a word is no
+longer an error (the search word is cut), but a label word that long cannot be found there at all; Neo4j finds
+it. The limit is in bytes, so by that reading a word in Greek or Cyrillic letters (two bytes each) would be
+lost from about 20 letters: that has not been measured.
+
+- [ ] **Measure first, then cut long words as they are stored (recommended):** I try a 20-letter Greek word
+  on the test database; if it is lost, Memgraph's `label_folded` is written with each word cut below 40 bytes
+  at a letter, search words are cut the same way, and a migration writes the stored labels again. About 20
+  lines, a migration and a conformance test.
+- [ ] Leave it, documented: words that long are rare in Latin script.
+
 ## Decided today, here for the record
 
 - **Julian and Gregorian date families:** opt-in. A project turns a family on and the family ships its own

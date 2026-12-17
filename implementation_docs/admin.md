@@ -26,7 +26,10 @@ its own event loop and connection, and its memory goes back when it ends. It nee
 - **An app declares a job** in an `admin.py`: `jobs = [JobKind("rdf_dump", run, options=(Choice(...), Flag(...)))]`.
   `run(context)` writes to `context.directory` and calls `context.progress(step, steps, current, counts)`. The options
   are data, so the page draws the form and the app needs no interface code, only the words: `{kind}_title`,
-  `{kind}_option_{name}`, `{kind}_{name}_{value}`, `{kind}_count_{key}` in its `ui.jsonc`. A kind may say whether it
+  `{kind}_option_{name}`, `{kind}_{name}_{value}`, `{kind}_count_{key}` in its `ui.jsonc`. The keys of its counts are
+  declared too, `JobKind(counts=(...))` (not sent to the page), so that pangloss-admin's `test_admin_job_words.py`
+  checks every word of every job of the packages here, the counts with the rest (2026-12-17: it had let off the
+  counts, and with them three of `reconcile_learn`'s and `vectors_rebuild`'s `all`). A kind may say whether it
   is offered now, `JobKind(offered=...)` (a function, asked at each listing and start, with the models initialised):
   one that is not is not listed and cannot be started (422).
 - **The admin's own jobs**, of core operations, are in `pangloss_admin/admin.py`, found as any installed app's: so far

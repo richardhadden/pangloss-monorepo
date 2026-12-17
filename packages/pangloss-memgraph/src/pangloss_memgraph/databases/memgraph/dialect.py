@@ -7,7 +7,7 @@ from typing import Any
 import neo4j
 from pangloss_models.autocomplete import search_words
 
-from pangloss_cypher.dialect import SearchTerm, carried, index_argument
+from pangloss_cypher.dialect import WRITE_TAG, SearchTerm, carried, index_argument
 from pangloss_cypher.folded_label import FOLDED_LABEL as FOLDED_LABEL, with_folded_label
 from pangloss_cypher.search_query import Compiler, wrapper
 from pangloss_cypher import Transaction
@@ -55,6 +55,16 @@ class MemgraphDialect:
             isinstance(error, neo4j.exceptions.ClientError)
             and "unique constraint" in str(error).lower()
         )
+
+    async def running_writes(self, session: Any, database_name: str) -> dict[str, str]:
+        """(Memgraph's `SHOW TRANSACTIONS` gives each transaction's `metadata`, and has no `YIELD`; one database)"""
+        result = await session.run("SHOW TRANSACTIONS")
+        found: dict[str, str] = {}
+        async for row in result:
+            name = (row.get("metadata") or {}).get(WRITE_TAG)
+            if name is not None:
+                found[str(row["transaction_id"])] = str(name)
+        return found
 
     # (Memgraph's snapshot isolation makes the second of two writers that conflict run again; a check sees the
     # database as it was when the transaction began, so a conflict it finds is one)

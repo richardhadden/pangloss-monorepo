@@ -8,8 +8,8 @@ secretaries too.
 
 Add `"pangloss_typology"` to `INSTALLED_APPS`, then in your models:
 
+<!-- example: typology -->
 ```python
-from typing import Annotated
 from pangloss_models import Entity
 from pangloss_typology import Typed, Typology, TypologyMeta
 
@@ -22,8 +22,8 @@ class RoleTypology(Typology):
     _typology_meta = TypologyMeta(name="RoleType")
 ```
 
-`Typology` generates an entity class, here `RoleType` (also `RoleTypology.Type`), with a `label`, a `description`, a
-`supertype`, and a `label_<code>` for each other language of `INTERFACE_LANGUAGES` (so no migration is needed to add a
+`Typology` generates an entity class, here `RoleType` (also `RoleTypology.Type`), with a `label`, a `description`, its
+supertype (the relation `is_subtype_of`), and a `label_<code>` for each other language of `INTERFACE_LANGUAGES` (so no migration is needed to add a
 language). It is an ordinary entity: lists, autocomplete, search, history and review work on it. The rules, all checked
 when the class is made:
 
@@ -48,6 +48,7 @@ so a relation to `Role` does not accept every type by accident.
 
 ## Using it
 
+<!-- example: typology -->
 ```python
 from pangloss_typology import service        # or on the class: RoleTypology.create(...), etc.
 
@@ -123,13 +124,13 @@ Loading is repeatable: a type already there (the same label under the same super
 | `POST /api/typology/RoleType/{id}/move` | `{"to": id or null}` |
 | `PUT /api/typology/RoleType/{id}/concrete` | Switch the concrete entity on or off |
 
-`supertype` and `is_concrete` are protected: the ordinary entity endpoints will not change them, only these do.
+`is_subtype_of` and `is_concrete` are protected: the ordinary entity endpoints will not change them, only these do.
 In these routes, and in the `pangloss typology` commands, the typology is named by its entity (`RoleType`) or by its own
 name (`RoleTypology`).
 
 ## Not yet
 
 The tree picker for relation fields in the interface (autocomplete works, since types are entities); the structured-search
-operator "under this type" (`$under`); API routes to create, merge and delete a type (use the entity's own endpoints or the
-service); SKOS and other formats for loading. [Typology: implementation spec](../../implementation_docs/typology-implementation.md) has the
+operator "under this type" (`$under`); API routes to merge and delete a type (use the service, or the entity's own
+`DELETE`, which keeps the typology's rule); SKOS and other formats for loading. [Typology: implementation spec](../../implementation_docs/typology-implementation.md) has the
 design and where it differs.

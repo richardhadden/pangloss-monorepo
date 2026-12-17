@@ -82,6 +82,7 @@ See the [migrations guide](migrations/README.md).
 | … `--fake` | Records the migrations as applied without running them (with `TARGET` going back, removes the records without touching the data) |
 | … `--no-check`, `--check-all` | Does not read the data afterwards; reads all of it |
 | … `--unlock` | Removes the lock of a `migrate` that was stopped |
+| (waiting) | Once it holds the lock, `migrate` waits for the writes already running to end, up to `MIGRATE_WAIT_FOR_WRITES_SECONDS` (30); past that it stops, naming them, having changed nothing |
 | `pangloss squashmigrations APP [FIRST] LAST [--name N] [--no-optimize] [--dry-run]` | Writes one migration that replaces a run of them. The originals are kept until every database has had them |
 | `pangloss cleanmigrations [APP] [--yes]` | Deletes the files of migrations that a squashed one replaces. Only this database is looked at |
 | `pangloss check-data [--type T]… [--limit N] [--parallel N]` | Reads all the data with the models as they are, and reports what cannot be read. Also reports references that are on an entity that was merged into another, merges that stopped part of the way, citations of what has been removed, and nodes that the index on `id` does not find (seen on Memgraph after long rolled-back transactions; they read as not there), with the repair |

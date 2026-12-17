@@ -52,4 +52,8 @@ async def run_check_merged(context: JobContext) -> None:
     )
 
 
-jobs = [JobKind("check_merged", run_check_merged)]
+jobs = [
+    JobKind(
+        "check_merged", run_check_merged, counts=("strays", "unfinished", "citations")
+    )
+]

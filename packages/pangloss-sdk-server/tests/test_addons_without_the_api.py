@@ -15,15 +15,17 @@ API_AS_AN_EXTRA = [
     "pangloss-admin",
     "pangloss-calendar",
     "pangloss-criteria",
+    "pangloss-derived",
     "pangloss-history",
     "pangloss-rdf",
     "pangloss-review",
     "pangloss-typology",
+    "pangloss-vectors",
     "pangloss-zotero",
 ]
 
-# (add-ons that never depended on it themselves; `pangloss-library` and `pangloss-names` reach it through
-# `pangloss-derived` and `pangloss-vectors`, which still depend on it)
+# (add-ons that never depended on it themselves; nor do `pangloss-derived` and `pangloss-vectors`, which
+# `pangloss-library` and `pangloss-names` depend on, since 2026-12-17)
 NEVER_DEPENDED = [
     "pangloss-compare",
     "pangloss-dates",

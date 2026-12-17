@@ -241,7 +241,10 @@ it holds the migration lock, under which a merge is refused as every write is. T
 - ~~"Search everything" finding a survivor by an absorbed label~~: built 2026-12-17. A hit on a merged entity (its
   label, or with text, its text) gives its survivor once, `mergedLabel` saying the absorbed label it was found by, as
   the autocomplete already did (`autocomplete_query._survivor`); the interface says "merged: …" after the label.
-  Conformance: `test_merge_reads.py`, `test_search_text_found.py`.
+  Conformance: `test_merge_reads.py`, `test_search_text_found.py`. Measured 2026-12-17 on 66,962 nodes (scratch
+  Memgraph, "Measured after building"): "smith" over 19,900 people (10,000 hits, the hit limit), 100 ms through
+  `search_everything`; the query alone 54 ms with `_survivor` and 43 ms without it. Its sub-query seeks the survivor
+  by the id index (`ScanAllByLabelProperties`) only for a hit merged into another: no scan, so not changed.
 - ~~The label worked out again after a change of class~~: mended 2026-12-17. The write of the survivor already worked
   out a label with `label_auto` true by the template of the class it takes (`fill_labels` reads the class of the
   `UpdateDB`). What was wrong was `merged_values` taking the label and `label_auto` one by one: a survivor whose class
@@ -709,11 +712,16 @@ derived rule the key is refused when the rule is compiled (a cluster is not a pa
   takes part in identity statements. The library's `Extension` is `widens=True` with
   `offered_for=takes_part_in_identity`, so the export's search patterns name the key (`widens`) for those classes
   alone, and the core's form knows nothing of the library ([search-form.md](search-form.md)).
-- A claim that reaches an entity through a wrapper (`entities: list[Person | InRole[Person]]`) is not followed: only
-  an edge straight from the claim to the entity.
+- ~~A claim that reaches an entity through a wrapper is not followed~~: since 2026-12-17 a claim
+  (`entities: list[Person | InRole[Person]]`) reaches its entity straight or through reified relations' nodes, by
+  their `target`, at most `MAX_WRAPPERS` (3) deep (`clusters._claims_query`; a semantic space between a claim and its
+  entity is not followed: it would change what is said). `$same_as`, the API and the merge warnings all read
+  `cluster()`, so they agree; the search form offers `$same_as` for a class a claim names only through a wrapper too
+  (`identity.claimed_classes`). Tests: `test_identity_clusters.py` (two more: through wrappers, and through a wrapper
+  after a merge) and `test_identity_search_patterns.py`. Measured: "Measured after building", 2026-12-17.
 - Measured on the large database: "Measured after building".
 
-**Tests.** `conformance/test_identity_clusters.py` (20, both backends): a cluster of one; claims in different
+**Tests.** `conformance/test_identity_clusters.py` (24 since 2026-12-17, both backends): a cluster of one; claims in different
 documents, whole and one step, from each end; cycles and repeated claims; claims in spaces; an edge of the same name
 that is no claim; deleted and undeleted documents; a claim changed by an update; unpublished documents; a deleted
 entity; a merge, an undo and a chain of merges; the bounds; the setting; **clusters read while claims are written,
@@ -723,6 +731,11 @@ server. `identity.test.ts` (5 more), `e2e/test_identity.py` (2 more),
 `e2e/test_dev_mode.py::test_the_cluster_of_an_entity_and_what_is_said_of_the_others`.
 
 ## Measured after building (2026-11-13)
+
+**Claims through wrappers (2026-12-17).** Measured 2026-12-17 on a scratch Memgraph 3.15.0 (`pangloss-scratch-measure`, removed after) holding 66,962 nodes and 137,544 edges written through the models (20,000 people, 50 places, 10,000 factoids each naming two people and a place, place 0 in every fifth and person 0 in every tenth, 2,050 aliases half through wrappers, 100 merges; `notes/similarity-evaluation/measure_round_ten.py` and `.txt`; client times, the median of 5 to 20): the claims query of one entity took 0.9 ms before
+the change (following only straight edges) and 0.9 ms after (through wrappers, `*0..3` by `target` on both sides);
+its plan is the id index's seek (`ScanAllByLabelProperties`), then expands of a handful of edges, the head by the
+index too: no scan, before or after. A whole cluster of 2 took 2.6 ms, one of 11 (a chain through wrappers) 8.6 ms.
 
 What was built, measured on a large database, and tried where it could be unsafe. Two faults were found and fixed (a
 slow query of the merge, and a refused citation left behind by the bulk load), and one is reported (a Memgraph index).

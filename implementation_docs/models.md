@@ -20,7 +20,6 @@ Per-class options are given through a `_meta` attribute, e.g. `_meta = Document.
 | [`ReifiedRelationDocument[T]`](#reifiedrelationdocument) | `reified_relation` | 🚧 | ✓ | ✓ |
 | [`SemanticSpace[T]`](#semanticspace) | `semantic_space` | ✅ | ✓ | |
 | [`Conjunction`](#conjunction) | `conjunction` | ✅ | ✓ | |
-| [`Relation[S, O]`](#relation) | `relation` | ⏳ | | |
 
 ## Document
 
@@ -501,10 +500,6 @@ class Causes[TCause, TResult](Conjunction):
 class Factoid(Document):
     has_statements: Statement | Causes[Statement, Statement]
 ```
-
-## Relation
-
-`Relation[Subject, Object]` exists as a class with `subject` and `object` fields but is not registered or initialised, and has no generated models. ⏳ Placeholder.
 
 ## Generics and subclassing
 

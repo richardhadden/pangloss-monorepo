@@ -408,6 +408,17 @@ class BaseSettings[TDatabaseSettings: DatabaseSettings](ClientSettings):
         ),
     ] = 2000
 
+    MIGRATE_WAIT_FOR_WRITES_SECONDS: typing.Annotated[
+        float,
+        Field(
+            description=(
+                "How long a migration (or a bulk load), once it holds its lock, waits for the writes already running"
+                " to end; past that it is refused, naming them, and changes nothing. 0 waits for none"
+            ),
+            ge=0,
+        ),
+    ] = 30
+
     SEARCH_TIMEOUT_SECONDS: typing.Annotated[
         float,
         Field(

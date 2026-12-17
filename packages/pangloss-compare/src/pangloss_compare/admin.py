@@ -21,6 +21,30 @@ async def run_learn(context: JobContext) -> None:
     )
 
 
+# (the keys of `fits.Learnt.counts`, which `test_compare_admin_words.py` holds to these: written out, so that the page's
+# listing does not import what learning needs)
+COUNTS = (
+    "judgements",
+    "left_out_older",
+    "left_out_changed",
+    "left_out_unread",
+    "left_out_itself",
+    "left_out_not_compared",
+    "left_out_says_nothing",
+    "left_out_two_prescriptions",
+    "left_out_by_rule",
+    "left_out_not_the_thing",
+    "left_out_not_learnt",
+    "left_out_other_verdict",
+    "one_event",
+    "answers",
+)
+
 jobs = [
-    JobKind("compare_learn", run_learn, options=(Choice("dry_run", (NO, YES), NO),)),
+    JobKind(
+        "compare_learn",
+        run_learn,
+        options=(Choice("dry_run", (NO, YES), NO),),
+        counts=COUNTS,
+    ),
 ]

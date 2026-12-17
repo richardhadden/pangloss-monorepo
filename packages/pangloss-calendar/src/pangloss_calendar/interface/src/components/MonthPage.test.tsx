@@ -52,3 +52,27 @@ test("a date known only roughly, beyond the month, is listed under the grid as b
   expect(rows[0]!.textContent).toContain("between 1 January 1500 and 31 December 1500");
   expect(document.body.textContent).toContain("Sometime in or around this month");
 });
+
+function showFoot(truncated: boolean) {
+  const container = document.createElement("div");
+  document.body.append(container);
+  dispose = render(
+    () => (
+      <ModelsProvider definitions={DEFINITIONS}>
+        <ModulesProvider modules={[]}>
+          <MonthFoot report={month({}, { truncated })} />
+        </ModulesProvider>
+      </ModelsProvider>
+    ),
+    container,
+  );
+}
+
+test("a month the server cut short (more dates than `MONTH_LIMIT`) says so; one it did not says nothing", () => {
+  showFoot(true);
+  expect(document.body.textContent).toContain("More dates were found than are shown");
+  dispose?.();
+  document.body.innerHTML = "";
+  showFoot(false);
+  expect(document.body.textContent).not.toContain("More dates were found than are shown");
+});

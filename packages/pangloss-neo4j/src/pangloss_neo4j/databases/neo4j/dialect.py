@@ -8,7 +8,7 @@ from uuid import UUID
 import neo4j
 from neo4j.exceptions import ConstraintError
 
-from pangloss_cypher.dialect import SearchTerm, carried, index_argument
+from pangloss_cypher.dialect import WRITE_TAG, SearchTerm, carried, index_argument
 from pangloss_cypher.folded_label import FOLDED_LABEL, with_folded_label
 from pangloss_models.autocomplete import search_words
 from pangloss_cypher.search_query import wrapper
@@ -132,6 +132,21 @@ class Neo4jDialect:
             isinstance(error, neo4j.exceptions.ClientError)
             and "unique constraint" in str(error).lower()
         )
+
+    async def running_writes(self, session: Any, database_name: str) -> dict[str, str]:
+        """(Neo4j's `SHOW TRANSACTIONS` gives `metaData` only when it is yielded, and lists the transactions of every
+        database the user may see: those of this one are kept)"""
+        result = await session.run(
+            "SHOW TRANSACTIONS YIELD transactionId, metaData, database WHERE database = $database "
+            "RETURN transactionId, metaData",
+            database=database_name,
+        )
+        found: dict[str, str] = {}
+        async for row in result:
+            name = (row["metaData"] or {}).get(WRITE_TAG)
+            if name is not None:
+                found[str(row["transactionId"])] = str(name)
+        return found
 
     # (Neo4j reads what is committed: a check of the write, made after another write committed, sees what that made,
     # where Memgraph's would have seen the database as it was when this one began, and met the other write only when

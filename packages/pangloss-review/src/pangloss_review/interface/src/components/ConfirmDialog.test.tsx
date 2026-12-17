@@ -81,3 +81,29 @@ test("with one candidate, or no text, there is nothing of either", async () => {
   expect(all("confirm-alternatives")).toEqual([]);
   expect(all("suggestion-candidates")).toHaveLength(1);
 });
+
+test("a URI that is already someone's who is not among the candidates is warned of, with that one as a chip", async () => {
+  const known = { type: "Person", id: "p9", label: "John of Leith" };
+  show({ ...SUGGESTION, uris: ["https://example.org/people/7"], known: [known, { ...SUGGESTION.candidates[0]! }] }, () => {});
+  await settle();
+  const warning = all("confirm-uri-known");
+  expect(warning).toHaveLength(1);
+  expect(warning[0]!.getAttribute("role")).toBe("alert");
+  expect(warning[0]!.textContent).toContain("Its URI is already that of someone who is not among the candidates:");
+  // (only the one who is no candidate: John, a candidate, who has it too, is not named)
+  const links = [...warning[0]!.querySelectorAll("a")];
+  expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    [expect.stringContaining("John of Leith"), "/Person/p9"],
+  ]);
+});
+
+test("a URI known only to a candidate, or to no one, is not warned of", async () => {
+  show({ ...SUGGESTION, uris: ["https://example.org/people/7"], known: [{ ...SUGGESTION.candidates[0]! }] }, () => {});
+  await settle();
+  expect(all("confirm-uri-known")).toEqual([]);
+  dispose?.();
+  document.body.innerHTML = "";
+  show({ ...SUGGESTION, uris: ["https://example.org/people/7"], known: [] }, () => {});
+  await settle();
+  expect(all("confirm-uri-known")).toEqual([]);
+});

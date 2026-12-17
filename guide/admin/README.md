@@ -128,7 +128,12 @@ async def people_csv(context: JobContext) -> None:
 
 
 jobs = [
-    JobKind("people_csv", people_csv, options=(Choice("separator", ("comma", "tab"), "comma"),)),
+    JobKind(
+        "people_csv",
+        people_csv,
+        options=(Choice("separator", ("comma", "tab"), "comma"),),
+        counts=("people",),
+    ),
 ]
 ```
 
@@ -137,6 +142,9 @@ jobs = [
   far it is, and is cheap to call often.
 - The job's name starts with a lower-case letter and has only lower-case letters, digits and `_`. Two jobs of the same
   name, in any two apps, are an error.
+- `counts` names the keys of the counts the job gives to `context.progress`: each needs its words (below), and
+  declaring them lets a test check that every one has them, as the packages' own test does
+  (`packages/pangloss-admin/tests/test_admin_job_words.py`). It is not sent to the page, and a run may give fewer.
 - `JobKind(..., offered=function)` hides a job that has nothing to do in this project: the function is asked each time
   the page lists the jobs, and a job not offered cannot be started.
 - Import your models inside the function, as the packages' own jobs do.
@@ -155,7 +163,7 @@ the job's name:
 ```
 
 The pattern is `{job}_title`, `{job}_option_{option}`, `{job}_{option}_{value}` for each value of a choice, and
-`{job}_count_{key}` for each key of `counts`. `pangloss-demo/demo_app/admin.py` is a fuller example, with a flag, a
+`{job}_count_{key}` for each key of `counts` (the job's declared `counts`; a count without words is shown by its key). `pangloss-demo/demo_app/admin.py` is a fuller example, with a flag, a
 choice and steps.
 
 ## Your own section of the page

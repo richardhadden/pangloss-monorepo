@@ -1,5 +1,6 @@
 """While `pangloss migrate` runs (it holds a lock) the database can be read and not written to"""
 
+import asyncio
 from typing import no_type_check
 
 import pytest
@@ -92,3 +93,108 @@ async def test_a_migration_that_is_running_holds_the_lock(db_driver, clear_datab
         await backend.unlock()
     assert len(OUTSIDER["refused"]) == 1
     assert count_nodes(db_driver, "Person") == 0
+
+
+class Held:
+    """A write of Pangloss's (`Database.run_write`, so tagged as one) that makes a node and is held open until `go`"""
+
+    def __init__(self) -> None:
+        self.started = asyncio.Event()
+        self.go = asyncio.Event()
+
+    async def held_write(self, tx) -> None:
+        await (await tx.run("CREATE (:HeldWrite {n: 1})")).consume()
+        self.started.set()
+        await self.go.wait()
+
+    async def start(self) -> asyncio.Task:
+        from pangloss_cypher.transactions import current
+
+        task = asyncio.create_task(current().run_write(self.held_write))
+        await asyncio.wait_for(self.started.wait(), 10)
+        return task
+
+
+SEEN: list[int] = []
+
+
+async def count_held(tx, state):
+    """(a change of a migration: how many nodes the held write made, as the migration sees them)"""
+    record = await (await tx.run("MATCH (n:HeldWrite) RETURN count(n) AS n")).single()
+    SEEN.append(record["n"])
+
+
+def locks(db_driver) -> int:
+    return count_nodes(db_driver, "PGMigrationLock")
+
+
+@no_type_check
+async def test_a_write_already_running_when_the_lock_is_taken_is_waited_for_and_then_the_migration_applies(
+    db_driver, clear_database
+):
+    from pangloss_models.migrations import Migration
+    from pangloss_models.migrations import changes as c
+    from pangloss_models.migrations.files import EMPTY_SNAPSHOT
+
+    SEEN.clear()
+    await backend.ensure_ready()
+    held = Held()
+    write = await held.start()
+    locking = asyncio.create_task(backend.lock("someone", wait_for=30))
+    await asyncio.sleep(1)
+    try:
+        assert not locking.done(), "the lock was taken without waiting for the write"
+        assert locks(db_driver) == 1
+        held.go.set()
+        await write
+        await asyncio.wait_for(locking, 10)
+        migration = Migration(
+            app="waited",
+            name="0001_initial",
+            changes=(c.RunPython(function=count_held),),
+        )
+        await backend.apply([migration], EMPTY_SNAPSHOT)
+    finally:
+        held.go.set()
+        await backend.unlock()
+    assert SEEN == [1]
+    assert count_nodes(db_driver, "HeldWrite") == 1
+
+
+@no_type_check
+async def test_a_write_that_does_not_end_within_the_bound_refuses_the_migration_by_name_and_frees_the_lock(
+    db_driver, clear_database
+):
+    from pangloss_models import PanglossMigrationError
+
+    await backend.ensure_ready()
+    held = Held()
+    write = await held.start()
+    try:
+        with pytest.raises(PanglossMigrationError, match="held_write") as refused:
+            await backend.lock("someone", wait_for=1)
+        assert "1 write(s)" in str(refused.value)
+        assert locks(db_driver) == 0
+    finally:
+        held.go.set()
+        await write
+    # (the write was let through: nothing held it back, and the lock is there to be taken again)
+    assert count_nodes(db_driver, "HeldWrite") == 1
+    await backend.lock("someone", wait_for=1)
+    await backend.unlock()
+
+
+@no_type_check
+async def test_with_no_write_running_the_lock_is_taken_at_once(
+    db_driver, clear_database
+):
+    import time
+
+    await backend.ensure_ready()
+    started = time.monotonic()
+    await backend.lock("someone")
+    try:
+        assert time.monotonic() - started < 1
+        assert locks(db_driver) == 1
+    finally:
+        await backend.unlock()

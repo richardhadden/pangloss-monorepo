@@ -179,6 +179,12 @@ checks that every feature shows.
 - **`guide/cli.md` lists every command, grouped by package.** A new or changed command, or option, is a change to
   it (`implementation_docs/cli.md` is how the command line works, and has no list).
   `packages/pangloss-cli/tests/test_cli_guide.py` fails if a command or an option is not named there.
+- **Guide examples are checked where they can be without a database** (`packages/pangloss-cli/tests/test_guide_examples.py`,
+  so far the guides search, typology, history, accounts and backends): a Python block with `<!-- example: GROUP -->`
+  on the line above is run with the other blocks of its group (models from `SETUPS`, `initialise(bind_database=False)`,
+  stand-ins for what reads the database that bind their arguments as the real ones do; a search's pattern is checked
+  as the server checks it), and every `pangloss …` command those guides name must exist with its options. Mark a new
+  example there, and add a guide to `CHECKED` when its examples can be run so.
 - `implementation_docs/status.md` (what works), `TODO.md` (what is outstanding), `e2e/COVERAGE.md` (what the browser tests cover) and
   `implementation_docs/interface.md` (what is built, part by part) are kept current as part of the change.
 - Say what was measured and what was only read from the code. Numbers come with the size of the database and the date.

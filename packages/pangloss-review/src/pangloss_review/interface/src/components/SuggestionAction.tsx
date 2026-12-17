@@ -64,9 +64,18 @@ function ConfirmButton(props: {
   // confirmed while someone else is writing in it)
   const where = () => pathOf(form.plain(), props.id) ?? undefined;
   const held = useClaim(() => (asked() ? where() : undefined), where);
+  // (what the server refuses is only the others, in other documents: this one is confirmed in the form all the same,
+  // so the toast says which were not, after the one that said this one was)
   const refused = (error: unknown) => {
     console.error(error);
-    toasts?.show(t("review_confirm_refused", "Not confirmed: {reason}", { reason: reasonOf(error) }), "error");
+    toasts?.show(
+      t(
+        "review_others_refused",
+        "This one is confirmed, and saved with the document; the others, in other documents, were not: {reason}",
+        { reason: reasonOf(error) },
+      ),
+      "error",
+    );
     return undefined;
   };
   // (`entity`: confirmed as that one alone, not as it is)
