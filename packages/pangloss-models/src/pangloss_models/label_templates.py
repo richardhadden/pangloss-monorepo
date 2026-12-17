@@ -707,6 +707,7 @@ async def fill_labels(instance: Any, read_labels: LabelReader) -> None:
     from pydantic import BaseModel
     from pydantic.alias_generators import to_snake
 
+    from pangloss_models.citations import CITATION_TYPES
     from pangloss_models.exceptions import PanglossWriteRefused
 
     schema = models_schema()
@@ -729,11 +730,22 @@ async def fill_labels(instance: Any, read_labels: LabelReader) -> None:
             if is_reference(d) and not d.get("label") and isinstance(d.get("id"), str)
         }
     )
-    if unnamed:
-        found = await read_labels(unnamed)
+    # (a citation is named by what it cites as it is now, `targetLabel`, as a read names it: a template may say
+    # `{description.target_label}`. What was sent of it is not trusted: it is read with the references)
+    cited = sorted(
+        {
+            d["targetId"]
+            for d in _below(data)
+            if d.get("type") in CITATION_TYPES and isinstance(d.get("targetId"), str)
+        }
+    )
+    if unnamed or cited:
+        found = await read_labels(sorted({*unnamed, *cited}))
         for d in _below(data):
             if is_reference(d) and not d.get("label") and d.get("id") in found:
                 d["label"] = found[d["id"]]
+            elif d.get("type") in CITATION_TYPES and "targetId" in d:
+                d["targetLabel"] = found.get(d["targetId"])
 
     derived = derive_labels(data, schema)
     if derived.empty:

@@ -994,23 +994,27 @@ async def test_a_slow_judge_keeps_the_lease_and_the_claims_and_holds_no_transact
 
     thinking = []
 
+    # (the lease: long enough that a renewal, every quarter of it, is in time on a busy machine, where a round trip
+    # to the database may take a few hundred milliseconds. Shorter, 0.4 s, a claim ran out once in a full run)
+    lease = 1.0
+
     def slowly(asked):
         # (longer than the lease, three times: renewed meanwhile)
         thinking.append(time.monotonic())
-        time.sleep(1.2)
+        time.sleep(3 * lease)
         thinking.append(time.monotonic())
         return Suggest([(ref(ids["namesake"]), 1)])
 
     async def slowly_async(asked):
         thinking.append(time.monotonic())
-        await asyncio.sleep(1.2)
+        await asyncio.sleep(3 * lease)
         thinking.append(time.monotonic())
         return Suggest([(ref(ids["namesake"]), 1)])
 
     answers[NAME] = slowly if name == "sync_judge" else slowly_async
     made = await factoid(m, ids, unknown())
     await settle(database)
-    one, other = Worker(Settings(lease=0.4)), Worker(Settings(lease=0.4))
+    one, other = Worker(Settings(lease=lease)), Worker(Settings(lease=lease))
     assert await one.take_lease()
 
     ticks = []
@@ -1023,7 +1027,14 @@ async def test_a_slow_judge_keeps_the_lease_and_the_claims_and_holds_no_transact
     ticker = asyncio.create_task(ticking())
     working = asyncio.create_task(one.process_batch())
     try:
-        await asyncio.sleep(0.8)
+        # (from when the judge starts, not from when the batch does: what comes before it took longer than a fixed
+        # wait on a busy machine. Then more than a lease: the claims are held only if renewed)
+        deadline = time.monotonic() + 60
+        while not thinking:
+            assert not working.done(), working
+            assert time.monotonic() < deadline, "the judge was never asked"
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(1.5 * lease)
         assert not working.done()
         assert CALLS, "the judge is thinking"
         assert await other.claim() == []

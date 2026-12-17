@@ -41,6 +41,15 @@ class MemgraphDialect:
             and "timeout" in str(error).lower()
         )
 
+    def is_conflict(self, error: Exception) -> bool:
+        """(A transaction that follows an edge into a node another transaction made, and that was not there when it
+        began, is told "Trying to access labels from a node that doesn't exist", with Memgraph's general code: a merge
+        of entities reading the edges into the absorbed one while a document naming it is created, once in 40 such
+        merges with 40 writers at once, 2026-12-17. It is a conflict, and the merge run again finds the document)"""
+        return isinstance(
+            error, neo4j.exceptions.ClientError
+        ) and "from a node that doesn't exist" in str(error)
+
     def is_unique_violation(self, error: Exception) -> bool:
         return isinstance(error, neo4j.exceptions.ConstraintError) or (
             isinstance(error, neo4j.exceptions.ClientError)

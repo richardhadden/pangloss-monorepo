@@ -55,6 +55,14 @@ def drop_mine(db_driver) -> None:
                 session.run(f"DROP INDEX ON :{row['label']}{properties}").consume()
 
 
+@pytest.fixture(autouse=True)
+def none_of_mine_before(db_driver):
+    """None of these tests' indexes before each: an index is no data, which emptying the database leaves, and a run
+    that was stopped inside one of these tests leaves its indexes in the database (a worker's is kept between runs),
+    where the next would find them already there"""
+    drop_mine(db_driver)
+
+
 async def test_the_database_is_set_up_with_the_indexes_of_the_models_and_again_harmlessly(
     db_driver,
 ):

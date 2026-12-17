@@ -7,10 +7,19 @@ import {
   useSessionKey,
   useTranslations,
 } from "@pangloss/interface-core";
-import type { ListedLabels, ListLabelsProps } from "@pangloss/interface-core";
+import type { ListedLabels, ListLabelsProps, WalkEntry } from "@pangloss/interface-core";
 import { getPairs } from "../api";
 import type { Comparison, PairEntry, StatementChip } from "../api";
-import { askedOthers, comparePath, figure, labelled, pairHref, relationShown, statementMark } from "../compared";
+import {
+  askedOthers,
+  comparedPath,
+  comparePath,
+  figure,
+  labelled,
+  pairHref,
+  relationShown,
+  statementMark,
+} from "../compared";
 
 /** Two lists of ids alike, one by one (what is asked is asked again only when it changes) */
 const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id, n) => id === b[n]);
@@ -85,9 +94,10 @@ function labelsOf(comparison: Comparison, of: string): ListedLabels {
  * The labeller of "Similar" (`listLabels.Similar`, for the page of a statement of a compared class): asks the route
  * once for every statement of a compared class that the list shows (`?others=`, one transaction; entities and other
  * classes are not asked, and get no label), and tells the list each one's relation to the page's statement.
- * Nothing where the list shows no such statement, or the route has no
- * comparison of the page's statement (a 404: inside a space whose statements are not compared): the list is then as
- * without it. Drawn by "Similar" in the browser only, after its list; read again on login and logout, and when what
+ * Nothing where the list shows no such statement, or the page's statement is inside a space whose statements are not
+ * compared (the export's `compared: false` of a space on the item's `meta.path`, read as the "Compared" section reads
+ * it: nothing is asked, as the route would answer a 404, which the browser logs), or the route still has no
+ * comparison of it (a 404): the list is then as without it. Drawn by "Similar" in the browser only, after its list; read again on login and logout, and when what
  * it would ask changes (not when the list is only read again the same). What it tells is `of` the id it was given
  * (not the id the route answers with, which may be spelt otherwise). A failure other than a 404 is thrown, for the
  * list's boundary to say. Draws nothing.
@@ -96,7 +106,13 @@ export default function SimilarLabels(props: ListLabelsProps) {
   const api = useApi();
   const session = useSessionKey();
   const definitions = useModels();
-  const asked = createMemo(() => askedOthers(definitions, props.id, props.items), { equals: sameIds });
+  // (nothing is asked of a statement inside a space whose statements are not compared)
+  const compared = createMemo(() =>
+    comparedPath(definitions, (props.item.meta as { path?: readonly WalkEntry[] | null } | undefined)?.path),
+  );
+  const asked = createMemo(() => (compared() ? askedOthers(definitions, props.id, props.items) : []), {
+    equals: sameIds,
+  });
   const answer = createMemo(() => {
     session();
     const others = asked();

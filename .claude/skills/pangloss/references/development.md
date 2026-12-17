@@ -97,7 +97,7 @@ uv run pytest e2e
 | 7689 | A scratch Memgraph for large-data work, when one is running (`implementation_docs/large-data.md` has the command) | Yours to use; start one if you need a database to break |
 | 7690 | The tutorial's own Memgraph (`guide/tutorial/`) | Only when replaying the tutorial |
 | 7693, 7694 | The test Neo4j, started by its fixtures | Wiped by the tests |
-| 7711-7713, 7721 | The other workers' test Memgraphs and Neo4j (`run_tests.sh`), started and stopped by the fixtures | Wiped by the tests |
+| 7711-7729, 7741-7759 | The other workers' test Memgraphs and Neo4js (`run_tests.sh`: 7711-7713, 7741), started and stopped by the fixtures; at most 20 workers with a database each | Wiped by the tests |
 | 8000, 3000 | `pangloss dev` (API) and `pangloss interface dev` | Often the user's own servers |
 
 Do not guess credentials: they are in the docs or the container's environment, or you do not have them. To try

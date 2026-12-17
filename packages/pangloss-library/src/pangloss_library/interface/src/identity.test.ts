@@ -16,8 +16,10 @@ import {
   saidDifferent,
   identityIncoming,
   stepsOf,
+  hasMergeWarnings,
+  mergeWarnings,
 } from "./identity";
-import type { Cluster } from "./identity";
+import type { Claim, Cluster } from "./identity";
 
 const base = { description: null, dbField: false, readOnly: false, required: false, nullable: true };
 const relation = (name: string, options: unknown[], markers?: unknown[]): FieldDefinition =>
@@ -354,5 +356,79 @@ describe("the cluster of an entity", () => {
     expect(stepsOf(undefined)).toBeNull();
     expect(stepsOf("")).toBeNull();
     expect(stepsOf("yes")).toBeNull();
+  });
+});
+
+describe("what to warn of before two are merged", () => {
+  const ref = (id: string) => ({ id, type: "Person", label: id.toUpperCase() });
+  const claim = (id: string, said: 1 | 0 | -1, others: string[], spaces: string[] = []): Claim => ({
+    statement: { id, type: "SameEntity", label: id },
+    head: { id: "f1", type: "Factoid", label: "Charter" },
+    spaces,
+    said,
+    others: others.map(ref),
+  });
+  const member = (id: string, distance = 1) => ({ ...ref(id), mergedInto: null, distance, through: [] });
+  const clusterOf = (entity: string, members: string[], more: Partial<Cluster> = {}): Cluster => ({
+    entity: ref(entity),
+    steps: "all",
+    members: members.map((id) => member(id)),
+    size: members.length + 1,
+    warningSize: 4,
+    large: false,
+    claims: [],
+    inSpaces: [],
+    saidDifferent: [],
+    truncated: false,
+    ...more,
+  });
+  const denial = (id: string, a: string, b: string) => ({
+    id,
+    type: "SameEntity",
+    label: `${a} is not ${b}`,
+    head: { type: "Factoid", id: "f2", label: "Other charter" },
+    spaces: ["Not"],
+    between: [a, b] as [string, string],
+    argument: null,
+  });
+
+  it("gives the claims that say the two are different, and those about the two in a space, each once", () => {
+    const claims = [
+      claim("s1", -1, ["b"]),
+      claim("s1", -1, ["b"]),
+      claim("s2", -1, ["c"]),
+      claim("s3", 0, ["b"], ["Hypothetical"]),
+      claim("s4", 1, ["b"]),
+    ];
+    const found = mergeWarnings("a", "b", claims, []);
+    expect(found.different.map((each) => each.statement.id)).toEqual(["s1"]);
+    expect(found.disputed.map((each) => each.statement.id)).toEqual(["s3"]);
+    expect(hasMergeWarnings(found)).toBe(true);
+    // (without the clusters, nothing is said of the group)
+    expect([found.large, found.truncated, found.contradictions]).toEqual([false, false, []]);
+  });
+
+  it("says how large the group the two make is, from both clusters, and whether it is large", () => {
+    const small = mergeWarnings("a", "b", [], [clusterOf("a", ["c"]), clusterOf("b", ["d"])]);
+    expect(small.size).toBe(4);
+    expect(small.large).toBe(false);
+    expect(hasMergeWarnings(small)).toBe(false);
+    const large = mergeWarnings("a", "b", [], [clusterOf("a", ["c", "e"]), clusterOf("b", ["d", "c"])]);
+    expect(large.size).toBe(5);
+    expect(large.large).toBe(true);
+    // (one that could not be read: the other counts)
+    expect(mergeWarnings("a", "b", [], [null, clusterOf("b", ["c", "d", "e"])]).large).toBe(true);
+    expect(mergeWarnings("a", "b", [], [null, null]).large).toBe(false);
+    expect(mergeWarnings("a", "b", [], [clusterOf("a", [], { truncated: true })]).truncated).toBe(true);
+  });
+
+  it("gives the claims in either cluster that two members are different, each once, and none already said", () => {
+    const a = clusterOf("a", ["b", "c"], { saidDifferent: [denial("s9", "a", "b"), denial("s8", "b", "c")] });
+    const b = clusterOf("b", ["a", "c"], { saidDifferent: [denial("s8", "c", "b")] });
+    const found = mergeWarnings("a", "b", [claim("s9", -1, ["b"])], [a, b]);
+    expect(found.different.map((each) => each.statement.id)).toEqual(["s9"]);
+    expect(found.contradictions.map(({ claim, between }) => [claim.id, between.map((each) => each.id)])).toEqual([
+      ["s8", ["b", "c"]],
+    ]);
   });
 });

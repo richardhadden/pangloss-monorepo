@@ -816,6 +816,8 @@ narrow the list. Neither package knows of the other: core's `listLabels` (a modu
 lists, `ListLabeller`: the lists it labels, whether it applies to the page's class, synchronously, and a lazy
 component that reads; [interface modules](interface-modules-implementation.md)) is filled by this package
 (`listLabels.Similar`, for the list `"similar"`, applying where `extras.compared`) and read by vectors' section.
+A statement held in a space that is not compared (a space on its `meta.path` whose class sets `compared=False`;
+`comparedPath`) is asked nothing either, since the route would refuse it (2026-12-17).
 Without this package, or on the page of another class, the section is as before: no place kept, nothing asked (its
 classes the same; [vectors.md](vectors.md#the-interface) says what a labelled list keeps a place for).
 

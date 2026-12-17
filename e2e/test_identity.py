@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from conftest import forget
-from helpers import add_filter, box, hydrated, outside_similar, pick
+from helpers import add_filter, box, hydrated, outside_similar
 from playwright.sync_api import Page, expect
 
 
@@ -300,3 +300,55 @@ def test_the_search_form_finds_what_names_any_recorded_as_the_same(page: Page, c
     open_form(page, "Person")
     add_filter(page, "has role")
     expect(page.get_by_role("button", name="or any recorded as the same")).to_have_count(0)
+
+
+def test_the_comparison_before_a_merge_warns_of_what_says_the_two_are_different(logged_in: Page, claims):
+    """The comparison page of two entities (`pangloss_interface`'s) draws the place `mergeComparison`, which the
+    library fills: above the buttons, each statement that says the two are different (in `Not`), and each that is
+    about the two in a space that neither asserts nor denies it (`Denied`, a plain space), as chips"""
+    page = logged_in
+    denial = claims.api.ok(
+        "POST",
+        "/api/Ledger",
+        {
+            "label": "Ledger of Ypres",
+            "entries": [
+                {
+                    "type": "Not",
+                    "contents": [
+                        {
+                            "type": "SameEntity",
+                            "label": "Max is no Charles",
+                            "target": [{"type": "Person", "id": claims.maximilian}, {"type": "Person", "id": claims.charles}],
+                        }
+                    ],
+                }
+            ],
+        },
+    )["id"]
+    page.goto(f"/Person/{claims.maximilian}/merge/{claims.charles}")
+    hydrated(page)
+    warnings = page.get_by_test_id("merge-identity-warnings")
+    different = warnings.get_by_test_id("merge-said-different")
+    expect(different).to_have_count(1)
+    expect(different).to_contain_text("A statement says these two are different")
+    expect(different.get_by_role("link", name=re.compile("Max is no Charles"))).to_be_visible()
+    expect(different.get_by_role("link", name=re.compile("Ledger of Ypres"))).to_have_attribute(
+        "href", f"/Ledger/{denial}"
+    )
+    in_spaces = warnings.get_by_test_id("merge-said-in-spaces")
+    expect(in_spaces).to_have_count(1)
+    expect(in_spaces).to_contain_text("Denied")
+    expect(in_spaces.get_by_role("link", name=re.compile("Max is not Charles"))).to_be_visible()
+    # (above the buttons, which still merge: a warning, not a refusal)
+    box_of_warnings = warnings.bounding_box()
+    box_of_start = page.get_by_test_id("merge-start").bounding_box()
+    assert box_of_warnings and box_of_start and box_of_warnings["y"] < box_of_start["y"]
+    expect(page.get_by_test_id("merge-start")).to_be_enabled()
+    # A pair no statement is about, in no group, has no warnings
+    one = claims.api.ok("POST", "/api/Person", {"label": "Philip the Fair", "has_role": []})["id"]
+    two = claims.api.ok("POST", "/api/Person", {"label": "Philip the Handsome", "has_role": []})["id"]
+    page.goto(f"/Person/{one}/merge/{two}")
+    hydrated(page)
+    expect(page.get_by_test_id("merge-start")).to_be_visible()
+    expect(page.get_by_test_id("merge-identity-warnings")).to_have_count(0)

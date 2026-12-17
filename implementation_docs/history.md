@@ -676,6 +676,14 @@ any), the item as the item page shows it (`ItemContents` with the read form), an
 point** (not for the current version, nor a delete). Clicking the selected card again, Escape, or closing the panel
 closes it.
 
+**What another module adds under an entry** (2026-12-17): the panel is the place `historyEntry` (its manifest's
+`places`). Each part given to it is drawn under the chosen card, in a boundary of its own, with `HistoryEntryProps`:
+the page's `type`, `id`, `model`, the entry (`record`) and all the entries, `shared(key, read)` (one read per key for
+the whole listing, so that a part drawn under several entries asks once) and `onChanged()`, which reads the item and
+the list again. History knows no part: `pangloss_interface` gives `UndoMerge`, which on a merge's entry (the absorbed
+entity's `merge`, or the survivor's edit at the merge's version) shows the other entity's chip, "Look at it" and
+**Undo the merge**, asking first. Tested by `HistoryAction.test.tsx` and that module's `HistoryMergeEntry.test.tsx`.
+
 #### Restore
 
 The button opens a `Modal`: "Restore version 7?", then

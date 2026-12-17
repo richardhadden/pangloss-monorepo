@@ -17,7 +17,7 @@ import datetime
 import hashlib
 from typing import Annotated, Any
 from uuid import UUID
-from pangloss_models import Cites, Computed, DBField, Document, Entity, PanglossSearchError, PanglossWriteRefused, ReifiedRelation, before_create, before_update, classes_stood_for, create_validator, nodes_of, read_validator, update_validator, whole_write
+from pangloss_models import Cites, Computed, DBField, Document, Entity, LabelTemplate, PanglossSearchError, PanglossWriteRefused, ReifiedRelation, before_create, before_update, classes_stood_for, create_validator, nodes_of, read_validator, update_validator, whole_write
 from pangloss_criteria import meta as _meta
 from pangloss_models.search import CheckedCondition, CheckedPattern, conditions_of
 from pangloss_criteria.analysis import analyse, shape_of

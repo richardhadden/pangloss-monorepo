@@ -44,6 +44,12 @@ class Naming(Statement):  # (a statement of the project, held by a Factoid)
   fields that stand for it) and `holders=[...]` (the type of the document that has the relation); `Standalone()` where
   the person is made on its own (its own new page). With nothing, everywhere.
 - Without `field`, the companion is itself the one part: `Companion(name="note", document="Note", entity_field="about")`.
+- `entity_field` may hold the person in a wrapper: with `participants: list[InRole[Agent]]`,
+  `CompanionPart(type="Meeting", entity_field="participants")` puts the person in a new `InRole`, whose role is filled
+  in with the part. If the relation can hold the person in two kinds of wrapper, give it
+  `RelationConfig(default_reified_type=InRole)` to say which (`pangloss check` says when it is needed).
+- `CompanionPart(type="Naming", entity_field="named", space="Negative")` offers the part inside a `Negative` of the
+  companion's field (one that holds `Negative[Statement]`): a naming the source denies.
 - A subclass of the entity has its companions too; `companions=[]` on it has none.
 - Changing a companion is not a migration: it is not data.
 

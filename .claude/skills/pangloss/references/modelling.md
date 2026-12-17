@@ -180,7 +180,7 @@ Check `implementation_docs/status.md` ("Not implemented") before telling a user 
 | `create_directly=False` (documents) | Only ever part of another document: no `POST` route, `save()` refuses, no "New" button |
 | `global_search=False` | Left out of "search everything" (the homepage's box); not inherited, not data |
 | `require_label=False` | No label needed |
-| `companions=[Companion(...)]` (entities) | Documents offered with a new one in the interface (a factoid of its naming), written with it in one transaction if filled in; `save_with_companions`, `POST /api/NAME/with-companions`; inherited; not data ([companion documents](../../../../implementation_docs/companion-documents.md)) |
+| `companions=[Companion(...)]` (entities) | Documents offered with a new one in the interface (a factoid of its naming), written with it in one transaction if filled in; a part's `entity_field` may reach the entity through a wrapper (as `Attribution`), a part may be held in a space (`space=`); `save_with_companions`, `POST /api/NAME/with-companions`; inherited; not data ([companion documents](../../../../implementation_docs/companion-documents.md)) |
 | `label_template="Will of {testator}"` | The label worked out from what it holds, on the client and on every write, unless written by hand (`label_auto`); any kind, inherited; not data ([label templates](../../../../implementation_docs/label-templates.md)) |
 | `indexes=["field"]` | A database index of the field, for searching by value. A change is a migration |
 | `ground=Ground(...)` | What the class, as a head, says of everything it holds outside any space (below, "The walk"); inherited, by class only, not data |

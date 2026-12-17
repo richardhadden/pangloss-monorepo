@@ -6,6 +6,7 @@ import {
   companionToSend,
   companionsForExisting,
   creationContext,
+  entitySlotPaths,
   formPathOf,
   isEntitySlot,
   offeredCompanions,
@@ -194,10 +195,10 @@ test("the new entity follows its label as it is typed", () => {
 
 test("the entity's place in a part is known, so that the form shows it and not a search", () => {
   const started = startCompanion(definitions, namingAndGender, john, null);
-  expect(isEntitySlot(namingAndGender, (path) => getAt(started, path), ["statements", 0, "named"])).toBe(true);
-  expect(isEntitySlot(namingAndGender, (path) => getAt(started, path), ["statements", 1, "gendered"])).toBe(true);
-  expect(isEntitySlot(namingAndGender, (path) => getAt(started, path), ["statements", 0, "firstName"])).toBe(false);
-  expect(isEntitySlot(namingAndGender, (path) => getAt(started, path), ["source"])).toBe(false);
+  expect(isEntitySlot(definitions, namingAndGender, (path) => getAt(started, path), ["statements", 0, "named"])).toBe(true);
+  expect(isEntitySlot(definitions, namingAndGender, (path) => getAt(started, path), ["statements", 1, "gendered"])).toBe(true);
+  expect(isEntitySlot(definitions, namingAndGender, (path) => getAt(started, path), ["statements", 0, "firstName"])).toBe(false);
+  expect(isEntitySlot(definitions, namingAndGender, (path) => getAt(started, path), ["source"])).toBe(false);
 });
 
 test("a part is touched once something of it is changed, and not by what the companion was given", () => {
@@ -248,7 +249,7 @@ test("a companion that is itself the part is touched by a change to it, and sent
   };
   const started = startCompanion(defs, note, john, null);
   expect(started.about).toEqual({ type: "Person", id: NEW_ENTITY_ID, label: "John of Gaunt" });
-  expect(isEntitySlot(note, (path) => getAt(started, path), ["about"])).toBe(true);
+  expect(isEntitySlot(defs, note, (path) => getAt(started, path), ["about"])).toBe(true);
   expect(touchedParts(defs, note, started, started)).toEqual([false]);
   expect(companionToSend(defs, note, started, started)).toBeNull();
   const written = { ...started, body: "A letter" };
@@ -345,4 +346,106 @@ test("the new form of a companion for an entity that exists starts with its part
   expect(startCompanionFor(definitions, "Factoid", "other", { type: "Person", id: "p1" })).toBeUndefined();
   expect(startCompanionFor(definitions, "Letter", "naming_and_gender", { type: "Person", id: "p1" })).toBeUndefined();
   expect(startCompanionFor(definitions, "Factoid", "naming_and_gender", { type: "Place", id: "x" })).toBeUndefined();
+});
+
+// --- through wrappers, and parts in a semantic space -----------------------------------------------------------------
+
+const inRole: RelationOption = { kind: "reifiedRelation", type: "InRole", edgeModel: null, params: {} };
+const negative: RelationOption = {
+  kind: "semanticSpace",
+  type: "Negative",
+  edgeModel: null,
+  params: { T: { typeVar: "T", options: [document("Naming")] } },
+} as RelationOption;
+const wrapped: ModelDefinitions = {
+  enums: {},
+  models: {
+    ...definitions.models,
+    InRole: model("InRole", "ReifiedRelation", {
+      fields: [text("role", true), relation("target", "target", [entity("Person")], { many: true })],
+    }),
+    Negative: model("Negative", "SemanticSpace", {
+      fields: [relation("contents", "contents", [{ kind: "typeVar", name: "T", edgeModel: null } as RelationOption], { many: true })],
+    }),
+    Meeting: model("Meeting", "Document", {
+      fields: [relation("met_by", "metBy", [inRole], { many: true }), text("place")],
+    }),
+    Factoid: model("Factoid", "Document", {
+      fields: [
+        relation("source", "source", [atPage]),
+        relation("statements", "statements", [document("Meeting"), document("Naming"), negative], { many: true }),
+      ],
+    }),
+  },
+};
+const facts: CompanionDefinition = {
+  ...namingAndGender,
+  name: "facts",
+  parts: [
+    { type: "Meeting", entityField: { name: "met_by", key: "metBy" }, through: ["InRole"], space: null },
+    { type: "Naming", entityField: { name: "named", key: "named" }, through: [], space: "Negative" },
+  ],
+};
+const newJohn = { type: "Person", id: NEW_ENTITY_ID, label: "John of Gaunt" };
+
+test("the entity is put in the wrappers its place declares, and a part in its semantic space", () => {
+  const started = startCompanion(wrapped, facts, john, null);
+  const [meeting, negated] = started.statements as Record<string, unknown>[];
+  expect(meeting).toMatchObject({ type: "Meeting", metBy: [{ type: "InRole", target: [newJohn] }] });
+  expect(negated).toMatchObject({ type: "Negative", contents: [{ type: "Naming", named: newJohn }] });
+  expect(entitySlotPaths(wrapped, facts, started)).toEqual([
+    ["statements", 0, "metBy", 0, "target", 0],
+    ["statements", 1, "contents", 0, "named"],
+  ]);
+});
+
+test("the wrappers on the way, the entity and a part's space are given, and the wrapper's own fields are not", () => {
+  const started = startCompanion(wrapped, facts, john, null);
+  const fixed = (path: (string | number)[]) => isEntitySlot(wrapped, facts, (at) => getAt(started, at), path);
+  expect(fixed(["statements", 0, "metBy"])).toBe(true);
+  expect(fixed(["statements", 0, "metBy", 0, "target"])).toBe(true);
+  expect(fixed(["statements", 0, "metBy", 0, "role"])).toBe(false);
+  expect(fixed(["statements", 1, "contents"])).toBe(true);
+  expect(fixed(["statements", 1, "contents", 0, "named"])).toBe(true);
+  expect(fixed(["statements", 1, "contents", 0, "firstName"])).toBe(false);
+});
+
+test("the label typed reaches the entity inside its wrapper, and leaves the wrapper's own fields as they are", () => {
+  const started = startCompanion(wrapped, facts, john, null);
+  const withRole = structuredClone(started);
+  ((withRole.statements as Record<string, unknown>[])[0]!.metBy as Record<string, unknown>[])[0]!.role = "host";
+  const renamed = withNewEntity(wrapped, facts, withRole, { type: "Person", label: "Johan" });
+  const [meeting, negated] = renamed.statements as Record<string, unknown>[];
+  expect(meeting!.metBy).toEqual([{ type: "InRole", role: "host", target: [{ ...newJohn, label: "Johan" }] }]);
+  expect((negated!.contents as Record<string, unknown>[])[0]!.named).toEqual({ ...newJohn, label: "Johan" });
+});
+
+test("a wrapper's own field is a change, and what is sent is the wrapper without the entity, a part in its space", () => {
+  const started = startCompanion(wrapped, facts, john, null);
+  expect(touchedParts(wrapped, facts, started, started)).toEqual([false, false]);
+  const renamed = withNewEntity(wrapped, facts, started, { type: "Person", label: "Johan" });
+  expect(touchedParts(wrapped, facts, started, renamed)).toEqual([false, false]);
+
+  const now = structuredClone(started);
+  ((now.statements as Record<string, unknown>[])[0]!.metBy as Record<string, unknown>[])[0]!.role = "host";
+  ((now.statements as Record<string, unknown>[])[1]!.contents as Record<string, unknown>[])[0]!.firstName = "John";
+  expect(touchedParts(wrapped, facts, started, now)).toEqual([true, true]);
+  expect(companionToSend(wrapped, facts, started, now)!.statements).toEqual([
+    { type: "Meeting", metBy: [{ type: "InRole", role: "host" }] },
+    { type: "Negative", contents: [{ type: "Naming", firstName: "John" }] },
+  ]);
+  // (checked with the entity kept in)
+  expect(companionToSend(wrapped, facts, started, now, { keepEntity: true })!.statements).toEqual([
+    { type: "Meeting", metBy: [{ type: "InRole", role: "host", target: [newJohn] }] },
+    { type: "Negative", contents: [{ type: "Naming", firstName: "John", named: newJohn }] },
+  ]);
+});
+
+test("a companion through a wrapper is started for an entity that exists, with it in the wrapper by its id", () => {
+  const defs = { ...wrapped, models: { ...wrapped.models, Person: model("Person", "Entity", { companions: [facts] }) } };
+  expect(companionsForExisting(defs, "Person").map((c) => c.name)).toEqual(["facts"]);
+  const started = startCompanionFor(defs, "Factoid", "facts", { type: "Person", id: "p1" })!;
+  const [meeting, negated] = started.statements as Record<string, unknown>[];
+  expect(meeting!.metBy).toEqual([{ type: "InRole", target: [{ type: "Person", id: "p1", label: "" }] }]);
+  expect((negated!.contents as Record<string, unknown>[])[0]!.named).toEqual({ type: "Person", id: "p1", label: "" });
 });

@@ -303,6 +303,41 @@ def dev(
     serve(ctx.obj, host, port, reload=True)
 
 
+def openapi(
+    ctx: typer.Context,
+    output: Path | None = typer.Option(
+        None, "--output", "-o", help="A file to write (otherwise it is printed)"
+    ),
+) -> None:
+    """Write the OpenAPI document of the project's API (as `/openapi.json` gives it), without a database
+
+    The app is made as the server makes it, from the models and the installed apps, but not started: nothing
+    connects to the database, and the migrations are not checked."""
+    project: Project = ctx.obj
+    project.require_settings()
+    if import_if_present("pangloss_api") is None:
+        fail(
+            "The OpenAPI document needs the pangloss-api package: add pangloss-api to "
+            "the dependencies of the project."
+        )
+
+    from pangloss_api.app import create_app
+    from pangloss_models.exceptions import MODEL_ERRORS
+
+    # (what the project's own code prints must not come between the document and a file it is piped to)
+    with contextlib.redirect_stdout(sys.stderr):
+        try:
+            document = create_app().openapi()
+        except MODEL_ERRORS as error:
+            fail(f"Cannot initialise the models: {error}")
+    text = json.dumps(document, indent=2) + "\n"
+    if output is None:
+        typer.echo(text, nl=False)
+    else:
+        output.write_text(text)
+        typer.echo(f"Wrote {output}")
+
+
 def add_app_commands(app: typer.Typer, project: Project) -> None:
     if project.settings is None:
         return
@@ -395,6 +430,7 @@ def build_app(
     app.command("new-project")(new_project)
     app.command("new-app")(new_app)
     app.command("run")(run)
+    app.command("openapi")(openapi)
     app.command("dev")(dev)
     app.add_typer(users_cli, name="users")
     app.add_typer(search_text_cli, name="search-text")

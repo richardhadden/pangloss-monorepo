@@ -119,7 +119,7 @@ def test_lists_items_and_searching(page: Page, data, dev_url: str, errors: list[
     assert errors == []
 
 
-def test_what_an_item_was_found_by(page: Page, people, dev_url: str, errors: list[str]):
+def test_what_an_item_was_found_by(page: Page, people, dev_url: str, errors: list[str]):  # noqa: F811 (the fixture imported above)
     # (the list, then the quick search with a type: the words after the chip, where the label lacks the word)
     page.goto(f"{dev_url}/Person?q=karolus")
     hydrated(page)
@@ -931,6 +931,63 @@ def test_merging_two_entities(page: Page, data, dev_url: str, errors: list[str])
     assert errors == []
 
 
+
+def test_a_merge_warned_of_undone_from_history_and_what_was_written_since_moved(
+    page: Page, data, dev_url: str, errors: list[str]
+):
+    """The comparison with the library's warnings above its buttons (drawn in the browser only), the merge, the
+    survivor's history panel with the merge's entry and its undo dialog, and the merge's page with "Move to the other",
+    without an error of the development build"""
+    from conftest import PASSWORD, USERNAME, forget
+
+    forget("PGMerge", "PGMergeMove")
+    person = lambda id: {"type": "Person", "id": id}  # noqa: E731
+    data.api.ok(
+        "POST",
+        "/api/Ledger",
+        {
+            "label": "Ledger of Ypres",
+            "entries": [
+                {"type": "Not", "contents": [{"type": "SameEntity", "label": "Max is no Charles", "target": [person(data.maximilian), person(data.charles)]}]}
+            ],
+        },
+    )
+    response = page.request.post(f"{dev_url}/api/users/session", form={"username": USERNAME, "password": PASSWORD})
+    assert response.ok, response.text()
+    page.goto(f"{dev_url}/Person/{data.maximilian}/merge/{data.charles}")
+    hydrated(page)
+    expect(page.get_by_test_id("merge-said-different")).to_be_visible()
+    page.get_by_test_id("merge-start").click()
+    page.get_by_test_id("merge-confirm").click()
+    expect(page.get_by_test_id("merge-summary")).to_be_visible()
+    merge = data.api.ok("GET", f"/api/Person/{data.charles}/merges")["merges"][0]
+    since = data.api.ok(
+        "POST", "/api/Statement", {"label": "Died at Wels", "text": "He died", "about": person(data.maximilian)}
+    )["id"]
+
+    page.goto(f"{dev_url}/Person/{data.maximilian}")
+    hydrated(page)
+    page.get_by_test_id("history-button").click()
+    panel = page.get_by_test_id("history-panel")
+    panel.locator(f'[data-testid="history-version"][data-version="{merge["survivorVersion"]}"]').click()
+    panel.get_by_test_id("history-merge-undo").click()
+    dialog = page.get_by_test_id("merge-undo-dialog")
+    expect(dialog.get_by_test_id("merge-undo-dialog-counts")).to_be_visible()
+    # (closed without undoing: the undo is made on the merge's page, which then offers the move)
+    dialog.get_by_role("button", name="Cancel").click()
+    expect(dialog).to_have_count(0)
+    panel.get_by_test_id("history-merge-open").click()
+    page.wait_for_url(f"**/merges/{merge['id']}")
+    hydrated(page)
+    page.get_by_test_id("merge-undo-start").click()
+    page.get_by_test_id("merge-undo-dialog").get_by_test_id("merge-undo-confirm").click()
+    head = page.locator(f"[data-testid='merge-made-since-head'][data-id='{since}']")
+    head.get_by_test_id("merge-move").click()
+    page.get_by_test_id("merge-move-confirm").click()
+    expect(head.get_by_test_id("merge-moved")).to_be_visible()
+    expect(page.locator("main")).not_to_contain_text(SOLID_ERROR)
+    assert errors == []
+
 def test_what_an_entity_is_said_to_be_the_same_as(page: Page, data, dev_url: str, errors: list[str]):
     """The section above an entity's contents (the library's module), opened, without an error of the development
     build"""
@@ -1346,7 +1403,7 @@ def server_reports(stack):
 
 
 def test_the_page_of_two_is_rendered_on_the_server_in_one_wait(
-    page: Page, accounts, dev_url: str, errors: list[str], server_reports
+    page: Page, accounts, dev_url: str, errors: list[str], server_reports  # noqa: F811 (the fixture imported above)
 ):
     """The page of two side by side, hard-loaded again and again (rendered on the server each time, logged in): a pair
     by rule, a judged one, an order and what was done, and a pair the comparison does not find (`?other=`). Its reads
@@ -1374,7 +1431,7 @@ def test_the_page_of_two_is_rendered_on_the_server_in_one_wait(
 
 
 def test_the_compared_section_and_whose_claim_a_head_holds(
-    page: Page, accounts, dev_url: str, errors: list[str], console_messages: list[str]
+    page: Page, accounts, dev_url: str, errors: list[str], console_messages: list[str]  # noqa: F811 (the fixture imported above)
 ):
     """The section of pangloss_compare on a statement's page (the pairs by rule, then those through near entities,
     asked by themselves in the browser), "Carried out?" with its superseded unfolded, and "According to" under an
@@ -1449,7 +1506,7 @@ def test_the_compared_section_and_whose_claim_a_head_holds(
     assert compared == [], compared
 
 
-def test_similar_labelled_by_relation(page: Page, accounts, dev_url: str, errors: list[str], console_messages: list[str]):
+def test_similar_labelled_by_relation(page: Page, accounts, dev_url: str, errors: list[str], console_messages: list[str]):  # noqa: F811 (the fixture imported above)
     """A statement's page loaded straight (rendered on the server, then hydrated), whose "Similar" is labelled by
     comparison in the browser after its list: a label, a link to another telling's page (the
     section drawn again with new props) and back, logged in through the dialog (read again); nothing reported"""

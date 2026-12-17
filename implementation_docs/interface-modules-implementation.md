@@ -585,7 +585,7 @@ Done afterwards (2026-10-29):
   { lists, applies, component } }` (`ListLabeller`): the lists it labels, by the names the modules that draw them
   give them (`"similar"`, `pangloss_vectors`' section); `applies(model)`, small and not lazy, asked as the page is
   drawn, so that the list keeps a place for what will come (and asks nothing where none applies); and a lazy
-  component (`ListLabelsProps`: `list`, the page's `type`, `id`, `model`, the `items` listed in order, and `onRead`)
+  component (`ListLabelsProps`: `list`, the page's `type`, `id`, `model`, the `items` listed in order, the page's `item` as the API sends it (whose `meta.path` says what holds it), and `onRead`)
   that draws nothing and tells the list, from an effect, what it read (`ListedLabels`: `of`, the id of the item it was
   read for; `label(id)`, an element drawn at the end of that item's row; `filters`, each `{key, label, keeps(id)}`), or
   `undefined`; `of` is the id it was given, taken inside its computation. A failure that is not "nothing to say" it
@@ -597,7 +597,7 @@ Done afterwards (2026-10-29):
   `app:key` with its component (the same lazy one each time; a list keys filters `app:key:filter` by it); one whose
   `applies` throws, or that lacks `lists`, `applies` or `component`, does not apply, said once in the console. Can be
   disabled (`app:key`); `Manifest.list_labels` in Python (the keys only; `pangloss interface check` checks the shape
-  of each entry against core's `MODULE_SHAPE`, see [interface.md](interface.md)). Tested by core's `listLabels.test.tsx` and vectors' `SimilarSection.test.tsx`.
+  of each entry against core's `MODULE_SHAPE`, see [interface.md](interface.md)). Tested by core's `listLabels.test.tsx` and vectors' `SimilarSection.test.tsx`. Compare's labeller asks nothing for an item in a space that is not compared (`comparedPath` on `item.meta.path`, 2026-12-17).
 - **`listFilters` (2026-12-07).** ✅ Controls in the console of every list that **narrow the list**: `listFilters:
   { Name: { params: ["review_status"], loggedIn: true, component: () => import(...) } }` (`ListFilterControl`). `params`
   are parameters of the list by the names the API takes them; the list page (`pages/List.tsx`) keeps them in the

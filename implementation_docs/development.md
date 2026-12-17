@@ -20,8 +20,10 @@ uv sync            # installs all workspace packages into .venv
 (`pangloss_testing.live.mark_database_tests`, and the backend packages' own conftests). Run as usual (`uv run pytest -n
 auto`), they share the one database and are put in one xdist group, `db`, so they run one after the other on one
 worker. With `PANGLOSS_TEST_DATABASE_PER_WORKER=1` each xdist worker has a database of its own: `gw0` the usual one
-(Memgraph 7687, Neo4j 7693), `gwN` the one on 7710 + N (Memgraph) or 7720 + N (Neo4j), started in Docker if it is not
-there and stopped at the end (`pangloss_testing.backends`); the tests are grouped by module instead (a module that
+(Memgraph 7687, Neo4j 7693), `gwN` the one on 7710 + N (Memgraph) or 7740 + N (Neo4j), started in Docker if it is not
+there and stopped at the end (`pangloss_testing.backends`); the two ranges (7711-7729, 7741-7759) are apart, a run of
+more than 20 workers is refused (`MOST_SHARDS`), and a port held by a container of the other backend, or on a shard's
+port by anything but the container the harness starts there, is an error that names it (`check_port`); the tests are grouped by module instead (a module that
 shares something else names its group: the bulk load tests share the Memgraph on 7691, `DATABASE_GROUP`).
 `run_tests.sh` runs `-m database` that way on four workers (Memgraph) and two (Neo4j), beside `-m "not database"` on
 every core. The browser tests run the same way on four workers, each with its own e2e project and servers

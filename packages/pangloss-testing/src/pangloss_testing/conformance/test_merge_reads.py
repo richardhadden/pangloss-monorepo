@@ -116,7 +116,8 @@ async def test_lists_and_searches_leave_the_absorbed_entity_out(
     assert (
         labels(await m.Person.search(m.Person.Where(label={"contains": "smyth"}))) == []
     )
-    assert labels(await search_everything("smyth")) == []
+    # ("search everything" finds the survivor by the absorbed label, as autocomplete does: next test)
+    assert labels(await search_everything("smyth")) == ["John Smith"]
     assert sorted(labels(await search_everything("", types=[m.Person]))) == [
         "John Smith",
         "Kate Jones",
@@ -172,6 +173,54 @@ async def test_typing_the_label_of_an_absorbed_entity_offers_its_survivor(
     assert (await m.Person.autocomplete("jon")).count == 2
     # before anything is typed, the absorbed entities are not among what is offered
     assert sorted(labels(await m.Person.autocomplete(""))) == ["John Smith", "Jon Snow"]
+
+
+@no_type_check
+async def test_search_everything_by_the_label_of_an_absorbed_entity_finds_its_survivor(
+    db_driver, clear_database
+):
+    m = declare()
+    a = await person(m, "John Smith")
+    b = await person(m, "Jon Smyth")
+    x = await person(m, "Johannes Schmidt")
+    other = await person(m, "Jon Snow")
+    group = await make(m.Group, "Smyth family")
+    await m.Person.merge(absorb=x.id, into=b.id)
+    await m.Person.merge(absorb=b.id, into=a.id)
+
+    def found(page):
+        return sorted(
+            ((item.id, item.label, item.merged_label) for item in page.results),
+            key=lambda each: each[1],
+        )
+
+    # the spelling someone used once finds the entity it was merged into, and says by which name, with or without a
+    # class asked for; through a chain of merges too
+    assert found(await search_everything("smyth", types=[m.Person])) == [
+        (a.id, "John Smith", "Jon Smyth")
+    ]
+    assert found(await search_everything("smyth")) == [
+        (a.id, "John Smith", "Jon Smyth"),
+        (group.id, "Smyth family", None),
+    ]
+    assert found(await search_everything("schmidt")) == [
+        (a.id, "John Smith", "Johannes Schmidt")
+    ]
+    # its own label finds it as itself, and once though absorbed labels have the word too
+    assert found(await search_everything("jo", types=[m.Person])) == [
+        (a.id, "John Smith", None),
+        (other.id, "Jon Snow", None),
+    ]
+    assert (await search_everything("jon", types=[m.Person])).count == 2
+    # a class asked for is the survivor's: a group is not given for a person's old label
+    assert found(await search_everything("smyth", types=[m.Group])) == [
+        (group.id, "Smyth family", None)
+    ]
+    # nor are documents only
+    assert found(await search_everything("smyth", documents_only=True)) == []
+    # a survivor that is deleted is not found, by any name
+    await m.Person.delete(a.id)
+    assert found(await search_everything("smyth", types=[m.Person])) == []
 
 
 @no_type_check

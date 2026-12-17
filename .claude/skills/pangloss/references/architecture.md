@@ -155,6 +155,10 @@ tested there. A backend's own `tests/` are for what only it has.
 - Reading needs no login; every change needs a logged-in user. Finer permissions are not built (an open decision in
   `TODO.md`): do not invent a permission model in passing.
 - Errors carry `detail` and `error` (the exception's class name), which the SDK raises again as the same exception.
+- The OpenAPI document (`pangloss openapi` writes it without a database) is fit to generate a client from: a route
+  that gives no `operation_id` is named `<tag>_<function>` (`pangloss_api/openapi.py`), the errors are declared as
+  `PanglossError`, and `test_openapi_document.py` fails on an id used twice. Give a new route an answer model where
+  you can: 60 kinds of route still answer an untyped object (`implementation_docs/api.md`).
 - Query parameters are read in either case (`pageSize` is `page_size`) and one a route does not have is a 422
   (`pangloss_api/query.py`). An app's route that reads parameters it does not declare is marked
   `@checks_own_parameters` and calls `refuse_unknown_parameters(request, also=...)`; a middleware that reads a

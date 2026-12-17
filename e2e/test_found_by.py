@@ -170,3 +170,21 @@ def test_a_fields_search_says_an_entity_was_found_by_the_label_of_one_merged_int
     option = page.get_by_role("option", name="Charlemagne")
     expect(option.get_by_test_id("merged-label")).to_have_text("merged: Rex Francorum")
     expect(option.get_by_test_id("found-by")).to_have_count(0)
+
+
+def test_search_everything_finds_an_entity_by_the_label_of_one_merged_into_it(
+    page: Page, people
+):
+    absorbed = people.api.ok(
+        "POST", "/api/Person", {"label": "Rex Francorum", "has_role": [], "aliases": []}
+    )["id"]
+    people.api.ok(
+        "POST", f"/api/Person/{people.charlemagne}/merge", {"absorb": absorbed}
+    )
+    # (the homepage's search, of every class)
+    page.goto("/")
+    hydrated(page)
+    page.get_by_role("searchbox", name="Quick search").fill("Francorum")
+    item = page.locator("main li", has=page.get_by_role("link", name="Charlemagne"))
+    expect(item.get_by_test_id("merged-label")).to_have_text("merged: Rex Francorum")
+    expect(page.locator("main li", has=page.get_by_role("link", name="Rex Francorum"))).to_have_count(0)

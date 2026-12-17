@@ -12,11 +12,12 @@ import {
   useSidePanel,
   useToasts,
 } from "@pangloss/interface-core";
-import type { ApiClient, ConsoleActionProps, ModelDefinitions, User } from "@pangloss/interface-core";
+import type { ApiClient, ConsoleActionProps, ModelDefinitions, ModuleManifest, User } from "@pangloss/interface-core";
 import { render } from "@solidjs/web";
-import { For } from "solid-js";
+import { For, Show, untrack } from "solid-js";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Listing, Version, VersionRecord } from "../api";
+import type { HistoryEntryProps } from "./HistoryPanel";
 import { DEFINITIONS } from "../fixtures";
 
 vi.mock("@solidjs/router", async (original) => ({
@@ -82,7 +83,8 @@ function client(
     get: vi.fn(async (path: string) => {
       if (path === "/Factoid/f1/history") {
         if (options.listing === "none") throw new ApiError(404, "There is no history");
-        return options.listing ?? LISTING;
+        // (a new object each time, as an answer is)
+        return { ...(options.listing ?? LISTING) };
       }
       const found = /\/history\/(\d+)$/.exec(path);
       if (found) return options.read ? options.read(Number(found[1])) : version(Number(found[1]));
@@ -130,6 +132,7 @@ function show(
   user: User | null = me,
   api = client(),
   definitions: ModelDefinitions = DEFINITIONS,
+  modules: ModuleManifest[] = [],
 ) {
   const container = document.createElement("div");
   document.body.append(container);
@@ -139,7 +142,7 @@ function show(
         <SessionProvider user={() => user ?? undefined}>
           <ApiProvider client={api}>
             <ModelsProvider definitions={definitions}>
-              <ModulesProvider modules={[]}>
+              <ModulesProvider modules={modules}>
                 <ToastsProvider>
                   <SidePanelProvider>
                     <HistoryAction
@@ -372,4 +375,74 @@ test("versions not recorded are a gap in their place", async () => {
   show({}, me, client({ listing: { ...LISTING, missing: [2], versions: [LISTING.versions[0]!, LISTING.versions[2]!] } }));
   await openPanel();
   expect($('[data-testid="history-gap"]')!.textContent).toBe("Version 2 was not recorded");
+});
+
+// --- what another module draws under an entry (the place `historyEntry`) ---------------------------------------------
+
+/** A module with a part in the place `historyEntry` that records what it is given, reads through `shared`, and has a
+ *  button under the entries it chooses that tells the panel the item changed */
+function entryModule(given: HistoryEntryProps[], reads: { count: number }, chosen: (record: VersionRecord) => boolean) {
+  function Part(props: HistoryEntryProps) {
+    given.push(props);
+    void untrack(() =>
+      props.shared("test:read", async () => {
+        reads.count += 1;
+        return "read";
+      }),
+    );
+    return (
+      <Show when={chosen(props.record)}>
+        <button type="button" data-testid="entry-part" data-version={props.record.version} onClick={() => props.onChanged()}>
+          {String(props.records.length)}
+        </button>
+      </Show>
+    );
+  }
+  return {
+    name: "another",
+    components: {},
+    slots: { historyEntry: { Undo: () => Promise.resolve({ default: Part }) } },
+  } as unknown as ModuleManifest;
+}
+
+test("a part another module gives the place historyEntry is drawn under the entries it chooses, given the item and the entries", async () => {
+  const given: HistoryEntryProps[] = [];
+  const reads = { count: 0 };
+  show({}, me, client(), DEFINITIONS, [entryModule(given, reads, (record) => record.version === 2)]);
+  await openPanel();
+  const parts = $$('[data-testid="entry-part"]');
+  expect(parts.map((part) => part.dataset.version)).toEqual(["2"]);
+  // (under the entry's card, in its row)
+  expect(parts[0]!.closest("li")!.querySelector<HTMLElement>('[data-testid="history-version"]')!.dataset.version).toBe("2");
+  expect(parts[0]!.textContent).toBe("3");
+  const first = given.find((props) => props.record.version === 2)!;
+  expect([first.type, first.id, first.model.name]).toEqual(["Factoid", "f1", "Factoid"]);
+  expect(first.records.map((record) => record.version)).toEqual([1, 2, 3]);
+  // (one part for each entry, and what they read through `shared` is read once for them all)
+  expect(new Set(given.map((props) => props.record.version))).toEqual(new Set([1, 2, 3]));
+  expect(reads.count).toBe(1);
+  const shared = await Promise.all(given.map((props) => props.shared("test:read", async () => "again")));
+  expect(shared.every((each) => each === "read")).toBe(true);
+});
+
+test("a part that says the item changed has the versions read again, and its reads made again", async () => {
+  const given: HistoryEntryProps[] = [];
+  const reads = { count: 0 };
+  const api = show({}, me, client(), DEFINITIONS, [entryModule(given, reads, (record) => record.version === 3)]);
+  await openPanel();
+  const before = (api.get as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path === "/Factoid/f1/history").length;
+  const sharedBefore = given.at(-1)!.shared;
+  $('[data-testid="entry-part"]')!.click();
+  await settle();
+  const after = (api.get as ReturnType<typeof vi.fn>).mock.calls.filter(([path]) => path === "/Factoid/f1/history").length;
+  expect(after).toBe(before + 1);
+  // (another listing: another `shared`, so that what was read of the versions before is read again)
+  expect(given.at(-1)!.shared).not.toBe(sharedBefore);
+});
+
+test("with no part in the place, nothing is drawn under the entries", async () => {
+  show();
+  await openPanel();
+  expect($$('[data-testid="history-version"]')).toHaveLength(3);
+  expect($('[data-testid="entry-part"]')).toBeNull();
 });

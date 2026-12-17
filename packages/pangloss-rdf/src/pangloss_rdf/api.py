@@ -7,7 +7,7 @@
 Reading needs no login, and shows what `GET /api/NAME/{id}` would show the same reader.
 """
 
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, FastAPI, HTTPException, Query, Request, Response
@@ -58,8 +58,27 @@ def canonical(owner: type, item_id: UUID, request: Request) -> str:
 Format_ = Annotated[str | None, Query(alias="format")]
 View = Annotated[bool, Query()]
 
+# What the routes answer, for the OpenAPI document: RDF in the format asked for (text, with `view`), not JSON
+RDF_RESPONSES: dict[int | str, dict[str, Any]] = {
+    200: {
+        "description": "RDF, in the format asked for",
+        "content": {
+            media_type: {"schema": {"type": "string"}}
+            for media_type in [
+                *(chosen.media_type for chosen in FORMATS.values()),
+                "text/plain",
+            ]
+        },
+    }
+}
 
-@router.get("/ontology", operation_id="rdf_ontology")
+
+@router.get(
+    "/ontology",
+    operation_id="rdf_ontology",
+    response_class=Response,
+    responses=RDF_RESPONSES,
+)
 async def get_ontology(
     request: Request,
     format: Format_ = None,
@@ -78,7 +97,9 @@ async def get_ontology(
     return respond(serialise(quads, chosen.name), chosen, view)
 
 
-@router.get("", operation_id="rdf_dataset")
+@router.get(
+    "", operation_id="rdf_dataset", response_class=Response, responses=RDF_RESPONSES
+)
 async def get_dataset(request: Request, format: Format_ = None, view: View = False):
     from pangloss_rdf.dataset import dataset_quads
 
@@ -86,7 +107,12 @@ async def get_dataset(request: Request, format: Format_ = None, view: View = Fal
     return respond(serialise(dataset_quads(), chosen.name), chosen, view)
 
 
-@router.get("/{type_name}/{item_id}", operation_id="rdf_item")
+@router.get(
+    "/{type_name}/{item_id}",
+    operation_id="rdf_item",
+    response_class=Response,
+    responses=RDF_RESPONSES,
+)
 async def get_item(
     type_name: str,
     item_id: UUID,

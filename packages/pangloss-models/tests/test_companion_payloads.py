@@ -8,10 +8,12 @@ import pytest
 from pangloss_models import (
     Companion,
     CompanionPart,
+    Conjunction,
     Document,
     Entity,
     PanglossWriteRefused,
     ReifiedRelation,
+    SemanticSpace,
     initialise,
 )
 from pangloss_models.companions import companion_create
@@ -210,3 +212,210 @@ def test_a_companion_that_is_not_valid_is_a_validation_error_of_its_model():
         )
 
     assert any(e["loc"][-1] == "gender" for e in error.value.errors())
+
+
+# --- through wrappers ------------------------------------------------------------------------------------------------
+
+
+@no_type_check
+def declare_wrapped():
+    """A person whose companion's parts hold it in a role, in an identification of alternatives, and a part held in a
+    negation"""
+
+    class Person(Entity):
+        _meta = Entity.Meta(
+            companions=[
+                Companion(
+                    name="facts",
+                    document="Factoid",
+                    field="statements",
+                    parts=[
+                        CompanionPart(
+                            type="Participation", entity_field="participants"
+                        ),
+                        CompanionPart(
+                            type="Naming", entity_field="named", space="Negative"
+                        ),
+                        CompanionPart(type="Witnessing", entity_field="witness"),
+                    ],
+                ),
+            ]
+        )
+
+    class InRole[T](ReifiedRelation[T]):
+        role: str
+
+    class OneOf[T](Conjunction):
+        alternatives: list[T]
+
+    class Identification[T](ReifiedRelation[T]):
+        pass
+
+    class Negative[T](SemanticSpace[T]):
+        pass
+
+    class Participation(Document):
+        participants: list[InRole[Person]]
+
+    class Naming(Document):
+        named: Person
+        first_name: str | None = None
+
+    class Witnessing(Document):
+        witness: Identification[OneOf[Person]]
+
+    class Factoid(Document):
+        statements: list[Participation | Naming | Witnessing | Negative[Naming]]
+
+    initialise(bind_database=False)
+    return Person, Factoid
+
+
+@no_type_check
+def test_the_entity_is_put_in_the_wrapper_with_what_was_sent_of_it():
+    Person, Factoid = declare_wrapped()
+    person_id = uuid7()
+
+    made = companion_create(
+        Person,
+        person_id,
+        "facts",
+        {
+            "label": "F",
+            "statements": [
+                {
+                    "type": "Participation",
+                    "label": "P",
+                    "participants": [{"type": "InRole", "role": "witness"}],
+                }
+            ],
+        },
+    )
+
+    (participation,) = made.statements
+    (in_role,) = participation.participants
+    assert in_role.role == "witness"
+    assert [t.id for t in in_role.target] == [person_id]
+
+
+@no_type_check
+def test_wrappers_not_sent_are_made_round_the_entity():
+    Person, _ = declare_wrapped()
+    person_id = uuid7()
+
+    made = companion_create(
+        Person,
+        person_id,
+        "facts",
+        {"label": "F", "statements": [{"type": "Witnessing", "label": "W"}]},
+    )
+
+    (witnessing,) = made.statements
+    (alternatives,) = witnessing.witness.target
+    assert [a.id for a in alternatives.alternatives] == [person_id]
+
+
+@no_type_check
+def test_a_wrapper_is_checked_as_any_part_of_the_companion():
+    Person, _ = declare_wrapped()
+
+    with pytest.raises(ValidationError) as error:
+        companion_create(
+            Person,
+            uuid7(),
+            "facts",
+            {"label": "F", "statements": [{"type": "Participation", "label": "P"}]},
+        )
+    # (the role, which is the user's to give, was not)
+    assert any(e["loc"][-1] == "role" for e in error.value.errors())
+
+
+@no_type_check
+def test_a_part_declared_in_a_space_is_put_in_its_one_content():
+    Person, _ = declare_wrapped()
+    person_id = uuid7()
+
+    made = companion_create(
+        Person,
+        person_id,
+        "facts",
+        {
+            "label": "F",
+            "statements": [
+                {
+                    "type": "Negative",
+                    "contents": [{"type": "Naming", "label": "N", "firstName": "J"}],
+                }
+            ],
+        },
+    )
+
+    (negative,) = made.statements
+    (naming,) = negative.contents
+    assert naming.named.id == person_id and naming.first_name == "J"
+
+
+@no_type_check
+@pytest.mark.parametrize(
+    "statement, says, path",
+    [
+        (
+            {"type": "Naming", "label": "N"},
+            "held in a Negative",
+            ("statements", 0, "type"),
+        ),
+        (
+            {"type": "Negative", "contents": [{"type": "Participation", "label": "P"}]},
+            "not held in a Negative",
+            ("statements", 0, "contents", 0, "type"),
+        ),
+        (
+            {
+                "type": "Participation",
+                "label": "P",
+                "participants": [
+                    {
+                        "type": "InRole",
+                        "role": "r",
+                        "target": [{"type": "Person", "id": str(uuid7())}],
+                    }
+                ],
+            },
+            "filled in by the server",
+            ("statements", 0, "participants", 0, "target"),
+        ),
+        (
+            {
+                "type": "Participation",
+                "label": "P",
+                "participants": [
+                    {"type": "InRole", "role": "a"},
+                    {"type": "InRole", "role": "b"},
+                ],
+            },
+            "in one item",
+            ("statements", 0, "participants"),
+        ),
+        (
+            {
+                "type": "Witnessing",
+                "label": "W",
+                "witness": {"type": "InRole", "role": "r"},
+            },
+            "put in a Identification here, not a InRole",
+            ("statements", 0, "witness", "type"),
+        ),
+    ],
+)
+def test_what_a_wrapped_place_does_not_allow_is_refused_at_its_place(
+    statement, says, path
+):
+    Person, _ = declare_wrapped()
+
+    with pytest.raises(PanglossWriteRefused) as error:
+        companion_create(
+            Person, uuid7(), "facts", {"label": "F", "statements": [statement]}
+        )
+
+    assert says in str(error.value)
+    assert tuple(error.value.path or ()) == path

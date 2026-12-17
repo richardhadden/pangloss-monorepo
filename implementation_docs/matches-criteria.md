@@ -2068,7 +2068,14 @@ model alone now (`LabelModel.value_keys`). `test_criteria_label_template_live.py
 **A description is named in a label by its wording** (2026-11-20, asked for by the user): the class says
 `ReifiedRelation.Meta(label_template="{wording}")`. A wrapper with a template of its own is named by it, on the
 server and in the form alike (that was already general), so `"{activity_type} by {carried_out_by}"` gives "Meeting
-by A guy in John Smith's posse", also once it has candidates. No migration (a template is not in the snapshot). A
-description with no wording is named by nothing: a mention that only cites a shared `Description` and has no
-wording of its own is not named by that description's label.
+by A guy in John Smith's posse", also once it has candidates. No migration (a template is not in the snapshot).
+
+**A mention with no wording is named by the description it cites** (2026-12-17): the template is
+`LabelTemplate("{wording}", "{description.target_label}")`, so a mention that only cites a shared `Description`
+takes that description's label. On a write `fill_labels` reads the label of everything a citation cites, with the
+unnamed references, in the same one query, and puts it in `targetLabel` (what the client sent there is not
+trusted); the form has it from the citation picker. A citation's `target_label` can be named by any template so
+(`label_cases.json`, "a citation by the label of what it cites"). When the cited description is renamed, the
+mention's label is not worked out again until the mention is saved (as for any reference in a template).
+`test_criteria_label_template_live.py::test_a_mention_with_no_wording_that_cites_a_shared_description_is_named_by_its_label`.
 

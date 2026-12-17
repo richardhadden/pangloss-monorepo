@@ -440,7 +440,7 @@ class Exporter:
             ),
             # (implementation_docs/companion-documents.md: documents offered with a new one; none, and it is left out)
             **(
-                {"companions": [export_companion(c) for c in companions]}
+                {"companions": [export_companion(c, model) for c in companions]}
                 if (companions := getattr(meta, "companions", None))
                 else {}
             ),
@@ -559,9 +559,19 @@ def export_attribution(attribution: Attribution) -> dict[str, Any]:
     return {"by": named(attribution.by), "to": named(attribution.to)}
 
 
-def export_companion(companion) -> dict[str, Any]:
-    """A `Companion` as the interface reads it: each field by its name and its key in the JSON"""
-    from pangloss_models.companions import Within
+def export_companion(companion, entity: type) -> dict[str, Any]:
+    """A `Companion` of the entity class `entity` as the interface reads it: each field by its name and its key in the
+    JSON; the wrappers the entity is put in at each of its places, by their names, outermost first (`through`,
+    `entityThrough`: `entity_way`); and the semantic space a part is held in (`space`)"""
+    from pangloss_models.companions import Within, entity_way
+    from pangloss_models.model_registry import ModelRegistry
+
+    models = ModelRegistry.all_models()
+
+    def through(holder: str | None, field: str | None) -> list[str]:
+        if not holder or not field or holder not in models:
+            return []
+        return [step.type for step in entity_way(models[holder], field, entity)]
 
     def named(name: str | None) -> dict[str, str] | None:
         return {"name": name, "key": to_camel(name)} if name else None
@@ -585,10 +595,19 @@ def export_companion(companion) -> dict[str, Any]:
         "document": companion.document,
         "field": named(companion.field),
         "parts": [
-            {"type": p.type, "entityField": named(p.entity_field)}
+            {
+                "type": p.type,
+                "entityField": named(p.entity_field),
+                "through": through(p.type, p.entity_field),
+                "space": p.space,
+            }
             for p in companion.parts
         ],
         "entityField": named(companion.entity_field),
+        "entityThrough": through(
+            companion.document if companion.field is None else None,
+            companion.entity_field,
+        ),
         "copies": [
             {"field": named(c.field), "to": named(c.target)} for c in companion.copies
         ],

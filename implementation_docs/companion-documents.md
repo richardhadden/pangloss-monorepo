@@ -85,7 +85,7 @@ class Person(Entity, Agent):
 |---|---|
 | `Companion.document` | The type of the companion. Must be a concrete `Document` that can be made directly (not `create_directly=False`, not abstract) |
 | `Companion.field` + `parts` | The list relation of the companion that holds the parts, and the parts, in order. Each part's type must be one the field can hold (with semantic spaces and conjunctions: not in v1, only a direct member). Without `field`, the companion itself is the one part, and `entity_field` is on the `Companion` |
-| `CompanionPart.entity_field` | The relation of the part that the new entity is put in. It must accept the entity's type directly (`Person`, or a trait/parent of it such as `Agent`). Through a wrapper (`InRole[Agent]`, `Identification[...]`): not in v1 |
+| `CompanionPart.entity_field` | The relation of the part that the new entity is put in. It must accept the entity's type directly (`Person`, or a trait/parent of it such as `Agent`). Through a wrapper (`InRole[Agent]`, `Identification[...]`): not in v1 (built since: "As built", "Through wrappers") |
 | `CopyFromOuter(from_field, to_field=from_field)` | A field of the outer document's head, copied into a field of the companion when there is an outer document. A relation is copied as a value of its own, as a binding copies (a new `AtPage` with the same target and page). A dotted path (`"source.target"`) is allowed on both sides |
 | `offered` | When the companion is offered (any of them). `Within(*head_types, fields=..., holders=...)`: the outer document's head is one of `head_types` (with the types below them, as `allowed_type_names` of a binding), and optionally the relation the entity is made from is one of `fields` (`"Statement.involves"`, matched with the fields that subclass it) on a document of one of `holders`. `Standalone()`: there is no outer document (the entity's own new page; a module's `NewEntityDialog` with no outer form). Also `Not(Within(...))` to exclude. With no `offered`, both `Within` anything and `Standalone` |
 
@@ -306,7 +306,7 @@ Steps 1–4 can be finished, tested and committed before any interface work; 5�
 ## Not in this plan (for later)
 
 - Parts reached through wrappers: the entity's slot inside `InRole[...]` or `Identification[...]`, a part inside a
-  `Negative[...]`.
+  `Negative[...]`. **Built 2026-12-17**: "As built", "Through wrappers".
 - A companion for an existing entity: on the person's page, "New Factoid: naming and gender" opening the factoid's new
   form with the parts and the person filled in. (Cheap once `startCompanion` exists: a console action.) **Built
   2026-12-16**: "As built", below.
@@ -408,6 +408,39 @@ entity is taken out). It is an ordinary new form from there: nothing is copied, 
 changed, and Save posts the document alone (`POST /api/Factoid`). Where: `CompanionActions` in
 `components/Console.tsx`, `schema/companions.ts`, `interface-app/src/pages/New.tsx`. Tests: Vitest
 `companions.test.ts`, `Console.test.tsx`; `e2e/test_companions.py` (the two last tests).
+
+**Through wrappers** (✅ 2026-12-17, the first item of "Not in this plan (for later)"):
+
+- **The entity's place through a wrapper.** `entity_field` (of a part, or of a companion that is its own part) still
+  names a relation of the part; it may now hold the entity in wrappers, as `Attribution(by=, to=)` and
+  `Searchable(of=)` name a relation that "reaches an entity, directly or through a wrapper": no new syntax, and no
+  path. The wrappers are those the interface's search of that relation would put a found entity in: a reified
+  relation's `target`, a conjunction of one relation's, up to three deep (`Identification[OneOf[Person]]` is two),
+  the relation's `default_reified_type` first if it has one, and the shortest way. `companions.entity_way(holder,
+  field, entity)` works it out (`Step(type, field, many)` for each wrapper, outermost first); `initialise()` refuses a
+  relation that cannot hold the entity at all, or holds it in two wrappers of the same depth with nothing to say which
+  ("say which with `RelationConfig(default_reified_type=...)`"). A semantic space is never on the way.
+- **A part in a semantic space**: `CompanionPart(type="Naming", entity_field="named", space="Negative")`, the part
+  held in a `Negative` of the companion's `field` (`list[Statement | Negative[Statement]]`), as its one content. The
+  name is of a space class the field takes, as `default_reified_type` names one of its reified relations; checked at
+  `initialise()` (a space the field does not hold, with "Did you mean", and one whose contents cannot hold the part).
+  One space, not nested ones.
+- **The write** (`companion_create`, so the route, `save_with_companions` and the SDK): the client sends the
+  wrappers with their own fields (`{"type": "InRole", "role": "host"}`) and without the entity, which the server puts
+  in the innermost; wrappers not sent are made, bare (a required field of one, the role, is then the 422 of the
+  companion's model at its place). Refused at its place: another entity in the innermost place, more than one item
+  where the entity's wrapper goes, a wrapper of another class, a part declared in a space sent without it (or the
+  other way round).
+- **The export**: each part has `through` (the wrappers' names, outermost first; `[]` directly) and `space` (or
+  `null`), and the companion `entityThrough`, inside `companions`, which the snapshot does not walk into (not data).
+- **The interface** (`schema/companions.ts`): a part starts in its space (`inSpaces`) with the entity in its wrappers
+  (`wrapEntity`, of the reach `reachedEntities` finds for `through`); the wrappers on the way, the entity's chip and the
+  space's `contents` are given (`isEntitySlot`, which now takes the definitions), a wrapper's own fields are the
+  user's and count as a change; what is sent leaves out only the key that holds the entity. The new form of a
+  companion for an entity that exists (`startCompanionFor`) is made the same way. Vitest in `companions.test.ts`;
+  **not tried in a browser** (the e2e project has no such companion).
+- Tests: `test_companion_declarations.py`, `test_companion_payloads.py`, `test_export_models.py`; conformance
+  `test_companions_wrapped_live.py` (both backends; written, not yet run).
 
 Not done:
 

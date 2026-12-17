@@ -591,7 +591,9 @@ shows nothing. A model whose `view_card` replaces `ResultButton` is given the wo
 **"merged: label"** (2026-12-08). Where autocomplete found an entity by the label of an entity merged into it
 (`mergedLabel`), the field's picker (`EntityPicker`) and the quick search (`GlobalSearch`, in a form and with chips)
 say so as "found by" is said, in the same small muted span after the label: `merged: Rex Francorum` (the slot
-`merged_label`, in English, German and French), and before "found by" when both are there.
+`merged_label`, in English, German and French), and before "found by" when both are there. Search everything
+(the homepage's search, `/api/search`) gives `mergedLabel` too since 2026-12-17: an absorbed entity's label, or its
+text, finds its survivor, said the same way.
 
 **Tests.** Vitest: `schema/globalSearch.test.ts` (the words quoted and joined; a page's map put on its items),
 `components/ResultButton.test.tsx`, `components/GlobalSearch.test.tsx` (the quick search and in a form),

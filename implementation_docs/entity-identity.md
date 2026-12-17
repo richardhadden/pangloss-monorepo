@@ -236,7 +236,11 @@ it holds the migration lock, under which a merge is refused as every write is. T
 
 - Proposals in the review queue (the general hook is not made).
 - ~~RDF: `owl:sameAs` for a merged entity.~~ Built 2026-12-10 (above, "The add-ons").
-- "Search everything" finding a survivor by an absorbed label; the label worked out again after a change of class.
+- ~~"Search everything" finding a survivor by an absorbed label~~: built 2026-12-17. A hit on a merged entity (its
+  label, or with text, its text) gives its survivor once, `mergedLabel` saying the absorbed label it was found by, as
+  the autocomplete already did (`autocomplete_query._survivor`); the interface says "merged: …" after the label.
+  Conformance: `test_merge_reads.py`, `test_search_text_found.py`.
+- The label worked out again after a change of class.
 - The undo's following of renamed fields after a migration (part A's coarser rule stands).
 - A migration that removes a class is not refused while a merge of that class stands (risk 2, last point).
 
@@ -309,13 +313,17 @@ migrated since the merge, the dialog says so and the undo is asked for a second 
 
 **Differences from the plan, and not built.**
 
-- **No "move to B" action** in the list of what was written to the survivor since the merge: the documents are chips
-  to open and change by hand.
+- ~~No "move to B" action~~: built 2026-12-17. Once the undo is done, each item of the list of what was written to
+  the survivor since the merge has **Move to the other** on its chip: a dialog says what moves, and the move reads the
+  item's edit view, puts the restored entity where it names the survivor (below the top level, edge values kept) and
+  saves it with its version (a change since gives "Not moved: …"). It is the ordinary `PUT`, made in the browser
+  (`undo.ts`'s `moveReferences`), so history and review record it as any edit; there is no route of its own.
 - **The admin job only reports.** A job does not record who started it, and moving references is a write made by
   someone: `pangloss check-data --move-merged --user U` moves them.
 - **History's panel names a `merge` and an `unmerge` record** ("Merged into another", "Merge undone", each with an
-  icon), but has **no undo button**: the undo is reached from the notice, the console's dialog and `/merges`. The
-  panel of the absorbed entity is not reachable in the interface while it is merged, since its page shows the
+  icon); ~~no undo button~~: since 2026-12-17 a merge's entry, chosen, shows the other entity's chip, "Look at
+  it" and **Undo the merge** (the same dialog as `/merges/:id`, with its dry run first), through history's slot place
+  `historyEntry` filled by `pangloss_interface` (`UndoMerge`), neither naming the other. The panel of the absorbed entity is not reachable in the interface while it is merged, since its page shows the
   survivor.
 - ~~The autocomplete does not mark "(merged: B's label)"~~: since 2026-12-08 a field's picker and the quick search
   say "merged: B's label" after the label ([interface-features.md](interface-features.md#why-an-item-was-found-)).
@@ -647,9 +655,11 @@ derived rule the key is refused when the rule is compiled (a cluster is not a pa
   a space) is "said otherwise too". A path that names a space the models do not know is read as in its spaces (the
   server raises). **A project that sets no option on its spaces sees no change**: a plain space is `0`, listed under
   its name as before.
-- **The merge action does not warn** of a negative claim or a large cluster on the comparison page itself: the
-  warnings are in the section the comparison is reached from. (The comparison page is `pangloss_interface`'s, which
-  does not know the library.)
+- ~~The merge action does not warn on the comparison page~~: since 2026-12-17 the page draws the slot place
+  `mergeComparison` above its buttons, and the library fills it (`IdentityWarnings`): each statement that says the two
+  are different, or says so only in spaces, the group the merge would make when larger than the warning size or
+  followed only in part, and each statement in either group saying two members are different, all as chips. Drawn in
+  the browser only.
 - ~~`$same_as` is not in the interface's search form~~: since 2026-12-16 an entity condition of the search form has
   "or any recorded as the same" (`widen: "$same_as"` in the form; `{"$same_as": id}` in the pattern) where the class
   takes part in identity statements. The library's `Extension` is `widens=True` with

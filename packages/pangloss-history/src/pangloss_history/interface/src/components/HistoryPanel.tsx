@@ -1,6 +1,7 @@
 import { badgeClass, barButtonClass, barIconButtonClass, numberBadgeClass, useTranslations, CloseIcon } from "@pangloss/interface-core";
 import type { ModelDefinition } from "@pangloss/interface-core";
 import { Portal } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import { For, Match, Show, Switch } from "solid-js";
 import type { FieldChange, Listing, VersionRecord } from "../api";
 import { hasContent } from "../api";
@@ -23,6 +24,35 @@ export interface HistoryPanelProps {
   onSelect: (version: number) => void;
   /** The page that shows every version side by side */
   compareHref: string;
+  /**
+   * What is drawn under a version's card, of each entry (the parts other modules give the place `historyEntry`:
+   * `HistoryEntryProps`); most draw nothing
+   */
+  entry?: (record: VersionRecord) => JSX.Element;
+}
+
+/**
+ * What a part of the place `historyEntry` is given (`slots: { historyEntry: { Name: loader } }` in another module's
+ * manifest): one entry of an item's history, drawn under its card in the panel, and what it needs to say more of it
+ * or act on it (to undo what the entry records, where that is another module's to undo: a merge). Most entries are
+ * nothing to a part, which then draws nothing
+ */
+export interface HistoryEntryProps {
+  /** The item: its type, id and model */
+  type: string;
+  id: string;
+  model: ModelDefinition;
+  /** The entry, and every entry of the item, oldest first (as `getHistory` gives them) */
+  record: VersionRecord;
+  records: readonly VersionRecord[];
+  /**
+   * A read shared by every entry of the panel while its versions are the same: the first part to ask by a key reads,
+   * the others are given the same promise (so that a part asks once for the item, not once for each entry). Another
+   * function once the versions are read again
+   */
+  shared: <T>(key: string, read: () => Promise<T>) => Promise<T>;
+  /** The item was changed (a merge undone): the page and the panel read it again */
+  onChanged: () => void;
 }
 
 /** A field that changed, as a small tag: `+2 Statements`, `−1 Places`, `Text` */
@@ -235,14 +265,17 @@ export function HistoryPanel(props: HistoryPanelProps) {
                         }
                       >
                         {(version) => (
-                          <VersionCard
-                            record={version().record}
-                            current={version().current}
-                            label={newLabel(version().record)}
-                            selected={props.selected === version().record.version && hasContent(version().record.op)}
-                            model={props.model}
-                            onSelect={() => props.onSelect(version().record.version)}
-                          />
+                          <>
+                            <VersionCard
+                              record={version().record}
+                              current={version().current}
+                              label={newLabel(version().record)}
+                              selected={props.selected === version().record.version && hasContent(version().record.op)}
+                              model={props.model}
+                              onSelect={() => props.onSelect(version().record.version)}
+                            />
+                            {props.entry?.(version().record)}
+                          </>
                         )}
                       </Show>
                     </li>

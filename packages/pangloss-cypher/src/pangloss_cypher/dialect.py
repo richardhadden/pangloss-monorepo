@@ -134,6 +134,12 @@ class Dialect(Protocol):
         """Whether the database stopped the transaction because it ran longer than it was allowed"""
         ...
 
+    def is_conflict(self, error: Exception) -> bool:
+        """Whether the error is a conflict with another transaction that the database reports as an error of another
+        kind, which the driver would not try again (one it reports as a transient error is tried again anyway): a
+        write transaction that raises it is run again, as for a transient one (`transactions.ConflictReported`)"""
+        ...
+
     def is_unique_violation(self, error: Exception) -> bool:
         """Whether a write was refused at its commit for breaking a uniqueness constraint (an id or a URL that another
         write took at the same moment)"""

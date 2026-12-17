@@ -482,6 +482,10 @@ export interface CompanionField {
 export interface CompanionPartDefinition {
   type: string;
   entityField: CompanionField;
+  /** The wrappers the entity is put in, in that relation, outermost first (`InRole`); none: it holds it itself */
+  through?: string[];
+  /** The semantic space of the companion's field the part is held in, as its one content (`Negative`); none: itself */
+  space?: string | null;
 }
 
 /** A field of the document the entity is made from (its head), copied into a field of the companion */
@@ -517,6 +521,8 @@ export interface CompanionDefinition {
   field: CompanionField | null;
   parts: CompanionPartDefinition[];
   entityField: CompanionField | null;
+  /** (without a field) The wrappers the entity is put in, in `entityField`, outermost first; none: it holds it itself */
+  entityThrough?: string[];
   copies: CompanionCopy[];
   /** Any of them; none: everywhere */
   offered: CompanionOffer[];

@@ -277,6 +277,7 @@ export default function SimilarSection(props: ItemSectionProps) {
                           type={props.type}
                           id={id}
                           model={props.model}
+                          item={props.item}
                           items={items()}
                           onRead={(found) => read(name, found)}
                         />

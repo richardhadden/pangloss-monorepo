@@ -91,6 +91,17 @@ async def sdk(built: Served, request: Request) -> dict[str, Any]:
     "/download/{filename}",
     dependencies=[Depends(sdk_access)],
     operation_id="sdk_download",
+    # (a file, not JSON: so the document says)
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The wheel or the sdist",
+            "content": {
+                media_type: {"schema": {"type": "string", "format": "binary"}}
+                for media_type in ("application/octet-stream", "application/gzip")
+            },
+        }
+    },
 )
 async def download(filename: str, built: Served) -> Response:
     manifest = built.manifest

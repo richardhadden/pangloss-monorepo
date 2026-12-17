@@ -1,13 +1,19 @@
 import {
   ApiError,
   buttonClass,
+  chipActionClass,
+  getEditView,
   getModel,
   inputClass,
+  itemHref,
   ItemValue,
   Modal,
   references,
+  updateItem,
   useApi,
+  useComponent,
   useCurrentUser,
+  useItemName,
   useModels,
   useToasts,
   useTranslations,
@@ -16,10 +22,164 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { getPermissions, proposeUndo, rejectUndo, undoMerge } from "../api";
 import type { HeadRef, MergeRecord, UnmergeResult } from "../api";
 import { daysSince, isEmpty } from "../compare";
+import { moveReferences } from "../undo";
 import { absorbedOf, HeadChip, Heading, Notice, reasonOf, survivorOf, valuesClass } from "./parts";
+import { UndoDialog } from "./UndoDialog";
 
-/** What an undo puts back and what it leaves: said before it is made (`done` false) and after */
-export function UndoReport(props: { result: UnmergeResult; done: boolean; heads: Record<string, HeadRef> }) {
+/**
+ * Moves what one document or entity says of the survivor to the entity the merge absorbed ("move to B"), asked first
+ * in a dialog that names the three: its edit view is read, every reference it makes to the survivor is made one to
+ * the other (`moveReferences`), and it is saved as a new version (at the version read: a 412 if it was saved since)
+ */
+function MoveDialog(props: { head: HeadRef; record: MergeRecord; onClose: () => void; onMoved: () => void }) {
+  const api = useApi();
+  const definitions = useModels();
+  const toasts = useToasts();
+  const { t } = useTranslations();
+  const [busy, setBusy] = createSignal(false);
+  const move = async () => {
+    setBusy(true);
+    try {
+      const view = await getEditView(api, props.head.type, props.head.id);
+      const absorbed = absorbedOf(props.record);
+      const { value, moved } = moveReferences(
+        definitions,
+        view as unknown as Record<string, unknown>,
+        props.record.survivor,
+        absorbed,
+      );
+      if (moved === 0) {
+        toasts?.show(t("merge_move_none", "It no longer refers to the survivor: nothing to move"), "success");
+      } else {
+        await updateItem(api, view.type, view.id, value, view.meta.version);
+        toasts?.show(t("merge_move_done", "Moved"), "success");
+      }
+      props.onMoved();
+    } catch (error) {
+      console.error(error);
+      const stale = error instanceof ApiError && error.status === 412;
+      toasts?.show(
+        stale
+          ? t("merge_move_stale", "Not moved: it was changed meanwhile. Try again.")
+          : t("merge_refused", "Not done: {reason}", { reason: reasonOf(error) }),
+        "error",
+      );
+      props.onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={t("merge_move_title", "Move it to the other entity?")} onClose={() => props.onClose()} size="lg">
+      <div class="flex flex-col gap-4 p-4 text-sm" data-testid="merge-move-dialog">
+        <div class="flex flex-wrap items-center gap-2">
+          <span>{t("merge_move_what", "What")}</span>
+          <HeadChip head={props.head} />
+          <span>{t("merge_move_says", "says of")}</span>
+          <HeadChip head={survivorOf(props.record)} />
+          <span>{t("merge_move_to", "will be said of")}</span>
+          <HeadChip head={absorbedOf(props.record)} />
+        </div>
+        <p class="text-xs text-slate-500">
+          {t(
+            "merge_move_help",
+            "Every reference it makes to the first is made to the second, and it is saved as a new version. Move only what was meant for the second.",
+          )}
+        </p>
+        <div class="flex justify-end gap-2">
+          <button type="button" class={buttonClass("ordinary", "md")} onClick={() => props.onClose()} autofocus>
+            {t("cancel", "Cancel")}
+          </button>
+          <button
+            type="button"
+            class={buttonClass("primary", "md")}
+            disabled={busy()}
+            data-testid="merge-move-confirm"
+            onClick={() => void move()}
+          >
+            {busy() ? t("merge_moving", "Moving…") : t("merge_move", "Move")}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** What was written to the survivor since the merge, each a chip; once the merge is undone, each with "Move", until moved */
+function MadeSince(props: { heads: HeadRef[]; record?: MergeRecord; done: boolean }) {
+  const ReferenceChip = useComponent("ReferenceChip");
+  const nameOf = useItemName();
+  const { t } = useTranslations();
+  // (those moved, by id; and the one whose dialog is open)
+  const [moved, setMoved] = createSignal<ReadonlySet<string>>(new Set());
+  const [moving, setMoving] = createSignal<HeadRef>();
+  return (
+    <>
+      <div class="flex flex-wrap gap-2" data-testid="merge-undo-made-since">
+        <For each={props.heads}>
+          {(head) => (
+            <Show
+              when={props.done && props.record && !moved().has(head.id)}
+              fallback={
+                <span class="inline-flex min-w-0 items-center gap-2" data-testid="merge-made-since-head" data-id={head.id}>
+                  <HeadChip head={head} />
+                  <Show when={moved().has(head.id)}>
+                    <span class="text-xs text-slate-500" data-testid="merge-moved">
+                      {t("merge_moved_to_other", "moved to the other")}
+                    </span>
+                  </Show>
+                </span>
+              }
+            >
+              <span class="inline-flex min-w-0" data-testid="merge-made-since-head" data-id={head.id}>
+                <ReferenceChip
+                  type={head.type}
+                  label={nameOf(head)}
+                  href={itemHref(head)}
+                  actions={
+                    <button
+                      type="button"
+                      class={chipActionClass}
+                      aria-label={t("merge_move_named", "Move {label} to the other entity", { label: nameOf(head) })}
+                      data-testid="merge-move"
+                      onClick={() => setMoving(head)}
+                    >
+                      {t("merge_move_to_other", "Move to the other")}
+                    </button>
+                  }
+                />
+              </span>
+            </Show>
+          )}
+        </For>
+      </div>
+      <Show when={props.record && moving()}>
+        {(head) => (
+          <MoveDialog
+            head={head()}
+            record={props.record!}
+            onClose={() => setMoving(undefined)}
+            onMoved={() => {
+              setMoved((was) => new Set([...was, head().id]));
+              setMoving(undefined);
+            }}
+          />
+        )}
+      </Show>
+    </>
+  );
+}
+
+/**
+ * What an undo puts back and what it leaves: said before it is made (`done` false) and after. Once it is made, with
+ * the merge's `record`, what was written to the survivor since can be moved to the entity absorbed, one at a time
+ */
+export function UndoReport(props: {
+  result: UnmergeResult;
+  done: boolean;
+  heads: Record<string, HeadRef>;
+  record?: MergeRecord;
+}) {
   const definitions = useModels();
   const { t, modelName, fieldName } = useTranslations();
   const result = () => props.result;
@@ -82,14 +242,20 @@ export function UndoReport(props: { result: UnmergeResult; done: boolean; heads:
           })}
         </Heading>
         <p class="text-xs text-slate-500">
-          {t(
-            "merge_undo_made_since_help",
-            "Some may have been meant for the entity absorbed, and only a person can tell: look at each, and change it by hand.",
-          )}
+          <Show
+            when={props.done && props.record}
+            fallback={t(
+              "merge_undo_made_since_help",
+              "Some may have been meant for the entity absorbed, and only a person can tell: look at each, and change it by hand.",
+            )}
+          >
+            {t(
+              "merge_undo_made_since_move",
+              "Some may have been meant for the entity absorbed, and only a person can tell: look at each, and move what was meant for it.",
+            )}
+          </Show>
         </p>
-        <div class="flex flex-wrap gap-2" data-testid="merge-undo-made-since">
-          <For each={result().madeSince}>{(head) => <HeadChip head={head} />}</For>
-        </div>
+        <MadeSince heads={result().madeSince} record={props.record} done={props.done} />
       </Show>
       <Show when={result().fieldsRestored}>
         <p data-testid="merge-undo-fields">
@@ -169,8 +335,6 @@ export function UndoScreen(props: {
   const [rejecting, setRejecting] = createSignal(false);
   const [text, setText] = createSignal("");
   const [busy, setBusy] = createSignal(false);
-  // (the database was migrated since the merge: the undo is asked for again, saying so)
-  const [migrated, setMigrated] = createSignal(false);
 
   const proposedByOther = () => !!record().undoProposedBy && record().undoProposedBy !== user();
   const proposedByMe = () => !!record().undoProposedBy && record().undoProposedBy === user();
@@ -181,24 +345,11 @@ export function UndoScreen(props: {
     console.error(error);
     toasts?.show(t("merge_refused", "Not done: {reason}", { reason: reasonOf(error) }), "error");
   };
-  const undo = async () => {
-    setBusy(true);
-    try {
-      const result = await undoMerge(api, record().id, { confirmMigrated: migrated() });
-      const heads = await headsOf(api, result);
-      setConfirming(false);
-      toasts?.show(t("merge_undone", "The merge is undone"), "success");
-      props.onUndone(result, heads);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 409 && /migrated/.test(error.detail) && !migrated()) {
-        setMigrated(true);
-      } else {
-        setConfirming(false);
-        refused(error);
-      }
-    } finally {
-      setBusy(false);
-    }
+  // (undone in the dialog: what it did is said on the page, with the chips of what could not go back)
+  const undone = async (result: UnmergeResult) => {
+    const heads = await headsOf(api, result);
+    setConfirming(false);
+    props.onUndone(result, heads);
   };
   const send = async (request: () => Promise<unknown>, said: string) => {
     setBusy(true);
@@ -305,51 +456,12 @@ export function UndoScreen(props: {
       </Show>
 
       <Show when={confirming()}>
-        <Modal title={t("merge_undo_confirm_title", "Undo this merge?")} onClose={() => setConfirming(false)} size="lg">
-          <div class="flex flex-col gap-4 p-4 text-sm" data-testid="merge-undo-dialog">
-            <div class="flex flex-wrap items-center gap-2">
-              <HeadChip head={absorbedOf(record())} />
-              <span>{t("merge_undo_confirm_from", "will be an entity of its own again, apart from")}</span>
-              <HeadChip head={survivorOf(record())} />
-            </div>
-            <Show when={plan().result}>
-              {(result) => (
-                <p>
-                  {t(
-                    "merge_undo_confirm_what",
-                    "{restored} references go back to it. {since} written to the survivor since the merge stay there.",
-                    {
-                      restored: result().restored.toLocaleString(),
-                      since: result().madeSince.length.toLocaleString(),
-                    },
-                  )}
-                </p>
-              )}
-            </Show>
-            <Show when={migrated()}>
-              <Notice tone="waiting" testid="merge-undo-migrated">
-                {t(
-                  "merge_undo_migrated",
-                  "The database has been migrated since this merge, so some of what it moved may be in fields that have changed. What can still be put back is listed on the page. Undo again to go on.",
-                )}
-              </Notice>
-            </Show>
-            <div class="flex justify-end gap-2">
-              <button type="button" class={buttonClass("ordinary", "md")} onClick={() => setConfirming(false)} autofocus>
-                {t("cancel", "Cancel")}
-              </button>
-              <button
-                type="button"
-                class={buttonClass("danger", "md")}
-                disabled={busy()}
-                data-testid="merge-undo-confirm"
-                onClick={() => void undo()}
-              >
-                {busy() ? t("merge_undoing", "Undoing…") : t("merge_undo", "Undo the merge")}
-              </button>
-            </div>
-          </div>
-        </Modal>
+        <UndoDialog
+          record={record()}
+          result={plan().result}
+          onClose={() => setConfirming(false)}
+          onUndone={(result) => void undone(result)}
+        />
       </Show>
       <Show when={rejecting()}>
         <Modal title={t("merge_undo_reject_title", "Leave it merged?")} onClose={() => setRejecting(false)}>

@@ -300,6 +300,8 @@ describe("SimilarSection labelled by another module", () => {
     const given = record.at(-1)!;
     expect(given.list).toBe("similar");
     expect([given.type, given.id]).toEqual(["Person", "p1"]);
+    // (and the item as the section was given it: its meta says what holds it)
+    expect(given.item).toEqual({ id: "p1", type: "Person" });
     expect(given.items).toEqual([
       { id: "p2", type: "Person" },
       { id: "s1", type: "Statement" },

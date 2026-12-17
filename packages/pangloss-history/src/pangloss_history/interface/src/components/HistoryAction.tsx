@@ -5,6 +5,7 @@ import {
   ConsoleButton,
   useApi,
   useModels,
+  useModules,
   useSidePanel,
   useToasts,
   useTranslations,
@@ -12,11 +13,13 @@ import {
 } from "@pangloss/interface-core";
 import type { ConsoleActionProps, ModelDefinition } from "@pangloss/interface-core";
 import { revalidate } from "@solidjs/router";
-import { createSignal, onSettled, Show, untrack } from "solid-js";
+import { createMemo, createSignal, Errored, For, Loading, onSettled, Show, untrack } from "solid-js";
+import type { Component } from "solid-js";
 import { getHistory, getVersion, hasContent, restoreVersion } from "../api";
-import type { Listing, Version } from "../api";
+import type { Listing, Version, VersionRecord } from "../api";
 import { latestContent, undone } from "../timeline";
 import { HistoryPanel } from "./HistoryPanel";
+import type { HistoryEntryProps } from "./HistoryPanel";
 import { HistoryIcon } from "./OpIcon";
 import { RestoreDialog } from "./RestoreDialog";
 import type { Now } from "./RestoreDialog";
@@ -171,6 +174,50 @@ function History(props: { type: string; id: string; model: ModelDefinition }) {
     }
   };
 
+  // What other modules draw under an entry (the place `historyEntry`), each given the reads the panel's entries share:
+  // made anew with each listing, so that what was read of the versions before is read again
+  const entryParts = useModules().slot("historyEntry") as Component<HistoryEntryProps>[];
+  const shared = createMemo(() => {
+    listing();
+    const reads = new Map<string, Promise<unknown>>();
+    return <T,>(key: string, read: () => Promise<T>): Promise<T> => {
+      if (!reads.has(key)) reads.set(key, read());
+      return reads.get(key) as Promise<T>;
+    };
+  });
+  // (what a part changed, as undoing a merge: the item's page reads it again, and the panel its versions)
+  const changed = () => {
+    setSelected(undefined);
+    setVersions({});
+    void revalidate();
+    void load();
+  };
+  const entry = (record: VersionRecord) => (
+    <For each={entryParts}>
+      {(Part) => (
+        <Errored
+          fallback={(error) => {
+            // (so that a module's author sees why there is nothing)
+            console.error("A part of an interface module in the place historyEntry failed:", error());
+            return null;
+          }}
+        >
+          <Loading fallback={null}>
+            <Part
+              type={type}
+              id={id}
+              model={props.model}
+              record={record}
+              records={listing()?.versions ?? []}
+              shared={shared()}
+              onChanged={changed}
+            />
+          </Loading>
+        </Errored>
+      )}
+    </For>
+  );
+
   // Escape puts the version back, then closes the panel (the dialog has its own)
   onSettled(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -198,6 +245,7 @@ function History(props: { type: string; id: string; model: ModelDefinition }) {
         selected={selected()}
         onSelect={choose}
         compareHref={`/${encodeURIComponent(type)}/${encodeURIComponent(id)}/history`}
+        entry={entryParts.length > 0 ? entry : undefined}
       />
       <VersionDrawer
         open={open() && selected() !== undefined}

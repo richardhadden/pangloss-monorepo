@@ -344,3 +344,81 @@ def test_an_admin_sees_the_merges_made_lately_on_the_admin_page(
     expect(page.get_by_test_id("admin-job-form-check_merged")).to_contain_text(
         "Check references to merged entities"
     )
+
+
+def test_what_was_written_to_the_survivor_since_the_merge_is_moved_to_the_other_after_the_undo(
+    logged_in: Page, duplicates
+):
+    page = logged_in
+    api = duplicates.api
+    merge = api.ok(
+        "POST", f"/api/Person/{duplicates.first}/merge", {"absorb": duplicates.second}
+    )["merge"]["id"]
+    # (a statement written about the survivor after the merge, meant for the one absorbed)
+    since = api.ok(
+        "POST",
+        "/api/Statement",
+        {
+            "label": "Died at Wels",
+            "text": "He died",
+            "about": {"type": "Person", "id": duplicates.first},
+        },
+    )["id"]
+    page.goto(f"/merges/{merge}")
+    hydrated(page)
+    page.get_by_test_id("merge-undo-start").click()
+    page.get_by_test_id("merge-undo-dialog").get_by_test_id("merge-undo-confirm").click()
+    expect(page.get_by_test_id("merge-page")).to_have_attribute("data-state", "undone")
+
+    # Once undone, what was written since is offered to be moved, on its chip; a dialog says what is moved where
+    head = page.locator(f"[data-testid='merge-made-since-head'][data-id='{since}']")
+    head.get_by_test_id("merge-move").click()
+    dialog = page.get_by_test_id("merge-move-dialog")
+    expect(dialog).to_contain_text("Died at Wels")
+    expect(dialog).to_contain_text("Maximilian I")
+    shot(page, "move")
+    dialog.get_by_test_id("merge-move-confirm").click()
+    expect(head.get_by_test_id("merge-moved")).to_have_text("moved to the other")
+    expect(head.get_by_test_id("merge-move")).to_have_count(0)
+
+    # The statement is about the one brought back now
+    statement = api.ok("GET", f"/api/Statement/{since}")
+    assert statement["about"]["id"] == duplicates.second
+    page.goto(f"/Statement/{since}")
+    expect(
+        outside_similar(page.locator("main").get_by_role("link", name="Maximilian I", exact=False))
+    ).to_have_attribute("href", f"/Person/{duplicates.second}")
+
+
+def test_a_merge_is_undone_from_the_history_of_the_survivor(logged_in: Page, duplicates):
+    page = logged_in
+    api = duplicates.api
+    merge = api.ok(
+        "POST", f"/api/Person/{duplicates.first}/merge", {"absorb": duplicates.second}
+    )["merge"]["id"]
+    version = api.ok("GET", f"/api/merges/{merge}")["survivorVersion"]
+    page.goto(f"/Person/{duplicates.first}")
+    hydrated(page)
+    page.get_by_test_id("history-button").click()
+    panel = page.get_by_test_id("history-panel")
+    expect(panel).to_have_attribute("data-open", "true")
+    # The entry the merge wrote, chosen, names the one absorbed and offers the merge's page and its undo
+    panel.locator(f'[data-testid="history-version"][data-version="{version}"]').click()
+    entry = panel.get_by_test_id("history-merge-entry")
+    expect(entry).to_have_attribute("data-merge", merge)
+    expect(entry).to_contain_text("Maximilian I")
+    expect(entry).to_contain_text("was merged into this")
+    expect(entry.get_by_test_id("history-merge-open")).to_have_attribute("href", f"/merges/{merge}")
+    shot(page, "history-entry")
+    # The undo asks first, saying what it would do
+    entry.get_by_test_id("history-merge-undo").click()
+    dialog = page.get_by_test_id("merge-undo-dialog")
+    expect(dialog.get_by_test_id("merge-undo-dialog-counts")).to_contain_text("1 references go back")
+    dialog.get_by_test_id("merge-undo-confirm").click()
+    expect(dialog).to_have_count(0)
+    # (the history is read again: the entry of the merge offers no undo now)
+    expect(panel.get_by_test_id("history-merge-undo")).to_have_count(0)
+    assert api.ok("GET", f"/api/merges/{merge}")["state"] == "undone"
+    page.goto(f"/Person/{duplicates.second}")
+    expect(page).to_have_url(re.compile(rf"/Person/{duplicates.second}$"))
+    expect(page.get_by_role("heading", name="Maximilian I", exact=True)).to_be_visible()

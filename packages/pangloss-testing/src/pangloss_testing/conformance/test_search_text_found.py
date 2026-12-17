@@ -374,9 +374,20 @@ async def test_an_entity_merged_into_another_gives_the_survivor_when_its_alias_f
     assert [(i.id, i.merged_label, i.found_by) for i in by_label.results] == [
         (karl.id, "Carolus", None)
     ]
-    # (a list and search-everything leave out what was merged)
+    # (a list leaves out what was merged; search-everything, as autocomplete, gives the one it was merged into, saying
+    # by what, and by the text of the one merged)
     assert labels(await listed(m.Person, "karolus")) == []
-    assert labels(await search_everything("karolus", types=[m.Person])) == []
+    everything = await search_everything("karolus", types=[m.Person])
+    assert [(i.id, i.merged_label, i.found_by) for i in everything.results] == [
+        (karl.id, "Carolus", ["karolus"])
+    ]
+    by_label = await search_everything("carolus", types=[m.Person])
+    assert [(i.id, i.merged_label, i.found_by) for i in by_label.results] == [
+        (karl.id, "Carolus", None)
+    ]
+    # (its own label finds it as itself)
+    itself = await search_everything("charlemagne", types=[m.Person])
+    assert [(i.id, i.merged_label) for i in itself.results] == [(karl.id, None)]
 
 
 @pytest.mark.kept_models

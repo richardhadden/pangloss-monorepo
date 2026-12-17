@@ -1,12 +1,20 @@
 """The names a `Companion` gives, against the models (implementation_docs/companion-documents.md): one that is misspelt does not
 fail, it is never offered, or its entity is never put anywhere."""
 
-from pangloss_models.companions import Companion, CopyFromOuter, Within, companions_of
+from pangloss_models.companions import (
+    Companion,
+    CopyFromOuter,
+    Within,
+    companions_of,
+    entity_way,
+    part_space,
+)
 from pangloss_models.diagnostics import reported
 from pangloss_models.exceptions import AtString, PanglossModelError, did_you_mean
 from pangloss_models.field_definitions import (
     FieldDefinition,
     RelationFieldDefinition,
+    RelationToSemanticSpace,
 )
 from pangloss_models.model_bases.binding import NOT_MODELS
 
@@ -96,21 +104,14 @@ def check_companion(entity: type, companion: Companion) -> None:
                 name,
                 relations,
             )
-        # (an abstract entity's companions are those of the classes below it: each must fit)
-        concrete = [
-            m
-            for m in models.values()
-            if isinstance(m, type)
-            and issubclass(m, entity)
-            and getattr(m, "__metatype__", None) == "Entity"
-            and not m._meta.abstract
-        ]
-        if not set(concrete) <= _option_types(definition):
+        # (directly, or through wrappers: an abstract entity's companions are those of the classes below it, and
+        # each must fit)
+        try:
+            entity_way(holder, name, entity)
+        except ValueError as error:
             raise PanglossModelError(
-                f"{where}: {holder.__name__}.{name} cannot hold a {entity.__name__} "
-                f"(it holds {', '.join(sorted(t.__name__ for t in _option_types(definition)))})",
-                at_string=AtString(option, name),
-            )
+                f"{where}: {error}", at_string=AtString(option, name)
+            ) from None
 
     if companion.field is None:
         if companion.parts:
@@ -158,6 +159,13 @@ def check_companion(entity: type, companion: Companion) -> None:
             for t in _option_types(relation)
             if getattr(t, "__metatype__", None) == "Document"
         }
+        spaces = sorted(
+            {
+                o.base_type.__name__
+                for o in relation.type_options
+                if isinstance(o, RelationToSemanticSpace)
+            }
+        )
         seen: set[str] = set()
         for part in companion.parts:
             if part.type in seen:
@@ -166,6 +174,29 @@ def check_companion(entity: type, companion: Companion) -> None:
                     at_string=AtString("type", part.type),
                 )
             seen.add(part.type)
+            if part.space is not None:
+                # (held in a semantic space of the field, as its one content)
+                if part.space not in spaces:
+                    raise _refuse(
+                        where,
+                        f"{companion.document}.{companion.field} holds no semantic space called {part.space!r}"
+                        + (f" (it holds {', '.join(spaces)})." if spaces else "."),
+                        "space",
+                        part.space,
+                        spaces,
+                    )
+                option = part_space(document, companion.field, part)
+                if option is None:
+                    raise PanglossModelError(
+                        f"{where}: a {part.space} of {companion.document}.{companion.field} cannot hold a {part.type}",
+                        at_string=AtString("type", part.type),
+                    )
+                models_held = {
+                    o.annotated_type.__name__: o.annotated_type
+                    for o in _fields(option.annotated_type)["contents"].type_options
+                }
+                check_entity_field(models_held[part.type], part.entity_field)
+                continue
             if part.type not in held:
                 if part.type in models:
                     raise PanglossModelError(

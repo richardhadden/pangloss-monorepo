@@ -19,9 +19,28 @@ const baptism = {
   extras: { compared: true },
 } as unknown as ModelDefinition;
 const definitions = {
-  models: { Baptism: baptism, Person: { name: "Person", kind: "Entity", fields: [] }, Account: { name: "Account", kind: "Document", fields: [] } },
+  models: {
+    Baptism: baptism,
+    Person: { name: "Person", kind: "Entity", fields: [] },
+    Account: { name: "Account", kind: "Document", fields: [] },
+    // (a space whose statements are not compared, and one whose are)
+    Rumour: { name: "Rumour", kind: "SemanticSpace", fields: [], extras: { compared: false } },
+    Known: { name: "Known", kind: "SemanticSpace", fields: [] },
+  },
   enums: {},
 } as unknown as ModelDefinitions;
+
+/** The page's statement as the API sends it, nested in a document and inside these spaces (by their classes) */
+const nested = (id: string, spaces: string[] = []) => ({
+  id,
+  type: "Baptism",
+  meta: {
+    path: [
+      { kind: "document", type: "Account", id: `${id}-head`, field: "entries" },
+      ...spaces.map((space) => ({ kind: "space", type: space, id: `${space}-1`, field: "contents" })),
+    ],
+  },
+});
 
 const statement = (id: string, changes: object = {}) => ({
   id,
@@ -97,7 +116,12 @@ async function settle() {
 
 /** The labeller as "Similar" draws it (in the browser, in a boundary of its own), and what it was told, with the label
  *  of each item drawn as the list draws it */
-function show(get: (path: string, query: Record<string, string>) => Promise<unknown>, items = ITEMS, id = "b1") {
+function show(
+  get: (path: string, query: Record<string, string>) => Promise<unknown>,
+  items = ITEMS,
+  id = "b1",
+  item: Record<string, unknown> = { id, type: "Baptism" },
+) {
   const api = { get: vi.fn(get) } as unknown as ApiClient;
   const root = document.createElement("div");
   document.body.append(root);
@@ -122,6 +146,7 @@ function show(get: (path: string, query: Record<string, string>) => Promise<unkn
             type="Baptism"
             id={id}
             model={baptism}
+            item={item}
             items={items}
             onRead={(found) => {
               told.push(found);
@@ -202,6 +227,20 @@ describe("SimilarLabels", () => {
     expect(told.filter((each) => each !== undefined)).toEqual([]);
   });
 
+  it("asks nothing, and says nothing, of a statement inside a space whose statements are not compared", async () => {
+    const { api, told, root } = show(async () => ANSWER, ITEMS, "b1", nested("b1", ["Known", "Rumour"]));
+    await settle();
+    expect(api.get).not.toHaveBeenCalled();
+    expect(told.filter((each) => each !== undefined)).toEqual([]);
+    expect(root.querySelector('[data-testid="similar-relation"]')).toBeNull();
+  });
+
+  it("asks of a statement nested in a document and inside spaces that are compared, as of any", async () => {
+    const { api } = show(async () => ANSWER, ITEMS, "b1", nested("b1", ["Known"]));
+    await settle();
+    expect(api.get).toHaveBeenCalledWith("/compare/Baptism/b1", { others: "b2,b3,b4,b5,b6" });
+  });
+
   it("says nothing where the route has no comparison of the page's statement (a 404)", async () => {
     const { root, told } = show(async () => {
       throw new ApiError(404, "There is no comparison of a Baptism with id b1");
@@ -227,7 +266,15 @@ describe("SimilarLabels", () => {
           <ApiProvider client={api}>
             <ModelsProvider definitions={definitions}>
               <Loading fallback={null}>
-                <SimilarLabels list="similar" type="Baptism" id={id()} model={baptism} items={ITEMS} onRead={(found) => told.push(found)} />
+                <SimilarLabels
+                  list="similar"
+                  type="Baptism"
+                  id={id()}
+                  model={baptism}
+                  item={{ id: id(), type: "Baptism" }}
+                  items={ITEMS}
+                  onRead={(found) => told.push(found)}
+                />
               </Loading>
             </ModelsProvider>
           </ApiProvider>
@@ -274,7 +321,15 @@ describe("SimilarLabels", () => {
                 }}
               >
                 <Loading fallback={null}>
-                  <SimilarLabels list="similar" type="Baptism" id="b1" model={baptism} items={ITEMS} onRead={(found) => told.push(found)} />
+                  <SimilarLabels
+                    list="similar"
+                    type="Baptism"
+                    id="b1"
+                    model={baptism}
+                    item={{ id: "b1", type: "Baptism" }}
+                    items={ITEMS}
+                    onRead={(found) => told.push(found)}
+                  />
                 </Loading>
               </Errored>
             </ModelsProvider>

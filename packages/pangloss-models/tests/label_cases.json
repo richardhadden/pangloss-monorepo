@@ -73,6 +73,28 @@
         }
       ]
     },
+    "Gloss": {
+      "kind": "Document",
+      "requireLabel": true,
+      "labelTemplate": {
+        "alternatives": [
+          "{wording}",
+          "{on.target_label}"
+        ]
+      },
+      "fields": [
+        {
+          "name": "wording",
+          "key": "wording",
+          "kind": "literal"
+        },
+        {
+          "name": "on",
+          "key": "on",
+          "kind": "relation"
+        }
+      ]
+    },
     "Identification": {
       "kind": "ReifiedRelation",
       "requireLabel": false,
@@ -99,6 +121,73 @@
           "name": "contents",
           "key": "contents",
           "kind": "relation"
+        }
+      ]
+    },
+    "PGCitation": {
+      "kind": "Document",
+      "requireLabel": false,
+      "labelTemplate": null,
+      "fields": [
+        {
+          "name": "target_id",
+          "key": "targetId",
+          "kind": "literal"
+        },
+        {
+          "name": "target_type",
+          "key": "targetType",
+          "kind": "literal"
+        },
+        {
+          "name": "changed_since_cited",
+          "key": "changedSinceCited",
+          "kind": "literal"
+        },
+        {
+          "name": "target_head_id",
+          "key": "targetHeadId",
+          "kind": "literal"
+        },
+        {
+          "name": "cited_version",
+          "key": "citedVersion",
+          "kind": "literal"
+        },
+        {
+          "name": "cited_hash",
+          "key": "citedHash",
+          "kind": "literal"
+        },
+        {
+          "name": "cited_label",
+          "key": "citedLabel",
+          "kind": "literal"
+        },
+        {
+          "name": "target_label",
+          "key": "targetLabel",
+          "kind": "literal"
+        },
+        {
+          "name": "target_head_type",
+          "key": "targetHeadType",
+          "kind": "literal"
+        },
+        {
+          "name": "target_head_label",
+          "key": "targetHeadLabel",
+          "kind": "literal"
+        },
+        {
+          "name": "target_spaces",
+          "key": "targetSpaces",
+          "kind": "list"
+        },
+        {
+          "name": "target_state",
+          "key": "targetState",
+          "kind": "literal"
         }
       ]
     },
@@ -903,6 +992,56 @@
         "bequests": [],
         "witnesses": null,
         "label": "",
+        "labelAuto": true
+      }
+    },
+    {
+      "name": "a citation by the label of what it cites",
+      "data": {
+        "type": "Gloss",
+        "wording": null,
+        "on": {
+          "type": "PGCitation",
+          "targetId": "00000000-0000-0000-0000-0000000000ff",
+          "targetType": "Plain",
+          "targetLabel": "the gloss"
+        }
+      },
+      "expected": {
+        "type": "Gloss",
+        "wording": null,
+        "on": {
+          "type": "PGCitation",
+          "targetId": "00000000-0000-0000-0000-0000000000ff",
+          "targetType": "Plain",
+          "targetLabel": "the gloss"
+        },
+        "label": "the gloss",
+        "labelAuto": true
+      }
+    },
+    {
+      "name": "a citation's own wording first",
+      "data": {
+        "type": "Gloss",
+        "wording": "a word of its own",
+        "on": {
+          "type": "PGCitation",
+          "targetId": "00000000-0000-0000-0000-0000000000ff",
+          "targetType": "Plain",
+          "targetLabel": "the gloss"
+        }
+      },
+      "expected": {
+        "type": "Gloss",
+        "wording": "a word of its own",
+        "on": {
+          "type": "PGCitation",
+          "targetId": "00000000-0000-0000-0000-0000000000ff",
+          "targetType": "Plain",
+          "targetLabel": "the gloss"
+        },
+        "label": "a word of its own",
         "labelAuto": true
       }
     }

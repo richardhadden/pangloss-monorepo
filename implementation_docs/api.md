@@ -190,6 +190,74 @@ The URLs of an entity are returned as a list, `urls`, in its `HeadView` and `Edi
 
 The OpenAPI document (`/openapi.json`, with the interactive `/docs`, and `/redoc`) describes every route, with the schemas of the models. For a large project it is megabytes (2.5 MB for 96 classes; about 100 KB compressed) and takes seconds to make the first time it is asked for: it is made in a thread (`pangloss_api/openapi.py`), once, so the server goes on answering other requests meanwhile, and is kept from then on. `/docs` is [RapiDoc](https://rapidocweb.com) (`add_rapidoc`; its script is in the package, `static/rapidoc/`, and served at `/docs/rapidoc-min.js`, so that nothing on the API's origin is loaded from a CDN) rather than FastAPI's Swagger UI, which does not get as far as listing the routes of the smoketest project (840 operations) in three minutes; RapiDoc lists them in under a second once the document is made, and opens an operation in one or two.
 
+### The document as a source for a client ✅ (2026-12-17)
+
+`pangloss openapi [--output FILE]` writes the document without a database: it makes the app as the server does
+(`create_app()`: the settings, the models imported and initialised, the installed apps' routers and
+`configure_app`), and does not start it. Making the app creates the backend's database object but does not connect
+(`setup.create_database` never does; `connect` is in the lifespan), and the migrations are checked only in the
+lifespan, so neither a database nor applied migrations are needed (tested with a backend that records its calls, and
+with every app installed against an address where nothing listens and a socket that refuses to connect). It does need
+`AUTHJWT_SECRET_KEY` of the usual length, as the app refuses to be made without one.
+
+What makes it fit to generate a client from (`pangloss_api/openapi.py`, tested in `test_openapi_document.py`, which
+checks the document's structure as OpenAPI 3.1, as no validator is a dependency):
+
+- **Operation ids.** Each route of a model, and most of the apps', gives its own (`get_Person`, `review_queue`). A
+  route that gives none is named by `operation_id`, the app's `generate_unique_id_function`: its function's name
+  after its router's first tag (`users_read_me`, `history_list_versions`), or the name alone when it starts with the
+  tag. It depends only on the route's own declaration, so adding routes changes no other id. With the kitchen-sink
+  models and every app that has routes there is no id twice and none of FastAPI's own (`read_me_api_users_me_get`).
+- **Errors.** Every operation's `422`, `4XX` and `5XX` are a `PanglossError`: `detail` (a message, or a list of
+  `PanglossProblem`, each `loc`, `msg`, `type`, and perhaps `model`, `input`: `validation.py`), `error` (the
+  exception's class), and what some errors add (`currentVersion`, `mergedInto`, `referencedBy`, `changed`, `removed`,
+  `fix`, `heads`, `limit`). FastAPI's `HTTPValidationError`, which describes pydantic's 422 and not the one sent, is
+  left out.
+- **Answers that are not JSON** say so: an admin job's file and the SDK's download are binary, the RDF routes text
+  in each RDF format.
+- **Answers without a model.** Of the 150 kinds of operation (each model route counted once; the kitchen sink with
+  every app), 80 declare a model for their answer, 10 answer no JSON body, and **60 answer an untyped object**
+  (`{}` or `{"type": "object", "additionalProperties": true}`): `search`, `search_field_types`, `create_heads`,
+  `cited_{Model}`, the merges (`merge_permissions`, `list_merges`, `get_merge`, `verify_merge`, `reject_merge`,
+  `undo_merge`, `propose_undo_merge`, `reject_undo_merge`, `merge_`/`preview_merge_`/`propose_merge_`/`merges_of_{Model}`),
+  history (6), derived (10), criteria (`criteria_shared`, `criteria_settled`), typology's tree, calendar's attach
+  and detach, the library's (`identity_cluster`, `expectations_of`, `notable_absences`, `impossible_denials`),
+  vectors (2), `names_search`, reconcile (4), `compare_statement`, the network (2), admin (4), Zotero (2), the SDK
+  server (2) and `interface_health`. A generated client types these as a map of anything.
+
+### A typed client for the interface ⏳ (recommendation, 2026-12-17: not now)
+
+The interface's types of the models are generated from `export_models()` (`pangloss interface export-models`) and
+guarded by `test_models_match_typescript.py`; its client (`interface-core/src/api/client.ts`) is written by hand,
+with the shapes of the other answers typed by hand (`api/types.ts`, and each module's own). A client generated from
+the document (`openapi-typescript` and `openapi-fetch`, say) would add types for the routes that are not the
+models': users and sessions, review, history, criteria, merges, vectors and the rest, and a type error in the
+interface when a route's parameters or answer change.
+
+What it would cost, and why not now:
+
+- **Most of what it would add is untyped.** The routes the interface reads by hand-written types are mostly among
+  the 60 above (history, derived, merges, vectors, compare, network, the library's): generated, they are
+  `Record<string, unknown>`, no better than today. Users and review, which are typed, are the exception.
+- **The document is the project's, not the package's.** The model routes, and the bodies of every write, come from
+  the project's models: the document is made per project (2.5 MB for 96 classes), so the client would be generated
+  by `pangloss interface install`/`build` into `.pangloss/interface/`, as `generated/models.ts` is. An interface
+  module in a package (review's, history's) is type-checked against that project's file, so it could name only what
+  every project has.
+- **A second source for the models' types.** The model shapes would then come both from `export_models()` and from
+  the document's schemas, which differ (the export says what a form needs; the schemas what pydantic validates).
+- **A new npm dependency and a generator step**, with a file of megabytes for a large project to type-check.
+
+Options, in the order they are worth doing:
+
+1. **Give the 60 routes response models** (pydantic models of what they answer), app by app. This makes the document
+   and RapiDoc useful to anyone, and is needed before either of the next two is worth it.
+2. **A guard as for the models**: a test, in each package with an interface module, that the TypeScript types it
+   reads an answer with have the keys of the route's response model (as `test_models_match_typescript.py` does for
+   the export). Small, and no generator.
+3. **Generate the client** per project from `pangloss openapi`, for the routes that are not the models' (the model
+   routes keep the export's types), once most routes have models.
+
 ### Merging two entities ✅
 
 Two entities that are one are merged at `POST /api/NAME/{id}/merge` (`{id}` stays, `absorb` in the body is merged

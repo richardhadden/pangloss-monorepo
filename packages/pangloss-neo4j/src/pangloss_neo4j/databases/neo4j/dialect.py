@@ -122,6 +122,10 @@ class Neo4jDialect:
             "timeout" in str(error).lower() or "timed out" in str(error).lower()
         )
 
+    def is_conflict(self, error: Exception) -> bool:
+        """(Neo4j reports a conflict as a transient error, a deadlock, which the driver tries again)"""
+        return False
+
     def is_unique_violation(self, error: Exception) -> bool:
         # (Memgraph says "unique constraint"; Neo4j raises a `ConstraintError`, "already exists with label")
         return isinstance(error, ConstraintError) or (

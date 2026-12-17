@@ -370,3 +370,79 @@ export function clusterClaimHref(claim: ClusterClaim): string {
 export function hasCluster(cluster: Cluster | null | undefined): cluster is Cluster {
   return !!cluster && cluster.members.length > 0;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Before two entities are merged (the merge's comparison page, the place `mergeComparison`): what the statements of
+// identity say against it
+
+/** What to warn of before merging two entities */
+export interface MergeWarnings {
+  /** The claims that the two are different (their paths deny them), each naming both */
+  different: Claim[];
+  /** The claims about the two in semantic spaces that neither assert nor deny them: they may say they are not one */
+  disputed: Claim[];
+  /** How many entities the two and their clusters are, as one group once merged */
+  size: number;
+  /** From more than this on, a group is large (the clusters' `warningSize`) */
+  warningSize: number;
+  /** The group the merge makes is large: one mistaken statement may have joined two groups */
+  large: boolean;
+  /** There is more of either cluster than was followed */
+  truncated: boolean;
+  /** The claims in either cluster that two of its members are different, with the two: the merge joins them */
+  contradictions: { claim: ClusterClaim; between: [Ref, Ref] }[];
+}
+
+/**
+ * What to warn of before merging `absorbed` into `survivor`: the claims about the survivor (`claims`, as
+ * `readClaims` reads them) that say the two are different or that are about the two in a space; and, from the
+ * clusters of each (either may be null: not read), how large the group they make is, whether there is more than
+ * was followed, and the claims that two of its members are different (each once, and none that is already among
+ * `different`)
+ */
+export function mergeWarnings(
+  survivor: string,
+  absorbed: string,
+  claims: Claim[],
+  clusters: (Cluster | null)[],
+): MergeWarnings {
+  const naming = (claim: Claim) => claim.others.some((other) => other.id === absorbed);
+  const unique = (found: Claim[]) =>
+    found.filter((claim, n) => found.findIndex((other) => other.statement.id === claim.statement.id) === n);
+  const different = unique(claims.filter((claim) => claim.said === -1 && naming(claim)));
+  const disputed = unique(claims.filter((claim) => claim.said === 0 && naming(claim)));
+  const read = clusters.filter((cluster): cluster is Cluster => !!cluster);
+  const ids = new Set([survivor, absorbed]);
+  for (const cluster of read) {
+    ids.add(cluster.entity.id);
+    for (const member of cluster.members) ids.add(member.id);
+  }
+  const warningSize = Math.max(0, ...read.map((cluster) => cluster.warningSize));
+  const said = new Set(different.map((claim) => claim.statement.id));
+  const seen = new Set<string>();
+  const contradictions = read
+    .flatMap((cluster) => saidDifferent(cluster))
+    .filter(({ claim }) => {
+      const key = `${claim.id}|${[...claim.between].sort().join("|")}`;
+      if (said.has(claim.id) || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  return {
+    different,
+    disputed,
+    size: ids.size,
+    warningSize,
+    large: read.length > 0 && ids.size > warningSize,
+    truncated: read.some((cluster) => cluster.truncated),
+    contradictions,
+  };
+}
+
+/** Whether there is anything to warn of */
+export const hasMergeWarnings = (warnings: MergeWarnings): boolean =>
+  warnings.different.length > 0 ||
+  warnings.disputed.length > 0 ||
+  warnings.large ||
+  warnings.truncated ||
+  warnings.contradictions.length > 0;

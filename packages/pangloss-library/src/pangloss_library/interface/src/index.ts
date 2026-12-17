@@ -24,4 +24,9 @@ export default defineModule({
     NotableAbsences: () => import("./components/NotableAbsences"),
   },
   routes: [],
+  // (on the comparison of two entities before they are merged, where the module that draws it is installed: what the
+  // statements of identity say against merging them)
+  slots: {
+    mergeComparison: { IdentityWarnings: () => import("./components/MergeWarnings") },
+  },
 });

@@ -7,7 +7,7 @@ in the form (`pangloss_review`), shares that give way (`pangloss_library`), a da
 
 import re
 
-from conftest import AUTHOR_USERNAME, OTHER_USERNAME, TOOLCHAIN, USERNAME
+from conftest import AUTHOR_USERNAME, TOOLCHAIN, USERNAME
 from helpers import hydrated
 from playwright.sync_api import Page, expect
 from test_criteria import dialog as criteria_dialog

@@ -26,7 +26,13 @@ from pydantic import AnyHttpUrl
 from tenacity import retry, stop_after_delay, wait_fixed
 
 from pangloss_testing.kept_models import registry_for
-from pangloss_testing.backends import BackendUnderTest, database_group, under_test
+from pangloss_testing.backends import (
+    BackendUnderTest,
+    check_port,
+    claim_database,
+    database_group,
+    under_test,
+)
 
 __all__ = [
     "assure_container",
@@ -37,6 +43,7 @@ __all__ = [
     "db_driver",
     "ensure_user",
     "apply_changes",
+    "app_settings_as_before",
     "initialise_database",
     "initialise_settings",
     "installed_apps",
@@ -73,7 +80,11 @@ def reachable(backend: BackendUnderTest) -> None:
 @contextlib.contextmanager
 def database_running(backend: BackendUnderTest) -> Generator[None]:
     """The database of `backend`: the one that is there, or one started in Docker for the block (and stopped after).
-    Skips the test if there is neither"""
+    Skips the test if there is neither. Refuses a port held by anything else (`check_port`): another backend's
+    database would answer with an error of authentication; and a database another run of the tests is using
+    (`claim_database`)"""
+    check_port(backend)
+    claim_database(backend)
     try:
         reachable(backend)
     except neo4j.exceptions.DriverError, OSError:
@@ -267,6 +278,18 @@ def use_live_settings(
     process's, and the tests of another package that ran before in the same process made their own)"""
     core_settings.configure(initialise_settings)
     backend_under_test.module("database").install(live_database)
+
+
+@pytest.fixture(autouse=True)
+def app_settings_as_before(initialise_settings):
+    """The settings the installed apps declare are read once and kept (`BaseSettings.declared_settings`): a test
+    that installs an app for a while (`monkeypatch.setattr(SETTINGS, "INSTALLED_APPS", [...])`) has them read for
+    that app, and without this they would stay so for every later test of the process (a later test that changes a
+    setting's default would then not see it)"""
+    private = initialise_settings.__pydantic_private__
+    kept = private.get("_declared")
+    yield
+    private["_declared"] = kept
 
 
 def mark_database_tests(item) -> None:

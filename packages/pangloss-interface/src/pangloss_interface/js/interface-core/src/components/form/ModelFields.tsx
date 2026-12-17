@@ -1815,7 +1815,7 @@ function useCompanionForms(
     const fixed = (path: Path) =>
       // (its parts are given: none added or taken away; and the entity in each)
       (companion.field !== null && path.length === 1 && path[0] === companion.field.key) ||
-      isEntitySlot(companion, (at) => state.get(at), path);
+      isEntitySlot(definitions, companion, (at) => state.get(at), path);
     const state: ItemFormState = createItemFormState(started, {
       binder: createFormHooks(definitions, modules.labelFormatter),
       fixed,
@@ -1825,7 +1825,7 @@ function useCompanionForms(
       untrack(() => {
         const document = state.plain();
         const next = withNewEntity(definitions, companion, document, { type, label: now });
-        for (const path of entitySlotPaths(companion, document)) {
+        for (const path of entitySlotPaths(definitions, companion, document)) {
           if (JSON.stringify(getAt(document, path)) !== JSON.stringify(getAt(next, path))) state.set(path, getAt(next, path));
         }
       }),

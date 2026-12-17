@@ -153,6 +153,19 @@ def translating_timeouts(work, is_timeout: Callable[[Exception], bool]):
     return translated
 
 
+class ConflictReported(neo4j.exceptions.TransientError):
+    """A conflict with another transaction that the database reported as an error of another kind
+    (`Dialect.is_conflict`): raised in its place inside a write transaction, so that the driver runs the transaction
+    again, as it does for a transient error. Its cause is the database's error"""
+
+    def __init__(self, error: neo4j.exceptions.Neo4jError):
+        super().__init__(str(error))
+        self.reported = error
+
+    def is_retryable(self) -> bool:
+        return True
+
+
 class Database:
     """A database: its settings, and a driver, made when it is first needed (`ensure_driver`).
 
@@ -238,7 +251,12 @@ class Database:
         async def not_while_migrating(tx, *a, **k):
             if not self.bulk_loading:
                 await refuse_while_migrating(tx)
-            return await func(tx, *a, **k)
+            try:
+                return await func(tx, *a, **k)
+            except neo4j.exceptions.Neo4jError as error:
+                if self.dialect.is_conflict(error):
+                    raise ConflictReported(error) from error
+                raise
 
         async def run() -> T:
             async with driver.session(

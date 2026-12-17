@@ -12,7 +12,12 @@ from pangloss_memgraph.databases.memgraph.initialise_database import (
     initialise_database,
 )
 from pangloss_memgraph import MemgraphDatabaseSettings
-from pangloss_testing.backends import backend_named, database_group
+from pangloss_testing.backends import (
+    backend_named,
+    check_port,
+    claim_database,
+    database_group,
+)
 from pangloss_users import current_request_username
 from pydantic import AnyHttpUrl
 from pytest import fixture, mark
@@ -37,6 +42,9 @@ def reset_model_registry(request):
 
 @fixture(scope="session", autouse=True)
 def assure_memgraph_container():
+    # (another backend's database on the port, or another run of the tests on this database: an error that says so)
+    check_port(BACKEND)
+    claim_database(BACKEND)
     try:
         check_memgraph()
     except Exception:

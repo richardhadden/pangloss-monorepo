@@ -51,7 +51,28 @@ def add_shortcut(db_driver, a: Any, b: Any, type: str = "KnowsOf", key: str = "k
         b=str(b.id),
         key=key,
     )
-    assert made == [{"made": 1}]
+    assert made == [{"made": 1}], found_how(db_driver, a, b)
+
+
+def found_how(db_driver, *items: Any) -> dict[str, Any]:
+    """(for the message of an edge that was not made, seen once on Memgraph and not again in 74 runs: whether each end
+    is found by its id through the index, and without it. Memgraph has lost a node from the id index before, after
+    merges: TODO.md, "Report to Memgraph")"""
+    said = {}
+    for item in items:
+        id = str(item.id)
+        by_index = run(
+            db_driver,
+            "MATCH (n:PGIndexableNode {id: $id}) RETURN labels(n) AS labels",
+            id=id,
+        )
+        by_scan = run(
+            db_driver,
+            "MATCH (n) WHERE n.id = $id RETURN labels(n) AS labels",
+            id=id,
+        )
+        said[id] = {"by the id index": by_index, "by a scan": by_scan}
+    return said
 
 
 def edges_to(db_driver, id: Any) -> list[tuple[str, str, int | None]]:

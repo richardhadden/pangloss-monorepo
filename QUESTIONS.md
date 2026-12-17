@@ -233,6 +233,18 @@ the instant.
 - [ ] Store in UTC and drop the offset: simplest, but a read no longer says what offset was written.
 - [ ] Leave it: documented as it is.
 
+## 23. A second save of a document just saved sometimes waits a second (review's URIs)
+
+Measured 2026-12-17 on Memgraph: an update made right after a create takes about a second in roughly 4% of tries
+(15 to 30 ms otherwise). `pangloss-review`'s drain of URIs and the save both write the head's pending mark; when
+the drain commits while the save's transaction is open, the save loses and is retried. A drain that only
+completes the mark at its end made no real difference.
+
+- [ ] **Leave it (recommended):** a second is paid rarely, nothing is lost, and both mends touch every save.
+- [ ] The save writes its mark first thing in its transaction, so the drain loses instead: a change to the core
+  write path, about one more write per save.
+- [ ] One mark node per write, not per head: a change of the design of pending marks.
+
 ## Decided today, here for the record
 
 - **Julian and Gregorian date families:** opt-in. A project turns a family on and the family ships its own

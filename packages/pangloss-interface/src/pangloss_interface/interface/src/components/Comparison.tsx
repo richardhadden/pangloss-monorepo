@@ -1,6 +1,7 @@
 import {
   ApiError,
   buttonClass,
+  createInBrowser,
   getEditView,
   getItem,
   getModel,
@@ -19,12 +20,14 @@ import {
   useComponent,
   useCurrentUser,
   useModels,
+  useModules,
   useToasts,
   useTranslations,
   useItemName,
 } from "@pangloss/interface-core";
 import type { ApiClient, HeadView, ModelDefinitions } from "@pangloss/interface-core";
-import { createMemo, createSignal, For, refresh, Show, untrack } from "solid-js";
+import { createMemo, createSignal, Errored, For, Loading, refresh, Show, untrack } from "solid-js";
+import type { Component } from "solid-js";
 import {
   compareHref,
   getPermissions,
@@ -61,6 +64,46 @@ export function familyTop(definitions: ModelDefinitions, type: string): string {
 // (an entity as its own class edits it: read first at the class of the family, which says what class it is)
 const readEntity = (api: ApiClient, top: string, id: string): Promise<HeadView> =>
   getItem(api, top, id, { incomingLimit: 0, extras: false }).then((found) => getEditView(api, found.type, found.id));
+
+/**
+ * What a part of the place `mergeComparison` is given (`slots: { mergeComparison: { Name: loader } }` in another
+ * module's manifest): the two entities of the comparison, as they were read. A part says what a person should know
+ * before merging them (that a statement says they are different), above the buttons; most have nothing to say
+ */
+export interface MergeComparisonProps {
+  /** The entity that stays, and the one it would absorb: each by its own class */
+  survivor: { type: string; id: string; label: string | null };
+  absorbed: { type: string; id: string; label: string | null };
+}
+
+/**
+ * The parts other modules give the place `mergeComparison`, in the order of the modules: each in a boundary of its
+ * own, drawn in the browser only (they read for themselves, and the comparison is not held for them). One still
+ * reading shows nothing; one that fails shows nothing (said in the browser's console)
+ */
+function Warnings(props: MergeComparisonProps) {
+  const parts = useModules().slot("mergeComparison") as Component<MergeComparisonProps>[];
+  const inBrowser = createInBrowser();
+  return (
+    <Show when={parts.length > 0 && inBrowser()}>
+      <For each={parts}>
+        {(Part) => (
+          <Errored
+            fallback={(error) => {
+              // (so that a module's author sees why there is nothing)
+              console.error("A part of an interface module in the place mergeComparison failed:", error());
+              return null;
+            }}
+          >
+            <Loading fallback={null}>
+              <Part survivor={props.survivor} absorbed={props.absorbed} />
+            </Loading>
+          </Errored>
+        )}
+      </For>
+    </Show>
+  );
+}
 
 export interface ComparisonProps {
   /** A class both entities are of (the one in the address) */
@@ -441,6 +484,10 @@ export function Comparison(props: ComparisonProps) {
         </Show>
 
         <div class="mt-8 flex flex-col gap-3">
+          <Warnings
+            survivor={{ type: a().type, id: a().id, label: a().label ?? null }}
+            absorbed={{ type: b().type, id: b().id, label: b().label ?? null }}
+          />
           <Show
             when={preview().possible}
             fallback={

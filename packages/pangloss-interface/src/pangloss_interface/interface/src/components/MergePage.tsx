@@ -103,7 +103,7 @@ function OneMerge(props: { id: string }) {
       <Switch>
         <Match when={made()}>{(result) => <MergeSummary result={result()} />}</Match>
         <Match when={undone()}>
-          {(done) => <UndoReport result={done().result} done={true} heads={done().heads} />}
+          {(done) => <UndoReport result={done().result} done={true} heads={done().heads} record={record()} />}
         </Match>
         <Match when={record().state === "proposed"}>
           <Comparison

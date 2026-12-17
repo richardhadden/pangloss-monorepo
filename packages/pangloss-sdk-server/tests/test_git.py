@@ -7,6 +7,8 @@ import socket
 import subprocess
 import threading
 import time
+import urllib.error
+import urllib.request
 from urllib.parse import quote
 
 import pytest
@@ -35,12 +37,16 @@ def server(make_app):  # noqa: F811
             target=instance.run, kwargs={"sockets": [sock]}, daemon=True
         )
         thread.start()
-        deadline = time.time() + 10
-        while not instance.started and time.time() < deadline:
-            time.sleep(0.05)
-        assert instance.started
         started.append((instance, thread, sock))
-        return f"http://127.0.0.1:{port}"
+        url = f"http://127.0.0.1:{port}"
+        # (until it answers: it builds the SDK as it starts, which on a busy machine took more than ten seconds. The
+        # bound is only against a server that hangs; one that stopped is said at once)
+        deadline = time.monotonic() + 180
+        while not answers(url):
+            assert thread.is_alive(), "the server stopped as it started"
+            assert time.monotonic() < deadline, "the server did not answer in 3 minutes"
+            time.sleep(0.05)
+        return url
 
     started: list = []
     yield start
@@ -48,6 +54,17 @@ def server(make_app):  # noqa: F811
         instance.should_exit = True
         thread.join(timeout=10)
         sock.close()
+
+
+def answers(url: str) -> bool:
+    """Whether the server gives any answer over HTTP"""
+    try:
+        urllib.request.urlopen(url + "/api/sdk/version", timeout=5).close()
+    except urllib.error.HTTPError:
+        return True
+    except OSError:
+        return False
+    return True
 
 
 def git(*args, cwd, check=True):

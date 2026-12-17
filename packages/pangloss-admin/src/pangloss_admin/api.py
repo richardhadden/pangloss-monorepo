@@ -15,7 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pangloss_api.dependencies import CurrentAdmin
 from pangloss_core import settings as core_settings
 from pydantic import BaseModel
@@ -127,7 +127,22 @@ async def search_text_state(admin: CurrentAdmin) -> dict[str, Any]:
     }
 
 
-@router.get("/jobs/{job_id}/files/{name}", operation_id="admin_job_file")
+@router.get(
+    "/jobs/{job_id}/files/{name}",
+    operation_id="admin_job_file",
+    # (a file, not JSON: so the document says)
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The file",
+            "content": {
+                "application/octet-stream": {
+                    "schema": {"type": "string", "format": "binary"}
+                }
+            },
+        }
+    },
+)
 def download(job_id: UUID, name: str, admin: CurrentAdmin) -> FileResponse:
     path = _store().file_path(str(job_id), name)
     if path is None:

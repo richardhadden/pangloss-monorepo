@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from pangloss_models import (
     AnnotatedValue,
+    Cites,
     Conjunction,
     Document,
     Embedded,
@@ -156,6 +157,16 @@ def declare_case_models():
             label_template="{about.text}[ ({about.certainty})][ / not {denied.text}][ / {name}[ ({name.certainty})]][ / {denied}]"
         )
 
+    class Gloss(Document):
+        """A citation, named by the label of what it cites (`target_label`, read on a write), when it says nothing
+        itself"""
+
+        wording: str | None = None
+        on: Cites[Plain]
+        _meta = Document.Meta(
+            label_template=LabelTemplate("{wording}", "{on.target_label}")
+        )
+
     initialise(bind_database=False)
     return locals()
 
@@ -190,6 +201,8 @@ def build_cases() -> dict:
         "WithCertainty",
         "Negative",
         "Commentary",
+        "Gloss",
+        "PGCitation",
     }
     exported = {
         name: model
@@ -349,6 +362,25 @@ def build_cases() -> dict:
                 "witnesses": None,
             },
         },
+        *(
+            {
+                "name": name,
+                "data": {
+                    "type": "Gloss",
+                    "wording": wording,
+                    "on": {
+                        "type": "PGCitation",
+                        "targetId": "00000000-0000-0000-0000-0000000000ff",
+                        "targetType": "Plain",
+                        "targetLabel": "the gloss",
+                    },
+                },
+            }
+            for name, wording in (
+                ("a citation by the label of what it cites", None),
+                ("a citation's own wording first", "a word of its own"),
+            )
+        ),
     ]
     for case in cases:
         made = copy.deepcopy(case["data"])
@@ -384,6 +416,8 @@ def test_the_shared_cases_give_these_labels():
         "A gloss / Will",
         # (a reference without a label names nothing: no alternative gives a label)
         "",
+        "the gloss",
+        "a word of its own",
     ]
     will = built["cases"][3]["expected"]
     assert [b["label"] for b in will["bequests"]] == [

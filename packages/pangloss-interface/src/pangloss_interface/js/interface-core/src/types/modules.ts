@@ -289,6 +289,12 @@ export interface ListLabelsProps {
   type: string;
   id: string;
   model: ModelDefinition;
+  /**
+   * The item of the page as the API sends it, as a section is given it (`ItemSectionProps.item`): its `meta`, with
+   * `meta.path` where it is nested in a document, says what holds it (a labeller that has nothing to say of an item
+   * inside some semantic space need ask nothing)
+   */
+  item: Record<string, unknown>;
   /** What the list shows, in its order (each item's own type) */
   items: readonly { id: string; type: string }[];
   /**

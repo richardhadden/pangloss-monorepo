@@ -307,9 +307,12 @@ def test_an_entity_says_what_companions_it_is_offered_with_by_the_names_and_keys
                 {
                     "type": "Naming",
                     "entityField": {"name": "named_person", "key": "namedPerson"},
+                    "through": [],
+                    "space": None,
                 }
             ],
             "entityField": None,
+            "entityThrough": [],
             "copies": [
                 {
                     "field": {"name": "source_at_page", "key": "sourceAtPage"},
@@ -338,6 +341,7 @@ def test_an_entity_says_what_companions_it_is_offered_with_by_the_names_and_keys
             "field": None,
             "parts": [],
             "entityField": {"name": "about_person", "key": "aboutPerson"},
+            "entityThrough": [],
             "copies": [],
             "offered": [],
         },
@@ -346,6 +350,64 @@ def test_an_entity_says_what_companions_it_is_offered_with_by_the_names_and_keys
     from pangloss_models.migrations.snapshot import NOT_DATA_KEYS
 
     assert "companions" in NOT_DATA_KEYS
+
+
+def test_a_companion_says_the_wrappers_its_entity_and_parts_are_put_in():
+    class InRole[T](ReifiedRelation[T]):
+        role: str
+
+    class Negative[T](SemanticSpace[T]):
+        pass
+
+    class Person(Entity):
+        _meta = Entity.Meta(
+            companions=[
+                Companion(
+                    name="facts",
+                    document="Factoid",
+                    field="statements",
+                    parts=[
+                        CompanionPart(type="Meeting", entity_field="met_by"),
+                        CompanionPart(
+                            type="Naming", entity_field="named", space="Negative"
+                        ),
+                    ],
+                ),
+                Companion(name="role", document="Note", entity_field="about"),
+            ]
+        )
+
+    class Meeting(Document):
+        met_by: list[InRole[Person]]
+
+    class Naming(Document):
+        named: Person
+
+    class Factoid(Document):
+        statements: list[Meeting | Naming | Negative[Naming]]
+
+    class Note(Document):
+        about: InRole[Person]
+
+    initialise()
+    facts, role = export_models()["models"]["Person"]["companions"]
+
+    assert facts["parts"] == [
+        {
+            "type": "Meeting",
+            "entityField": {"name": "met_by", "key": "metBy"},
+            "through": ["InRole"],
+            "space": None,
+        },
+        {
+            "type": "Naming",
+            "entityField": {"name": "named", "key": "named"},
+            "through": [],
+            "space": "Negative",
+        },
+    ]
+    assert facts["entityThrough"] == []
+    assert role["entityThrough"] == ["InRole"]
 
 
 def test_nothing_is_exported_before_there_are_models():

@@ -9,7 +9,7 @@
 #      it has its own database and its own process-wide settings, so it cannot share a process with the Memgraph tests);
 #   2. the conformance suite and the live tests of the add-on packages (typology, calendar, dates, zotero, rdf, derived,
 #      criteria, vectors, fastrp, names, dates-vectors, reconcile, compare, network) again, on Neo4j (`PANGLOSS_TEST_BACKEND=neo4j`), on two workers with a Neo4j
-#      each (7693, 7721). (Not at the same time as the Memgraph ones: Docker's memory would not hold them all);
+#      each (7693, 7741). (Not at the same time as the Memgraph ones: Docker's memory would not hold them all);
 #   3. the end-to-end tests in a browser (e2e/), on four workers, each with its own project, servers and Memgraph (as the
 #      first run has them: they are wiped); `test_changed_project.py`, on the test Neo4j, and `test_dev_mode.py`, with
 #      the development server, each on one worker.
@@ -25,7 +25,7 @@
 #                                     uv run pytest e2e
 #
 # The browser tests need Chromium once: uv run playwright install chromium
-# The Neo4j tests start `neo4j:2026.10.1` themselves (ports 7693, 7694 and 7721) if Docker is running; without it they are skipped.
+# The Neo4j tests start `neo4j:2026.10.1` themselves (ports 7693, 7694 and 7741) if Docker is running; without it they are skipped.
 # A run that was killed can leave the databases it started: `docker rm -f $(docker ps -q --filter name=pangloss-test-)`.
 
 neo4j=yes

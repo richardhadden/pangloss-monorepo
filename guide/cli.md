@@ -51,6 +51,7 @@ In the tables, `[x]` is optional and `A | B` is a choice.
 | `pangloss new-app NAME` | Makes an app for your models (`NAME/models.py`) and adds it to `INSTALLED_APPS` |
 | `pangloss run [--host H] [--port P]` | Starts the API server (`127.0.0.1:8000`). Will not start with migrations pending |
 | `pangloss dev [--host H] [--port P]` | The same, starting again when the code or the settings change |
+| `pangloss openapi [-o, --output FILE]` | Writes the OpenAPI document of the project's API (what `/openapi.json` gives), for generating a client. Needs `pangloss-api`, not a database: the app is made but not started, so nothing connects and the migrations are not checked. The settings must be complete all the same (`AUTHJWT_SECRET_KEY` of at least 32 characters), as making the app refuses otherwise |
 | `pangloss setup-database` | Makes what the database needs: indexes, constraints and so on. Safe to repeat |
 | `pangloss settings [--json] [--markdown]` | Lists every setting of the project: the core's, the database's, each installed app's and the project's own, with its type, the default the core or the app declares, the app, `secret` for one that is or may hold a secret, and what it is. Shows no value of the project's. `--json` for tools, `--markdown` a table. See [Settings](settings/README.md) |
 

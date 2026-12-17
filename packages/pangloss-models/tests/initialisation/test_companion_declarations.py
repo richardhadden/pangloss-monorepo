@@ -1,24 +1,31 @@
 """A companion document declared on an entity (implementation_docs/companion-documents.md): its names are checked at
 `initialise()`, as a binding's are, since a misspelt one would never be offered"""
 
-from typing import no_type_check
+from typing import Annotated, no_type_check
 
 import pytest
 from pangloss_models import (
     Companion,
     CompanionPart,
+    Conjunction,
     CopyFromOuter,
     Document,
     Entity,
     PanglossModelError,
     ReifiedRelation,
+    RelationConfig,
     SemanticSpace,
     Standalone,
     Trait,
     Within,
     initialise,
 )
-from pangloss_models.companions import companion_named, companions_of
+from pangloss_models.companions import (
+    Step,
+    companion_named,
+    companions_of,
+    entity_way,
+)
 
 
 def naming_and_gender(**changes) -> Companion:
@@ -74,6 +81,32 @@ def declare(*companions: Companion, person_meta: dict | None = None):
     class Negative[T](SemanticSpace[T]):
         pass
 
+    class InRole[T](ReifiedRelation[T]):
+        role: str
+
+    class OneOf[T](Conjunction):
+        alternatives: list[T]
+
+    class Identification[T](ReifiedRelation[T]):
+        pass
+
+    # (the entity through wrappers: a reified relation; a reified relation of a conjunction; either of two, one of
+    # them said to be the default; either of two, with nothing to say which)
+    class Participation(Statement):
+        participants: list[InRole[Agent]]
+
+    class Witnessing(Statement):
+        witness: Identification[OneOf[Person]]
+
+    class Mention(Statement):
+        mentioned: Annotated[
+            list[InRole[Person] | AtPage[Person]],
+            RelationConfig(default_reified_type=InRole),
+        ]
+
+    class Ambiguous(Statement):
+        either: list[InRole[Person] | AtPage[Person]]
+
     class Factoid(Document):
         source: AtPage[Source]
         statements: list[Statement | Negative[Statement]]
@@ -104,6 +137,10 @@ def declare(*companions: Companion, person_meta: dict | None = None):
             Letter,
             Note,
             Hidden,
+            Participation,
+            Witnessing,
+            Mention,
+            Ambiguous,
         )
     }
 
@@ -306,3 +343,101 @@ def test_two_companions_of_one_name_are_refused():
     error = refusal(naming_and_gender(), naming_and_gender())
     assert "naming_and_gender" in str(error)
     assert "twice" in str(error)
+
+
+# --- through wrappers ------------------------------------------------------------------------------------------------
+
+
+def test_an_entity_field_may_hold_the_entity_in_a_reified_relation():
+    models = declare(
+        naming_and_gender(
+            parts=[CompanionPart(type="Participation", entity_field="participants")]
+        )
+    )
+    initialise(bind_database=False)
+    assert entity_way(models["Participation"], "participants", models["Person"]) == (
+        Step("InRole", "target", True),
+    )
+    # (directly: no wrapper)
+    assert entity_way(models["Naming"], "named", models["Person"]) == ()
+
+
+def test_an_entity_field_may_hold_the_entity_in_wrappers_within_wrappers():
+    models = declare(
+        naming_and_gender(
+            parts=[CompanionPart(type="Witnessing", entity_field="witness")]
+        )
+    )
+    initialise(bind_database=False)
+    assert entity_way(models["Witnessing"], "witness", models["Person"]) == (
+        Step("Identification", "target", True),
+        Step("OneOf", "alternatives", True),
+    )
+
+
+def test_of_two_wrappers_the_relations_default_reified_type_is_taken():
+    models = declare(
+        naming_and_gender(
+            parts=[CompanionPart(type="Mention", entity_field="mentioned")]
+        )
+    )
+    initialise(bind_database=False)
+    assert entity_way(models["Mention"], "mentioned", models["Person"]) == (
+        Step("InRole", "target", True),
+    )
+
+
+def test_two_wrappers_with_nothing_to_say_which_are_refused():
+    error = refusal(
+        naming_and_gender(
+            parts=[CompanionPart(type="Ambiguous", entity_field="either")]
+        )
+    )
+    assert "Ambiguous.either" in str(error)
+    assert "InRole or AtPage" in str(error) or "AtPage or InRole" in str(error)
+    assert "default_reified_type" in str(error)
+    assert error.at_string.option == "entity_field"
+
+
+def test_a_relation_that_holds_the_entity_neither_directly_nor_in_a_wrapper_is_refused():
+    error = refusal(
+        naming_and_gender(
+            parts=[CompanionPart(type="Membership", entity_field="group")]
+        )
+    )
+    assert "cannot hold a Person" in str(error)
+
+
+def test_a_part_may_be_held_in_a_semantic_space_of_the_field():
+    models = declare(
+        naming_and_gender(
+            parts=[
+                CompanionPart(type="Naming", entity_field="named", space="Negative"),
+                CompanionPart(type="Gendering", entity_field="gendered"),
+            ]
+        )
+    )
+    initialise(bind_database=False)
+    (companion,) = companions_of(models["Person"])
+    assert companion.parts[0].space == "Negative"
+
+
+def test_a_space_the_field_does_not_hold_is_refused_with_a_suggestion():
+    error = refusal(
+        naming_and_gender(
+            parts=[CompanionPart(type="Naming", entity_field="named", space="Negativ")]
+        )
+    )
+    assert "Did you mean 'Negative'?" in str(error)
+    assert error.at_string.option == "space"
+
+
+def test_a_space_that_cannot_hold_the_part_is_refused():
+    error = refusal(
+        naming_and_gender(
+            parts=[
+                CompanionPart(type="Letter", entity_field="sender", space="Negative")
+            ]
+        )
+    )
+    assert "cannot hold a Letter" in str(error)

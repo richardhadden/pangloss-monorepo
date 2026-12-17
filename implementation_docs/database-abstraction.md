@@ -90,5 +90,10 @@ it (3, 4); no exception of a driver leaving the kit. See also the report on an
 - **The same shape of query must be the same text**, so that the plan cache is used: a fragment must not hold
   anything that varies (no random names).
 - **The difference in isolation is one of meaning, not of syntax.** It is explicit in the dialect
-  (`retry_on_check_conflict`, `before_replace`) and has a concurrency test that runs on both backends.
+  (`retry_on_check_conflict`, `before_replace`) and has a concurrency test that runs on both backends. A conflict
+  that a database reports as an error of another kind, which the driver would not try again, is named by
+  `is_conflict` (Memgraph: "Trying to access labels from a node that doesn't exist", met by a merge of entities
+  reading the edges into the absorbed one while a document naming it is created, 2026-12-17): a write transaction
+  that raises it raises `transactions.ConflictReported` in its place, and is run again
+  (`conformance/test_reported_conflicts.py`).
 - **A fix to how storage behaves gets a test in the conformance suite**, not in one backend's tests.

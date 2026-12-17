@@ -75,6 +75,7 @@ least to most explicit:
 |---|---|
 | a literal | the value (`str`; numbers as written; an enum by its value; a `date` as ISO). A `bool` is refused at `initialise()` |
 | a reference to an entity or document | its label (on the client from the chip; on the server read from the database, see below) |
+| a citation (`Cites[T]`) | `{on.target_label}`: the label of what it cites (on the client from the picker; on the server read from the database with the references, 2026-12-17) |
 | a nested document, entity or `ReifiedRelationDocument` | **its label**, derived (worked out first, from the innermost outwards) or written by hand |
 | a `ReifiedRelation`, `Conjunction` or `SemanticSpace` | its own template if it has one; if not, what it holds, by the rule of the folded bar (`labelledContents` in `collapse.ts`: a reified relation's `target`, a conjunction's relations), joined with `", "` |
 | an `Embedded` object | its template, or a **formatter** named by its app (`pangloss_dates:date`, see below). Neither: refused at `initialise()` |
@@ -219,6 +220,8 @@ Where it differs from the plan, or what the plan did not say:
   round a node, which looked like references).
 - **The labels of references** are read by a plain function in `pangloss_cypher.write_functions` (`read_labels`, one
   `UNWIND` query), not a new backend operation; references by URL get no label. **Not measured** on 640k nodes.
+  The same query reads what each citation in the item cites, into its `targetLabel` (2026-12-17; what was sent there
+  is replaced): so a document with a template and citations makes this read even when no reference lacks a label.
 - **`labelTemplate` is not data:** it is not data in the migrations' `snapshot.KEYS`. (Without that, the `Formatter` on
   `Date` broke `makemigrations` of a project with the Julian calendar.) The export leaves the key out for a model
   without a template, so no export snapshot changed; `test_models_match_typescript.py` now lets optional keys of a

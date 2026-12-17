@@ -28,7 +28,12 @@ from pangloss_api.background import Supervisor
 from pangloss_api.dependencies import set_visibility
 from pangloss_api.errors import ServerErrorResponder, register_error_handlers
 from pangloss_api.migration_watch import MigrationGate, MigrationWatch
-from pangloss_api.openapi import add_rapidoc, make_openapi_in_a_thread
+from pangloss_api.openapi import (
+    add_rapidoc,
+    declare_errors_in,
+    make_openapi_in_a_thread,
+    operation_id,
+)
 from pangloss_api.query import QueryNames, known_parameters
 from pangloss_api.request_log import RequestLogger
 from pangloss_api.search_text import add_search_text
@@ -269,6 +274,8 @@ def create_app() -> FastAPI:
         # (RapiDoc instead: see `add_rapidoc`)
         docs_url=None,
         dependencies=[Depends(set_visibility), Depends(known_parameters)],
+        # (the id of an operation that gives none: readable, for a client generated from the document)
+        generate_unique_id_function=operation_id,
     )
     app.state.startup_hooks = []
     app.state.background_tasks = []
@@ -300,7 +307,9 @@ def create_app() -> FastAPI:
         app.include_router(router)
     for model in routable_models():
         app.include_router(build_router(model))
-    # (the document of all those routes takes seconds to make for a large project: not on the event loop)
+    # (the errors as they are sent; and the document of all those routes takes seconds to make for a large project:
+    # not on the event loop)
+    declare_errors_in(app)
     make_openapi_in_a_thread(app)
     add_rapidoc(app)
     return app
