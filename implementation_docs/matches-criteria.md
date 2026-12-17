@@ -2044,9 +2044,10 @@ the module's Vitest (100); `e2e/test_criteria.py` (+4) and the dev-mode test. Th
 - `GET /api/criteria/shared` filters by class and pages in its query since 2026-12-09 (it filtered in Python):
   a class by how the stored criteria's text starts, `{"type":NAME,` for each class asked and each below it
   (`reading._type_prefixes`). It still reads every `Description` the reader may see: no index helps the test.
-- A project class named `Description` clashes with the package's: refused at `initialise()` since 2026-12-15
-  (`pangloss_criteria.check_no_other_description`, a `PanglossModelError` naming both and saying to rename the
-  project's), not made to work beside it.
+- A project class named `Description` clashes with the package's: refused, not made to work beside it. Since
+  2026-12-17 by the general rule, as the second class is declared (`model_registry.refuse_a_second_class_of_one_name`,
+  a `PanglossModelError` naming both); the app's own check at `initialise()` (2026-12-15) was removed, as nothing
+  reached it but a module imported twice, which it refused wrongly.
 - Not tested: "This is…" on a mention that cites; the blocking SDK for the new functions; shared descriptions in
   the churn test; a second `AddIndex` for `PGCitation` on Neo4j when two apps create it.
 - The demo database needs `pangloss migrate` for `0002` to `0004`.

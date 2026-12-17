@@ -465,6 +465,7 @@
 
   // Merging two entities that are one (the interface module of this package: interface/)
   "merges_show_open": { "en": "Waiting for someone", "de": "Warten auf jemanden", "fr": "En attente de quelqu’un" },
+  "merges_review_task": { "en": "Merges", "de": "Zusammenführungen", "fr": "Fusions" },
   "merges_show_all": { "en": "All", "de": "Alle", "fr": "Toutes" },
   "merges_show": { "en": "Show", "de": "Zeigen", "fr": "Afficher" },
   "merges_none_open": { "en": "No merge waits for anyone.", "de": "Keine Zusammenführung wartet auf jemanden.", "fr": "Aucune fusion n’attend quelqu’un." },

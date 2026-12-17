@@ -102,7 +102,9 @@ await Letter.Create(...).save(review_assigned_to="ann")          # with the uplo
 Over the API that is `?review_assigned_to=ann` on the `POST`, and `POST /api/review/{id}/assign` afterwards. Anyone may
 take a task for themselves, whoever has it (the **Take** button), or give up their own; only an admin gives one to
 someone else. The lists take `?assigned_to=me`, a username (another person's: for an admin) or `none`, and the page has
-the same choice ("Tasks of"); `GET /api/review/tasks/summary` counts each kind.
+the same choice ("Tasks of"); `GET /api/review/tasks/summary` counts each kind. Beside the review tabs, a **Merges**
+link counts the merges proposed and not yet verified (see [merging](../merging/README.md)); "Tasks of" does not
+apply to it.
 
 ## Uploading for others, and with a toolchain
 

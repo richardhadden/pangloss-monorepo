@@ -3824,11 +3824,16 @@ async def rewrite_enum_in_text(
         ]
     else:
         matches = [(f"MATCH (n:{label}) WHERE true", "n")]
+    # (in batches, each call goes on from where the one before stopped: the place is kept in the database, written in
+    # the transaction of the batch, so a batch tried again starts from the place the last one that was made left)
+    batched = limit is not None and write
     done = 0
-    for match, var in matches:
+    for place, (match, var) in enumerate(matches):
         tie = dialect().tie_break(var)
-        after: Any = None
+        cursor = text_cursor_key(holder, enum, mapping, place)
+        after: Any = await read_text_cursor(tx, cursor) if batched else None
         found = 0
+        finished = False
         while limit is None or found < limit:
             rows = await read_decoded(
                 tx,
@@ -3837,19 +3842,22 @@ async def rewrite_enum_in_text(
                 _after=after,
                 _size=ANNOTATED_PAGE,
             )
+            TEXT_ROWS_READ[0] += len(rows)
             written = []
+            stopped = False
             for row in rows:
                 before = row["properties"].get(name)
                 after_value, had = enum_rewritten(before, descriptor, enum, mapping)
-                if not had:
-                    continue
-                if limit is not None and found >= limit:
-                    break
-                found += 1
-                old = dialect().encode_properties({name: before}, node=False)
-                new = dialect().encode_properties({name: after_value}, node=False)
-                gone = {prop: None for prop in old if prop not in new}
-                written.append({"key": row["key"], "props": {**gone, **new}})
+                if had:
+                    if limit is not None and found >= limit:
+                        stopped = True
+                        break
+                    found += 1
+                    old = dialect().encode_properties({name: before}, node=False)
+                    new = dialect().encode_properties({name: after_value}, node=False)
+                    gone = {prop: None for prop in old if prop not in new}
+                    written.append({"key": row["key"], "props": {**gone, **new}})
+                after = row["key"]
             if write and written:
                 await run(
                     tx,
@@ -3857,11 +3865,55 @@ async def rewrite_enum_in_text(
                     f"WHERE {tie} = row.key SET {var} += row.props",
                     _rows=written,
                 )
-            if len(rows) < ANNOTATED_PAGE:
+            if not stopped and len(rows) < ANNOTATED_PAGE:
+                finished = True
                 break
-            after = rows[-1]["key"]
+        if batched:
+            await write_text_cursor(tx, cursor, None if finished else after)
         done = max(done, found)
     return done
+
+
+# Rows read by `rewrite_enum_in_text`, for a test that a rewrite in batches reads each row about once
+TEXT_ROWS_READ = [0]
+CURSOR_LABEL = "PGMigrationCursor"
+
+
+def text_cursor_key(holder: dict, enum: str, mapping: dict, place: int) -> str:
+    """The name of the place a rewrite in batches of a holder has reached (`rewrite_enum_in_text`)"""
+    import hashlib
+
+    said = repr(
+        (
+            holder["label"],
+            holder["property"],
+            holder.get("edges"),
+            enum,
+            sorted(mapping.items(), key=repr),
+            place,
+        )
+    )
+    return hashlib.sha256(said.encode()).hexdigest()
+
+
+async def read_text_cursor(tx: Transaction, key: str) -> Any:
+    rows = await run(
+        tx, f"MATCH (c:{CURSOR_LABEL} {{key: $key}}) RETURN c.after AS after", key=key
+    )
+    return rows[0]["after"] if rows else None
+
+
+async def write_text_cursor(tx: Transaction, key: str, after: Any) -> None:
+    """Keep the place reached, or (None: the holder is done) forget it"""
+    if after is None:
+        await run(tx, f"MATCH (c:{CURSOR_LABEL} {{key: $key}}) DELETE c", key=key)
+    else:
+        await run(
+            tx,
+            f"MERGE (c:{CURSOR_LABEL} {{key: $key}}) SET c.after = $after",
+            key=key,
+            after=after,
+        )
 
 
 async def rewrite_enum_values(

@@ -34,6 +34,11 @@ That is all the code you write for the data model. Here is what it says.
 
 There are other kinds ([Defining models](../../implementation_docs/models.md) has them all); these two are enough to start.
 
+A class's name is what its records are stored and found by (and its address in the API), so each name is one class
+in the whole project, the installed apps' classes included: a second `Person` in another module, or a class of your own
+named as an app's is (`Date` with `pangloss-dates` installed), is refused where it is declared, and `pangloss check`
+shows it at that line. Give it another name.
+
 ## Fields
 
 `name: str` and `text: str` are **literal** fields: a plain value stored on the node. Besides `str` you can use `int`, `float`, `bool`, `Decimal`, `date`, `datetime`, `time`, `timedelta`, `UUID`, pydantic's URL and email types, enums, `Literal["a", "b"]`, a `TypedDict`, and lists (or sets, or tuples) of these. `X | None` makes a literal optional, and a default (`year: int = 0`) means it can be left out, as in any pydantic model. A `datetime` with a zone is given back at the offset it was written at (`+02:00`, not the zone's name), and searched and ordered by its instant; an offset with seconds, a list with datetimes with and without a zone together, and a `time` with a zone, are refused. Constraints work as in pydantic too: `Annotated[int, Ge(1)]`, `Field(pattern=...)`, `PositiveInt`.

@@ -68,6 +68,7 @@ from pangloss_cypher.read_functions import (
     document_cited_by as document_cited_by,
     citations_pointing_at_nothing as citations_pointing_at_nothing,
     citations_of_classes as citations_of_classes,
+    nodes_missing_from_id_index as nodes_missing_from_id_index,
 )
 from pangloss_cypher.write_functions import (
     run_write_query as run_write_query,
@@ -174,6 +175,7 @@ __all__ = [
     "document_cited_by",
     "citations_pointing_at_nothing",
     "citations_of_classes",
+    "nodes_missing_from_id_index",
     "announce",
     "delete_document",
     "delete_entity",

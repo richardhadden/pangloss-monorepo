@@ -348,6 +348,20 @@ class World:
             await asyncio.sleep(rng.random() * 0.01)
 
 
+async def write_all(world) -> None:
+    """The writers, all at once. If one raises, the others are cancelled and waited for (a `gather` would leave them
+    running, each in the middle of a transaction, and the next test's wipe of the database would wait for their locks;
+    seen on Neo4j 2026-12-17); its error is raised, not a group of one"""
+    try:
+        async with asyncio.TaskGroup() as group:
+            for n in range(WRITERS):
+                group.create_task(world.writer(SEED + n))
+    except ExceptionGroup as raised:
+        if len(raised.exceptions) == 1:
+            raise raised.exceptions[0] from None
+        raise
+
+
 @no_type_check
 async def test_with_the_worker_running_through_concurrent_writes_every_description_is_exact_in_the_end(
     clear_database,
@@ -360,7 +374,7 @@ async def test_with_the_worker_running_through_concurrent_writes_every_descripti
     hooks.work_marked.append(running.marked)
     began = time.monotonic()
     try:
-        await asyncio.gather(*(world.writer(SEED + n) for n in range(WRITERS)))
+        await write_all(world)
         written = time.monotonic()
         deadline = written + 30
         while (await pending_status())["pending"] > 0:
@@ -506,6 +520,62 @@ async def derived_state() -> tuple[list[dict], dict[str, int]]:
     return await read()
 
 
+async def derived_documents() -> dict[str, dict]:
+    """Every derived document by id: deleted or not, published or not, its label and the hash of what was written"""
+    from pangloss_derived.worker import database
+
+    @database().read_transaction
+    async def read(tx):
+        return {
+            r["id"]: dict(r)
+            async for r in await tx.run(
+                "MATCH (h:HeadNode:DerivedFactoid) RETURN h.id AS id, h.label AS label, "
+                "coalesce(h.deleted, false) AS deleted, h.published AS published"
+            )
+        }
+
+    return await read()
+
+
+async def what_the_rebuild_changed(documents_before: dict, justifications: list) -> str:
+    """For a failure: the derived documents made or changed by the rebuild at rest, each with the justification it
+    has now and had before, and what that rests on (the sources: each activity, deleted or not, published or not, and
+    its people and descriptions as stored)"""
+    from pangloss_derived.worker import database
+
+    after = await derived_documents()
+    by_document = {j["document"]: j for j in justifications}
+    changed = {
+        id: (documents_before.get(id), doc)
+        for id, doc in after.items()
+        if documents_before.get(id) != doc
+    }
+
+    @database().read_transaction
+    async def read(tx, ids):
+        rows = []
+        for id in ids:
+            result = await tx.run(
+                "MATCH (j:PGJustification {document_id: $id}) "
+                "OPTIONAL MATCH (j)-[:evidence]->(h:HeadNode) "
+                "RETURN j.key AS key, j.rule AS rule, j.status AS status, j.values AS values, "
+                "collect({id: h.id, type: h.type, deleted: coalesce(h.deleted, false), "
+                "published: h.published}) AS evidence",
+                id=id,
+            )
+            rows.append((id, [dict(r) async for r in result]))
+        return rows
+
+    lines = [f"marks left: {await marks_left()}"]
+    for id, now in await read(list(changed)):
+        was, is_ = changed[id]
+        lines.append(
+            f"document {id}: before {was}, after {is_}; justification before "
+            f"{by_document.get(id)}; now {now}"
+        )
+    return "\n".join(lines)
+
+
 @no_type_check
 async def test_with_both_workers_running_through_concurrent_writes_both_come_to_rest(
     clear_database,
@@ -538,7 +608,7 @@ async def test_with_both_workers_running_through_concurrent_writes_both_come_to_
                 witnessed_by=[],
             ).save()
         )
-        await asyncio.gather(*(world.writer(SEED + n) for n in range(WRITERS)))
+        await write_all(world)
         written = time.monotonic()
         try:
             await idle(timeout=30)
@@ -573,6 +643,7 @@ async def test_with_both_workers_running_through_concurrent_writes_both_come_to_
 
     # every rule built again, in order: nothing changes, nothing is written
     justifications, updates = await derived_state()
+    documents_before = await derived_documents()
     before = dataclasses.replace(derived_worker.stats.documents)
     for name in DerivedRegistry.order:
         await derived_worker.rebuild(DerivedRegistry.all_checked()[name])
@@ -583,7 +654,11 @@ async def test_with_both_workers_running_through_concurrent_writes_both_come_to_
         for f in dataclasses.fields(now)
         if getattr(now, f.name) != getattr(before, f.name)
     }
-    assert set(changed) <= {"same"}, changed
+    if not set(changed) <= {"same"}:
+        raise AssertionError(
+            f"building the rules again at rest changed derived documents: {changed}\n"
+            + await what_the_rebuild_changed(documents_before, justifications)
+        )
     assert await derived_state() == (justifications, updates)
     assert await out_of_date() == []
     assert sum(world.done.values()) > WRITERS * ROUNDS // 2

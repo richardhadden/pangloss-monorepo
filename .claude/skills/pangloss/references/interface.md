@@ -302,7 +302,7 @@ export default defineModule({
 | Links and sections in the navigation bar | `<app>/interface_config.py`: `config = InterfaceConfig(nav=[NavModel(...), NavLink(...)], sections=[...])` |
 | A button or panel in the console of a page | `consoleActions` (`{ loggedIn: true, load }` if only for someone logged in: no one else fetches its code; `applies: (model) => boolean` if only for some classes, decided by what the export says of the class, `model.extras` from `hooks.definition_extras`: on any other class's page and form its code is not fetched and nothing of it runs, as Zotero's link action, `extras.zoteroTarget`). The console draws the two kinds apart, whatever the order of the modules: the plain ones, which show the item another way (network, RDF, timeline), together; a small space; then those for someone logged in, which do something to it (review, history, merge), with Delete and Edit last. An icon alone, no word, unless the action matters enough to say (`text`) |
 | A button on the form of a new item that fills it in, or sends it another way | `newItemActions` (`NewItemForm`: `get`, `set`, `sendBy`) |
-| A row among the fields of a new item's form (page and relation dialog), with the same powers | `newItemFields` (draw a `FieldRow`) |
+| A row among the fields of a new item's form (page and relation dialog), with the same powers | `newItemFields` (draw a `FieldRow`); in the dialog, `form.use(item)` takes an existing item instead, `form.usable(item)` saying whether the field would (pangloss_names' "Did you mean…?") |
 | Fields a form must not edit (kept up to date by the package) | `Protection(read_only=...)` on the model: exported as `readOnly`, left off every form |
 | Fields a person may set but forms need not show (per class) | `InterfaceMeta(hide_on_forms=(...) or a function of the class)` |
 | A row first among the fields of the form that edits an item, to show what it holds | `editItemFields` (`EditItemFieldProps`; draw a `FieldRow`) |
@@ -353,7 +353,7 @@ and checks each manifest at run time against the shape core exports (`MODULE_SHA
 `app: listFilters.Status.params: …` and fails it. **A new key of `ModuleManifest` (or of an entry's type) needs its
 shape in `MODULE_SHAPE`**: `ShapeOf<ModuleManifest>` makes the two fail to type-check until they agree; add the key to
 `read-manifests.mjs` and `Manifest` in `modules.py` too if Python is to know its names. A module declares the places it draws (reads with
-`useModules().slot(name)`) in its manifest's `places` (`admin` of pangloss_admin, `reconcileCandidates` of pangloss_review,
+`useModules().slot(name)`) in its manifest's `places` (`admin` of pangloss_admin, `reconcileCandidates` and `reviewTasks` (links beside the review tabs: core's Merges) of pangloss_review,
 `networkEdge` of pangloss_network, `historyEntry` of pangloss_history (under a chosen entry: `HistoryEntryProps`), `mergeComparison` of pangloss_interface (above the comparison's buttons); core's own, `CORE_PLACES`, are `nav`). `checkSlots(manifest, placesOf(all))` (same
 file; `read-manifests.mjs` gives it every module's places) fails a place two modules declare (naming both) or that is
 core's, a part given to a place nearly a known one (`admn`: "did you mean"), a part whose loader gives no component, and a

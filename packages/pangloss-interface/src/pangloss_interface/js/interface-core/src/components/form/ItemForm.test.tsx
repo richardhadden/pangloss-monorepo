@@ -1889,3 +1889,52 @@ both("a citation put on the clipboard by Cite is pasted into a Cites field of it
     delete models.Gloss;
   }
 });
+
+both("a citation is not offered where the part cites it already, nor in the form of the document it cites", async () => {
+  const models = definitions.models as Record<string, ModelDefinition>;
+  models.PGCitation = model("PGCitation", { requireLabel: false });
+  models.Gloss = model("Gloss", {
+    fields: [
+      relation("glosses", [{ kind: "document", type: "PGCitation", edgeModel: null, cites: ["Statement"] } as RelationOption]),
+      relation("others", [{ kind: "document", type: "PGCitation", edgeModel: null, cites: ["Statement"] } as RelationOption]),
+    ],
+  });
+  const of = (targetId: string, targetLabel: string, targetHeadId = "f9") => ({
+    type: "PGCitation",
+    targetId,
+    targetType: "Activity",
+    targetLabel,
+    targetHeadId,
+    targetHeadType: "Factoid",
+    targetHeadLabel: "F",
+    targetSpaces: [],
+    targetState: "there",
+    changedSinceCited: false,
+  });
+  localStorage.setItem(
+    "pangloss.clipboard",
+    JSON.stringify([
+      // (cited already, in the other field of the same part)
+      { key: "k1", cut: false, source: "f9", value: of("a2", "Cited already") },
+      // (a part of the gloss itself)
+      { key: "k2", cut: false, source: "g1", value: of("a5", "Its own part", "g1") },
+      { key: "k3", cut: false, source: "f9", value: of("a3", "New one") },
+    ]),
+  );
+  try {
+    const { client } = fakeClient(() => ({ id: "g1", type: "Gloss", label: "G" }));
+    show(client, {
+      type: "Gloss",
+      initial: { id: "g1", type: "Gloss", label: "G", glosses: [], others: [{ id: "c1", ...of("a2", "Cited already") }] },
+      version: 2,
+    });
+    await settle();
+    expect(pasteSlots().map((slot) => [...slot.querySelectorAll("button")].map((b) => b.textContent))).toEqual([
+      ["PGCitationNew one"],
+      ["PGCitationNew one"],
+    ]);
+  } finally {
+    delete models.PGCitation;
+    delete models.Gloss;
+  }
+});

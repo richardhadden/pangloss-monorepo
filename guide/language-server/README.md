@@ -18,7 +18,24 @@ Run it from anywhere inside the project:
 pangloss check                  # file:line:column: error: message. Exits with 1 if there is an error
 pangloss check --write-stubs    # and, if the models are sound, the stubs (as `pangloss make-stubs` does)
 pangloss check --json           # one line of JSON, for tools: the language server reads it
+pangloss check --database       # and, if the models are sound, the installed apps' checks that read the database
 ```
+
+`--database` is never the default (the language server does not use it). An installed app declares such checks in its
+`checks.py`: a list `database_checks` of async functions, each giving warnings (strings) or
+`pangloss_models.diagnostics.Diagnostic`s, made with the database connected:
+
+```python
+# myapp/checks.py
+async def index_behind() -> list[str]:
+    ...
+    return ["myapp: the index is behind (`pangloss myapp reindex`)"]
+
+database_checks = [index_behind]
+```
+
+A check that raises is reported as an error naming it, and the others are still made. `pangloss_vectors` says a rebuild
+is due this way, and `pangloss_criteria` how many descriptions have criteria that no longer fit the models.
 
 With a field that may not be optional, and a misspelt index:
 

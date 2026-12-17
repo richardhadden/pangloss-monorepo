@@ -8,6 +8,7 @@ No database: the commands run as processes of their own, in a project of a tempo
 installed."""
 
 import dataclasses
+import json
 import importlib
 import inspect
 import logging
@@ -493,3 +494,63 @@ def test_no_value_of_a_secret_is_said_by_the_commands(tmp_path):
             assert MARK not in said, (given, said)
     # (where the type is refused, the setting is named)
     assert "ZOTERO_API_KEY (a setting of pangloss_zotero) is str | None" in said
+
+
+# What the API gives: its OpenAPI document, and the routes that give settings. (An answer below 400 is not passed
+# through `HideSecrets`, implementation_docs/settings.md: this is what says none has a secret to hide)
+ROUTES_GIVING_SETTINGS = {"/api/calendar/settings"}
+
+ASK_THE_API = """
+    import json, sys
+    from fastapi.testclient import TestClient
+    from pangloss_api.app import create_app
+
+    app = create_app()
+    # (not started: nothing connects; a route that gives settings reads none of the database)
+    client = TestClient(app)
+    paths = sys.argv[1:]
+    told = {path: client.get(path) for path in paths}
+    print(json.dumps({
+        "document": app.openapi(),
+        "answers": {path: [answer.status_code, answer.text] for path, answer in told.items()},
+    }))
+"""
+
+
+def test_no_value_of_a_secret_is_given_by_the_api_s_document_nor_a_route_that_gives_settings(
+    tmp_path,
+):
+    database = MemgraphDatabaseSettings
+    environment = {**app_secrets(database), "ZOTERO_API_KEYS": fake("ZOTERO_API_KEYS")}
+    # (a key long enough for the server to start with)
+    key = fake("AUTHJWT_SECRET_KEY") + "-long-enough"
+    write_project(tmp_path, database, given=f"AUTHJWT_SECRET_KEY={key!r}")
+
+    code, said = run(tmp_path, "openapi", environment=environment)
+    assert code == 0, said
+    assert MARK not in said, said
+    # (what was printed is the document, then the warnings)
+    paths = set(json.JSONDecoder().raw_decode(said)[0]["paths"])
+    # (the routes that give settings are those whose path says so; one more is to be looked at, and listed above)
+    assert {p for p in paths if "settings" in p.lower()} == ROUTES_GIVING_SETTINGS
+
+    (tmp_path / "ask_the_api.py").write_text(textwrap.dedent(ASK_THE_API))
+    done = subprocess.run(
+        [sys.executable, "ask_the_api.py", *sorted(ROUTES_GIVING_SETTINGS)],
+        cwd=tmp_path,
+        env={
+            "PATH": os.environ.get("PATH", ""),
+            "HOME": str(tmp_path),
+            "PANGLOSS_SETTINGS": "secrets_project.settings",
+            "PYTHONPATH": str(tmp_path),
+            **environment,
+        },
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert done.returncode == 0, done.stderr
+    assert MARK not in done.stdout + done.stderr
+    answers = json.loads(done.stdout.strip().rsplit("\n", 1)[-1])["answers"]
+    for path, (status, _) in answers.items():
+        assert status == 200, (path, answers[path])

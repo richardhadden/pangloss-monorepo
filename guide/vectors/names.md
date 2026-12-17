@@ -121,6 +121,12 @@ are built. A search that cannot be made is a 422 whose `error` says why: `NoName
 or the one asked for does not), `UnknownProfile`, `UnknownType`, `NoName` (the text has no letter or digit) or
 `KOutOfRange`. In Python these are `pangloss_names.NameSearchRefused` and its classes, raised by `search`.
 
+In the web interface (with `pangloss_names` among the interface modules), the form of a new item of a class that
+has names shows **Did you mean…?** under its label once three letters are typed: up to five items of that class
+with a name like it, as chips. On a new item's page a chip opens the item; in the dialog that makes an item for a
+field, **Use this one** puts that item in the field instead of making a new one. Nothing shows until the vectors are
+built.
+
 ## 5. A table of variants
 
 The name part knows nothing of what names are the same name: "Hans" and "Johannes" share no letters in order. A
@@ -196,6 +202,5 @@ import.
 
 ## Not yet
 
-- Anything in the web interface ("did you mean…?" as a person is made): later phases of
-  [the build plan](../../implementation_docs/similarity-build-plan.md). The SDK has no function for the route.
+- The SDK has no function for the route.
 - A typology as a table of variants.

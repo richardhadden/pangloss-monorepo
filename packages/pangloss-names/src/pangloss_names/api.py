@@ -10,7 +10,8 @@
         logged in. `k` 1 to 100. A search that cannot be made is a 422 whose `error` names why
         (`by_name.NameSearchRefused`: `NoNameProfile`, `UnknownProfile`, `UnknownType`, `NoName`, `KOutOfRange`).
 
-No interface asks it yet. Reading needs no login.
+The interface asks it as an item of a named class is made (the module's "Did you mean…?",
+`interface/src/components/DidYouMean.tsx`). Reading needs no login.
 """
 
 from typing import Annotated, Any

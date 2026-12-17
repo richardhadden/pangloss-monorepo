@@ -29731,7 +29731,7 @@
      "annotation": "datetime",
      "default": null,
      "default_factory": null,
-     "description": null,
+     "description": "When it was made: the time in its record of creation, the same in what a create gives back (`save()`, or a POST asking for the whole view) as in every later read",
      "discriminator": null,
      "metadata": [],
      "required": true,

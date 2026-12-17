@@ -59,7 +59,7 @@ In the tables, `[x]` is optional and `A | B` is a choice.
 
 | Command | What it does |
 |---|---|
-| `pangloss check [--json] [--write-stubs]` | Says what is wrong with the models, at the file and line, without a database; warns of changes not yet in a migration; and of the settings, what is wrong (an installed app's setting given a value of the wrong type) and what nothing reads (a name in `.env` or the environment that looks like a setting and that no one declares). Exits with 1 on an error. `--json` is for tools (the language server reads it); `--write-stubs` writes the stubs too if the models are sound |
+| `pangloss check [--json] [--write-stubs] [--database]` | Says what is wrong with the models, at the file and line, without a database; warns of changes not yet in a migration; and of the settings, what is wrong (an installed app's setting given a value of the wrong type) and what nothing reads (a name in `.env` or the environment that looks like a setting and that no one declares). Exits with 1 on an error. `--json` is for tools (the language server reads it); `--write-stubs` writes the stubs too if the models are sound; `--database`, if the models are sound, also makes the installed apps' checks that read the database (an app's `checks.py` lists them as `database_checks`): `pangloss_vectors` warns of a rebuild that is due, `pangloss_criteria` of descriptions whose criteria no longer fit the models |
 | `pangloss make-stubs [--force]` | Writes a type stub (`.pyi`) beside each module that declares models, so that an editor can complete `Person.Create(...)`. Run it again when the models change. `--force` writes over a `.pyi` it did not make |
 
 ### Migrations
@@ -84,7 +84,7 @@ See the [migrations guide](migrations/README.md).
 | … `--unlock` | Removes the lock of a `migrate` that was stopped |
 | `pangloss squashmigrations APP [FIRST] LAST [--name N] [--no-optimize] [--dry-run]` | Writes one migration that replaces a run of them. The originals are kept until every database has had them |
 | `pangloss cleanmigrations [APP] [--yes]` | Deletes the files of migrations that a squashed one replaces. Only this database is looked at |
-| `pangloss check-data [--type T]… [--limit N] [--parallel N]` | Reads all the data with the models as they are, and reports what cannot be read. Also reports references that are on an entity that was merged into another, and merges that stopped part of the way |
+| `pangloss check-data [--type T]… [--limit N] [--parallel N]` | Reads all the data with the models as they are, and reports what cannot be read. Also reports references that are on an entity that was merged into another, merges that stopped part of the way, citations of what has been removed, and nodes that the index on `id` does not find (seen on Memgraph after long rolled-back transactions; they read as not there), with the repair |
 | … `--move-merged --user U` | Moves the references found on merged entities to the entities they were merged into |
 | `pangloss record-edge-models [--dry-run] [--batch-size N]` | Gives every edge of a relation the edge model the models of the code say it is of (`pg_edge_model`), for a project with no migrations of its own (the backends' migration `RecordEdgeModels` goes by the models the migrations make). Changes only what is not so already, so it can be run again; not recorded as a migration. Refused while migrations are to be applied. `--dry-run` counts what it would change and changes nothing |
 | `pangloss backups` | Lists the snapshots the database server has, newest first (Memgraph only) |
@@ -293,7 +293,7 @@ group is `vectors`.
 | Command | What it does |
 |---|---|
 | `pangloss vectors rebuild [--part NAME]` | Makes every vector of a part (or of every part) again, in a new generation, combines the profiles that weigh it, switches to them and drops the old ones; also combines again a profile whose weights changed. Searches meanwhile read the vectors in use. Says the count and seconds of each part and profile. Refused while another rebuild runs on the database; waits for the batch the worker has in hand, and the worker waits for it. After a bulk load, a migration, or a change of a setting a part depends on (the worker does not see those) |
-| `pangloss vectors status` | For each part and profile: the generation in use, when it was built, how many vectors (and stale ones), and whether a rebuild is due, and why. (`pangloss check` cannot say it: it reads no database) |
+| `pangloss vectors status` | For each part and profile: the generation in use, when it was built, how many vectors (and stale ones), and whether a rebuild is due, and why. (`pangloss check --database` says whether a rebuild is due too) |
 | `pangloss vectors weights` | The profiles and the weight of each part in them; the parts, with the dimension and signature of their vectors today. Reads no database |
 | `pangloss vectors worker [--batch N]` | Runs the worker that keeps the vectors current after writes, until stopped (Ctrl-C); `--batch`: the heads it claims at once (200). The server runs one itself (`VECTORS_WORKER_IN_SERVER = False` to stop it doing so); only one works at a time, and it does nothing while a rebuild runs |
 

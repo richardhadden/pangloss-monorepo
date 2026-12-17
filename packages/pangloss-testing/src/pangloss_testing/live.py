@@ -34,6 +34,8 @@ from pangloss_testing.backends import (
     under_test,
 )
 
+logger = logging.getLogger("pangloss.testing")
+
 __all__ = [
     "assure_container",
     "backend_under_test",
@@ -178,14 +180,53 @@ def make_user(db_driver, backend: BackendUnderTest) -> None:
     )
 
 
+# How long the wipe of the test database may wait (for locks, on Neo4j) before it fails, saying what holds them
+CLEAR_TIMEOUT = 120.0
+
+
+class DatabaseNotCleared(RuntimeError):
+    """The wipe of the test database did not finish in `CLEAR_TIMEOUT`: the message says what was running"""
+
+
+def clear(db_driver, backend: BackendUnderTest, timeout: float | None = None) -> None:
+    """Empty the test database, failing within `timeout` (not waiting for ever) if other transactions hold it, with
+    those transactions in the message. (The tests' own async transactions are ended with the test that began them,
+    `_end_background_work`: a sync wipe while one is open on the test's event loop, which is not running then, would
+    wait for it for ever)"""
+    query = neo4j.Query("MATCH (n) DETACH DELETE n", timeout=timeout or CLEAR_TIMEOUT)
+    try:
+        with db_driver.session(database=backend.database) as session:
+            session.run(query).consume()
+    except neo4j.exceptions.Neo4jError as error:
+        raise DatabaseNotCleared(
+            f"The test database was not emptied ({error.code}: {error.message}). Running then:\n"
+            + running_transactions(db_driver, backend)
+        ) from error
+
+
+def running_transactions(db_driver, backend: BackendUnderTest) -> str:
+    """The transactions running on the test database, a line each (what a wipe that failed waited for)"""
+    query = (
+        "SHOW TRANSACTIONS YIELD transactionId, currentQuery, status, elapsedTime, activeLockCount, clientAddress "
+        "RETURN *"
+        if backend.name == "neo4j"
+        else "SHOW TRANSACTIONS"
+    )
+    try:
+        with db_driver.session(database=backend.database) as session:
+            rows = session.run(query).data()
+    except Exception as error:  # noqa: BLE001  (only to say why there is no list)
+        return f"(could not list them: {error})"
+    return "\n".join(str(row) for row in rows) or "(none)"
+
+
 @pytest.fixture
 def clear_database(db_driver, backend_under_test: BackendUnderTest):
     """An empty database (but for the user of the tests) before the test, and after it"""
-    clear = "MATCH (n) DETACH DELETE n"
-    db_driver.execute_query(clear, database_=backend_under_test.database)
+    clear(db_driver, backend_under_test)
     make_user(db_driver, backend_under_test)
     yield
-    db_driver.execute_query(clear, database_=backend_under_test.database)
+    clear(db_driver, backend_under_test)
 
 
 @pytest.fixture(autouse=True)
@@ -321,8 +362,38 @@ def _end_background_work(item) -> None:
             merge = sys.modules.get("pangloss_cypher.merge")
             if merge is not None:
                 await merge.settle_second_passes()
+            await end_tasks_left()
 
     item.obj = ended
+
+
+# How long the tasks a test left running are given to end once they are cancelled
+TASKS_LEFT_TIMEOUT = 30.0
+
+
+async def end_tasks_left() -> list[str]:
+    """Cancel, and wait for, every task a test left running on its event loop (a writer of a `gather` whose sibling
+    raised, a worker not stopped): one that is cancelled in a transaction has it rolled back, which a task left
+    suspended does not, so its locks would be held while the event loop is not running, and the next test's sync wipe
+    of the database would wait for them for ever (seen on Neo4j, 2026-12-17). Says which, in a warning; gives their
+    names"""
+    import asyncio
+
+    current = asyncio.current_task()
+    left = [t for t in asyncio.all_tasks() if t is not current and not t.done()]
+    if not left:
+        return []
+    names = [f"{t.get_name()}: {t.get_coro()!r}" for t in left]
+    logger.warning("A test left %s task(s) running; cancelled: %s", len(left), names)
+    for task in left:
+        task.cancel()
+    _, pending = await asyncio.wait(left, timeout=TASKS_LEFT_TIMEOUT)
+    if pending:
+        raise RuntimeError(
+            f"{len(pending)} task(s) a test left running did not end within {TASKS_LEFT_TIMEOUT} s of being "
+            f"cancelled: {[repr(t.get_coro()) for t in pending]}"
+        )
+    return names
 
 
 @pytest.fixture

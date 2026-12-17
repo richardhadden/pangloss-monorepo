@@ -111,5 +111,17 @@ logger.warning("Letter %s has no date", letter.id)       # an id, not the letter
 ```
 
 Follow the same rules: no secrets and no content, and a name from a user with `%r`, so it cannot make a line of its
-own. The SDK (`pangloss.sdk.client`) logs but sets up no handler: a script that uses it sets up its own
+own.
+
+Pangloss's own handler redacts what it writes. A handler of your own (a file, a log service), on `pangloss` or any
+other logger, does not: put `RedactFilter` on the handler, and its lines are redacted as Pangloss's are (message,
+arguments and traceback; the server does this for uvicorn's loggers):
+
+```python
+from pangloss_core.logs import RedactFilter
+
+handler = logging.FileHandler("imports.log")
+handler.addFilter(RedactFilter())
+logging.getLogger("my_imports").addHandler(handler)
+``` The SDK (`pangloss.sdk.client`) logs but sets up no handler: a script that uses it sets up its own
 (`logging.basicConfig(level="INFO")`).

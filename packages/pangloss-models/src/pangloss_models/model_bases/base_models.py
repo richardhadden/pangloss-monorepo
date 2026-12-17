@@ -538,7 +538,10 @@ class _APIHeadMeta(_BaseObject):
     created_by: list[Creator] = Field(default_factory=list)
     # The admin who wrote it in the name of those, if it was not written by its creator
     uploaded_by: str | None = None
-    created_when: datetime.datetime
+    created_when: datetime.datetime = Field(
+        description="When it was made: the time in its record of creation, the same in what a create gives back "
+        "(`save()`, or a POST asking for the whole view) as in every later read"
+    )
     updated_by: str | None
     # The others whose changes the latest update wrote (`pangloss_models.creators.writing_with`)
     updated_with: list[str] = Field(default_factory=list)

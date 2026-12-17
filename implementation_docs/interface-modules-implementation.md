@@ -642,6 +642,9 @@ Done afterwards (2026-10-29):
 - **`newItemFields` (2026-11-05, for Zotero).** The same props, for components drawn first among the fields of a new item's
   form: rows of its grid, usually a `FieldRow` (exported). Drawn by `ItemFields` given `newItem` (the `NewItemForm`), which
   both the page's `ItemForm` and the dialog of a relation (`EntityCreateForm`) give, so the dialog has `sendBy` too.
+  In the dialog only, `NewItemForm.use(item)` (2026-12-17) takes an item that is there already in place of the one
+  being made: the dialog closes and the field gets it as if it were picked (pangloss_names' "Did you mean…?");
+  `NewItemForm.usable(item)` says whether the field would take it (its types or below, not its `exclude`).
   `useModules().newItemFields()`; `Manifest.new_item_fields`. Tested by `NewItemActions.test.tsx`.
 - **`InterfaceMeta(hide_on_forms=...)` (2026-11-05).** Fields the forms of a model do not show: names, or a function of
   the class exported (for a package's base: Zotero shows `item_type_override` only on classes that name item types). The

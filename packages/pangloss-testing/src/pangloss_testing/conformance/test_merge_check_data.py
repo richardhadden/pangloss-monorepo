@@ -6,7 +6,7 @@ from typing import no_type_check
 import pytest
 from pangloss_core import storage_of
 
-from .helpers import run
+from .helpers import DATABASE_NAME, run
 from .merge_support import declare, edges_to, make, moves_of, person, ref
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -172,3 +172,58 @@ async def test_the_merges_that_stand_of_a_class_are_found_until_they_are_undone(
 
     await m.Person.unmerge(merge.id)
     assert await ops().merges_of_classes(["Person"]) == []
+
+
+@no_type_check
+async def test_every_node_is_found_by_the_index_on_its_id(db_driver, clear_database):
+    m = declare()
+    a = await person(m, "A")
+    await make(m.Mention, "Of A", of=ref(a))
+    assert await ops().nodes_missing_from_id_index() == []
+
+
+@no_type_check
+async def test_a_node_the_index_on_id_does_not_find_is_said_with_which_index(
+    db_driver, clear_database, monkeypatch
+):
+    """(seen on Memgraph after long rolled-back transactions, `implementation_docs/entity-identity.md`: here the
+    seeks are made to miss one node, which cannot be done to the database's index on purpose)"""
+    from pangloss_cypher import read_functions
+
+    m = declare()
+    a = await person(m, "A")
+    mention = await make(m.Mention, "Of A", of=ref(a))
+    for name in ("SEEK_IDS_QUERY", "SEEK_HEAD_IDS_QUERY"):
+        monkeypatch.setattr(
+            read_functions,
+            name,
+            getattr(read_functions, name).replace(
+                "RETURN", f"WHERE n.id <> '{mention.id}' RETURN"
+            ),
+        )
+    assert await ops().nodes_missing_from_id_index() == [
+        {
+            "id": str(mention.id),
+            "type": "Mention",
+            "missing_from": ["PGIndexableNode(id)", "HeadNode(id)"],
+        }
+    ]
+
+
+@no_type_check
+async def test_the_nodes_are_read_by_their_label_not_by_the_index_that_is_checked(
+    db_driver, clear_database
+):
+    from pangloss_cypher import read_functions
+    from pangloss_testing.backends import under_test
+
+    declare()
+    with db_driver.session(database=DATABASE_NAME) as session:
+        result = session.run("EXPLAIN " + read_functions.SCANNED_IDS_QUERY)
+        if under_test().name == "neo4j":
+            plan = str(result.consume().plan)
+            assert "NodeByLabelScan" in plan and "NodeIndex" not in plan, plan
+        else:
+            plan = " ".join(row["QUERY PLAN"] for row in result.data())
+            # (a scan of every node, or of the label: not `ScanAllByLabelProperties (n :PGIndexableNode {id})`)
+            assert "ScanAll" in plan and "{id}" not in plan, plan

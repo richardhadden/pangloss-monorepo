@@ -160,6 +160,12 @@ whose name is of a secret's form (below) is taken as secret, marked or not.
   setting's name, so that a short secret does not eat ordinary words (inside another word, "aq7xb", it is left).
   Not covered: what uvicorn itself logs (an error in an app's middleware outside the API's own, which uvicorn's
   loggers write) and a client's own logs.
+- **An answer below 400 is not read, on purpose** (decided 2026-12-17). It is what a route chose to give, made from
+  the data and the models and not from an exception's text, and holding and reading each one would cost every
+  request, large reads and the RDF of a whole class most; that no route gives a secret is tested instead, by
+  `test_secret_settings.py`, which looks for every secret's value in the OpenAPI document (`pangloss openapi`) and in
+  the answer of the one route that gives settings, `GET /api/calendar/settings` (the calendar's default and span;
+  no other route gives a setting, and a new path that names settings fails the test until it is listed there).
 - **A name of a secret's form is marked.** `LOOKS_SECRET` (`*_KEY`, `*_SECRET*`, `*_PASSWORD*`, `*_TOKEN*`,
   `PASSWORD`, `TOKEN`) is no rule of the settings, but the framework's test
   (`packages/pangloss-cli/tests/test_secret_settings.py`) fails for a setting of the core, a database, the client or a

@@ -261,6 +261,7 @@ Design, decisions and what differs from the plan: [review-update-plan.md](review
 | Confirming an `IdentificationByToolchain` (of `pangloss-library`, known by name) | `identify.py`; `/api/review/identifications…` |
 | `GET /api/review/tasks/summary` | `reconcile.task_counts` |
 | Interface: tabs and "Tasks of", `/review/reconciliations`, `/review/identifications`, the chip with a spanner, the form's row, the Confirm button | the module's `ReviewTabs`, `Reconciliations`, `Identifications`, `UnreconciledCard`, `UnreconciledEditor`, `ReconcilePanel`, `ConfirmDialog`, `SuggestionAction` |
+| Other modules' links among the tabs (2026-12-17): the place `reviewTasks` (`places` of the manifest), drawn after the three tabs, each part in its own `Loading` and `Errored`, given no props; the core interface module fills it with **Merges** (`MergesReviewTask`: to `/merges`, with the count of open proposals) | `ReviewTabs` |
 
 ## Not in this package
 

@@ -263,3 +263,45 @@ test("a read page's item that nothing cites still offers its parts that can be c
   // (an entity is never cited)
   expect(pageCiteTarget(deedProject, { id: "x", type: "Person", label: "Ann" })).toBeUndefined();
 });
+
+test("a reified relation document a Cites field may cite has Cite on its head too", async () => {
+  const project: ModelDefinitions = {
+    models: {
+      Charter: model("Charter", "Document", [
+        relation("witnessed", [{ kind: "reifiedRelationDocument", type: "Witnessing", edgeModel: null, params: {} }]),
+      ]),
+      Witnessing: model("Witnessing", "ReifiedRelationDocument", [relation("target", [{ kind: "entity", type: "Person", edgeModel: null }])]),
+      Person: model("Person", "Entity"),
+      Gloss: model("Gloss", "Document", [relation("glosses", [{ kind: "document", type: CITATION, edgeModel: null, cites: ["Witnessing"] }])]),
+    },
+    enums: {},
+  };
+  const item = {
+    id: "c1",
+    type: "Charter",
+    label: "Charter",
+    witnessed: [{ id: "w1", type: "Witnessing", label: "Witnessed by Ann", target: [{ id: "p1", type: "Person", label: "Ann" }] }],
+  };
+  const container = document.createElement("div");
+  document.body.append(container);
+  dispose = render(
+    () => (
+      <SessionProvider user={() => demo}>
+        <ToastsProvider>
+          <ClipboardProvider owner={() => "demo"}>
+            <ComponentsProvider components={{ ReferenceChip } as ComponentMap}>
+              <ModelsProvider definitions={project}>
+                <ModulesProvider modules={[]}>
+                  <ItemContents item={item} cite={pageCiteTarget(project, item)} />
+                </ModulesProvider>
+              </ModelsProvider>
+            </ComponentsProvider>
+          </ClipboardProvider>
+        </ToastsProvider>
+      </SessionProvider>
+    ),
+    container,
+  );
+  await settle();
+  expect(citeButtons().map((button) => button.getAttribute("aria-label"))).toEqual(["Cite Witnessed by Ann"]);
+});

@@ -182,9 +182,30 @@ def named() -> dict[str, list[str]]:
     }
 
 
+def definition_extras(model: type) -> dict[str, Any]:
+    """What the interface is told of a class (`hooks.definition_extras`): `named` on each class of documents or
+    entities that is not abstract and has names (`has_names`), so that the form of a new one asks for those by the
+    name typed ("Did you mean…?") only where it can; nothing for any other, and nothing at all in a project that
+    does not install this app (the hook is registered when the package is imported, whoever imports it)"""
+    from pangloss_names.settings import APP, _settings
+
+    if APP not in list(getattr(_settings(None), "INSTALLED_APPS", None) or []):
+        return {}
+    if _kind(model) not in ITEM_KINDS or _is_generic(model):
+        return {}
+    if getattr(getattr(model, "_meta", None), "abstract", False):
+        return {}
+    return {"named": True} if has_names(model) else {}
+
+
 def install() -> None:
+    from pangloss_models import hooks
+
     if check_meta not in ModelRegistry.after_finalise:
         ModelRegistry.after_finalise.append(check_meta)
+    # (which classes have names, told to the interface: its "Did you mean…?" asks of those only)
+    if definition_extras not in hooks.definition_extras:
+        hooks.definition_extras.append(definition_extras)
 
 
 # (done as soon as a model can say it, whether or not the app is installed)

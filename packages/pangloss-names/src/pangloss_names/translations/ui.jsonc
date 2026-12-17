@@ -1,0 +1,9 @@
+// The fixed text of the interface module of pangloss_names ("Did you mean…?" in the form of a new item): {"key":
+// {"language": "text"}}. Read for every installed app, after the interface's own; a project changes or adds a language
+// in its own translations/ui.jsonc.
+{
+  "names_did_you_mean": { "en": "Did you mean…?", "de": "Meinten Sie…?", "fr": "Vouliez-vous dire… ?" },
+  "names_did_you_mean_note": { "en": "Already there, by a name like the one typed", "de": "Schon vorhanden, mit einem ähnlichen Namen wie dem eingegebenen", "fr": "Déjà présent, sous un nom proche de celui saisi" },
+  "names_use_this_one": { "en": "Use this one", "de": "Diesen verwenden", "fr": "Utiliser celui-ci" },
+  "names_use_named": { "en": "Use {label} instead of making a new one", "de": "{label} verwenden, statt einen neuen anzulegen", "fr": "Utiliser {label} au lieu d’en créer un nouveau" }
+}

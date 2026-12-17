@@ -374,6 +374,21 @@ async def test_a_node_deleted_in_the_same_transaction_is_not_found_and_nothing_f
     assert nearest not in [r["of"] for r in rows]
 
 
+async def test_the_search_is_not_one_the_database_says_is_deprecated(
+    db_driver, ten_nodes
+):
+    """(Neo4j 2026.10 deprecates `db.index.vector.queryNodes` for the `SEARCH` clause, which it uses)"""
+    cypher, parameters = search()
+    with db_driver.session(database=DATABASE_NAME) as session:
+        summary = session.run(cypher, **parameters).consume()
+    said = [
+        status.status_description
+        for status in summary.gql_status_objects
+        if "deprecat" in str(status.status_description).lower()
+    ]
+    assert said == []
+
+
 async def test_the_index_name_is_checked():
     with pytest.raises(ValueError, match="not the name of an index"):
         dialect().vector_search("x') YIELD node RETURN node //", "$k", "$vector")

@@ -91,7 +91,7 @@ def rebuild(
 @cli.command()
 def status(ctx: typer.Context) -> None:
     """For each part and profile: the generation in use, when it was built, how many vectors, and whether a rebuild
-    is due, and why. (`pangloss check` cannot say so: it does not read the database)"""
+    is due, and why. (`pangloss check --database` says whether a rebuild is due too)"""
     from pangloss_vectors.status import status as reading
 
     found = run_connected(ctx, reading)

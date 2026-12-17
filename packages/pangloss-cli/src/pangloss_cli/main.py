@@ -142,10 +142,18 @@ def check(
     stubs: bool = typer.Option(
         False, "--write-stubs", help="If the models are sound, write their stubs too"
     ),
+    database: bool = typer.Option(
+        False,
+        "--database",
+        help="If the models are sound, make the installed apps' checks that read the database too "
+        "(`database_checks` in an app's checks.py)",
+    ),
 ) -> None:
     """Say what is wrong with the models, at the file and line, without a database
 
     Reports every field that initialising the models would refuse, and the warnings.
+    With --database, the installed apps' checks that read the database are made too
+    (for example, whether the vectors of similarity are due for a rebuild).
     Exits with 1 if there is an error."""
     project: Project = ctx.obj
 
@@ -159,6 +167,8 @@ def check(
     )
     from pangloss_models.editor_schema import editor_schema
     from pangloss_models.typestubs import write_stubs
+
+    from pangloss_cli.database_checks import database_diagnostics
 
     diagnostics: list[Diagnostic] = []
     descriptions: dict[str, str] = {}
@@ -189,6 +199,11 @@ def check(
                 if stubs:
                     write_stubs(root)
                 diagnostics += unmigrated_diagnostics(project)
+                if database:
+                    try:
+                        diagnostics += database_diagnostics(project)
+                    except Exception as error:
+                        diagnostics.append(diagnostic_of_exception(error, root))
             # (best effort: what is complete is offered even if some model is not)
             try:
                 schema = editor_schema()

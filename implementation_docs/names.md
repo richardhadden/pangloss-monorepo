@@ -45,8 +45,8 @@ the models).
 | ✅ | Measured on the planted world at 32,137 people: by name alone, with and without the table, and with the graph (steps 8.1 and 8.2, through the maths) |
 | ✅ | Measured through the part at size, on both backends (step 8.6): below, "8.6 measured" |
 | ⏳ | A typology as a table of variants: what it would mean (a type's subtypes as its variants?) is the user's to say when it is wanted (the plan, 8.5) |
-| ✅ | A route for a search by a name (2026-12-10): `GET /api/names/search`, below; no interface asks it |
-| ⏳ | Anything in the interface ("did you mean…?" as a person is made: phase 10 and after) |
+| ✅ | A route for a search by a name (2026-12-10): `GET /api/names/search`, below; the interface asks it as an item is made ("Did you mean…?", below) |
+| ✅ | "Did you mean…?" as an item of a named class is made (2026-12-17): the interface module `pangloss_names`, below |
 
 ## What the name part is for
 
@@ -225,8 +225,19 @@ found.status, found.hits                                          # as pangloss_
   route says it), and `results` the reference view of each hit as a list gives it, with its `score`, nearest first.
   What the reader may see as the similar route decides it: unpublished documents only to a reader logged in. Reading
   needs no login. A search that cannot be made is a 422 whose `error` is the refusal's class (above), `detail` its
-  message. No interface asks it yet (what "did you mean…?" should look like is open), and the SDK has no function
-  for it: no add-on's route is in the SDK's protocol.
+  message. The interface asks it as an item is made ("Did you mean…?", below). The SDK has no function for it: no
+  add-on's route is in the SDK's protocol.
+- ✅ **"Did you mean…?"** (2026-12-17): `pangloss_names` is an interface module (`interface/`). The export marks
+  each concrete Document or Entity class with names (`has_names`) as `extras.named` (`meta.definition_extras`, through
+  `hooks.definition_extras`; only in a project whose `INSTALLED_APPS` has `pangloss_names`, as the hook is registered
+  on import), and the module's `newItemFields` row `DidYouMean` is drawn for those classes only: on a
+  new item's page and in the create-entity dialog of a field. Once the label has three characters, and 300 ms after
+  the last key, it asks the route for five of the same class (an answer to an older label is dropped) and shows them
+  as chips under "Did you mean…?". On the page a chip links to the item; in the dialog it is not a link but has a
+  "Use this one" button, which closes the dialog and puts the item in the field as if it were picked
+  (`NewItemForm.use`). In the dialog only those the field would take are listed (`NewItemForm.usable`: of the
+  field's types or below them, and none of its `exclude`), ten asked for so that five can still be shown. Nothing is
+  shown while the name part is `pending`, when nothing is found, or when the route fails.
 
 **What a hit's score is.** The query has only the name part; the stored vectors of a profile have every part it
 weighs, each at length one times the square root of its weight, end to end (`store.Layout.combine`). So a hit's score

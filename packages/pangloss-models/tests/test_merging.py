@@ -419,6 +419,62 @@ def test_the_label_is_the_absorbed_entitys_only_where_the_survivor_has_none():
 
 
 @no_type_check
+def test_the_label_is_worked_out_again_by_the_template_of_the_class_the_survivor_takes():
+    from pangloss_models.label_templates import fill_labels
+
+    class Person(Entity):
+        _meta = Entity.Meta(label_template="{surname}")
+        surname: str | None = None
+
+    class Poet(Person):
+        _meta = Entity.Meta(label_template="{surname}, poet")
+
+    class Place(Entity):
+        name: str | None = None
+
+    class Town(Place):
+        _meta = Entity.Meta(label_template="{name} (town)")
+
+    initialise()
+
+    async def read_labels(ids):
+        return {}
+
+    def written(result, survivor, absorbed):
+        values = merged_values(result, survivor, absorbed)
+        db = result.Update(**values)._to_db_model()
+        asyncio.run(fill_labels(db, read_labels))
+        return db.label, db.label_auto
+
+    # (a label that was worked out is worked out again, by the template of the narrower class)
+    assert written(
+        Poet,
+        {"id": A, "label": "Donne", "label_auto": True, "surname": "Donne"},
+        {"id": B, "label": "J. Donne, poet", "label_auto": True, "surname": "Donne"},
+    ) == ("Donne, poet", True)
+    # (one written by hand stays as it was, whatever the absorbed entity's says)
+    assert written(
+        Poet,
+        {"id": A, "label": "Dr Donne", "label_auto": False, "surname": "Donne"},
+        {"id": B, "label": "Donne, poet", "label_auto": True, "surname": "Donne"},
+    ) == ("Dr Donne", False)
+    # (a label of a class with no template was written by hand: it is not worked out by the narrower class's
+    # template because the absorbed entity's label was)
+    label, auto = written(
+        Town,
+        {"id": A, "label": "Old Sarum", "name": "Sarum"},
+        {"id": B, "label": "Sarum (town)", "label_auto": True, "name": "Sarum"},
+    )
+    assert label == "Old Sarum" and not auto
+    # (where the survivor has no label, the absorbed entity's is taken with its flag, and worked out if it was)
+    assert written(
+        Town,
+        {"id": A, "label": "", "name": "Sarum"},
+        {"id": B, "label": "x", "label_auto": True, "name": "Sarum"},
+    ) == ("Sarum (town)", True)
+
+
+@no_type_check
 def test_a_list_only_one_entity_has_is_still_a_list_and_a_class_without_rules_adds_no_label():
     Person, Poet, Soldier, PoetSoldier, Laureate, Group, *_ = people()
     values = merged_values(

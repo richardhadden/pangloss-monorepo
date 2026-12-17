@@ -260,7 +260,8 @@ pangloss vectors worker            # until stopped; --batch N: how many items it
   `VECTORS_GRAPH_SEES`, a `FastRPMeta`): `pangloss vectors status` then says "rebuild due" and why, and so does
   `/admin`. Until the rebuild the old vectors are used.
 
-`pangloss check` does not say a rebuild is due (it reads no database): use `pangloss vectors status`.
+`pangloss check --database` says so too, as a warning for each part and profile that is due (plain `pangloss check` reads
+no database).
 
 **Hubs.** A save near something joined to tens of thousands of items (a much-cited source) would have the worker
 read much of the database. Past `FASTRP_REFRESH_CAP` nodes (50,000) it writes approximate vectors for that save

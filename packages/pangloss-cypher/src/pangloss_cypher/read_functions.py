@@ -928,6 +928,60 @@ async def citations_pointing_at_nothing(tx: Transaction) -> list[dict[str, Any]]
     return await citations.pointing_at_nothing(tx)
 
 
+# The ids of the nodes, by a scan of the label: not by the index on `id`, which is what is checked (nor with a test of
+# `id` that Memgraph could answer from that index)
+SCANNED_IDS_QUERY = (
+    "MATCH (n:PGIndexableNode) RETURN n.id AS id, n.type AS type, n:HeadNode AS head"
+)
+# Of the ids given, those the indexes on `id` find (of every indexable node; of the head nodes)
+SEEK_IDS_QUERY = (
+    "UNWIND $ids AS id MATCH (n:PGIndexableNode {id: id}) RETURN DISTINCT n.id AS id"
+)
+SEEK_HEAD_IDS_QUERY = (
+    "UNWIND $ids AS id MATCH (n:HeadNode {id: id}) RETURN DISTINCT n.id AS id"
+)
+ID_SEEK_BATCH = 10_000
+
+
+@read_transaction
+async def nodes_missing_from_id_index(tx: Transaction) -> list[dict[str, Any]]:
+    """The nodes that a scan of their label finds and a seek of the index on `id` does not (`id`, `type`, and which
+    index misses it: `PGIndexableNode(id)`, `HeadNode(id)`). Such a node reads as not there wherever it is looked up
+    by its id. Seen twice on Memgraph 3.14, after long transactions that were rolled back (merge previews: the
+    "Found, not fixed" of `implementation_docs/entity-identity.md`); writing the property again (`SET n.id = n.id`)
+    put the node back in the index. For `pangloss check-data`. (Every node with an id is read once, and each id
+    sought in batches: linear in the nodes)"""
+    scanned = [
+        row
+        for row in await (await tx.run(SCANNED_IDS_QUERY)).data()
+        if row["id"] is not None
+    ]
+    found: set[str] = set()
+    found_heads: set[str] = set()
+    for start in range(0, len(scanned), ID_SEEK_BATCH):
+        batch = scanned[start : start + ID_SEEK_BATCH]
+        ids = [row["id"] for row in batch]
+        found.update(
+            row["id"] for row in await (await tx.run(SEEK_IDS_QUERY, ids=ids)).data()
+        )
+        heads = [row["id"] for row in batch if row["head"]]
+        if heads:
+            found_heads.update(
+                row["id"]
+                for row in await (await tx.run(SEEK_HEAD_IDS_QUERY, ids=heads)).data()
+            )
+    missing = []
+    for row in scanned:
+        indexes = [] if row["id"] in found else ["PGIndexableNode(id)"]
+        if row["head"] and row["id"] not in found_heads:
+            indexes.append("HeadNode(id)")
+        if indexes:
+            missing.append(
+                {"id": row["id"], "type": row["type"], "missing_from": indexes}
+            )
+    return missing
+
+
 @read_transaction
 async def citations_of_classes(
     tx: Transaction, classes: list[str]

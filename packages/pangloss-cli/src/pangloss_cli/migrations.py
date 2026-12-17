@@ -1305,7 +1305,8 @@ def check_data_command(
         unreadable = True
     left = report_merged_check(project, move_merged, user)
     report_citations_check(project)
-    if unreadable or left:
+    unindexed = report_id_index_check(project)
+    if unreadable or left or unindexed:
         raise typer.Exit(1)
 
 
@@ -1557,6 +1558,42 @@ def report_citations_check(project: Project) -> None:
         )
     if len(lost) > 20:
         typer.secho(f"  ... and {len(lost) - 20} more", fg="yellow", err=True)
+
+
+def report_id_index_check(project: Project) -> bool:
+    """Say which nodes the index on `id` does not find (seen on Memgraph after long rolled-back transactions), with
+    the repair: they read as not there wherever they are looked up by their id. Whether there are any"""
+    from pangloss_core import storage_of
+
+    async def check() -> list | None:
+        operations = storage_of().operations
+        if not hasattr(operations, "nodes_missing_from_id_index"):
+            return None
+        return await operations.nodes_missing_from_id_index()
+
+    missing = run_with_database(project, check)
+    if not missing:
+        return False
+    typer.secho(
+        f"{len(missing)} nodes are not found by the index on their id (they read as not there):",
+        fg="red",
+        err=True,
+    )
+    for row in missing[:20]:
+        typer.secho(
+            f"  {row['type']} {row['id']} (not in {', '.join(row['missing_from'])})",
+            fg="red",
+            err=True,
+        )
+    if len(missing) > 20:
+        typer.secho(f"  ... and {len(missing) - 20} more", fg="red", err=True)
+    typer.secho(
+        "Writing the id again puts a node back in the index; found by the label of its type, not by the index that "
+        "misses it: MATCH (n:<type>) WHERE n.id = '<id>' SET n.id = n.id",
+        fg="yellow",
+        err=True,
+    )
+    return True
 
 
 def report_merged_check(project: Project, move: bool, user: str | None) -> bool:

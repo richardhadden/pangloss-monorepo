@@ -176,11 +176,16 @@ class Neo4jDialect:
     def vector_search(
         self, index: str, k: str, vector: str, carry: Sequence[str] = ()
     ) -> str:
-        # (its score is (1 + cosine) / 2; a node deleted is not given, `k` counted before)
+        # (the `SEARCH` clause of Cypher 25, in place of `db.index.vector.queryNodes`, deprecated for it in 2026.10:
+        # the same nodes and scores, by a `NodeVectorIndexSearch`. Its score is (1 + cosine) / 2; `k` is counted
+        # before a node deleted is left out. Unlike the procedure, it gives a node deleted earlier in the same
+        # transaction, which fails when read: such a node has no keys, and every vector node has one)
+        name = index_argument(index).strip("'")
         return (
-            f"CALL db.index.vector.queryNodes({index_argument(index)}, {k}, {vector}) "
-            "YIELD node, score AS pg_raw_score "
-            f"WITH {carried(carry)}node, 2 * pg_raw_score - 1 AS score"
+            f"MATCH (pg_vector_node) SEARCH pg_vector_node IN (VECTOR INDEX {name} FOR {vector} LIMIT {k}) "
+            "SCORE AS pg_raw_score "
+            f"WITH {carried(carry)}pg_vector_node AS node, 2 * pg_raw_score - 1 AS score "
+            "WHERE NOT isEmpty(keys(node))"
         )
 
     def vector_cosine(self, a: str, b: str) -> str:

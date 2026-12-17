@@ -88,7 +88,8 @@ version of the document each citation cited (`citedVersion`).
 - Or start from the document you want to cite: on its page, each part that some `Cites` field can cite has a **Cite**
   button on its head (the console has one for the page's own document, when its class can be cited). It puts the
   citation on the clipboard; in the citing document's form it is offered under each `Cites` field that allows its
-  class, and nowhere else. Click it there to paste it.
+  class, and nowhere else: not where the part already cites it, nor in the form of the document it cites. Click it
+  there to paste it.
 - A document that others cite says so above its contents ("Cited as evidence"), and in its form.
 - In the form, a part that a published document cites has a lock in its bar, "Cited as evidence by …"; click it to see
   the documents that cite it. It cannot be removed or cut there (nor what holds it), even by an admin.

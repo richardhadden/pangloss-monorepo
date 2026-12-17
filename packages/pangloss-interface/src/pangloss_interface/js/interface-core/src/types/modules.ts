@@ -140,6 +140,17 @@ export interface NewItemForm {
   sendBy: (
     sender: ((body: Record<string, unknown>) => Promise<{ id: string; type: string; label: string }>) | undefined,
   ) => void;
+  /**
+   * (the dialog of a relation's field only: on a new item's own page there is none) Takes an existing item in the
+   * place of the one being made, as if it had been found in the field's search, and closes the dialog: what a module
+   * that offers likely existing ones ("Did you mean…?") calls when one is chosen
+   */
+  use?: (item: { id: string; type: string; label: string }) => void;
+  /**
+   * (with `use`) Whether the field would take an existing item: of one of its types (or a class below one), and not
+   * one it never offers (the item the form is of, say). One it would not take is not offered to `use`
+   */
+  usable?: (item: { id: string; type: string }) => boolean;
 }
 
 /**

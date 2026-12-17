@@ -261,6 +261,9 @@ SourceReferenceView(id=UUID('01a197d5-429a-7437-8974-4247743b005b'), label='Roya
 A relation is read back as a summary of what it points at (its id, label and type), which is usually all a page needs.
 To see the whole source, `Source.get(found.source.id)`.
 
+`meta` says who made it and when: `found.meta.created_when` is the time in its record of creation, and what `save()`
+gave back has the same time, so the two can be compared.
+
 `list()` gives a page of results, and takes a search:
 
 ```python

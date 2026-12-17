@@ -4,7 +4,7 @@ import { useClipboard, useItemForm, useModels, useTranslations } from "../../con
 import type { ClipEntry } from "../../context";
 import { kindTint } from "../../primitives";
 import { clipValue, fitEdge, fitsEmbedded, fitsRelation, forPaste, getModel, isCitation, nodeIds } from "../../schema";
-import type { Env, FormData, Path } from "../../schema";
+import type { CitationPlace, Env, FormData, Path } from "../../schema";
 import type { EmbeddedField, RelationOption } from "../../types";
 import { plainTint } from "./styles";
 
@@ -189,11 +189,13 @@ export function RelationPasteSlot(props: {
   options: RelationOption[];
   env: Env;
   onPaste: (value: FormData) => void;
+  /** (for a citation) Where it would go: what is cited there already, and the form's own document */
+  place?: CitationPlace;
 }) {
   const definitions = useModels();
   return (
     <PasteSlot
-      fits={(entry) => fitsRelation(definitions, entry.value, props.options, props.env)}
+      fits={(entry) => fitsRelation(definitions, entry.value, props.options, props.env, props.place)}
       onPaste={(entry, value) => props.onPaste(fitEdge(value, props.options, props.env, entry.edgeModel))}
     />
   );

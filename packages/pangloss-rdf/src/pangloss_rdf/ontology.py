@@ -227,6 +227,7 @@ CORE_DATA_PROPERTIES = (
     "referenceCount",
     "reviewStatus",
     "standing",
+    "citedVersion",
     "earliest",
     "earliestStrict",
     "latestStrict",

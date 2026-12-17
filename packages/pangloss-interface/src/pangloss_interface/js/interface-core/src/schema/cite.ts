@@ -52,14 +52,30 @@ export function citationOf(target: CiteTarget): FormData {
   };
 }
 
+/** Where a citation would be put, for what the save would refuse */
+export interface CitationPlace {
+  /** What the part that would hold it cites already, in any of its fields (`citedIn`) */
+  cited?: ReadonlySet<string>;
+  /** The document of the form (none for one not yet made): what is in it is not cited from it */
+  headId?: string;
+}
+
 /**
  * Whether the citation `value` may be put in a relation whose option for citations is `option`: it names what it
- * cites, of a class the option's `cites` allows (or one below it), as the server checks
+ * cites, of a class the option's `cites` allows (or one below it), as the server checks; and, given `place`, not what
+ * the part cites already, nor anything of the form's own document (both refused by the save)
  */
-export function citationFits(definitions: ModelDefinitions, value: FormData, option: RelationOption): boolean {
+export function citationFits(
+  definitions: ModelDefinitions,
+  value: FormData,
+  option: RelationOption,
+  place: CitationPlace = {},
+): boolean {
   if (option.kind !== "document" || option.type !== value.type) return false;
   const target = value.targetType;
   if (typeof target !== "string" || typeof value.targetId !== "string" || typeof value.targetHeadId !== "string")
     return false;
+  if (place.cited?.has(value.targetId)) return false;
+  if (place.headId !== undefined && (value.targetHeadId === place.headId || value.targetId === place.headId)) return false;
   return citedClasses(definitions, option.cites ?? []).has(target);
 }

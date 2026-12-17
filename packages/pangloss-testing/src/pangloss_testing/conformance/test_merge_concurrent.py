@@ -458,3 +458,32 @@ async def test_nothing_is_merged_or_unmerged_while_the_database_is_migrated(
         run(db_driver, "MATCH (l:PGMigrationLock) DELETE l")
     assert merged_into(db_driver, b.id) is None
     assert merged_into(db_driver, c.id) == str(a.id)
+
+
+@no_type_check
+async def test_a_merge_that_finds_a_reference_gone_when_it_records_it_reads_again(
+    db_driver, clear_database, monkeypatch
+):
+    """(Neo4j, seen 2026-12-17 under concurrent writes: an update of a document that names the absorbed entity
+    committed between the merge's read of what refers to it and the taking of the documents' locks, so that what it
+    recorded was not what it had found.) The merge's transaction is run again, from the read, and is made"""
+    from pangloss_cypher import merge
+
+    m = declare()
+    a, b = await person(m, "A"), await person(m, "B")
+    await make(m.Mention, "Of B", of=ref(b))
+    record = merge._record_moves
+    calls = []
+
+    async def first_finds_nothing(*args, **kwargs):
+        calls.append(1)
+        recorded = await record(*args, **kwargs)
+        return 0 if len(calls) == 1 else recorded
+
+    monkeypatch.setattr(merge, "_record_moves", first_finds_nothing)
+    result = await m.Person.merge(absorb=b.id, into=a.id)
+
+    assert len(calls) == 2
+    assert result.merge.moved == 1
+    assert merged_into(db_driver, b.id) == str(a.id)
+    assert edges_to(db_driver, b.id) == []

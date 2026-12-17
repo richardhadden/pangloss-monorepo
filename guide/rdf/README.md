@@ -158,6 +158,7 @@ How the other kinds of thing are written:
 | A `ReifiedRelation`, `SemanticSpace` or `Conjunction` | A node of its own, with its fields as relations |
 | A generic (`InRole[Person]`, `InRole[Group]`) | One class, `demo:InRole` |
 | An entity's URL id | `owl:sameAs` that URL |
+| A citation (`Cites[Statement]`) | The citing document `dcterms:references` what it cites; the citation's node says so as a statement, with `core:citedVersion`, the version cited. Nothing for what the reader may not see, what is gone, or a class not exported |
 
 Not exported: reverse relations (the ontology has `owl:inverseOf` instead), `DBField`s, what `pangloss-derived` derives,
 past versions, and anything deleted.

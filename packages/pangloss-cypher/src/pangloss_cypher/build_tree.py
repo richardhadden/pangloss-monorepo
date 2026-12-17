@@ -69,6 +69,13 @@ def _list_order(edge: dict[str, typing.Any]) -> tuple[bool, int, str]:
     )
 
 
+class NodeRemovedWhileRead(Exception):
+    """A node of the tree came back with no properties: it was removed by a write that committed while the read ran
+    (Neo4j reads what is committed as each part of a query runs, not one snapshot: seen 2026-12-17, a document read
+    while another transaction updated it). The transaction is to be run again (`transactions.logging_queries` makes it
+    an error the driver retries)"""
+
+
 def build_tree(
     root: dict[str, typing.Any],
     root_labels: list[str],
@@ -85,6 +92,10 @@ def build_tree(
         node = dict(properties)
         if "Entity" in labels and properties is not root:
             return node
+        if "id" not in properties:
+            raise NodeRemovedWhileRead(
+                f"a node with the labels {labels} and no id in the tree of {root.get('id')}"
+            )
 
         for edge in edges_from.get(properties["id"], []):
             child = build(edge["target"], edge["target_labels"])

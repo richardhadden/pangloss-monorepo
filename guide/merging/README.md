@@ -105,7 +105,8 @@ The setting `MERGE_DIRECTLY` says who merges, and undoes a merge, without anyone
 | `"none"` | Nobody |
 
 Everyone else **proposes** a merge, and a **different** user verifies it, which carries it out (or rejects it,
-with a reason). Undoing follows the same rule. The commands above are not subject to the setting: whoever can run
+with a reason). Undoing follows the same rule. In the web interface the open proposals are on the **Merges** page,
+which the review console links to, with how many are open. The commands above are not subject to the setting: whoever can run
 `pangloss` on the server can merge.
 
 A merge that would write more than `MERGE_LIMIT` documents (1,000) is made only by an admin over the API, or with

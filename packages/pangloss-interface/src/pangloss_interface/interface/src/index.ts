@@ -30,5 +30,7 @@ export default defineModule({
   slots: {
     admin: { Merges: () => import("./components/MergesAdminSection") },
     historyEntry: { UndoMerge: () => import("./components/HistoryMergeEntry") },
+    // (beside review's kinds of task: the merges that wait for someone, proposed or proposed to be undone)
+    reviewTasks: { Merges: () => import("./components/MergesReviewTask") },
   },
 });

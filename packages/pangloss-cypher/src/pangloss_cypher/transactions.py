@@ -15,6 +15,7 @@ from pangloss_core import BaseSettings
 from pangloss_core.settings import core_setting
 from pangloss_models import PanglossReadOnlyError, PanglossSearchTimeoutError
 
+from pangloss_cypher.build_tree import NodeRemovedWhileRead
 from pangloss_cypher.dialect import Dialect
 from pangloss_cypher.transaction import Transaction as Transaction
 
@@ -128,7 +129,10 @@ def logging_queries(
             tx = LoggedTransaction(tx, queries)  # ty: ignore[invalid-assignment]
         if dialect is not None:
             tx = dialect.wrap_transaction(tx)
-        return await func(tx, *args, **kwargs)
+        try:
+            return await func(tx, *args, **kwargs)
+        except NodeRemovedWhileRead as error:
+            raise ReadAgain(str(error)) from error
 
     logged.__qualname__ = getattr(func, "__qualname__", "transaction")
     return logged
@@ -151,6 +155,14 @@ def translating_timeouts(work, is_timeout: Callable[[Exception], bool]):
             ) from None
 
     return translated
+
+
+class ReadAgain(neo4j.exceptions.TransientError):
+    """What a transaction read was changed under it by a write that committed meanwhile, so that it does not hang
+    together (`build_tree.NodeRemovedWhileRead`): the driver runs the transaction again, as for a transient error"""
+
+    def is_retryable(self) -> bool:
+        return True
 
 
 class ConflictReported(neo4j.exceptions.TransientError):

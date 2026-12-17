@@ -394,19 +394,21 @@ def merged_values(
     `survivor` and `absorbed` are the two entities as they are edited (the dump of each one's `EditView`, without
     `meta`).
 
-    - the label, and every single value: the survivor's, or the absorbed entity's where the survivor has none;
+    - the label, and every single value: the survivor's, or the absorbed entity's where the survivor has none (the
+      label with its `label_auto`, from the same entity);
     - every list (of values, or of relations): both, without repeats;
     - the URLs: both;
     - the absorbed entity's label goes where the class says (`MergeRules(label_into=...)`);
     - a relation to either of the two is left out."""
     fields = result._meta.field_definitions.fields
     values: dict[str, Any] = {"id": survivor["id"], "type": result.__name__}
+    # (the label and whether it is worked out are taken together, from the one entity whose label is kept: a label
+    # with no `label_auto`, of a class with no template, was written by hand and stays so in a class with one. With
+    # `label_auto` true it is worked out again, by the template of the class the survivor takes, on the write)
+    whose = absorbed if _empty(survivor.get("label")) else survivor
     for name in ("label", "label_auto"):
-        if name in result.Update.model_fields and (
-            name in survivor or name in absorbed
-        ):
-            mine = survivor.get(name)
-            values[name] = absorbed.get(name) if _empty(mine) else mine
+        if name in result.Update.model_fields and name in whose:
+            values[name] = whose[name]
     for name, definition in fields.items():
         if name not in result.Update.model_fields or definition.db_field:
             continue

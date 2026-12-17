@@ -7,6 +7,7 @@ import type { EmbeddedField, ModelDefinition, ModelDefinitions, RelationOption }
 import { getModel } from "./lookup";
 import { citationFits } from "./cite";
 import { envOf, isCitation, optionFor, resolveOptions } from "./typeChoices";
+import type { CitationPlace } from "./cite";
 import type { Env } from "./typeChoices";
 import type { FormData } from "./formValue";
 
@@ -109,11 +110,13 @@ export function fitsRelation(
   value: FormData,
   options: RelationOption[],
   env: Env,
+  /** (a citation) Where it would go: what is cited there already, and the form's own document */
+  place?: CitationPlace,
 ): boolean {
   const type = typeof value.type === "string" ? value.type : undefined;
   const option = type ? optionFor(resolveOptions(options, env), type) : undefined;
   // (a citation, "Cite" on a document's page: of a class the field cites, or one below it)
-  if (isCitation(type)) return !!option && citationFits(definitions, value, option);
+  if (isCitation(type)) return !!option && citationFits(definitions, value, option, place);
   const model = type ? getModel(definitions, type) : undefined;
   if (!option || !model || option.kind === "unknown") return false;
   if (model.kind === "Entity") return option.kind === "entity" && typeof value.id === "string";

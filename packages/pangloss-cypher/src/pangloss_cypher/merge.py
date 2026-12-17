@@ -81,6 +81,7 @@ from pangloss_cypher.relink import (
     remove_edges,
 )
 from pangloss_cypher.transactions import (
+    ReadAgain,
     Transaction,
     current,
     dialect,
@@ -535,8 +536,12 @@ async def _move(
             tx, merge_id, field, reverse, absorbed, rows, late
         )
         if recorded != expected:
-            raise PanglossWriteError(
-                f"The merge found {expected} `{field}` edges to move and recorded {recorded}: nothing was merged"
+            # (an update of one of the heads committed between the read of what refers to the absorbed entity and
+            # the taking of the heads' locks: on Neo4j, which reads what is committed, and whose lock of the entity,
+            # taken by marking it, does not hold back a change of an edge to it. Read again, from the start)
+            raise ReadAgain(
+                f"The merge found {expected} `{field}` edges to move and recorded {recorded}: an update of a head "
+                "that refers to the absorbed entity was made meanwhile"
             )
         going = [row["source"] for row in rows if not row["dropped"]]
         dropping = [row["source"] for row in rows if row["dropped"]]

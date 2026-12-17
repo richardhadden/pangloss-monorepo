@@ -31,7 +31,7 @@ of what is cited) is in the storage package (`pangloss_cypher.citations`).
 import contextlib
 import contextvars
 from collections.abc import Generator
-from typing import Any, ClassVar, Literal, TypeVar
+from typing import Any, ClassVar, Literal, TypedDict, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel, model_validator
@@ -279,6 +279,15 @@ def basis_class() -> type:
         )
 
     return PGCitedBasis
+
+
+class CitedReference(TypedDict):
+    """(For a type checker: the stubs, `pangloss make-stubs`) what a `Create` may take for a citation, a reference to
+    what it cites, which the citation's class reads as a new citation of it (`from_reference`). Not an `Update`, which
+    refuses it (`refuse_reference_in_update`)"""
+
+    type: str
+    id: UUID | str
 
 
 class Cites[Target](BaseModel):

@@ -191,6 +191,7 @@ An app is a Python package named in `INSTALLED_APPS`: a library (`pangloss_revie
 | `derived.py` | `pangloss_derived` | Rules that derive relations |
 | `settings.py` with `Setting`s at its top level | the settings, at `initialise()` | Its settings: name, type, default, description, read with `X.get(settings)`; checked against their types, listed by `pangloss settings` (`implementation_docs/settings.md`, "An app's settings") |
 | `admin.py` with `jobs` (`JobKind`s) | `pangloss_admin` | Long-running jobs started from `/admin`, each in a process of its own (`implementation_docs/admin.md`). Work too heavy for the server's event loop goes here, not in a `BackgroundTask` |
+| `checks.py` with `database_checks` (async functions giving `Diagnostic`s or strings, which are warnings) | `pangloss check --database` only | Checks that read the database (`pangloss_vectors`: a rebuild due; `pangloss_criteria`: descriptions whose criteria no longer fit). Never run by plain `pangloss check` nor at import; a check that raises is an error naming it (`pangloss_cli/database_checks.py`) |
 | `requires = {"cypher"}` in `__init__.py` | CLI and server, at start | What it needs of the backend's capabilities |
 
 The general hooks in the core that packages use, instead of the core knowing about them:

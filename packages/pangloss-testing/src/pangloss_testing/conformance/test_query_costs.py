@@ -468,3 +468,70 @@ async def test_a_read_does_no_more_work_when_the_database_has_more_in_it(
     finally:
         forget_statistics(db_driver)
     assert all(alone.values()), alone
+
+
+@no_type_check
+async def test_what_refers_to_an_entity_is_tested_for_a_deleted_head_without_reading_the_others(
+    clear_database, db_driver
+):
+    """`$incoming` of an entity, from a document inside another (as a description of the people a derived document
+    names asks it, among the ids of the people written): whether the referring node's head is deleted or hidden is
+    found by walking up from it to its head, not by reading every head node. The work is the same with two hundred
+    other documents about, planned with them and (Memgraph) before they were there. (`$incoming` of a document cited
+    goes to the head by its id instead, `head_shown`: walking up from a citation, Memgraph planned a scan of every
+    head; from the node that refers to an entity it does not: `implementation_docs/structured-search.md`)"""
+
+    class Person(Entity):
+        pass
+
+    class Acted(Document):
+        person: Person
+
+    class Factoid(Document):
+        statements: list[Acted]
+
+    initialise()
+    await initialise_database()
+    operations = storage_of().operations
+
+    async def factoid_about(person, label: str):
+        return await Factoid.Create(
+            label=label,
+            statements=[
+                {"label": label, "person": {"type": "Person", "id": person.id}}
+            ],
+        ).save()
+
+    ada = await Person.Create(label="Ada").save()
+    said = await factoid_about(ada, "Ada acted")
+    incoming = Match(where={"$incoming": [{"type": "Acted", "field": "person"}]})
+
+    async def found() -> list[str]:
+        result = await operations.search_ids_among(
+            [("ada", Person, incoming, [str(ada.id)], [])]
+        )
+        return [item["id"] for item in result["ada"].items]
+
+    async def work_of_search() -> int:
+        with recorded() as r:
+            assert await found() == [str(ada.id)]
+        return work(db_driver, r.reads())
+
+    replan(db_driver)
+    alone = await work_of_search()
+    for n in range(CROWD):
+        await factoid_about(await Person.Create(label=f"Someone {n:03}").save(), f"{n}")
+    rounds = {}
+    if under_test().name == "memgraph":
+        rounds["planned when it was alone"] = await work_of_search()
+    replan(db_driver)
+    try:
+        rounds["planned among the others"] = await work_of_search()
+    finally:
+        forget_statistics(db_driver)
+    grew = {name: w for name, w in rounds.items() if w > alone + SLACK}
+    assert not grew, f"alone {alone}, then {grew}"
+
+    # (and the head is tested: deleted, what it says of her is not found)
+    await Factoid.delete(said.id)
+    assert await found() == []

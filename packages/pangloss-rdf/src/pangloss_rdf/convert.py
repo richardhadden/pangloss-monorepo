@@ -12,6 +12,7 @@ from typing import Any
 
 from pangloss_core.settings import get_settings
 from pangloss_models import ModelRegistry
+from pangloss_models.citations import CITATION_TYPES
 from pangloss_models.context import KIND_OF, SPACE, PathEntry
 from pangloss_models.field_definitions import (
     AnnotatedValueFieldDefinition,
@@ -232,6 +233,34 @@ class _Walk:
             yield from quads
             yield from self.edge_properties(value, edge, inner)
             yield from self.target(value, target, inner)
+            if value.type in CITATION_TYPES:
+                yield from self.citation(
+                    value, subject, target, context.holds(name), inner
+                )
+
+    def citation(
+        self, value: Any, citing: IRI, uri: IRI, holds: bool, context: Context
+    ) -> Iterator[Quad]:
+        """A citation (`Cites[...]`, of either kind): the document whose field it is references what it cites
+        (`dcterms:references`, a direct triple where the field holds as any relation's does), and the citation's node
+        is the statement of that, with the version of the cited head when it was cited (`pgo:citedVersion`). Nothing
+        of what the reader may not see (`target_state` "hidden"), what is not there any more ("removed"), or what is of
+        a class not exported (`RDFMeta(exclude=True)`)"""
+        if getattr(value, "target_state", "there") != "there":
+            return
+        cited_class = ModelRegistry.all_models().get(getattr(value, "target_type", ""))
+        if cited_class is None or is_excluded(cited_class):
+            return
+        cited = item_uri(cited_class, value.target_id)
+        references = dcterms("references")
+        if holds:
+            yield context.quad(citing, references, cited)
+        yield context.quad(uri, RDF_SUBJECT, citing)
+        yield context.quad(uri, RDF_PREDICATE, references)
+        yield context.quad(uri, RDF_OBJECT, cited)
+        version = getattr(value, "cited_version", None)
+        if version is not None:
+            yield context.quad(uri, pgo("citedVersion"), to_literal(version))
 
     def edge_properties(
         self, value: Any, edge: IRI, context: Context

@@ -7,7 +7,8 @@ interface; the name part ([`pangloss-names`](names.md)) as phase 8 and the time 
 ([`pangloss-dates-vectors`](dates-vectors.md)) as phase 9 (2026-11-22). Its "As built" sections say
 where the code differs from the steps. **Not built**: phase 4, the graph
 part's engine in a Memgraph query module (deferred by the user, 2026-11-21), a model method and the SDK's side, a
-rebuild at a time of day (`VECTORS_REBUILD_AT`), and `pangloss check` saying a rebuild is due. The design and the
+rebuild at a time of day (`VECTORS_REBUILD_AT`). (`pangloss check --database` says a rebuild is due, built
+2026-12-17.) The design and the
 measurements behind it are in [graph embeddings](graph-embeddings.md) and [the similarity plan](similarity-plan.md);
 how to use it is [the guide](../guide/vectors/README.md).
 
@@ -16,7 +17,7 @@ how to use it is [the guide](../guide/vectors/README.md).
 INSTALLED_APPS = [..., "pangloss_vectors"]
 ```
 
-Needs a backend with Cypher and a vector index (`requires = {"cypher", "vector_index"}`: Memgraph and Neo4j).
+Needs a backend with Cypher and a vector index (`requires = {"cypher", "vector_index"}`: Memgraph and Neo4j). On Neo4j the search is the `SEARCH` clause of Cypher 25 (since 2026-12-17, in place of `db.index.vector.queryNodes`, which 2026.10 deprecates with a warning on every search): the database's language must be Cypher 25, the default of Neo4j 2026.10 (`Dialect.vector_search`, [database-abstraction.md](database-abstraction.md)).
 
 ## Contents
 
@@ -62,7 +63,7 @@ Needs a backend with Cypher and a vector index (`requires = {"cypher", "vector_i
 | ⏳ | A rebuild at a time of day (`VECTORS_REBUILD_AT`): there is nothing to hang a schedule on |
 | ✅ | The interface (phase 6): the section "Similar" on every item's page, the part of `/admin` ([The interface](#the-interface)) |
 | ⏳ | A model method (`Model.similar()`) and the SDK's side |
-| ⏳ | `pangloss check` saying a rebuild is due: it reads no database, and has no hook for an app's check of one; `pangloss vectors status` says it. Whether to add such a hook is open, for the user |
+| ✅ | `pangloss check --database` saying a rebuild is due (2026-12-17): a general hook, `database_checks` in an app's `checks.py`, made only with `--database`; `pangloss_vectors.checks.rebuild_due` gives a warning for each part and profile due, with the reasons `pangloss vectors status` gives (`status.status()`). Plain `pangloss check` still reads no database |
 
 ## Parts and profiles
 

@@ -555,6 +555,47 @@ async def test_the_survivor_takes_the_narrower_class_and_keeps_its_id(
 
 
 @no_type_check
+async def test_a_label_worked_out_is_worked_out_again_by_the_class_the_survivor_takes_and_one_by_hand_is_kept(
+    db_driver, clear_database
+):
+    """(entity-identity.md, "Classes that differ": the label is worked out again if the survivor's class has a
+    `label_template` and the label was not written by hand)"""
+    from pangloss_models import Entity, initialise
+
+    class Writer(Entity):
+        _meta = Entity.Meta(label_template="{surname}")
+        surname: str | None = None
+
+    class Novelist(Writer):
+        _meta = Entity.Meta(label_template="{surname}, novelist")
+
+    class Port(Entity):
+        name: str | None = None
+
+    class Harbour(Port):
+        _meta = Entity.Meta(label_template="{name} harbour")
+
+    initialise()
+    a = await Writer.Create(surname="Eliot").save()
+    b = await Novelist.Create(surname="Eliot").save()
+    await Writer.merge(absorb=b.id, into=a.id)
+    survivor = await Writer.get(a.id)
+    assert (survivor.type, survivor.label, survivor.label_auto) == (
+        "Novelist",
+        "Eliot, novelist",
+        True,
+    )
+
+    # (a label of a class with no template was written by hand, and the narrower class's template leaves it)
+    c = await Port.Create(label="Old Bristol", name="Bristol").save()
+    d = await Harbour.Create(name="Bristol").save()
+    await Port.merge(absorb=d.id, into=c.id)
+    port = await Port.get(c.id)
+    assert (port.type, port.label) == ("Harbour", "Old Bristol")
+    assert not port.label_auto
+
+
+@no_type_check
 async def test_the_wider_class_may_be_chosen_unless_a_relation_cannot_hold_it(
     db_driver, clear_database
 ):

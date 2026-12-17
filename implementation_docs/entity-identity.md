@@ -234,13 +234,21 @@ it holds the migration lock, under which a merge is refused as every write is. T
 
 **Still to do** after part B (the interface is part C, next section).
 
-- Proposals in the review queue (the general hook is not made).
+- ~~Proposals in the review queue~~: built 2026-12-17 as a general place, `reviewTasks` of pangloss_review (drawn in
+  the review console after its own tabs); the core interface module puts a **Merges** link there, to `/merges`, with
+  the count of open proposals (`GET /api/merges?open=true`).
 - ~~RDF: `owl:sameAs` for a merged entity.~~ Built 2026-12-10 (above, "The add-ons").
 - ~~"Search everything" finding a survivor by an absorbed label~~: built 2026-12-17. A hit on a merged entity (its
   label, or with text, its text) gives its survivor once, `mergedLabel` saying the absorbed label it was found by, as
   the autocomplete already did (`autocomplete_query._survivor`); the interface says "merged: …" after the label.
   Conformance: `test_merge_reads.py`, `test_search_text_found.py`.
-- The label worked out again after a change of class.
+- ~~The label worked out again after a change of class~~: mended 2026-12-17. The write of the survivor already worked
+  out a label with `label_auto` true by the template of the class it takes (`fill_labels` reads the class of the
+  `UpdateDB`). What was wrong was `merged_values` taking the label and `label_auto` one by one: a survivor whose class
+  had no template (its label written by hand, with no flag) took the absorbed entity's `label_auto: true`, and its
+  label was replaced. The two are now taken together from the entity whose label is kept. Tests:
+  `test_merging.py::test_the_label_is_worked_out_again_by_the_template_of_the_class_the_survivor_takes`, and the
+  conformance `test_merge.py::test_a_label_worked_out_is_worked_out_again_by_the_class_the_survivor_takes_and_one_by_hand_is_kept`.
 - The undo's following of renamed fields after a migration (part A's coarser rule stands).
 - A migration that removes a class is not refused while a merge of that class stands (risk 2, last point).
 
@@ -504,20 +512,21 @@ link.
 **Cite from the cited document's page** (2026-12-17, QUESTIONS.md 25, through the clipboard: `components/Cite.tsx`,
 `schema/cite.ts`). On a read page, for someone logged in, each part of a class some `Cites` field of the models may
 cite (`citeTargets`: the classes the fields' `cites` name, with those below them) has a **Cite** button on its head
-(a folded part, beside it); the console has one for the page's own item when its class is one. It puts on the
+(a citable part is a document, and always has a head: it is never headless or folded); the console has one for the page's own item when its class is one. It puts on the
 clipboard a citation as the picker makes one (`citationOf`: what it cites, its document, the semantic spaces round it)
 and says so in a toast; the clipboard's bar shows on a read page too (`Clipboard.registerPage`). In a form the
 citation is offered where it can be pasted, in a `Cites` field whose `cites` allows its class or a class above it, as
-the server checks (`citationFits`, in `fitsRelation`), and nowhere else. Not checked before the save: that the part of
-the form cites it already, or that it is a part of the document being edited (the save refuses both).
+the server checks (`citationFits`, in `fitsRelation`), and nowhere else. Nor is it offered (since 2026-12-17,
+`CitationPlace`) where the receiving part cites the same target already, or in the form of the document it cites
+(the target, or a part of it); the save refuses both too.
 
-**Not built**: ↧/↥ refused beforehand (the save asks);
-an between the two documents (a citation is exported as the nested document it is); a
+**Not built**: ↧/↥ refused beforehand (the save asks); a
 derived rule that follows citations to what is cited (`evidence={"target_id": …}` works, as for any nested document).
 A search follows them: since 2026-12-10 an `is`/`is_any` on a `Cites` field names the cited document, and since
 2026-12-15 a node pattern of a cited class is of the cited document and `$incoming` of a document is what cites it,
-only what the reader can see ([structured-search.md](structured-search.md)); stubs give a
-`Cites` field of a generated model as `Any`. The costs are in "Measured after building".
+only what the reader can see ([structured-search.md](structured-search.md)). **RDF** (2026-12-17): the citing
+document `dcterms:references` what it cites, and the citation's node is the statement of that with
+`pgo:citedVersion` ([rdf.md](rdf.md), "Shape of the data"). **Stubs** (2026-12-17, `pangloss make-stubs`): the classes of a citation's node are declared in a function, so no module has them by a name; the stub of a module that uses `Cites` declares them itself, last, under private names (`_PGCitation`, `_PGUnprotectedCitation`, `_PGCitedBasis`, each with its `Create`, `Update`, `View`, `Where`...), and a `Cites` field of each generated model names them: a `Create` takes `_PGCitation.Create | pangloss_models.citations.CitedReference` (the `{"type", "id"}` of what it cites, as the citation's class reads it; an `Update` takes the citation's classes only, as it refuses a reference), a read gives `_PGCitation.View` (so `target_id`, `cited_version`... are typed). Tested with `ty` in `tests/typestubs/test_cites_stubs.py`. The costs are in "Measured after building".
 
 **Tests.** `pangloss-models/tests/test_citations.py` (7), `conformance/test_citations.py` (15, both backends: written
 and read, the checks, self-citation, what counts as a change, removal and delete, the override, deleted and
@@ -815,7 +824,18 @@ packages. (The tests are on small databases, where a scan costs nothing, which i
   edges, with readers open and writers committing. It looks like a fault of Memgraph 3.14's indexes after an aborted
   transaction, to be reported to Memgraph with these notes. Neo4j was not seen to do it. What Pangloss could do, if it
   happens again: make the preview count without writing (it is the only long transaction that is rolled back on
-  purpose), and have `check-data` look for nodes the id index misses.
+  purpose), and have `check-data` look for nodes the id index misses. **2026-12-17:** `pangloss check-data` does the
+  second: every `PGIndexableNode` read by a scan, each id sought in the indexes on `id` (`PGIndexableNode(id)`, and
+  `HeadNode(id)` for a head), and a node they miss reported as an error with which index misses it and the repair
+  (`MATCH (n:<type>) WHERE n.id = '<id>' SET n.id = n.id`, by the label of its class, not by the index that misses
+  it): `read_functions.nodes_missing_from_id_index`, `conformance/test_merge_check_data.py`. The first is not done:
+  the counts of a preview (the heads written, the large merge, the heads in which the two fall together, those that
+  name both, the kept references) could be had by reads alone, as they are read before anything is moved, but
+  whether the merge *can* be made cannot: the survivor written with the values chosen (and refused if they do not
+  validate, or name the absorbed entity), the documents in which the two fall together checked as they would be after
+  the move (`_invalid_heads`, a list that must hold two), nothing left on the absorbed entity that the merge does not
+  know how to move, and a change of class that a relation to it cannot hold are all found by making the merge. A
+  preview by reads would say a merge can be made that then fails, so the preview still makes it and rolls it back.
 - **Saving the same document twice in quick succession** (within about 100 ms) costs about a second on Memgraph: the
   second save conflicts with `pangloss-review`'s background job (`uris.drain`), which a save starts, and is retried.
   Not of this work; people do not save that fast, a script may.
@@ -951,7 +971,8 @@ version_b}`, and a comparison page in the interface. In one operation:
   references again. If A was edited since the merge, the undo shows the kept fields beside A's current ones for the
   person to reconcile, as restore-as-draft does.
 - **The label** is worked out again if the survivor's class has a `label_template` and the label was not written by
-  hand.
+  hand (built: the label and its `label_auto` come together from the entity whose label is kept, and the write works
+  it out by the new class's template; a label of a class with no template counts as written by hand).
 - **Classes that are siblings** (a `Poet` and a `Soldier`, both `Person`s, neither a parent of the other; decided):
   the survivor takes a class that is both, if the models have one (`class PoetSoldier(Poet, Soldier)`; the narrowest
   such, and the person chooses if there are several). Otherwise the merge is refused, saying to change one entity's

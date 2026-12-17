@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { ModelDefinition, ModelDefinitions, RelationOption } from "../types";
 import { citationFits, citationOf, citeTargets } from "./cite";
 import { fitsRelation } from "./clipboard";
-import { CITATION } from "./typeChoices";
+import { CITATION, UNPROTECTED_CITATION } from "./typeChoices";
 
 const model = (name: string, extra: Partial<ModelDefinition> = {}) =>
   ({ name, kind: "Document", parent: null, abstract: false, concreteTypes: [name], fields: [], incoming: [], ...extra }) as ModelDefinition;
@@ -75,4 +75,41 @@ test("pasting: a Cites field takes the citation; a field of documents does not, 
   expect(fitsRelation(definitions, deed, [{ kind: "document", type: "Deed", edgeModel: null } as RelationOption], {})).toBe(
     false,
   );
+});
+
+test("where it would go: not what the part cites already, nor anything of the form's own document", () => {
+  expect(citationFits(definitions, deed, cites("Event"), { cited: new Set(["d1"]) })).toBe(false);
+  expect(citationFits(definitions, deed, cites("Event"), { cited: new Set(["d9"]) })).toBe(true);
+  // (a part of the document being edited, or that document)
+  expect(citationFits(definitions, deed, cites("Event"), { headId: "c1" })).toBe(false);
+  expect(citationFits(definitions, { ...deed, targetHeadId: "x", targetId: "c1" }, cites("Event"), { headId: "c1" })).toBe(false);
+  expect(citationFits(definitions, deed, cites("Event"), { headId: "g1" })).toBe(true);
+  expect(fitsRelation(definitions, deed, [cites("Event")], {}, { cited: new Set(["d1"]) })).toBe(false);
+  expect(fitsRelation(definitions, deed, [cites("Event")], {}, { headId: "c1" })).toBe(false);
+});
+
+// (the sources of a derived document: a citation that protects nothing, which no one writes)
+const sources = (...names: string[]): RelationOption =>
+  ({ kind: "document", type: UNPROTECTED_CITATION, cites: names, protects: false }) as RelationOption;
+
+test("a derived document's sources are not what a read page offers to cite, nor where a citation is pasted", () => {
+  const withSources = {
+    ...definitions,
+    models: {
+      ...definitions.models,
+      Derived: model("Derived", { fields: [relation("from", [sources("Note")])] }),
+    },
+  } as unknown as ModelDefinitions;
+  expect(citeTargets(withSources).has("Note")).toBe(false);
+  expect(citationFits(definitions, deed, sources("Event"))).toBe(false);
+});
+
+test("a citation that does not say all it cites is not pasted; nor one in a field that names no class", () => {
+  expect(citationFits(definitions, { ...deed, targetHeadId: undefined }, cites("Event"))).toBe(false);
+  expect(citationFits(definitions, { ...deed, targetType: undefined }, cites("Event"))).toBe(false);
+  expect(citationFits(definitions, deed, { kind: "document", type: CITATION } as RelationOption)).toBe(false);
+});
+
+test("a class a Cites field names that the definitions lack is still citable by its own name", () => {
+  expect(citationFits(definitions, { ...deed, targetType: "Unknown" }, cites("Unknown"))).toBe(true);
 });

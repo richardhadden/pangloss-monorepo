@@ -266,7 +266,7 @@ export function checkManifest(
 /**
  * The places of `slots` that core itself draws (`useModules().slot(...)` in core: the navigation bar's `nav`). The
  * other places are a module's own, each declared by the module that draws it (the manifest's `places`: `admin` of
- * pangloss_admin, `reconcileCandidates` of pangloss_review, `networkEdge` of pangloss_network)
+ * pangloss_admin, `reconcileCandidates` and `reviewTasks` of pangloss_review, `networkEdge` of pangloss_network)
  */
 export const CORE_PLACES: readonly string[] = ["nav"];
 

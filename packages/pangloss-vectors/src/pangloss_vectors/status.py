@@ -14,8 +14,8 @@ pending, which `pangloss showmigrations` reports, and a rebuild follows it), or 
 `status()` also says whether a rebuild is running now (`rebuilding`: who holds its lease, and since when), read with the
 states.
 
-`pangloss check` does not say it: it looks at the models and files only, without a database, and has no hook for an
-app's check of one (implementation_docs/vectors.md, "Rebuild and status")."""
+`pangloss check --database` says a rebuild is due too, from `status()` (`pangloss_vectors.checks`); plain `pangloss check`
+reads no database."""
 
 import dataclasses
 import datetime

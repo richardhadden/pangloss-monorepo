@@ -59,6 +59,7 @@ import {
   withNewEntity,
 } from "../../schema";
 import type {
+  CitationPlace,
   Choice,
   CompanionSent,
   CreationContext,
@@ -1055,10 +1056,17 @@ function RelationEditor(props: {
     revealAdded(added);
   };
   const only = () => choicesOf(groups());
+  // (a citation is not pasted where the part cites it already, in this field or another, nor into the document it
+  // is of: the save refuses both)
+  const citationPlace = (inside: boolean): CitationPlace => ({
+    cited: new Set(inside ? citedIn(form.get(props.path().slice(0, -1))) : []),
+    headId: form.headId,
+  });
   const pasteSlot = () => (
     <RelationPasteSlot
       options={options()}
       env={props.env}
+      place={citationPlace(true)}
       onPaste={(pasted) => {
         const added = toAdd();
         form.set(where(), pasted);
@@ -1071,6 +1079,8 @@ function RelationEditor(props: {
     <RelationPasteSlot
       options={spaceOptions(options(), props.env, spaces) ?? []}
       env={props.env}
+      // (in a new space, which cites nothing yet)
+      place={citationPlace(false)}
       onPaste={(pasted) => {
         close();
         const added = toAdd();
@@ -1806,6 +1816,10 @@ function EntityCreateDialog(props: {
   fill?: (item: FormData) => FormData;
   /** Where it is made (the form behind, and the relation): which companions are offered. None: on its own */
   context?: () => CreationContext | null;
+  /** (from a relation's field) Takes an existing one instead (`NewItemForm.use`) */
+  onUse?: (entity: Summary) => void;
+  /** (with `onUse`) Whether the field would take an existing one (`NewItemForm.usable`) */
+  usable?: (item: { id: string; type: string }) => boolean;
 }) {
   const Modal = useComponent("Modal");
   const { t, modelName } = useTranslations();
@@ -1838,6 +1852,8 @@ function EntityCreateDialog(props: {
             context={props.context}
             onBack={choices().length > 1 ? () => setType(undefined) : undefined}
             onCreated={props.onCreated}
+            onUse={props.onUse}
+            usable={props.usable}
             onClose={props.onClose}
           />
         )}
@@ -2036,6 +2052,8 @@ function EntityCreateForm(props: {
   onBack?: () => void;
   onCreated: (entity: Summary) => void;
   onClose: () => void;
+  onUse?: (entity: Summary) => void;
+  usable?: (item: { id: string; type: string }) => boolean;
 }) {
   const api = useApi();
   const definitions = useModels();
@@ -2063,6 +2081,8 @@ function EntityCreateForm(props: {
     sendBy: (given) => {
       sender = given;
     },
+    use: untrack(() => props.onUse),
+    usable: untrack(() => props.usable),
   };
   // (what comes of it is `save`'s, once it is over)
   const make = action(function* (body: FormData, sending: { name: string; document: FormData }[]) {
@@ -2229,6 +2249,19 @@ export function PickOrCreate(props: {
             if (getModel(definitions, made.type)?.kind === "Entity") rememberEntity(made);
             (props.onCreated ?? props.onPick)(made);
           }}
+          // (one that was there already, chosen in the dialog: picked as if it had been found)
+          onUse={(found) => {
+            setCreating(false);
+            if (getModel(definitions, found.type)?.kind === "Entity") rememberEntity(found);
+            props.onPick(found);
+          }}
+          // (what the field's search would offer: of its types, or below them, and none it never offers)
+          usable={(item) =>
+            !(props.exclude ?? []).includes(item.id) &&
+            props.types.some(
+              (name) => name === item.type || !!getModel(definitions, name)?.concreteTypes.includes(item.type),
+            )
+          }
         />
       </Show>
     </div>

@@ -60,3 +60,23 @@ def test_the_commands_rebuild_say_the_status_and_the_weights(
     unknown = run_command(cli, command_backend, "rebuild", "--part", "nope")
     assert unknown.exit_code == 2
     assert "no part named 'nope'" in unknown.output
+
+
+@no_type_check
+def test_the_check_of_pangloss_check_database_says_a_rebuild_is_due_until_it_is_made(
+    class_part, command_backend
+):
+    from pangloss_vectors.checks import rebuild_due
+
+    m = declare_events()
+    run_connected(command_backend, lambda: saved_events(m, **EVENTS))
+
+    said = run_connected(command_backend, rebuild_due)
+    assert [d.severity for d in said] == ["warning", "warning"]
+    assert said[0].message.startswith(
+        "vectors: the part class is due for a rebuild: it has never been built"
+    )
+    assert said[1].message.startswith("vectors: the profile default is due")
+
+    assert run_command(cli, command_backend, "rebuild").exit_code == 0
+    assert run_connected(command_backend, rebuild_due) == []

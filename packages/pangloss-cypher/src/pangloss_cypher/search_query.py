@@ -465,10 +465,11 @@ class Compiler:
         def source_tests(s: str) -> str:
             tests = [fragments.not_deleted(s), self.all_of(pattern.items, s)]
             if not issubclass(pattern.model, Entity):
-                # (nor does a document inside a deleted head document; from a citation, its head looked up by its
-                # id: going up, Memgraph planned a scan of every head node, `head_shown`)
+                # (nor does a document inside a deleted head document: its head looked up by its id. Going up the
+                # reverse edges, Memgraph planned a scan of every head node, from a citation always, and from the
+                # node that refers to an entity when the plan was made on a database with few heads)
                 tests.append(
-                    self.head_shown(s) if cited else self.not_in_hidden_document(s)
+                    self.head_shown(s) if cited else self.not_in_hidden_head(s)
                 )
             return " AND ".join(tests)
 
@@ -524,6 +525,15 @@ class Compiler:
         return (
             f"NOT EXISTS {{ MATCH ({s}){dialect().up_reverse(q, minimum=0)}({h}:HeadNode) "
             f"WHERE {self.hidden_head(h)} }}"
+        )
+
+    def not_in_hidden_head(self, s: str) -> str:
+        """Whether the node is not in a head document that is hidden (`not_in_hidden_document`), its head found by the
+        id it records (itself, for a head), by the index on `id`, not by walking up to it"""
+        h = self.name("h")
+        return (
+            f"NOT EXISTS {{ MATCH ({h}:PGIndexableNode {{id: coalesce({s}.head_node_id, {s}.id)}}) "
+            f"WHERE {h}:HeadNode AND ({self.hidden_head(h)}) }}"
         )
 
     def target(self, c: CheckedCondition, t: str) -> str:

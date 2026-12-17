@@ -137,3 +137,21 @@ async def test_a_fragment_is_made_of_a_row_and_its_tree_has_the_meta_and_not_whe
             "meta": {},
         }
     ).tree() == {"id": "p", "meta": {}}
+
+
+async def test_a_node_removed_while_the_tree_was_read_makes_the_transaction_run_again():
+    """(Neo4j: a node deleted by a write that committed while the read ran comes back with no properties nor labels)
+    The tree is not built, and the transaction raises an error the driver retries"""
+    from pangloss_cypher.build_tree import NodeRemovedWhileRead
+    from pangloss_cypher.transactions import ReadAgain, logging_queries
+
+    edges = [edge("root", "child", {}, labels=())]
+    with pytest.raises(NodeRemovedWhileRead):
+        build_tree({"id": "root"}, ["Document"], edges)
+
+    async def read(tx):
+        return build_tree({"id": "root"}, ["Document"], edges)
+
+    with pytest.raises(ReadAgain) as raised:
+        await logging_queries(read)(object())
+    assert raised.value.is_retryable()

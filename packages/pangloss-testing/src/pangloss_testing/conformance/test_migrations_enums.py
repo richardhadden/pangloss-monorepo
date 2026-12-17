@@ -566,3 +566,54 @@ async def test_values_taken_off_a_member_in_lists_of_maps_are_counted_and_moved(
             [["RED"]],
         )
     ]
+
+
+@no_type_check
+async def test_a_rewrite_of_lists_of_maps_in_batches_goes_on_from_where_the_last_batch_stopped(
+    db_driver, clear_database, monkeypatch
+):
+    """On Neo4j, a rewrite in batches of the JSON text keeps its place in the database between batches (a
+    `PGMigrationCursor`): each row is read about once, not again from the start by every batch, and the place is
+    forgotten when the holder is done. (A dry run, and a rewrite at once, keep no place)"""
+    from pangloss_cypher.migrations import dry_run, operations
+    from pangloss_models.migrations import diff
+
+    from pangloss_testing.backends import under_test
+    from pangloss_testing.under_test.database import current
+
+    if under_test().name != "neo4j":
+        pytest.skip(
+            "only Neo4j keeps lists of maps as text, rewritten a page at a time"
+        )
+    # (small pages, so that reading from the start would be seen)
+    monkeypatch.setattr(operations, "ANNOTATED_PAGE", 4)
+    count = 20
+    old_enum, new_enum = shade(**V1), shade(**{**V1, "GREEN": "verde"})
+    old_models, old = declare(in_lists(old_enum))
+    saved = await write_in_lists(old_models, old_enum.GREEN, old_enum.BLUE, count)
+    new_models, new = declare(in_lists(new_enum))
+
+    await dry_run(current(), old, diff(old, new).changes)
+    assert run(db_driver, f"MATCH (c:{operations.CURSOR_LABEL}) RETURN c") == []
+
+    operations.TEXT_ROWS_READ[0] = 0
+    await migrate(old, new, batch_size=3)
+    read = operations.TEXT_ROWS_READ[0]
+    # (four holders: the items' notes and sizes, the sizes on the edges each way. Each is read once, with a page more
+    # for each batch, where it stopped; read again from the start by each of the batches it would be over 600)
+    items, edges = count + 1, count
+    rows = 2 * items + 2 * edges
+    batches = -(-count // 3) + 1
+    assert read <= rows + 4 * batches * 4, read
+    assert run(db_driver, f"MATCH (c:{operations.CURSOR_LABEL}) RETURN c") == []
+    assert (
+        await read_in_lists(new_models, saved)
+        == [
+            (
+                [("green", "GREEN"), ("x", "BLUE")],
+                [("BLUE", ["GREEN", "BLUE"], "green")],
+                [["GREEN"]],
+            )
+        ]
+        * count
+    )

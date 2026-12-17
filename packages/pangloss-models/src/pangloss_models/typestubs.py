@@ -110,6 +110,30 @@ def importable(module_name: str, qualified_name: str, cls: type) -> bool:
     return found is cls
 
 
+def citation_stub_names() -> dict[type, tuple[type, str]]:
+    """The classes of the nodes a `Cites` field holds (`PGCitation`, `PGUnprotectedCitation`, `PGCitedBasis`), and
+    those made for them, each with its model and its name in a stub (`_PGCitation.View`). They are declared in a
+    function when a project first uses `Cites`, so no module has them by a name: the stub of a module that uses them
+    declares them itself, under these private names (`TypeRenderer.citations_used`)"""
+    from pangloss_models.citations import BASIS, CITATION_TYPES
+
+    found: dict[type, tuple[type, str]] = {}
+    for name in (*CITATION_TYPES, BASIS):
+        model = ModelRegistry._model_dict.get(name)
+        if model is None:
+            continue
+        found[model] = (model, f"_{name}")
+        for nested, cls in generated_classes(model).items():
+            found[cls] = (model, f"_{name}.{nested}")
+    return found
+
+
+# (what a `Create` takes for a citation besides the citation's own class: a reference to what it cites,
+# `{"type": "Statement", "id": ...}`, which the citation's class reads as one, `from_reference`. Not an `Update`,
+# which refuses it: a new citation is sent there in its create form)
+CITATION_REFERENCE = "pangloss_models.citations.CitedReference"
+
+
 class TypeRenderer:
     """Writes types as the source of annotations in the stub of one module, noting
     the imports needed"""
@@ -121,6 +145,12 @@ class TypeRenderer:
         # Where classes made at runtime can be found: (module, qualified name)
         self.names = names if names is not None else registered_class_names()
         self.imports: set[str] = {"typing"}
+        self.citations = citation_stub_names()
+        # (the citation models named so far: the stub declares each, `citation_classes_source`)
+        self.citations_used: list[type] = []
+        # (while the fields of a model's `Create` are written: there, and not in an `Update`, a citation may be sent as
+        # a reference to what it cites)
+        self.in_create = False
 
     def class_name(self, cls: type) -> str | None:
         """How to refer to a class, or None if it cannot be referred to"""
@@ -128,6 +158,11 @@ class TypeRenderer:
             return "None"
         if cls.__module__ == "builtins":
             return cls.__qualname__
+        if cls in self.citations:
+            model, name = self.citations[cls]
+            if model not in self.citations_used:
+                self.citations_used.append(model)
+            return name
         module_name, qualified_name = self.names.get(
             cls, (cls.__module__, cls.__qualname__)
         )
@@ -195,6 +230,13 @@ class TypeRenderer:
             name = self.class_name(annotation)
             if name is None:
                 raise _Unwritable
+            if (
+                self.in_create
+                and annotation in self.citations
+                and name.endswith(".Create")
+            ):
+                self.imports.add("pangloss_models.citations")
+                return f"{name} | {CITATION_REFERENCE}"
             return name
         raise _Unwritable
 
@@ -430,6 +472,7 @@ def stub_nested_class(
     # takes for a mistake)
     bases = ", ".join(renderer.base_names(cls))
     lines = [f"class {name}({bases}):  # type: ignore"]
+    renderer.in_create = name == "Create"
     for field_name, field in cls.model_fields.items():
         annotation = renderer.render(stub_annotation(field))
         default = "" if field.is_required() else " = ..."
@@ -452,6 +495,7 @@ def stub_nested_class(
             continue
         ignore = "  # type: ignore" if inherited else ""
         lines.append(f"    {field_name}: {annotation}{default}{ignore}")
+    renderer.in_create = False
     # (no `save` of the `Create` of a document that cannot be made on its own: `create_directly`)
     if operations and (name == "Update" or (name == "Create" and create_directly)):
         lines += [
@@ -779,6 +823,8 @@ def stub_for_module(
     code = ast.unparse(ast.fix_missing_locations(stub))
     for placeholder, source in stubifier.insertions.items():
         code = insert_source(code, placeholder, source)
+    if renderer.citations_used:
+        code += "\n\n" + citation_classes_source(renderer)
     if stubifier.aliases:
         code += "\n\n" + "\n".join(
             f"{alias} = {name}" for alias, name in stubifier.aliases.items()
@@ -789,6 +835,21 @@ def stub_for_module(
         import_lines += OPERATION_IMPORTS
     imports = "\n".join(import_lines)
     return "\n".join([GENERATED_HEADER, *CHECKER_COMMENTS, imports, "", code, ""])
+
+
+def citation_classes_source(renderer: TypeRenderer) -> str:
+    """The classes of citations that the stub names, each with the classes made for it, under its private name
+    (`_PGCitation`): written last, and with each one these name in turn (a cited basis names the citation)"""
+    parts: list[str] = []
+    done: set[type] = set()
+    while pending := [m for m in renderer.citations_used if m not in done]:
+        model = pending[0]
+        done.add(model)
+        nested = nested_classes_of(renderer, model)
+        bases = ", ".join(renderer.base_names(model))
+        body = "\n".join(f"    {line}" if line else line for line in nested.split("\n"))
+        parts.append(f"class _{model.__name__}({bases}):  # type: ignore\n{body}")
+    return "\n\n".join(parts)
 
 
 def insert_source(code: str, placeholder: str, source: str) -> str:

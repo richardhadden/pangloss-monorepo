@@ -231,3 +231,35 @@ def test_an_abstract_class_is_not_listed_and_its_concrete_subclasses_are():
 
     initialise()
     assert named() == {"Person": ["label"]}
+
+
+@no_type_check
+def test_the_interface_is_told_which_classes_have_names(monkeypatch):
+    from pangloss_core import settings as core_settings
+    from pangloss_models import hooks
+    from pangloss_names.meta import definition_extras
+
+    class Person(Entity):
+        pass
+
+    class Place(Entity):
+        _names_meta = NamesMeta(include=False)
+
+    class Letter(Document):
+        pass
+
+    class Charter(Document):
+        _names_meta = NamesMeta(include=True)
+
+    initialise()
+    assert definition_extras in hooks.definition_extras
+    # (nothing in a project that does not install the app, though the package is imported)
+    assert definition_extras(Person) == {}
+    settings = core_settings.__dict__["SETTINGS"]
+    monkeypatch.setattr(
+        settings, "INSTALLED_APPS", [*settings.INSTALLED_APPS, "pangloss_names"]
+    )
+    assert definition_extras(Person) == {"named": True}
+    assert definition_extras(Charter) == {"named": True}
+    assert definition_extras(Place) == {}
+    assert definition_extras(Letter) == {}
