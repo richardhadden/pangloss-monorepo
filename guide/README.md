@@ -25,6 +25,7 @@ Tutorials and how-tos. The reference, with the design of each part and what is b
 | [Settings](settings/README.md) | A project's settings file, environment variables and `.env`, the database's settings, the ones most projects change, and where each add-on's are |
 | [Logging](logging/README.md) | Levels, text or JSON, slow queries and slow requests, and where to look when something fails |
 | [The admin page and its jobs](admin/README.md) | `/admin`: who sees it, running a job and reading its log, and adding your own job or part of the page (`pangloss-admin`) |
+| [Extending Pangloss](extending/README.md) | What an app or an add-on can hook into: the files the core looks for (`settings.py`, `api.py`, `cli.py`, `checks.py`, `admin.py`, `interface/`), `Meta` slots, `definition_extras`, write events, `cited_through`, stand-ins. The core knows nothing of the optional packages |
 | [Finding mistakes in your models](language-server/README.md) | `pangloss check`, and the language server in your editor: errors at the line, quick fixes, completion, hover, fresh stubs (`pangloss-lsp`) |
 | [Review](review/README.md) | Checking documents before they are published, with comments (`pangloss-review`) |
 | [History](history/README.md) | Every version of every document, diffs and restore (`pangloss-history`) |

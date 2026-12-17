@@ -13,7 +13,110 @@ For each declared class, `initialise()` creates a set of Pydantic models and att
 | `EditView` | Entity | A `HeadView` without the incoming relations: `id`, `meta`, the node's own values and its outgoing relations. For editing: incoming relations are written in the documents that hold them. Read with `Entity.get_for_edit`, and can be changed and sent back as an `Update` | ✅ |
 | `ReferenceSet` | Entity | `{type, id}` pointer used in `Create`/`Update` to refer to an existing entity (label is dropped if supplied) | ✅ |
 | `ReferenceView` | Document, Entity, ReifiedRelationDocument | `{type, id, label, ...}` summary; used in lists and nested reads. A document's and an entity's have `meta`, of one model, by one rule ([models](models.md#what-a-references-meta-holds-)) | ✅ |
-| `Where` | Document, Entity, Embedded | A structured search pattern (`pangloss_models.search_where`): a field for each field that can be searched, typed by its operators (`Text`, `Compare[T]`, `Choice[T]`, `Items[T]`, `Rel` or the `Where` of what a relation points at). Not an `_ActionClass`: no camelCase aliases, as the fields of a search are the Python names. See [Typed search patterns](search-where-implementation.md) | ✅ |
+| `Where` | every kind (a wrapper's from `WrapperWhere`) | A structured search pattern (`pangloss_models.search_where`): a field for each field that can be searched, typed by its operators (`Text`, `Compare[T]`, `Choice[T]`, `Items[T]`, `Rel` or the `Where` of what a relation points at). Not an `_ActionClass`: no camelCase aliases, as the fields of a search are the Python names. See [Typed search patterns](search-where-implementation.md) | ✅ |
+
+## What is promised ✅
+
+Written 2026-12-17 from the code (TODO "What the generated models promise"). Each claim was checked by a script that
+declares one class of each kind and initialises without a database (`initialise(bind_database=False)`), or is
+pinned by the test named. The snapshot test, `packages/pangloss-models/tests/generated_models/test_generated_models_snapshot.py`
+(with `tests/support/kitchen_sink.py` and `snapshot_support.py`), pins every field, annotation, default, alias and
+discriminator of `Create`, `CreateDB`, `Update`, `UpdateDB`, `View`, `HeadView`, `EditView`, `ReferenceSet` and
+`ReferenceView`; `Where` and `Order` are pinned by `tests/test_search_where_models.py`. What differs between the five
+written and read models is the data of `initialise_models/kinds.py`; how they are made is `initialise_models/builder.py`.
+
+### Public and internal
+
+**Public** (a project's code, the SDK, the API's JSON and the interface depend on it; a change is a breaking change):
+
+- the attribute names on the declared class: `Create`, `Update`, `View`, `HeadView`, `EditView`, `ReferenceSet`,
+  `ReferenceView`, `Where`, `Order`, and the operations bound to them (`save()`, `get`, `get_for_edit`, `list`,
+  `delete`, `undelete`, `merge`, `cited_by`, ...);
+- the field names (snake_case in Python, camelCase in JSON), which fields are required, and the defaults;
+- `type`, a `Literal` of the class's name with that name as its default, the discriminator of every union;
+- the shape of `meta` in a `HeadView`, a `View` and a `ReferenceView` (`_APIHeadMeta` and the reference's meta:
+  their field names, not the classes' names);
+- that `Create` and `Update` refuse a key they have no field for (`extra="forbid"`), and take back what a read gave
+  (the read-only keys are taken out first);
+- that an `Update` is a whole replacement, not a patch.
+
+**Internal** (may change without notice; nothing outside `pangloss-models` and the backends should name them):
+
+- `CreateDB` and `UpdateDB`, their extra fields (`semantic_spaces`, `context_path`, `db_labels`, the `DBField`s) and
+  `_to_db_model()`;
+- the generated classes' own names (`StatementCreate`, `InRole[Person]Create`, `PersonReferenceSet`), their modules,
+  and their base classes (`_DocumentCreateBase`, `_APIHeadMeta`, `_DocumentReferenceViewAPIMeta`, ...);
+- the order of the members of a union (but see "Inconsistencies found": where more than one member fits, it decides
+  which is used), the `TaggedUnion` metadata, and the models made for bindings and generics.
+
+### Which models each kind has
+
+| Declared kind | `Create` `Update` `CreateDB` `UpdateDB` `View` | `HeadView` | `EditView` | `ReferenceSet` | `ReferenceView` | `Where` | `Order` |
+|---|---|---|---|---|---|---|---|
+| `Document` | ✓ | ✓ | – | – | ✓ (`id`, `label`, `type`, `meta`) | ✓ | ✓ |
+| `Entity` | ✓ | ✓ (with the incoming relations) | ✓ | ✓ (`id`, `type`, `label`, which is dropped) | ✓ (`id`, `label`, `type`, `meta`, `merged_into`) | ✓ | ✓ |
+| `ReifiedRelationDocument` | ✓ | ✓ | – | – | ✓ (`id`, `label`, `type`: no `meta`) | ✓ | – |
+| `ReifiedRelation`, `SemanticSpace`, `Conjunction` | ✓ | – | – | – | – | ✓ (`WrapperWhere`) | – |
+| `Embedded` | ✓ | – | – | – | – | ✓ | – |
+
+A generic class (`InRole[T]`, `Negative[T]`, `Both[A, B]`) has these models for its own fields only (`role`); the
+fields that hold what it wraps (`target`, `contents`, `first`) are on the models made for each use
+(`InRole[Person]Create`, with `target: list[PersonReferenceSet]`), which are internal.
+
+### The fields of each, and where they come from
+
+| Field | `Create` | `Update` | `CreateDB` / `UpdateDB` | `View` | `HeadView` |
+|---|---|---|---|---|---|
+| `type` | optional (defaults to the class) | optional | optional | optional | optional |
+| `id` | not there; but an entity with `create_with_id` takes an optional `id` and `create_new` (`accept_url_as_id` alone adds neither) | required | `CreateDB`: required in the model, filled with a `uuid7` before validation if absent; `UpdateDB`: required (optional with `create_new` for a `create_with_id` entity) | required | required |
+| `label` | Document, Entity, ReifiedRelationDocument: required, unless the class has a `label_template` (then optional, with `label_auto`) | as `Create` | as `Create` | required | required |
+| `urls` (Entity) | optional | optional | optional | – | optional (in `EditView` too) |
+| `review_status` (Document) | optional | optional | optional | – | – (in `meta`) |
+| a literal | required unless optional (`X | None`), declared with a default, bound or supplied by `Fulfils` | as `Create` | required unless optional, defaulted or supplied by `Fulfils` (a binding is applied before: `kinds.py`, `CLIENT_LITERAL`) | as `Create` | as `Create` |
+| a `DBField` | – | – | ✓ | – | – (but searchable: it is in `Where`) |
+| a `Computed()` | – | – | – | ✓ | ✓ |
+| a single relation | required unless `| None` | as `Create` | as `Create` | as `Create` | as `Create` |
+| a list of relations | required (a declared `= []` is dropped: "Inconsistencies found") | required | required | optional, `[]` (nothing stored, nothing read) | optional, `[]` |
+| a relation to an entity holds | `ReferenceSet`, and with `create_on_reference` the entity's `Create` | the same (a new entity is a `Create`) | `ReferenceSet`, or the entity's `CreateDB` (first) | `ReferenceView` | `ReferenceView` |
+| a relation to a document or wrapper holds | its `Create` | its `Update` or `Create` | its `CreateDB` / its `UpdateDB` or `CreateDB` | its `View` | its `View` |
+| `meta` | – | – | – | Document and ReifiedRelationDocument: optional (`_DocumentViewAPIMeta`); Entity, Embedded, wrappers: none | required (`_APIHeadMeta`: `created_by`, `uploaded_by`, `created_when`, `updated_*`, `version`, `published`, `review_status`, `path`, `semantic_spaces`, `head_node_*`, `merged_from`, `merged_into`, `marked_for_deletion`) |
+| incoming relations (`<field>_reverse`) | – | – | – | – | Entity only, each optional |
+
+What a read adds, then: `id` always; `meta` on a head (and on a nested document's `View`); the incoming relations
+on an entity's `HeadView`; the `Computed()` fields; an empty list for a list relation with nothing in it. A read does
+**not** give a `DBField`: those are written and searched, never read back.
+
+The `Where` of a class has a field for each searchable field (its `DBField`s included), `label` and the combinators
+`is_`, `all_`, `any_of_`, `not_`, plus the fields of the `Where` base of its kind and of `search_where.where_extensions` (`any_`,
+`mentions_`, `somewhere_`, `spaces_`, `incoming_`, `published`, `review_status`, ...). Its field names are the Python names, without aliases. `Order` has
+`field` (a `Literal` of the orderable fields) and `direction`.
+
+### Inconsistencies found
+
+Kept as they are (nothing here was changed); each is something a later decision should settle.
+
+1. **A declared default on a list of relations is dropped.** `tags: list[str] = []` may be left out of a `Create`,
+   but `ps: list[P] = []` and `neg: list[Negative[Statement]] = []` are required there (pydantic: "Field required").
+   [Defaults](relations.md#defaults) says a declared default is carried; for relations it is not.
+2. **`Entity.View` has no `meta`, `Document.View` has.** An entity read inside something else is a `ReferenceView`
+   (with `meta`), so the bare `View` of an entity is seldom seen, but the two kinds differ.
+3. **A `ReifiedRelationDocument`'s `ReferenceView` has no `meta`**, where a document's and an entity's have; an
+   entity's has `merged_into` too.
+4. **The entity's reference meta class is named `_DocumentReferenceViewAPIMeta`**: one model for both, by one rule
+   ([models](models.md#what-a-references-meta-holds-)); only the name says "Document".
+5. **`UpdateDB` of a `create_with_id` entity has an optional `id` and a `create_new`**, while its `Update` requires
+   `id` and has no `create_new`.
+6. **The order of the members of a union differs by model**: `PlaceReferenceSet | PlaceCreate` in `Create` and
+   `Update`, `PlaceCreateDB | PlaceReferenceSet` in the database models; for a wrapper's type variable `Update` offers
+   `Create` first (`kinds.py`, the `quirk:` notes, and `tests/generated_models/test_union_order.py`).
+7. **`Update` is the one model without a suffix for bound models and with cached generic models** (`kinds.py`,
+   `bound_suffix`, `cache_generic`: marked `quirk`).
+8. **`Where` is made for every kind**, wrappers included, while `Order` is made for documents and entities only. (The
+   table above said `Where` was for Document, Entity and Embedded: corrected.)
+9. **`review_status` is a field of a document's `Create` and `Update`** (a write instruction to `pangloss-review`,
+   not stored as a field: `REVIEW_STATUS_DESCRIPTION` in `model_bases/document.py`), while the comment on
+   `_APIHeadMeta` says of `meta.review_status` that "an update neither takes nor changes" it. Both are true of
+   different fields of one name; a reader of the API sees one name with two meanings.
 
 Optional literal fields (`X | None`) default to `None` in all of these models, so they can be left out when creating and are `None` when absent from the database. So do an optional single relation, embedded object or annotated value (`Person | None`, `Date | None`, `WithCertainty[str] | None`), in every kind of model (`initialise_models/kinds.py`: the rule `optional` of each kind's `relation`, `embedded` and `annotated_value`). A default the class declares (`count: int = 0`) is carried to all of them too, so such a field can be left out as well (see [Defaults](relations.md#defaults)).
 

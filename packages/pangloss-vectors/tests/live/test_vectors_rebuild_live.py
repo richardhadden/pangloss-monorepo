@@ -679,3 +679,36 @@ async def test_two_parts_of_one_profile_that_are_both_due_are_said_to_be_rebuilt
 
     assert sorted(p.part for p in whole.parts) == ["a", "class"]
     assert whole.skipped == {} and not (await status()).rebuild_due
+
+
+@no_type_check
+async def test_a_rebuild_whose_lease_was_taken_before_it_noticed_writes_nothing_more(
+    db_driver, clear_database, parts_of_the_test
+):
+    """(The lease ran out while the rebuild was held up, and another rebuild took it; the renewal, every quarter of
+    the lease, has not yet said so.) Each write of the rebuild asks, in its own transaction, whether the lease is
+    still its own: the rest of its generation is not written, nor kept, combined or switched to"""
+    from pangloss_vectors.rebuild import LEASE
+
+    declare_events()
+    waiting = WaitingPart("w")
+    parts_of_the_test(waiting)
+    waiting.rows = [VectorRow(f"i{n}", "Birth", [1, n, 0]) for n in range(4)]
+    waiting.go = asyncio.Event()
+
+    first = asyncio.create_task(rebuild())
+    await asyncio.wait_for(waiting.waiting.wait(), 10)
+    written = counted(db_driver, "PGVector")
+    run(
+        db_driver,
+        f"MATCH (l:{LEASE} {{key: 'rebuild'}}) SET l.holder = 'another rebuild', l.until = l.until + 600",
+    )
+    waiting.go.set()
+    with pytest.raises(VectorsRebuildBusy, match="lease ran out"):
+        await first
+
+    assert written == 2
+    assert counted(db_driver, "PGVector") == written
+    assert counted(db_driver, "PGProfileVector") == 0
+    assert (await store.states()).parts == {}
+    run(db_driver, f"MATCH (l:{LEASE}) DELETE l")

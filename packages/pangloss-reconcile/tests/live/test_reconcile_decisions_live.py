@@ -600,6 +600,25 @@ async def test_in_a_form_nothing_is_told_and_the_shown_record_stays_until_the_sw
 
 
 @no_type_check
+async def test_a_list_whose_stand_in_was_resolved_while_it_was_made_is_not_kept(
+    database, client
+):
+    """(a request on its way when the person decided: the route read the stand-in, the resolution removed it from its
+    document, and only then is what was offered kept. It would sit until the sweep; it is not written)"""
+    from pangloss_reconcile import decisions
+
+    m, ids = await world(database)
+    (mention,) = await mentioned(database, m, ids)
+    found, given, states = await below_the_route(mention)
+
+    await reconciled(database, mention, ids["jon"])
+    await decisions.keep_shown(found, given, states, "root")
+
+    assert shown_records(database) == []
+    assert examples(database) == []
+
+
+@no_type_check
 async def test_a_stand_in_decided_twice_has_one_example_the_later(database, client):
     """(the stand-in coming back with its id, as a restore from history would bring it, cannot be had here:
     `pangloss-history` is no dependency of this package's tests. So the listener is told twice, of two

@@ -333,7 +333,11 @@ While it has fewer than `k` hits it asks again for four times as many, up to twi
 `removed`, plus one, or 4096. (On Memgraph a deleted node keeps its place among the nearest until the database
 collects it, about 30 s: notes/similarity-evaluation/deleted_in_index.py; during a rebuild both generations are in
 the index. `removed` is there because after many deletes in place the count alone was too low a limit to reach past
-them: found in step 2.5, when `count` was first kept right.)
+them: found in step 2.5, when `count` was first kept right.) An exact scan (`exact=True`, or a class or profile of
+no more than `VECTORS_EXACT_UP_TO`) asks for up to the profile's `count` plus one, with no cap at 4096: more hidden
+vectors (unpublished, merged) above the visible ones than that no longer hide them. When the index stops at 4096
+still short of `k`, the exact scan is run too and the two merged (2026-12-17; `test_more_hidden_items_above_the_
+visible_than_the_most_asked_for_do_not_hide_them`).
 
 ### Narrowed to several classes
 
@@ -428,7 +432,10 @@ vectors were dropped, what was skipped and why, and the seconds of the whole.
 Only one rebuild runs on a database. It holds a lease (`PGVectorsRebuild`), taken in a transaction that takes the
 backend's lock (`ensure_lock`, `lock`) so that two cannot take it at once, renewed in the background every 15 s, and
 given up at the end. A second is refused with `VectorsRebuildBusy`, which says who holds it (a user, the process and
-the host) and since when; a lease that is not given up (the process stopped) runs out after 60 s.
+the host) and since when; a lease that is not given up (the process stopped) runs out after 60 s. Each write of the
+rebuild (a page of a generation, `keep`, `combine`, `switch`) first takes the same lock and reads that the lease is
+still its own (`Lease.held_in`, through `store.guarded_by`): a rebuild stalled past its lease, whose lease another
+took before the renewal noticed, writes nothing more and stops with `VectorsRebuildBusy` (2026-12-17).
 
 `await pangloss_vectors.status.status()` gives, for each part and profile, the generation in use, when it was built,
 the count (and of a part, how many are stale) and the reasons a rebuild is due, in words:

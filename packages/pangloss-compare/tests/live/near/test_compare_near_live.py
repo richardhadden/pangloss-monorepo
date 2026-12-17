@@ -499,9 +499,9 @@ async def test_nothing_is_written_and_without_near_the_answer_is_as_before(datab
 # has two identifying entities, so two searches, and nothing to read after: what it finds is a pair by rule (4 in the
 # second). A change that adds a round trip fails here
 COMPARE_NEAR_BUDGET = {
-    "Ada is born": (3, 16),
-    "Ada met Ben": (4, 19),
-    "Ada is born, says another": (3, 16),
+    "Ada is born": (3, 15),
+    "Ada met Ben": (4, 17),
+    "Ada is born, says another": (3, 15),
 }
 
 

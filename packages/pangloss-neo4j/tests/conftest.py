@@ -24,6 +24,7 @@ from pytest import fixture, mark
 from tenacity import retry, stop_after_delay, wait_fixed
 
 from .helpers import BULK_URI
+from pangloss_testing.backends import BACKENDS
 from pangloss_testing.kept_models import registry_for
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
@@ -32,7 +33,8 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 NEO4J_URI = "bolt://localhost:7693"
 NEO4J_AUTH = ("neo4j", "test-password")
 NEO4J_DATABASE = "neo4j"
-NEO4J_IMAGE = "neo4j:2026.10.1"
+# (the image is named in one place, `pangloss_testing.backends`, which CI reads too: `scripts/test_images.py`)
+NEO4J_IMAGE = BACKENDS["neo4j"].image
 
 
 @fixture(scope="function", autouse=True)

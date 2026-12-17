@@ -422,3 +422,26 @@ def test_a_merge_is_undone_from_the_history_of_the_survivor(logged_in: Page, dup
     page.goto(f"/Person/{duplicates.second}")
     expect(page).to_have_url(re.compile(rf"/Person/{duplicates.second}$"))
     expect(page.get_by_role("heading", name="Maximilian I", exact=True)).to_be_visible()
+
+
+def test_the_review_console_links_the_merges_that_wait_with_how_many(logged_in: Page, duplicates):
+    """The place `reviewTasks` of review's console, filled by this module: "Merges", to `/merges`, with the count of
+    the merges proposed and not yet verified (`GET /api/merges?open=true`)"""
+    page = logged_in
+    page.goto("/review")
+    hydrated(page)
+    tabs = page.get_by_role("banner", name="Console")
+    merges = tabs.get_by_role("link", name="Merges")
+    expect(merges).to_have_attribute("href", "/merges")
+    expect(tabs.get_by_test_id("review-count-merges")).to_have_text("0")
+
+    duplicates.api.ok(
+        "POST",
+        f"/api/Person/{duplicates.first}/merge/propose",
+        {"absorb": duplicates.second, "note": "Alike"},
+    )
+    page.reload()
+    hydrated(page)
+    expect(tabs.get_by_test_id("review-count-merges")).to_have_text("1")
+    merges.click()
+    expect(page).to_have_url(re.compile(r"/merges$"))

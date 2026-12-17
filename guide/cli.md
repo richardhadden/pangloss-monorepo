@@ -47,7 +47,7 @@ In the tables, `[x]` is optional and `A | B` is a choice.
 
 | Command | What it does |
 |---|---|
-| `pangloss new-project NAME` | Makes a project in the current directory: its settings, `pyproject.toml`, `.env` with a new secret, `.gitignore`. Writes over nothing |
+| `pangloss new-project NAME` | Makes a project in the current directory: its settings, `pyproject.toml` (depending on `pangloss-framework`, and, when run from a checkout of the repository, taking it from there with `[tool.uv.sources]`), `.env` with a new secret, `.gitignore`. Writes over nothing |
 | `pangloss new-app NAME` | Makes an app for your models (`NAME/models.py`) and adds it to `INSTALLED_APPS` |
 | `pangloss run [--host H] [--port P]` | Starts the API server (`127.0.0.1:8000`). Will not start with migrations pending |
 | `pangloss dev [--host H] [--port P]` | The same, starting again when the code or the settings change |

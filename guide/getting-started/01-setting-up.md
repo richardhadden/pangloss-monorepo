@@ -65,6 +65,10 @@ letters-tutorial/
     models.py               your models go here
 ```
 
+`pyproject.toml` depends on `pangloss-framework` and, since you made the project with the checkout's `pangloss`,
+takes it from that checkout (`[tool.uv.sources]`). So the project can have an environment of its own, with `uv sync`
+in `letters-tutorial`, instead of the checkout's; this tutorial goes on using the checkout's.
+
 `pangloss` finds the project by looking for that `pyproject.toml` from the directory you are in, so run its commands anywhere inside `letters-tutorial`.
 
 ## Point it at the database

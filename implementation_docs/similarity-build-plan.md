@@ -1184,7 +1184,7 @@ not the whole suite (`pangloss-fastrp` 212, `pangloss-vectors` 254, `pangloss-hi
 | An entity's URL whose own query has `type`, `profile`, `field` or `limit` is misread at the similar route | Not mended: the same is true of `incoming_limit` at the entity's own route. Such an entity is asked by its id. In `TODO.md` |
 | The scan finds vectors by `type` alone and filters the profile after: its cost grows with the number of profiles and generations | Not mended; in `TODO.md` (an index on profile and type together, planned on both backends) |
 | `meta.excluded()` is worked out again at every call, several times a request | Not mended; in `TODO.md` (a cache forgotten with the models, as `by_use.rules()` has) |
-| A group's index with a by-use class stops at 4,096 fetched, where the scan goes on | Not mended: a typology is small. Said in `vectors.md`'s terms in `TODO.md` |
+| A group's index with a by-use class stops at 4,096 fetched, where the scan goes on | Mended 2026-12-17: an index way stopped at 4,096 and still short runs the exact scan too (`vectors.md`, "Through the index") |
 | `by_use._registered_above` and `meta._names_above` are one walk written twice | Not mended; in `TODO.md` |
 | Every part is due for a rebuild once after this is installed over review or an `include=False` class | As decided (7a.3 "As built") |
 | A class without vectors is still walked by the graph part, and its heads still marked | As decided (7a.3 "As built"); **the cost to a project that excluded a class to keep it out of the pipeline is real, and is the user's to weigh** |
@@ -2048,8 +2048,8 @@ so no row in `e2e/COVERAGE.md` yet.
      refresh was centred on every stop of the plan). `maths.overlay(only=...)` now reads the neighbourhood of the
      unknowns alone (as exact, and smaller), and past `FASTRP_REFRESH_CAP` they get no graph vector, logged, with
      nothing raised (a live test);
-  2. left: `exact=True` is exact up to 4,096 fetched: more hidden vectors than that (unpublished, merged) scoring
-     above the visible ones hide them. It errs towards hiding; `TODO.md`;
+  2. mended 2026-12-17: `exact=True` was exact up to 4,096 fetched (more hidden vectors than that, unpublished or
+     merged, scoring above the visible ones hid them); the exact scan now asks for the profile's count plus one;
   3. left: a stand-in with relations of its own (an entity first written under it and named again elsewhere; a
      stand-in below a stand-in) is not laid out rightly. `Unreconciled` has none; `TODO.md`;
   4. the claim is of one unknown, a published create, a concrete class, in a wrapper. An unpublished head and an

@@ -252,8 +252,8 @@ def new_project(
     for path in plan.append:
         typer.echo(f"  added to {path.relative_to(directory)}")
     typer.echo(
-        f"\nNext: check the database settings in {name}/settings.py, add the Pangloss "
-        "packages to the dependencies in pyproject.toml, and make an app with\n"
+        f"\nNext: check the database settings in {name}/settings.py, add the add-ons you use "
+        "to the dependencies in pyproject.toml, and make an app with\n"
         "  pangloss new-app <name>"
     )
 

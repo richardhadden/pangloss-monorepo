@@ -25,6 +25,7 @@ import {
   updateItem,
   useModels,
   useModules,
+  useToasts,
 } from "@pangloss/interface-core";
 import type {
   ApiClient,
@@ -36,6 +37,7 @@ import type {
   RoomFormState,
   RoomGone,
   RoomLink,
+  Toast,
 } from "@pangloss/interface-core";
 import { render } from "@solidjs/web";
 import { createMemo, Loading, Show, untrack } from "solid-js";
@@ -167,26 +169,45 @@ export function showEditorForm(options: {
   version: number;
   /** (the room's answer to a change slow to come back: `editorRoom`) */
   late?: () => Promise<unknown>;
+  /** The API's answers to what the module asks (anything else: an empty page, or nothing) */
+  get?: (path: string, query?: Record<string, unknown>) => Promise<unknown> | undefined;
+  post?: (path: string, body?: unknown) => Promise<unknown>;
 }) {
   const sent: Sent[] = [];
   const client = {
     baseUrl: "/api",
-    get: async () => ({ results: [], count: 0 }),
+    get: async (path: string, query?: Record<string, unknown>) =>
+      (await options.get?.(path, query)) ?? { results: [], count: 0 },
     put: async (path: string, body: unknown) => {
       sent.push({ path, body: body as Record<string, unknown> });
       return { id: options.initial.id, type: options.initial.type, label: (body as { label?: string }).label };
     },
-    post: async () => undefined,
+    post: async (path: string, body?: unknown) => options.post?.(path, body),
     patch: async () => undefined,
     delete: async () => undefined,
     postForm: async () => undefined,
   } as unknown as ApiClient;
   const of = editorRoom(options.definitions, client, options.initial, options.version, options.late);
-  const shown: { sent: Sent[]; saved: unknown[]; room: EditorRoom; state?: RoomFormState; dispose: () => void } = {
+  const shown: {
+    sent: Sent[];
+    saved: unknown[];
+    room: EditorRoom;
+    state?: RoomFormState;
+    /** The toasts the page shows now */
+    toasts: () => Toast[];
+    dispose: () => void;
+  } = {
     sent,
     saved: [],
     room: of,
+    toasts: () => [],
     dispose: () => {},
+  };
+  // (the page's toasts, as the test reads them: the application draws them, not the form)
+  const Toasts = () => {
+    const toasts = useToasts();
+    shown.toasts = () => toasts?.toasts() ?? [];
+    return null;
   };
   const container = document.createElement("div");
   document.body.append(container);
@@ -201,6 +222,7 @@ export function showEditorForm(options: {
                   <ConsoleMountProvider>
                     <ClipboardProvider>
                       <ToastsProvider>
+                        <Toasts />
                         <defaultComponents.ConsoleBar />
                         <InRoom of={of} ready={(state) => (shown.state = state)}>
                           <ItemForm

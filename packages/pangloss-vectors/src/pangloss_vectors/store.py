@@ -36,7 +36,7 @@ import dataclasses
 import datetime
 import json
 import math
-from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Generator, Iterable, Mapping, Sequence
 from typing import Any
 
 from pangloss_core import backend
@@ -96,6 +96,31 @@ def _check_batch() -> None:
     check = _batch_check.get()
     if check is not None:
         check()
+
+
+# (while a rebuild writes: its check, in each write transaction of its generations, that it still holds its lease)
+_lease_guard: contextvars.ContextVar[Callable[[Any], Awaitable[None]] | None] = (
+    contextvars.ContextVar("pangloss_vectors_lease_guard", default=None)
+)
+
+
+@contextlib.contextmanager
+def guarded_by(guard: Callable[[Any], Awaitable[None]]) -> Generator[None]:
+    """(A rebuild, round what it writes) `guard(tx)` is awaited first in each transaction that writes a generation,
+    keeps a part's text, combines a profile or switches (`write_generation`, `keep`, `combine`, `switch`): it raises
+    if the rebuild no longer holds its lease, so that a rebuild whose lease ran out and was taken by another, and that
+    has not yet noticed, writes nothing over the other's (the two can be given the same generation numbers)"""
+    token = _lease_guard.set(guard)
+    try:
+        yield
+    finally:
+        _lease_guard.reset(token)
+
+
+async def _guard(tx: Any) -> None:
+    guard = _lease_guard.get()
+    if guard is not None:
+        await guard(tx)
 
 
 # ---------------------------------------------------------------------------
@@ -439,6 +464,7 @@ async def write_generation(
 
     @database.write_transaction
     async def write(tx: Any, batch: Sequence[dict[str, Any]]) -> None:
+        await _guard(tx)
         await (
             await tx.run(
                 WRITE_PART_QUERY,
@@ -629,6 +655,7 @@ async def combine(
     async def write(
         tx: Any, read_: Mapping[str, tuple[str, dict[str, list[float]]]]
     ) -> int:
+        await _guard(tx)
         return await _write_combined(tx, lay, generation, read_)
 
     count = 0
@@ -686,6 +713,7 @@ async def switch(
 
     @database.write_transaction
     async def write(tx: Any) -> None:
+        await _guard(tx)
         for made_part in made_parts:
             await (
                 await tx.run(
@@ -849,6 +877,7 @@ async def keep(part_name: str, generation: int, text: str) -> None:
 
     @database.write_transaction
     async def write(tx: Any) -> None:
+        await _guard(tx)
         await (
             await tx.run(KEEP_QUERY, part=part_name, generation=generation, text=text)
         ).consume()

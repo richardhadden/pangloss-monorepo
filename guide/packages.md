@@ -60,6 +60,8 @@ routes, commands or interface pages. Python 3.15 is required throughout.
 
 ## For people building packages
 
+What an app or an add-on can hook into, with an example from a real package for each: [Extending Pangloss](extending/README.md).
+
 | Package | |
 |---|---|
 | `pangloss-testing` | Fixtures for an add-on's tests that need a live database, on Memgraph or Neo4j. [Backends](backends/README.md#tests-of-add-on-packages) |

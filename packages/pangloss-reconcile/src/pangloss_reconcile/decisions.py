@@ -69,7 +69,11 @@ SWEEP_PAGE = 1000
 # same moment (the second meets the unique constraint, and then finds the first's)
 WRITE_TRIES = 3
 
+# (only while the stand-in is still a node of a document, as `SWEEP_QUERY` judges it: a request on its way when the
+# stand-in was resolved keeps nothing, where its record would sit until the sweep)
 KEEP_QUERY = f"""
+MATCH (n:PGIndexableNode {{id: $stand_in}})
+WHERE n.head_node_id IS NOT NULL
 MERGE (s:{SHOWN} {{stand_in: $stand_in, user: $user}})
 SET s.at = $at, s.rows = $rows, s.profile = $profile, s.signature = $signature, s.parts = $parts,
     s.weights = $weights, s.features = $features, s.least = $least
@@ -220,7 +224,7 @@ async def keep_shown(
 ) -> None:
     """(the stored route, after its answer is made, when its `status` is `"ok"`) Keep what was offered `user` for the
     unknown `found` (`candidates.Found`): one record for the stand-in and user, replacing an earlier one, in one
-    write. Nothing with `RECONCILE_KEEP_DECISIONS` false, nor while the database is being migrated; a failure is
+    write; none if the stand-in is no longer a node of a document (resolved while the answer was made). Nothing with `RECONCILE_KEEP_DECISIONS` false, nor while the database is being migrated; a failure is
     logged, and never fails the answer"""
     if not settings.keep_decisions():
         return

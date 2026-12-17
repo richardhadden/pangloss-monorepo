@@ -142,3 +142,28 @@ async def test_without_exact_the_index_is_asked_above_the_setting(
     assert search.search_query(index) in queries
     assert search.scan_all_query(lay.label) not in queries
     assert search.scan_query() not in queries
+
+
+async def hide_the_namesakes(m, made) -> None:
+    """The nine of the group whose vector is the one searched by are deleted: hidden, with their vectors kept"""
+    for label, (class_name, v) in ROWS.items():
+        if v == ONE and class_name in ("Person", "Saint"):
+            await getattr(m, class_name).delete(made[label])
+
+
+@pytest.mark.parametrize("exact", [True, False])
+async def test_more_hidden_items_above_the_visible_than_the_most_asked_for_do_not_hide_them(
+    vectors, monkeypatch, exact
+):
+    """(`MOST_FETCHED` is 2 here, where it is 4,096.) An exact scan is asked again up to every vector it could give;
+    an index cut at the most is followed by the exact scan. Either way the visible items are found below the hidden"""
+    monkeypatch.setattr(search, "MOST_FETCHED", 2)
+    monkeypatch.setattr(search, "overfetch", lambda: 1)
+    m = declare()
+    made = await planted(m)
+    await hide_the_namesakes(m, made)
+
+    found = await nearest(vector={"a": ONE}, k=2, group="Person", exact=exact)
+
+    assert found.status == "ok"
+    assert [hit.id for hit in found.hits] == [made["near 0"], made["near 1"]]

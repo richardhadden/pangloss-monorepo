@@ -13,6 +13,7 @@ from pangloss_memgraph.databases.memgraph.initialise_database import (
 )
 from pangloss_memgraph import MemgraphDatabaseSettings
 from pangloss_testing.backends import (
+    BACKENDS,
     backend_named,
     check_port,
     claim_database,
@@ -192,7 +193,7 @@ def bulk_memgraph():
     except Exception:
         client = docker.from_env()
         container = client.containers.run(
-            "memgraph/memgraph-mage:3.15.0",
+            BACKENDS["memgraph"].image,
             detach=True,
             remove=True,
             ports={"7687/tcp": 7691},

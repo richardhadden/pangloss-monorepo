@@ -12,7 +12,9 @@ places among the nearest until the database collects them (about 30 s: notes/sim
 and are dropped by `Dialect.vector_search`. So while there are fewer than `k` hits it asks again for four times as
 many, until it has asked for more than twice the vectors the profile's state counts (those in use, and those deleted
 in place since it was built, which on Memgraph may still hold places in the index: `ProfileState.removed`), or 4096.
-A small database asks once.
+A small database asks once. An index still short of `k` that the reader may see after 4096 (more than that many hidden
+items above them: unpublished, merged, deleted, or of a class given only by use and not used) is followed by the exact
+scan of the same classes (2026-12-17); an exact scan is asked again up to every vector it could give, not 4096.
 
 **Exact while it is small** (2026-11-22). A profile with at most `VECTORS_EXACT_UP_TO` vectors in use (20,000) is
 not asked through its index at all: every way of a search is the exact scan (`scan_all_query` of the whole profile,
@@ -463,41 +465,60 @@ async def nearest(
                     f"({', '.join(lay.weights)}): there is nothing to search by"
                 )
         first = k * overfetch() + (1 if item else 0)
+        # (an index is asked for at most twice the vectors it may hold, and never more than `MOST_FETCHED`; a scan, which
+        # reads every vector of its classes whatever it is asked for, for as many as there are, so that however many
+        # hidden items score above the visible ones, the visible are found)
         enough = min(2 * (state.count + state.removed) + 1, MOST_FETCHED)
-        # (each way asked again while it is short: an index for the reasons above; a scan, which is exact, only for
-        # what the reader may not see, and not once it has had every vector of its classes)
-        found_by_way = []
-        for way in exact_ways if exact or state.count <= exact_up_to() else ways:
-            fetch = first
-            most = enough
-            counted = False
-            while True:
-                hits = await _ask(
-                    tx,
-                    way.query,
-                    profile=profile,
-                    fetch=fetch,
-                    vector=query_vector,
-                    of=item,
-                    k=k,
-                    see_unpublished=see_unpublished,
-                    excluded=left_out,
-                    **uses,
-                    **way.parameters,
-                )
-                if len(hits) >= k or fetch >= most:
-                    break
-                if way.count is not None and not counted:
-                    counted = True
-                    result = await tx.run(
-                        way.count, profile=profile, types=way.parameters["types"]
+        scanned_most = state.count + 1
+
+        async def run(chosen: list[_Way], scanning: bool) -> tuple[list[Hit], bool]:
+            """The hits of the ways, merged; and whether an index stopped short at `MOST_FETCHED`"""
+            # (each way asked again while it is short: an index for the reasons above; a scan, which is exact, only
+            # for what the reader may not see, and not once it has had every vector of its classes)
+            found_by_way = []
+            cut = False
+            for way in chosen:
+                fetch = first
+                most = scanned_most if scanning else enough
+                counted = False
+                while True:
+                    hits = await _ask(
+                        tx,
+                        way.query,
+                        profile=profile,
+                        fetch=fetch,
+                        vector=query_vector,
+                        of=item,
+                        k=k,
+                        see_unpublished=see_unpublished,
+                        excluded=left_out,
+                        **uses,
+                        **way.parameters,
                     )
-                    there = [record["count"] async for record in result]
-                    most = min(enough, there[0] if there else 0)
-                    if fetch >= most:
+                    if len(hits) >= k:
                         break
-                fetch = min(fetch * FETCH_GROWTH, most)
-            found_by_way.append(hits)
-        return Nearest("ok", _merged(found_by_way, k))
+                    if fetch >= most:
+                        cut = cut or (not scanning and most == MOST_FETCHED)
+                        break
+                    if way.count is not None and not counted:
+                        counted = True
+                        result = await tx.run(
+                            way.count, profile=profile, types=way.parameters["types"]
+                        )
+                        there = [record["count"] async for record in result]
+                        most = min(most, (there[0] if there else 0) + 1)
+                        if fetch >= most:
+                            break
+                    fetch = min(fetch * FETCH_GROWTH, most)
+                found_by_way.append(hits)
+            return _merged(found_by_way, k), cut
+
+        scanning = exact or state.count <= exact_up_to()
+        hits, cut = await run(exact_ways if scanning else ways, scanning)
+        if cut and len(hits) < k and exact_ways:
+            # (an index asked for `MOST_FETCHED` gave too few that the reader may see: more than that many items it may
+            # not see score above them, as a typology of many unused types can. The exact scan finds them)
+            hits = _merged([hits, (await run(exact_ways, True))[0]], k)
+        return Nearest("ok", hits)
 
     return await search()

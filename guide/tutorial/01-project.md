@@ -61,7 +61,7 @@ Created project 'chronicles_site'
   created .env
   created .gitignore
 
-Next: check the database settings in chronicles_site/settings.py, add the Pangloss packages to the dependencies in pyproject.toml, and make an app with
+Next: check the database settings in chronicles_site/settings.py, add the add-ons you use to the dependencies in pyproject.toml, and make an app with
   pangloss new-app <name>
 ```
 

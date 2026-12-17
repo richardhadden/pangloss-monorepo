@@ -301,6 +301,46 @@ class is refused too, unless `pangloss migrate --acknowledge-citations` is given
 - [ ] Build "finish a merge" now.
 - [ ] A flag to force the migration past standing merges.
 
+## 30. Turning on CI
+
+Written 2026-12-17, never run: a GitHub Actions workflow that runs what `./run_tests.sh` runs, in five jobs
+(checks; tests without a database; Memgraph; Neo4j; the browser tests). It is committed as
+`.github/workflows/tests.yml.disabled`, a name GitHub does not run, because a push of the real name starts it
+on every push and uses the account's Actions minutes (a whole run is about 40 minutes of machine time, on
+several machines).
+
+- [ ] **Turn it on for pushes to `main` and for pull requests only (recommended):** not for every push to a
+  working branch. I rename the file and set the triggers; its first run needs watching (the doc says what to
+  check: above all that the database tests ran and were not skipped for lack of Docker).
+- [ ] Turn it on for every push.
+- [ ] Leave it off for now.
+
+## 31. A project that replaces a library component everywhere
+
+`interface.md` had "a project's overrides folder" as an open decision. Today a project can give its own
+component per model (`InterfaceMeta`'s `list_page`, `item_page`, `view_card`, `edit_card`), its own pages and
+its own module; what it cannot do is replace a library component (say, the chip) everywhere.
+
+- [ ] **Through a module's manifest (recommended):** a module gives `components: {...}`, taken by the
+  component map as the interface starts and checked by `pangloss interface check`. No new mechanism: a
+  project's own module already exists.
+- [ ] An overrides folder in the project, as first planned.
+- [ ] Neither: no project has asked.
+
+## 32. What the generated models do that the docs did not say
+
+Writing down what the generated models promise (`implementation_docs/generated-models.md`, "What is promised")
+found nine inconsistencies, all recorded there, none changed. One looks like a fault:
+
+**A declared `= []` on a list of relations is dropped**: `friends: list[Person] = []` is still required in
+`Create`, while a list of literals keeps its default, and `relations.md` says a declared default is carried.
+
+- [ ] **Mend that one, leave the rest recorded (recommended):** the others are names of internal classes or
+  differences between kinds that nothing depends on (an entity's `View` has no `meta`; `Where` for every kind
+  but `Order` only for documents and entities; and so on).
+- [ ] Mend it, and also give `Entity.View` and a reified relation document's `ReferenceView` their `meta`.
+- [ ] Leave all as recorded.
+
 ## Decided today, here for the record
 
 - **Julian and Gregorian date families:** opt-in. A project turns a family on and the family ships its own

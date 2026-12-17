@@ -61,6 +61,38 @@ def test_new_project(workdir: Path):
     assert ".env" in (workdir / ".gitignore").read_text().splitlines()
 
 
+def test_a_new_project_depends_on_pangloss_from_the_checkout_it_was_made_from(
+    workdir: Path,
+):
+    """(here the command runs from the checkout: the packages are not on an index yet)"""
+    from pangloss_cli.scaffold import checkout_root
+
+    root = checkout_root()
+    assert root is not None and (root / "packages" / "pangloss-framework").is_dir()
+    assert invoke("new-project", "my_site").exit_code == 0
+
+    pyproject = tomllib.loads((workdir / "pyproject.toml").read_text())
+    assert pyproject["project"]["dependencies"] == ["pangloss-framework"]
+    assert pyproject["tool"]["uv"]["sources"]["pangloss-framework"] == {
+        "path": (root / "packages" / "pangloss-framework").as_posix(),
+        "editable": True,
+    }
+
+
+def test_a_project_made_outside_a_checkout_depends_on_pangloss_from_an_index(
+    workdir: Path,
+):
+    from pangloss_cli.scaffold import checkout_root, plan_project
+
+    # (an installed package is not under a checkout)
+    assert checkout_root(workdir / "site-packages" / "pangloss_cli" / "x.py") is None
+    plan = plan_project("my_site", workdir, checkout=None)
+    pyproject = tomllib.loads(plan.create[workdir / "pyproject.toml"])
+    assert pyproject["project"]["dependencies"] == ["pangloss-framework"]
+    assert "uv" not in pyproject.get("tool", {})
+    assert pyproject["tool"]["pangloss"]["settings"] == "my_site.settings"
+
+
 def test_each_project_gets_its_own_secret(workdir: Path):
     one = workdir / "one"
     two = workdir / "two"

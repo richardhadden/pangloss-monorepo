@@ -87,6 +87,36 @@ Every package at once, over the xdist workers and the Neo4j runs: `.coveragerc-a
 
 The tests of `pangloss-models` are in `tests/initialisation/` (declaring and initialising models), `tests/generated_models/` (the models made, with the snapshot), `tests/migrations/`, `tests/export/` and `tests/typestubs/`; the helpers they share (`kitchen_sink`, `sample_data`, ...) are in `tests/support/`.
 
+## CI
+
+`.github/workflows/tests.yml.disabled` (written 2026-12-17; kept under a name GitHub does not run until the user says to turn it on: rename it to `tests.yml`) runs what `./run_tests.sh` runs, in five jobs on `ubuntu-latest`
+with Python 3.15 (uv, `uv sync --all-packages --all-groups --all-extras` with the lock as it is, `UV_LOCKED=1`) and
+Node 22: **checks** (ruff, ty, the skill, the packages' stubs); **without a database** (every package's tests that need
+none, the JavaScript's typecheck, tests and layers among them, through `test_javascript.py`, after `npm ci`);
+**Memgraph** (the database tests, four workers, a database each); **Neo4j** (`pangloss-neo4j`, then the conformance suite
+and the add-ons' live tests on two workers); **browser** (`e2e/`, with Playwright's Chromium and its system packages).
+The tests start their databases in Docker as they do here; the images are pulled first by the names in
+`pangloss_testing.backends` (`scripts/test_images.py` prints them; the two conftests that start their own containers
+read them from there too), so no tag is written twice. Not `services:`: a service cannot be given the flags the tests
+start Memgraph with.
+
+**It has not yet run on GitHub** (it was checked here with `yaml.safe_load` and `actionlint`, nothing more; nothing
+is enabled or pushed by writing it). On its first run, look at:
+
+- that Python 3.15 is found by `setup-uv` (`python-version`), and that `uv sync` agrees with `uv.lock`;
+- that the database tests ran and did not **skip**: `pangloss_testing.live.database_running` skips a test when there
+  is no database and no Docker, so a run with Docker unavailable would be green and empty (count the passed tests
+  against a local run);
+- memory: four Memgraphs, or two Neo4js (with their heap limits, `shard_environment`), on a runner of 16 GB;
+- the times against the timeouts (20, 30, 60, 90 and 60 minutes), the browser job's first build of the interface
+  above all;
+- that `npm ci` in `packages/pangloss-interface/src/pangloss_interface/js` installs what `test_javascript.py` and
+  the e2e builds need (here that directory was installed by hand once; whether anything else is needed on a clean
+  machine has not been tried);
+- that `docker` from Python (`docker.from_env()`) reaches the runner's daemon, and that the ports the tests use are
+  free there;
+- the Playwright traces, uploaded as `playwright-results` when the browser job fails.
+
 ## Repository layout
 
 ```

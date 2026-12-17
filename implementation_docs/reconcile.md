@@ -311,7 +311,10 @@ raises no event (a form's edit, a restore, the SDK, a toolchain).
 
 **The sweep**: `decisions.sweep() -> int`, `pangloss reconcile sweep`: removes the shown records older than
 `RECONCILE_SHOWN_FOR` and those whose stand-in is no longer a node of a document (gone with a rewrite of its
-document), in pages of 1,000. Nothing else removes a record never decided; the retraining runs it first
+document), in pages of 1,000. (A list whose stand-in was resolved while the answer was being made is not kept at
+all: `KEEP_QUERY` writes only while the stand-in is a node of a document, 2026-12-17; a resolution that commits
+while that write is open can still leave one for the sweep.) Nothing else removes a record never decided; the
+retraining runs it first
 (`decisions.sweepable()`, the same query counting, in a dry run). The sweep also removes, not counted, the
 **examples** whose decision was undone by something that raises no event (a restore from history, an edit), and is
 not learnt from: of the dialog, whose stand-in is a node of a document again; of a confirmed suggestion, which keeps

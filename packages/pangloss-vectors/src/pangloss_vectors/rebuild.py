@@ -118,6 +118,11 @@ MATCH (l:{LEASE} {{key: 'rebuild'}}) WHERE l.holder IS NOT NULL AND l.until > $n
 RETURN l.by AS by, l.since AS since
 """
 
+HELD_QUERY = f"""
+MATCH (l:{LEASE} {{key: 'rebuild'}}) WHERE l.holder = $me
+RETURN l.holder AS holder
+"""
+
 GIVE_UP_QUERY = f"""
 MATCH (l:{LEASE} {{key: 'rebuild'}}) WHERE l.holder = $me
 REMOVE l.holder, l.by, l.since, l.until
@@ -234,6 +239,16 @@ class Lease:
         while await look():
             self.check()
             await asyncio.sleep(poll)
+
+    async def held_in(self, tx: Any) -> None:
+        """In a write transaction of the rebuild: raise if the lease is no longer this rebuild's (another took it once
+        it ran out), under the backend's lock that a rebuild takes it under, so that the answer holds until commit"""
+        current = backend.current()
+        await current.lock(tx, LOCK_KEY)
+        record = await (await tx.run(HELD_QUERY, me=self.id)).single()
+        if record is None:
+            self.lost = True
+            self.check()
 
     def check(self) -> None:
         """Raise if the lease was lost (it ran out, and another rebuild took it)"""
@@ -513,35 +528,45 @@ async def rebuild(
     await lease.take()
     async with lease.kept():
         await lease.wait_for_the_worker()
-        combined_now: set[str] = set()
-        available: list[Part] = []
-        for name in names:
-            made = part(name)
-            why_not = unavailable(made)
-            if why_not is not None:
-                done.skipped[f"part {name}"] = why_not
-                continue
-            available.append(made)
-        found = await store.states()
-        sees = graph_sees()
-        available = _held_back(available, found, sees, done)
-        steps = len(available) + 1
-        if available:
-            await _rebuild_parts(available, lease, done, combined_now, progress, steps)
-        elif progress is not None:
-            progress(steps, steps, "the profiles")
-        found = await store.states()
-        for name, weights in profiles().items():
-            # (one skipped above, as a part it weighs is due, is said once)
-            if name in combined_now or f"profile {name}" in done.skipped or not weights:
-                continue
-            why = _recombine_reason(name, weights, found.profiles.get(name))
-            if why is None:
-                continue
-            behind = _behind(weights, found, sees)
-            if behind:
-                done.skipped[f"profile {name}"] = _first(why, behind)
-                continue
-            await _recombine(name, why, lease, done)
+        # (each transaction that writes what the rebuild makes asks first, in itself, whether the lease is still this
+        # one's: one that ran out and was taken by another rebuild, before the renewal noticed, writes nothing over
+        # the other's, though both may have been given the same generation numbers)
+        with store.guarded_by(lease.held_in):
+            combined_now: set[str] = set()
+            available: list[Part] = []
+            for name in names:
+                made = part(name)
+                why_not = unavailable(made)
+                if why_not is not None:
+                    done.skipped[f"part {name}"] = why_not
+                    continue
+                available.append(made)
+            found = await store.states()
+            sees = graph_sees()
+            available = _held_back(available, found, sees, done)
+            steps = len(available) + 1
+            if available:
+                await _rebuild_parts(
+                    available, lease, done, combined_now, progress, steps
+                )
+            elif progress is not None:
+                progress(steps, steps, "the profiles")
+            found = await store.states()
+            for name, weights in profiles().items():
+                # (one skipped above, as a part it weighs is due, is said once)
+                if (
+                    name in combined_now
+                    or f"profile {name}" in done.skipped
+                    or not weights
+                ):
+                    continue
+                why = _recombine_reason(name, weights, found.profiles.get(name))
+                if why is None:
+                    continue
+                behind = _behind(weights, found, sees)
+                if behind:
+                    done.skipped[f"profile {name}"] = _first(why, behind)
+                    continue
+                await _recombine(name, why, lease, done)
     done.seconds = round(time.monotonic() - started, 3)
     return done

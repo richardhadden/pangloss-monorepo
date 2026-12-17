@@ -560,16 +560,34 @@ and renders with `render` from `@solidjs/web` (Vitest; `vitest.config.ts` gives 
 
 ## Decisions to make next
 
-Checked against the code 2026-12-10. Built since this list was written, and so taken off it: styling (Tailwind, above),
-forms and editing, search and autocomplete, sessions and what a 401 in a session does, views of every kind of model,
-the bindings in the export (`bindings`) and the form, and tests of components (Vitest with happy-dom, not
-`@solidjs/testing-library`). A model's own pages and cards are built as `InterfaceMeta`'s `list_page`, `item_page`,
-`view_card` and `edit_card` ([modules](interface-modules-implementation.md)).
+Checked against the code 2026-12-17, item by item (the list in `TODO.md`, "Interface decisions", and the one this
+section had). ✅ built, ❓ open.
 
-1. **Project overrides**: a folder of the project's own files (components, routes, styling) laid over the
-   copy in `.pangloss/interface` when it is prepared. Not built.
-2. **`@pangloss/interface-core` stays in the wheel** for now (not published to npm).
-3. **`Fulfils`** is not in the export, and the interface knows nothing of it.
+| Decision | State | Where |
+|---|---|---|
+| Solid 2.0, Vite, Node | ✅ | above; `interface-app/package.json` |
+| Styling: Tailwind, utility classes only | ✅ | `interface-app/src/styles.css`; "Styling" above |
+| Sessions: the API's cookies, renewed unseen, the login dialog | ✅ (🚧 only for a server render after the access cookie ran out: declined, above) | `interface-app/src/api.ts`, `interface-core/src/api/client.ts`, `context/session.tsx`, `interface-app/src/LoginDialog.tsx` |
+| The production proxy for `/api` | ✅ the interface's server passes `/api` (and `--api-path` paths) on to `PANGLOSS_API_URL` | `interface-app/serve.mjs` (production), `interface-app/vite.config.ts` (development) |
+| Forms from the models | ✅ | `interface-core/src/components/form/` ("Forms" above) |
+| Per-model components (a model to a component, falling back up its parents, carried by `ComponentsProvider`) | ✅ as `InterfaceMeta`'s `list_page`, `item_page`, `view_card`, `edit_card`, naming a module's component | `interface-core/src/context/modules.tsx` (`useCustom`); [modules](interface-modules-implementation.md) |
+| Replacing a library component everywhere | ✅ in the code only: `createComponentMap(overrides)` | `interface-core/src/registry.ts`; the map is made in `interface-app/src/components.ts`, which is in the wheel |
+| A project's own pages | ✅ `<project>/pages/*.tsx` | `interface-app/src/projectPages.tsx`; [homepage and pages](homepage-and-pages.md) |
+| A project's own code otherwise: an interface module in a project app | ✅ an installed app of the project with an `interface/` folder is a module like any add-on's (the demo's `demo_app/interface`) | [modules](interface-modules-implementation.md) |
+| **Project overrides**: a folder of the project's files laid over `.pangloss/interface` when it is prepared | ❓ not built | below |
+| `@pangloss/interface-core` stays in the wheel (not published to npm) | ✅ for now | `pangloss_interface/js/` |
+| `Fulfils` in the export | ❓ not exported; the interface knows nothing of it | `pangloss_interface/meta.py` |
+
+**Project overrides: what exists instead, and the question.** A project already changes its interface without a
+folder laid over the copy: a model's pages and cards by `InterfaceMeta` naming a module's components; anything a
+module may add (sections, notices, actions, rows of a new item, list labels, slots) by an interface module in one of
+its own apps; whole pages by `pages/`; words by `translations/`. What it cannot do is **replace a library component
+everywhere** (the `ReferenceChip`, the `NavBar`, the `Modal`): the map that would take its replacement is made in
+`interface-app/src/components.ts`, inside the wheel, and an overrides folder was meant for that, and for styling.
+*For the user:* is an overrides folder still wanted? **Recommendation:** no folder; instead, let a module's manifest
+give `components: { ReferenceChip: … }`, which `createComponentMap` takes as it starts (the one place it is made),
+checked by `pangloss interface check` as the other keys are. It keeps one way of adding code (modules), and a file laid
+over the app's own would break at each upgrade without saying so.
 
 ## Known issues
 

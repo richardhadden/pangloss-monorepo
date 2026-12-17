@@ -65,10 +65,38 @@ MINIMAL_PYPROJECT = """[project]
 name = "{name}"
 version = "0.1.0"
 requires-python = ">=3.15"
-# Add the Pangloss packages you use, such as pangloss-cli and pangloss-memgraph
-dependencies = []
-
+dependencies = [
+    # Pangloss, with the Memgraph backend the settings use ("pangloss-framework[neo4j]" for Neo4j,
+    # "pangloss-framework[all]" for every add-on). Add the add-ons and other packages you use
+    "pangloss-framework",
+]
+{sources}
 {section}"""
+
+CHECKOUT_SOURCES = """
+# The Pangloss packages are not on an index yet: they come from the checkout this project was made from (its other
+# packages are found from there too). Remove this when they are installed from an index
+[tool.uv.sources]
+pangloss-framework = {{ path = "{framework}", editable = true }}
+"""
+
+
+def checkout_root(start: Path | None = None) -> Path | None:
+    """The root of the checkout of the Pangloss repository this command runs from, or None if it is installed from an
+    index: the directory above the package that has `packages/pangloss-framework` and a uv workspace"""
+    here = (start or Path(__file__)).resolve()
+    for directory in here.parents:
+        framework = directory / "packages" / "pangloss-framework" / "pyproject.toml"
+        pyproject = directory / "pyproject.toml"
+        if framework.is_file() and pyproject.is_file():
+            try:
+                data = tomllib.loads(pyproject.read_text())
+            except tomllib.TOMLDecodeError:
+                return None
+            if "workspace" in data.get("tool", {}).get("uv", {}):
+                return directory
+    return None
+
 
 PANGLOSS_SECTION = """[tool.pangloss]
 settings = "{name}.settings"
@@ -84,8 +112,14 @@ def has_line(text: str, line: str) -> bool:
     return any(existing.strip() == line for existing in text.splitlines())
 
 
-def plan_project(name: str, directory: Path) -> Plan:
+def plan_project(
+    name: str, directory: Path, checkout: Path | None | bool = True
+) -> Plan:
+    """`checkout`: the checkout the Pangloss packages come from (`True`: the one this runs from, if it does; `None`
+    or `False`: none, they are installed from an index)"""
     check_name(name, directory, "a project")
+    if checkout is True:
+        checkout = checkout_root()
 
     plan = Plan(create={}, append={})
     section = PANGLOSS_SECTION.format(name=name)
@@ -104,8 +138,15 @@ def plan_project(name: str, directory: Path) -> Plan:
             )
         plan.append[pyproject] = ("" if text.endswith("\n") else "\n") + "\n" + section
     else:
+        sources = (
+            CHECKOUT_SOURCES.format(
+                framework=(checkout / "packages" / "pangloss-framework").as_posix()
+            )
+            if isinstance(checkout, Path)
+            else ""
+        )
         plan.create[pyproject] = MINIMAL_PYPROJECT.format(
-            name=name.replace("_", "-"), section=section
+            name=name.replace("_", "-"), sources=sources, section=section
         )
 
     plan.create[directory / name / "__init__.py"] = ""

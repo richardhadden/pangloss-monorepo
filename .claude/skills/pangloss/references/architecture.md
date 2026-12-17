@@ -44,7 +44,9 @@ resolve; sort by dependency; analyse every field into a field definition (errors
 out incoming relations; make the reference models, then `Create`/`CreateDB`, `Update`/`UpdateDB`, `View`, `HeadView`
 (and `EditView`), then `Where`; rebuild; then **bind the database**: the functions of the backend's `operations`
 module are assigned to `Document.get`, `.list`, `.delete`, `Create.save` and the rest. The pipeline is in
-`implementation_docs/generated-models.md`.
+`implementation_docs/generated-models.md`, and so is what the generated models promise ("What is promised": which
+models each kind has, their fields, what is public and what internal, and the inconsistencies found). A change to
+what it calls public is a breaking change; the snapshot test pins it.
 
 A write: user data → `Statement.Create` (validated) → `_to_db_model()` → `Statement.CreateDB` (ids, labels, semantic
 the path of each node, with its semantic spaces, filled in: `pangloss_models.context`) → a `WritePlan` (`pangloss_cypher.write_plan`: nodes, relations, references; no
@@ -194,7 +196,8 @@ An app is a Python package named in `INSTALLED_APPS`: a library (`pangloss_revie
 | `checks.py` with `database_checks` (async functions giving `Diagnostic`s or strings, which are warnings) | `pangloss check --database` only | Checks that read the database (`pangloss_vectors`: a rebuild due; `pangloss_criteria`: descriptions whose criteria no longer fit). Never run by plain `pangloss check` nor at import; a check that raises is an error naming it (`pangloss_cli/database_checks.py`) |
 | `requires = {"cypher"}` in `__init__.py` | CLI and server, at start | What it needs of the backend's capabilities |
 
-The general hooks in the core that packages use, instead of the core knowing about them:
+The general hooks in the core that packages use, instead of the core knowing about them (for a project's author, with
+an example of each from a real package: `guide/extending/README.md`; keep it current with a new hook):
 
 - **Meta slots** (`pangloss_models.meta_slots.register_meta_slot("_x_meta", XMeta)`): a typed, inherited setting on a
   model class. Needed because pydantic turns a bare `_name = value` into a private attribute (written with its type,

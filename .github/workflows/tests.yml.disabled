@@ -1,0 +1,163 @@
+# What `./run_tests.sh` runs, in jobs (implementation_docs/development.md, "CI"). Not yet run on GitHub: see there what
+# to check on its first run.
+#
+# The tests start their databases themselves in Docker, as they do on a developer's machine
+# (`pangloss_testing.live.database_running`): the images are pulled first, by the names `pangloss_testing.backends`
+# gives (`scripts/test_images.py`), so this file names no image tag of its own. (Not `services:`: a service cannot be
+# given the command-line flags the tests start Memgraph with, `--storage-properties-on-edges=true` and the rest.)
+
+name: tests
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.15"
+  NODE_VERSION: "22"
+  JS_DIRECTORY: packages/pangloss-interface/src/pangloss_interface/js
+  UV_LOCKED: "1"
+
+jobs:
+  checks:
+    name: ruff, ty, the skill, the packages' stubs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - run: uv sync --all-packages --all-groups --all-extras
+      - name: ruff (format, pyflakes, bugbear)
+        run: |
+          uv run ruff format --check packages
+          uv run ruff check --select F,B packages
+      - name: ty
+        run: uv run ty check
+      - name: the Pangloss skill
+        run: uv run python .claude/skills/pangloss/scripts/check_skill.py
+      - name: the stubs of the packages' models
+        run: uv run python -m pangloss_testing.framework_stubs --check
+
+  without-a-database:
+    name: packages, without a database (and the JavaScript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ${{ env.JS_DIRECTORY }}/package-lock.json
+      - run: uv sync --all-packages --all-groups --all-extras
+      # (the JavaScript's typecheck, tests and layers run inside pytest, `pangloss-interface/tests/test_javascript.py`;
+      # without the packages installed they would be skipped)
+      - run: npm ci
+        working-directory: ${{ env.JS_DIRECTORY }}
+      - run: uv run pytest --dist=loadgroup -n auto --ignore=packages/pangloss-neo4j -m "not database"
+
+  memgraph:
+    name: packages, on Memgraph (four workers, a database each)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - run: uv sync --all-packages --all-groups --all-extras
+      - name: the images the tests name
+        id: images
+        run: uv run python scripts/test_images.py --github-output
+      - run: docker pull "${{ steps.images.outputs.memgraph }}"
+      - run: uv run pytest --dist=loadgroup -n 4 --ignore=packages/pangloss-neo4j -m database
+        env:
+          PANGLOSS_TEST_DATABASE_PER_WORKER: "1"
+
+  neo4j:
+    name: pangloss-neo4j, then the conformance suite and the add-ons' live tests on Neo4j
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - run: uv sync --all-packages --all-groups --all-extras
+      - name: the images the tests name
+        id: images
+        run: uv run python scripts/test_images.py --github-output
+      - run: docker pull "${{ steps.images.outputs.neo4j }}"
+      - name: pangloss-neo4j
+        run: uv run pytest packages/pangloss-neo4j
+      - name: the conformance suite and the add-ons' live tests (two workers, a database each)
+        if: ${{ !cancelled() }}
+        env:
+          PANGLOSS_TEST_BACKEND: neo4j
+          PANGLOSS_TEST_DATABASE_PER_WORKER: "1"
+        run: >-
+          uv run pytest --dist=loadgroup -n 2
+          packages/pangloss-testing/src/pangloss_testing/conformance
+          packages/pangloss-typology/tests/live packages/pangloss-calendar/tests/live packages/pangloss-dates/tests/live
+          packages/pangloss-zotero/tests/live packages/pangloss-rdf/tests/live packages/pangloss-derived/tests/live
+          packages/pangloss-criteria/tests/live packages/pangloss-vectors/tests/live
+          packages/pangloss-fastrp/tests/live packages/pangloss-names/tests/live
+          packages/pangloss-dates-vectors/tests/live packages/pangloss-reconcile/tests/live
+          packages/pangloss-compare/tests/live packages/pangloss-network/tests/live
+
+  browser:
+    name: e2e (browser, four workers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ${{ env.JS_DIRECTORY }}/package-lock.json
+      - run: uv sync --all-packages --all-groups --all-extras
+      - run: npm ci
+        working-directory: ${{ env.JS_DIRECTORY }}
+      - name: Playwright's Chromium, with what it needs of the system
+        run: uv run playwright install --with-deps chromium
+      - name: the images the tests name
+        id: images
+        run: uv run python scripts/test_images.py --github-output
+      # (`test_changed_project.py` runs on the test Neo4j)
+      - run: |
+          docker pull "${{ steps.images.outputs.memgraph }}"
+          docker pull "${{ steps.images.outputs.neo4j }}"
+      - run: >-
+          uv run pytest e2e -n 4 --dist=loadgroup
+          --tracing retain-on-failure --screenshot only-on-failure
+        env:
+          PANGLOSS_TEST_DATABASE_PER_WORKER: "1"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7

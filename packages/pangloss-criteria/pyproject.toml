@@ -11,13 +11,16 @@ authors = [
 requires-python = ">=3.15"
 dependencies = [
     "fastapi>=0.115",
-    "pangloss-api",
     "pangloss-core",
     "pangloss-cypher",
     "pangloss-models",
     "pangloss-users",
     "typer>=0.12",
 ]
+
+# (the server side, `api.py`: an SDK client installs the models without it; `pangloss-framework` brings it)
+[project.optional-dependencies]
+server = ["pangloss-api"]
 
 [project.urls]
 Repository = "https://github.com/richardhadden/pangloss-monorepo"

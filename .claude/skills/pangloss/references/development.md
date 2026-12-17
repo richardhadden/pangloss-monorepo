@@ -42,6 +42,10 @@ PANGLOSS_TEST_BACKEND=neo4j uv run pytest packages/pangloss-typology/tests/live
 uv run pytest e2e
 ```
 
+`.github/workflows/tests.yml.disabled` (not turned on: rename to `tests.yml`) runs the same in five jobs (not yet run on GitHub: `implementation_docs/development.md`,
+"CI"). A change to `run_tests.sh` is made there too; a database image is named only in `pangloss_testing.backends`
+(CI reads it through `scripts/test_images.py`).
+
 - `packages/pangloss-models/tests` need no database (they use the SDK's storage). Anything that touches a database
   is marked `database` (a conftest's `pytest_itemcollected` calls `pangloss_testing.live.mark_database_tests`) and
   is in the xdist group `db`, run serially; `run_tests.sh` sets `PANGLOSS_TEST_DATABASE_PER_WORKER=1` instead, and

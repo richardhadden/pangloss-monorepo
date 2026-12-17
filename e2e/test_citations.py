@@ -251,3 +251,54 @@ def test_the_versions_of_a_citing_document_show_each_citation_as_what_it_cites(l
     expect(citation(rows, deed.granted).first).to_contain_text("The mill is granted")
     expect(citation(rows, deed.owed).first).to_contain_text("The toll is owed")
     expect(rows).not_to_contain_text(re.compile("PGCitation|cited (version|hash)|target id", re.I))
+
+
+def test_a_citation_on_the_clipboard_is_not_offered_where_it_is_cited_already(logged_in: Page, deed):
+    """`CitationPlace`: the paste slot of a `Cites` field leaves out a citation of what the part cites already (the
+    gloss cites both provisions); a gloss that does not cite it is offered it. (Not into the cited document itself:
+    no class of the e2e project cites its own kind, so only Vitest, `ItemForm.test.tsx`, shows that)"""
+    page = logged_in
+    page.goto(f"/Deed/{deed.deed}")
+    hydrated(page)
+    page.locator("main").get_by_role("button", name="Cite The mill is granted").click()
+    expect(page.locator('section[aria-label="Clipboard"]')).to_contain_text("The mill is granted")
+
+    # (the gloss cites it already: no paste offered)
+    page.goto(f"/Gloss/{deed.gloss}/edit")
+    hydrated(page)
+    expect(citation(page, deed.granted)).to_be_visible()
+    expect(page.get_by_role("group", name="Paste here")).to_have_count(0)
+
+    # (a new gloss does not: offered there)
+    page.goto("/Gloss/new")
+    hydrated(page)
+    expect(page.get_by_role("group", name="Paste here").get_by_role("button")).to_have_count(1)
+
+
+def test_the_lock_of_a_cited_part_changed_since_links_to_its_versions_from_the_one_cited(logged_in: Page, deed):
+    """In the form of the cited document, the lock's list of who cites a part: a citation marked "changed since cited"
+    has history's "What changed", to the versions of the document from the one cited (`citedVersion`)"""
+    page = logged_in
+    read = deed.api.ok("GET", f"/api/Deed/{deed.deed}")
+    provisions = [dict(read["provisions"][0], wording="We grant the mill and its pond"), *read["provisions"][1:]]
+    status, answer = deed.api.send(
+        "PUT",
+        f"/api/Deed/{deed.deed}?acknowledge_citations=changes",
+        {"id": deed.deed, "type": "Deed", "label": read["label"], "provisions": provisions},
+        headers={"If-Match": str(read["meta"]["version"])},
+    )
+    assert status < 300, answer
+
+    page.goto(f"/Deed/{deed.deed}/edit")
+    hydrated(page)
+    granted = page.locator(f"form [data-item-id='{deed.granted}']")
+    granted.get_by_role("button", name="Cited as evidence by 1").click()
+    shown = page.locator("[data-cited-lock-by]")
+    expect(shown).to_contain_text("changed since cited")
+    expect(shown.get_by_test_id("citation-changes")).to_have_attribute("href", f"/Deed/{deed.deed}/history?from=1")
+    # (the part that has not changed: no link)
+    page.keyboard.press("Escape")
+    owed = page.locator(f"form [data-item-id='{deed.owed}']")
+    owed.get_by_role("button", name="Cited as evidence by 1").click()
+    expect(shown).not_to_contain_text("changed since cited")
+    expect(shown.get_by_test_id("citation-changes")).to_have_count(0)

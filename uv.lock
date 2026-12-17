@@ -905,22 +905,27 @@ version = "0.1.0"
 source = { editable = "packages/pangloss-admin" }
 dependencies = [
     { name = "fastapi" },
-    { name = "pangloss-api" },
     { name = "pangloss-core" },
     { name = "pangloss-models" },
     { name = "pangloss-users" },
     { name = "typer" },
 ]
 
+[package.optional-dependencies]
+server = [
+    { name = "pangloss-api" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "pangloss-api", editable = "packages/pangloss-api" },
+    { name = "pangloss-api", marker = "extra == 'server'", editable = "packages/pangloss-api" },
     { name = "pangloss-core", editable = "packages/pangloss-core" },
     { name = "pangloss-models", editable = "packages/pangloss-models" },
     { name = "pangloss-users", editable = "packages/pangloss-users" },
     { name = "typer", specifier = ">=0.12" },
 ]
+provides-extras = ["server"]
 
 [[package]]
 name = "pangloss-api"
@@ -963,11 +968,15 @@ version = "0.1.0"
 source = { editable = "packages/pangloss-calendar" }
 dependencies = [
     { name = "fastapi" },
-    { name = "pangloss-api" },
     { name = "pangloss-core" },
     { name = "pangloss-dates" },
     { name = "pangloss-models" },
     { name = "typer" },
+]
+
+[package.optional-dependencies]
+server = [
+    { name = "pangloss-api" },
 ]
 
 [package.dev-dependencies]
@@ -982,12 +991,13 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "pangloss-api", editable = "packages/pangloss-api" },
+    { name = "pangloss-api", marker = "extra == 'server'", editable = "packages/pangloss-api" },
     { name = "pangloss-core", editable = "packages/pangloss-core" },
     { name = "pangloss-dates", editable = "packages/pangloss-dates" },
     { name = "pangloss-models", editable = "packages/pangloss-models" },
     { name = "typer", specifier = ">=0.12" },
 ]
+provides-extras = ["server"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1099,12 +1109,16 @@ version = "0.1.0"
 source = { editable = "packages/pangloss-criteria" }
 dependencies = [
     { name = "fastapi" },
-    { name = "pangloss-api" },
     { name = "pangloss-core" },
     { name = "pangloss-cypher" },
     { name = "pangloss-models" },
     { name = "pangloss-users" },
     { name = "typer" },
+]
+
+[package.optional-dependencies]
+server = [
+    { name = "pangloss-api" },
 ]
 
 [package.dev-dependencies]
@@ -1119,13 +1133,14 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "pangloss-api", editable = "packages/pangloss-api" },
+    { name = "pangloss-api", marker = "extra == 'server'", editable = "packages/pangloss-api" },
     { name = "pangloss-core", editable = "packages/pangloss-core" },
     { name = "pangloss-cypher", editable = "packages/pangloss-cypher" },
     { name = "pangloss-models", editable = "packages/pangloss-models" },
     { name = "pangloss-users", editable = "packages/pangloss-users" },
     { name = "typer", specifier = ">=0.12" },
 ]
+provides-extras = ["server"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1427,7 +1442,6 @@ version = "0.1.0"
 source = { editable = "packages/pangloss-history" }
 dependencies = [
     { name = "fastapi" },
-    { name = "pangloss-api" },
     { name = "pangloss-core" },
     { name = "pangloss-models" },
     { name = "pangloss-users" },
@@ -1435,16 +1449,22 @@ dependencies = [
     { name = "zstandard" },
 ]
 
+[package.optional-dependencies]
+server = [
+    { name = "pangloss-api" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "pangloss-api", editable = "packages/pangloss-api" },
+    { name = "pangloss-api", marker = "extra == 'server'", editable = "packages/pangloss-api" },
     { name = "pangloss-core", editable = "packages/pangloss-core" },
     { name = "pangloss-models", editable = "packages/pangloss-models" },
     { name = "pangloss-users", editable = "packages/pangloss-users" },
     { name = "typer", specifier = ">=0.12" },
     { name = "zstandard", specifier = ">=0.23" },
 ]
+provides-extras = ["server"]
 
 [[package]]
 name = "pangloss-interface"
@@ -1758,12 +1778,16 @@ source = { editable = "packages/pangloss-rdf" }
 dependencies = [
     { name = "fastapi" },
     { name = "pangloss-admin" },
-    { name = "pangloss-api" },
     { name = "pangloss-core" },
     { name = "pangloss-models" },
     { name = "pangloss-users" },
     { name = "rdflib" },
     { name = "typer" },
+]
+
+[package.optional-dependencies]
+server = [
+    { name = "pangloss-api" },
 ]
 
 [package.dev-dependencies]
@@ -1782,13 +1806,14 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "pangloss-admin", editable = "packages/pangloss-admin" },
-    { name = "pangloss-api", editable = "packages/pangloss-api" },
+    { name = "pangloss-api", marker = "extra == 'server'", editable = "packages/pangloss-api" },
     { name = "pangloss-core", editable = "packages/pangloss-core" },
     { name = "pangloss-models", editable = "packages/pangloss-models" },
     { name = "pangloss-users", editable = "packages/pangloss-users" },
     { name = "rdflib", specifier = ">=7.6" },
     { name = "typer", specifier = ">=0.12" },
 ]
+provides-extras = ["server"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1869,12 +1894,16 @@ version = "0.1.0"
 source = { editable = "packages/pangloss-review" }
 dependencies = [
     { name = "fastapi" },
-    { name = "pangloss-api" },
     { name = "pangloss-core" },
     { name = "pangloss-cypher" },
     { name = "pangloss-models" },
     { name = "pangloss-users" },
     { name = "typer" },
+]
+
+[package.optional-dependencies]
+server = [
+    { name = "pangloss-api" },
 ]
 
 [package.dev-dependencies]
@@ -1886,13 +1915,14 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "pangloss-api", editable = "packages/pangloss-api" },
+    { name = "pangloss-api", marker = "extra == 'server'", editable = "packages/pangloss-api" },
     { name = "pangloss-core", editable = "packages/pangloss-core" },
     { name = "pangloss-cypher", editable = "packages/pangloss-cypher" },
     { name = "pangloss-models", editable = "packages/pangloss-models" },
     { name = "pangloss-users", editable = "packages/pangloss-users" },
     { name = "typer", specifier = ">=0.12" },
 ]
+provides-extras = ["server"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2002,10 +2032,14 @@ version = "0.1.0"
 source = { editable = "packages/pangloss-typology" }
 dependencies = [
     { name = "fastapi" },
-    { name = "pangloss-api" },
     { name = "pangloss-core" },
     { name = "pangloss-models" },
     { name = "typer" },
+]
+
+[package.optional-dependencies]
+server = [
+    { name = "pangloss-api" },
 ]
 
 [package.dev-dependencies]
@@ -2019,11 +2053,12 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "pangloss-api", editable = "packages/pangloss-api" },
+    { name = "pangloss-api", marker = "extra == 'server'", editable = "packages/pangloss-api" },
     { name = "pangloss-core", editable = "packages/pangloss-core" },
     { name = "pangloss-models", editable = "packages/pangloss-models" },
     { name = "typer", specifier = ">=0.12" },
 ]
+provides-extras = ["server"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2108,12 +2143,16 @@ source = { editable = "packages/pangloss-zotero" }
 dependencies = [
     { name = "fastapi" },
     { name = "httpx2" },
-    { name = "pangloss-api" },
     { name = "pangloss-core" },
     { name = "pangloss-models" },
     { name = "pangloss-users" },
     { name = "typer" },
     { name = "websockets" },
+]
+
+[package.optional-dependencies]
+server = [
+    { name = "pangloss-api" },
 ]
 
 [package.dev-dependencies]
@@ -2128,13 +2167,14 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx2", specifier = ">=2.15" },
-    { name = "pangloss-api", editable = "packages/pangloss-api" },
+    { name = "pangloss-api", marker = "extra == 'server'", editable = "packages/pangloss-api" },
     { name = "pangloss-core", editable = "packages/pangloss-core" },
     { name = "pangloss-models", editable = "packages/pangloss-models" },
     { name = "pangloss-users", editable = "packages/pangloss-users" },
     { name = "typer", specifier = ">=0.12" },
     { name = "websockets", specifier = ">=15" },
 ]
+provides-extras = ["server"]
 
 [package.metadata.requires-dev]
 dev = [

@@ -57,5 +57,19 @@ uv run scripts/release.py publish --pypi     # upload to PyPI (UV_PUBLISH_TOKEN 
   its package on the index.
 - **`pydantic-meta-kit`** is vendored as `pangloss_models.meta_kit`: its repository states no licence (none in its
   `pyproject.toml`, no licence file), so say what the copy is under.
-- **`pangloss new-project`** writes `dependencies = []` and the getting-started guide says to use a checkout: both
-  change to `pangloss-framework` once it is on an index.
+- **`pangloss new-project`** writes `dependencies = ["pangloss-framework"]` (2026-12-17). Run from a checkout
+  (`scaffold.checkout_root`: a directory above `pangloss_cli` with `packages/pangloss-framework` and a uv workspace),
+  it adds `[tool.uv.sources] pangloss-framework = { path = "<checkout>/packages/pangloss-framework", editable = true }`;
+  uv finds the framework's other packages through that package's own workspace sources (tried with `uv lock`). Once
+  the packages are on an index, a project made from an installed `pangloss` gets no sources, and the getting-started
+  guide's "use a checkout" can go.
+- **The add-ons and the server** (2026-12-17, from the smoke test of 2026-11-06, point 1): `pangloss-admin`,
+  `-calendar`, `-criteria`, `-history`, `-rdf`, `-review`, `-typology` and `-zotero` have `pangloss-api` as the
+  extra `server`, not a dependency (only their `api.py` imports it; `pangloss-framework` depends on `pangloss-api`
+  itself), so an SDK client installs their models without the API. Checked by
+  `pangloss-sdk-server/tests/test_addons_without_the_api.py`. Not yet: `pangloss-derived` (the same is clean there,
+  but it was another builder's this round), so `pangloss-library` (through `-derived`) and `pangloss-names`
+  (through `-vectors`, whose dependency was not looked at) still bring it; their other dependencies
+  (`pangloss-cypher`, `pangloss-users`, `fastapi`) are still plain ones. A built SDK's `requires` still leaves out
+  every `pangloss*` package but `pangloss-sdk` (`pangloss_sdk_server.builder.requirements_for`): listing the add-ons
+  there waits for them to be on an index.
