@@ -58,7 +58,7 @@ step "1. An empty Memgraph on $port: the container made again"
 docker rm -f "$container" >/dev/null 2>&1 || true
 docker run -d --name "$container" "${published[@]}" \
     -e MEMGRAPH_USER=test -e MEMGRAPH_PASSWORD=test \
-    memgraph/memgraph-mage:3.14.0 --query-execution-timeout-sec=15 --experimental-enabled=commit-lock-narrowing
+    memgraph/memgraph-mage:3.15.0 --query-execution-timeout-sec=15 --experimental-enabled=commit-lock-narrowing
 for _ in $(seq 1 60); do
     if echo "RETURN 1;" | docker exec -i "$container" mgconsole --username test --password test >/dev/null 2>&1; then
         break

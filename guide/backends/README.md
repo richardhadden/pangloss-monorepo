@@ -33,7 +33,7 @@ class Settings(BaseSettings[MemgraphDatabaseSettings]):
 ```
 
 ```bash
-docker run -d --name pangloss-memgraph -p 7687:7687 memgraph/memgraph-mage:3.14.0
+docker run -d --name pangloss-memgraph -p 7687:7687 memgraph/memgraph-mage:3.15.0
 pangloss setup-database            # indexes, uniqueness constraints, the text index (safe to repeat)
 pangloss memgraph info             # what is there
 pangloss memgraph bulk-load FILE   # a JSON Lines file into an EMPTY database, in analytical mode: much faster than writing one at a time

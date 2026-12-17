@@ -45,7 +45,7 @@ CONFIG: dict[str, typing.Any] = {
     "memgraph": dict(
         module="pangloss_memgraph.databases.memgraph",
         settings="MemgraphDatabaseSettings",
-        image="memgraph/memgraph-mage:3.14.0",
+        image="memgraph/memgraph-mage:3.15.0",
         port=7695,
         auth=("test", "test"),
         database="memgraph",

@@ -36,7 +36,7 @@ From `pangloss-demo/`, with the repository's environment installed (`uv sync --a
 
 | Step | Command | Why |
 |---|---|---|
-| 1 | `docker rm -f pangloss-memgraph-demo`; `docker run -d --name pangloss-memgraph-demo -p 7688:7687 -p 7445:7444 -e MEMGRAPH_USER=test -e MEMGRAPH_PASSWORD=test memgraph/memgraph-mage:3.14.0 --query-execution-timeout-sec=15 --experimental-enabled=commit-lock-narrowing` | An empty Memgraph on 7688 (port 7687 is the tests', which they empty) |
+| 1 | `docker rm -f pangloss-memgraph-demo`; `docker run -d --name pangloss-memgraph-demo -p 7688:7687 -p 7445:7444 -e MEMGRAPH_USER=test -e MEMGRAPH_PASSWORD=test memgraph/memgraph-mage:3.15.0 --query-execution-timeout-sec=15 --experimental-enabled=commit-lock-narrowing` | An empty Memgraph on 7688 (port 7687 is the tests', which they empty) |
 | 2 | `rm -f .pangloss/history.sqlite3` | History is kept apart from the database, and is not cleared with it |
 | 3 | `pangloss setup-database`, `pangloss migrate --no-backup --yes` | Indexes and constraints; every migration, the demo's and the packages' |
 | 4 | `pangloss users create` for `demo` (admin, `demo-password`) and `reviewer` (not admin, `reviewer-password`), with `--admin`/`--no-admin` and `< /dev/null`; `pangloss users create-toolchain pangloss-reconcile` | Who the data is written by, who reviews it, and the toolchain the reconcile worker writes as |

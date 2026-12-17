@@ -215,7 +215,7 @@ Returns `_ListItems` of `ReferenceView`s of all concrete subtypes of `cls`. Defa
 
 Found while building, with the smallest case that shows each. Not yet reported (no network from where they were found).
 
-### A datetime before 1970 through Bolt (Memgraph 3.14.0, Python driver `neo4j` 6.2.0; found 2026-12-16)
+### A datetime before 1970 through Bolt (Memgraph 3.14.0 and 3.15.0, Python driver `neo4j` 6.2.0; found 2026-12-16)
 
 Measured 2026-12-17 against the test Memgraph (`memgraph/memgraph-mage:3.14.0`), each value in a connection of its
 own:
@@ -267,8 +267,7 @@ only naive values go this way. Measured 2026-12-17 on the test Memgraph, 20 node
 properties with three datetimes each (`CREATE ... SET node = row.properties`, median of 200): 2.1 ms with dates after
 1970 sent as they are, 1.0 ms with the same dates before 1970 sent as text and made in the query (the driver's packing
 of a datetime costs more than Memgraph's `localDateTime`); looking for such a value costs about 30 µs a write of 20
-rows where there is none. A newer Memgraph was not tried (the image on this machine tagged `latest` is 3.13.1, which has
-both faults).
+rows where there is none. Memgraph 3.15.0 has both faults still (the smallest case run against it, 2026-12-17), as 3.13.1 has.
 
 ## Known rough edges
 

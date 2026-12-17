@@ -33,7 +33,7 @@ Pangloss stores data in a graph database. It supports two, Memgraph and Neo4j; t
 the default. Start one in Docker:
 
 ```console
-$ docker run -d --name chronicles-memgraph -p 7690:7687 memgraph/memgraph-mage:3.14.0
+$ docker run -d --name chronicles-memgraph -p 7690:7687 memgraph/memgraph-mage:3.15.0
 ```
 
 This runs Memgraph in the background and makes it reachable at `bolt://localhost:7690`. The `-p 7690:7687` part maps

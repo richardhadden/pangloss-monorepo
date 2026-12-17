@@ -238,7 +238,7 @@ every page while others write may now be given an item twice, where before a new
 ## Repeating it
 
 ```bash
-docker run -d --name pangloss-memgraph-smoke -p 7689:7687 -e MEMGRAPH_USER=test -e MEMGRAPH_PASSWORD=test memgraph/memgraph-mage:3.14.0 --experimental-enabled=commit-lock-narrowing
+docker run -d --name pangloss-memgraph-smoke -p 7689:7687 -e MEMGRAPH_USER=test -e MEMGRAPH_PASSWORD=test memgraph/memgraph-mage:3.15.0 --experimental-enabled=commit-lock-narrowing
 cp -R pangloss-demo /tmp/smoke && cd /tmp/smoke      # then set DB_URL to bolt://localhost:7689 in its settings
 pangloss migrate
 pangloss users create --username demo --email demo@example.org --password … --no-admin

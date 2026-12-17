@@ -192,7 +192,7 @@ def bulk_memgraph():
     except Exception:
         client = docker.from_env()
         container = client.containers.run(
-            "memgraph/memgraph-mage:3.14.0",
+            "memgraph/memgraph-mage:3.15.0",
             detach=True,
             remove=True,
             ports={"7687/tcp": 7691},

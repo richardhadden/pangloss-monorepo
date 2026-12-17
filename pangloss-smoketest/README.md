@@ -17,7 +17,7 @@ early modern data and driven through the API, the CLI and the interface to find 
 
 ```sh
 docker start pangloss-memgraph-smoketest            # (or: docker run -d --name pangloss-memgraph-smoketest -p 7697:7687 \
-                                                    #   -e MEMGRAPH_USER=test -e MEMGRAPH_PASSWORD=test memgraph/memgraph-mage:3.14.0 \
+                                                    #   -e MEMGRAPH_USER=test -e MEMGRAPH_PASSWORD=test memgraph/memgraph-mage:3.15.0 \
                                                     #   --experimental-enabled=commit-lock-narrowing)
 cd pangloss-smoketest
 ../.venv/bin/pangloss migrate
