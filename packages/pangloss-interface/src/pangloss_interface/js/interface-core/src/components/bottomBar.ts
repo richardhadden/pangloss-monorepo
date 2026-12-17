@@ -9,7 +9,7 @@ export function useBottomBar() {
   const clipboard = useClipboard();
   const stash = useStash();
   const definitions = useModels();
-  const clipShown = () => (clipboard?.entries().length ?? 0) > 0 && !!clipboard?.formShown();
+  const clipShown = () => (clipboard?.entries().length ?? 0) > 0 && !!clipboard?.barWanted();
   // (what is stashed of the types the page is about, or of their subtypes)
   const stashed = () => {
     const types = new Set(

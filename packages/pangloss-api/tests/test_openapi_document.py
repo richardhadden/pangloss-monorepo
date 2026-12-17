@@ -179,14 +179,15 @@ EVERY_APP = textwrap.dedent(
     socket.create_connection = refused
     import kitchen_sink
 
-    kitchen_sink.declare()
+    if {kitchen!r}:
+        kitchen_sink.declare()
     from pangloss_api import create_app
 
     print(json.dumps(create_app().openapi()))
     """
 )
-# Every app with routes but `pangloss_rdf`, whose names of classes clash with `pangloss_dates`' in the kitchen sink
-# (`Date`): it is made apart
+# Every app with routes but `pangloss_rdf`, which is made apart with the kitchen sink; with every app the kitchen sink is
+# left out, as its `Date` is a second class of the name of `pangloss_dates`' (refused as it is declared)
 EVERY_APP_WITH_ROUTES = [
     "pangloss_admin",
     "pangloss_history",
@@ -215,7 +216,10 @@ EVERY_APP_WITH_ROUTES = [
 )
 def test_with_every_app_the_document_is_valid_and_made_without_a_database(apps):
     script = EVERY_APP.format(
-        support=str(SUPPORT), tests=str(Path(__file__).parent), apps=apps
+        support=str(SUPPORT),
+        tests=str(Path(__file__).parent),
+        apps=apps,
+        kitchen="pangloss_dates" not in apps,
     )
     made = subprocess.run(
         [sys.executable, "-c", script], capture_output=True, text=True, timeout=300
@@ -242,3 +246,41 @@ def test_with_every_app_the_document_is_valid_and_made_without_a_database(apps):
     if "pangloss_sdk_server" in apps:
         answer = paths["/api/sdk/download/{filename}"]["get"]["responses"]["200"]
         assert "application/json" not in answer["content"]
+
+
+def test_who_cites_a_document_is_declared_with_the_version_each_citation_cited(
+    settings, monkeypatch
+):
+    """(`citedVersion`: for a link to history from the version cited. The route is there for a storage that says who
+    cites: the fake one is given the operation)"""
+    from fake_api_db import exposed_functions
+
+    async def cited_by(id, unprotected=False):
+        return []
+
+    monkeypatch.setattr(exposed_functions, "cited_by", cited_by, raising=False)
+    sys.path.insert(0, str(SUPPORT))
+    try:
+        import kitchen_sink
+
+        kitchen_sink.declare()
+        document = create_app().openapi()
+    finally:
+        sys.path.remove(str(SUPPORT))
+        sys.modules.pop("kitchen_sink", None)
+    response = document["paths"]["/api/Factoid/{id}/cited"]["get"]["responses"]["200"]
+    schema = response["content"]["application/json"]["schema"]
+    assert schema["type"] == "array"
+    row = document["components"]["schemas"][schema["items"]["$ref"].split("/")[-1]]
+    assert {
+        "citation",
+        "target",
+        "targetLabel",
+        "citedVersion",
+        "changed",
+        "id",
+        "type",
+        "label",
+        "published",
+        "hidden",
+    } == set(row["properties"])

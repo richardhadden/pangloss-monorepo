@@ -5,7 +5,6 @@
  */
 import type { ModelDefinitions } from "../types";
 import {
-  edgeModelsOf,
   extraRowsOf,
   flagsOf,
   incomingSourcesOf,
@@ -185,8 +184,7 @@ function widenedOf(definitions: ModelDefinitions, field: SearchField, where: Whe
  */
 function viaOf(definitions: ModelDefinitions, field: SearchField, via: unknown): NodeSearch[] | null {
   if (field.operators !== "relation" || !Array.isArray(via) || via.length === 0) return null;
-  // (an edge model on the way, or one below it)
-  const edges = edgeModelsOf(definitions, field);
+  const edges = field.edges ?? [];
   const items: NodeSearch[] = [];
   for (const item of via) {
     if (!isObject(item) || Object.keys(item).some((key) => key !== "type" && key !== "where")) return null;

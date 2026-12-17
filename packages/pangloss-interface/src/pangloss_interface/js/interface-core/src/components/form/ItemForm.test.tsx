@@ -28,6 +28,7 @@ import { Console } from "../Console";
 import { ConsoleBar } from "../ConsoleBar";
 import { ClipboardBar } from "../ClipboardBar";
 import { Modal } from "../../primitives";
+import { CITED_WITH_KEY } from "../Citation";
 import { ReferenceChip } from "../ReferenceChip";
 import { Toasts } from "../Toasts";
 import { ItemForm } from "./ItemForm";
@@ -1806,4 +1807,85 @@ both("a save that changes nothing cited does not ask, and is sent as any other",
   const puts = sent.filter((call) => call.method === "PUT");
   expect(puts).toHaveLength(1);
   expect(puts[0]!.path).toBe("/Factoid/f1");
+});
+
+both("a change of a head field the class says a citation covers (`cited_with`, in the export under `CITED_WITH_KEY`) asks first too", async () => {
+  // (the factoid's year is cited with each of its cited parts: a change of it changes them)
+  const factoid = definitions.models.Factoid as unknown as Record<string, unknown>;
+  factoid[CITED_WITH_KEY] = ["year"];
+  try {
+    const { client, sent } = citedClient();
+    show(client, { initial: citedFactoid, version: 3 });
+    await settle();
+    type("year", "477");
+    await settle(inRoom() ? 40 : 0);
+    click(button("Save"));
+    await settle(inRoom() ? 40 : 0);
+    expect(sent.filter((call) => call.method === "PUT")).toHaveLength(0);
+    const dialog = document.body.querySelector<HTMLElement>("[data-cited-dialog]")!;
+    expect(dialog).not.toBeNull();
+    // (every cited part, by every published citer)
+    expect([...dialog.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
+      "/Argument/x1",
+      "/Argument/x2",
+      "/Argument/x3",
+    ]);
+  } finally {
+    delete factoid[CITED_WITH_KEY];
+  }
+});
+
+both("a citation put on the clipboard by Cite is pasted into a Cites field of its class or one above it, and nowhere else", async () => {
+  // (a Gloss cites statements, an Activity being one, and apart from them transfers)
+  const models = definitions.models as Record<string, ModelDefinition>;
+  // (as the export has it: no label)
+  models.PGCitation = model("PGCitation", { requireLabel: false });
+  models.Gloss = model("Gloss", {
+    fields: [
+      relation("glosses", [{ kind: "document", type: "PGCitation", edgeModel: null, cites: ["Statement"] } as RelationOption]),
+      relation("transfers", [{ kind: "document", type: "PGCitation", edgeModel: null, cites: ["Transfer"] } as RelationOption]),
+    ],
+  });
+  const citation = {
+    type: "PGCitation",
+    targetId: "a1",
+    targetType: "Activity",
+    targetLabel: "Meeting",
+    targetHeadId: "f9",
+    targetHeadType: "Factoid",
+    targetHeadLabel: "F",
+    targetSpaces: [],
+    targetState: "there",
+    changedSinceCited: false,
+  };
+  localStorage.setItem(
+    "pangloss.clipboard",
+    JSON.stringify([
+      { key: "k1", cut: false, source: "f9", value: citation },
+      // (the activity itself is no citation: it fits neither)
+      { key: "k2", cut: false, source: "f9", value: { type: "Activity", id: "a1", label: "Meeting" } },
+    ]),
+  );
+  try {
+    const { client, sent } = fakeClient(() => ({ id: "g1", type: "Gloss", label: "G" }));
+    show(client, { type: "Gloss", initial: { id: "g1", type: "Gloss", label: "G", glosses: [], transfers: [] }, version: 2 });
+    await settle();
+    // (one place it fits: the glosses, with the citation only, by what it cites)
+    expect(pasteSlots()).toHaveLength(1);
+    expect([...pasteSlots()[0]!.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["PGCitationMeeting"]);
+    click(pasteSlots()[0]!.querySelector("button"));
+    await settle();
+    // (shown as what it cites, a chip that leads to it)
+    const chip = document.body.querySelector<HTMLElement>('[data-citation="a1"]')!;
+    expect(chip).not.toBeNull();
+    expect(chip.textContent).toContain("Meeting");
+    click(button("Save"));
+    await settle();
+    // (in a room, a new part has an id from the start)
+    expect(sent[0]!.body.glosses).toMatchObject([citation]);
+    expect(sent[0]!.body.transfers).toEqual([]);
+  } finally {
+    delete models.PGCitation;
+    delete models.Gloss;
+  }
 });

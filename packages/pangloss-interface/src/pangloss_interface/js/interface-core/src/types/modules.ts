@@ -83,6 +83,16 @@ export interface EditCardProps {
   onChange: (value: Record<string, unknown>) => void;
   /** (a document, reified relation or conjunction in a relation) Takes it out of the relation: the card draws the button for it, as it replaces the box that has one */
   onRemove?: () => void;
+  /**
+   * (a part in a relation) The published documents that cite it (`Cites[T]`), as the built-in block shows them in its
+   * lock (`CitedLock`, which a card may draw too); empty when nothing does
+   */
+  cited?: { id: string; type: string; label: string; changed: boolean }[];
+  /**
+   * (a part in a relation) Why it cannot be removed, where it cannot: it is, or holds, something published documents
+   * cite. `onRemove` is not given then; a card that cuts or moves the part itself should not either
+   */
+  locked?: string;
   /** (a document, reified relation or conjunction in a relation) The option of the relation that it was given for: what it stands in for, if it is a stand-in; a generic one's `params` say what its type variables may hold */
   option?: RelationOption;
 }

@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { children, Show } from "solid-js";
 import { useTranslations } from "../context";
+import { CiteIcon } from "./Cite";
 import {
   headBarClass,
   headBarLinkClass,
@@ -35,6 +36,8 @@ export function Head(props: {
   lead?: JSX.Element;
   /** Drawn after its label: what the path of something of another document says of it (`AssertionMark`) */
   mark?: JSX.Element;
+  /** Gives the bar a Cite button at its right end, which puts a citation of it on the clipboard (`CiteProvider`) */
+  onCite?: () => void;
 }) {
   const { t, modelName } = useTranslations();
   // (folding buttons are never inside the link: a click on one is not to go anywhere)
@@ -43,6 +46,18 @@ export function Head(props: {
   // (together at the right end, whether or not there is a label to push them there)
   const buttons = () => (
     <span class="ml-auto flex shrink-0 items-stretch">
+      <Show when={props.onCite}>
+        <button
+          type="button"
+          class={[headButtonClass, "ml-auto text-slate-500 hover:bg-slate-400/30"]}
+          data-cite={props.type}
+          aria-label={t("cite_item", "Cite {name}", { name: props.label || modelName(props.type) })}
+          title={t("cite_item", "Cite {name}", { name: props.label || modelName(props.type) })}
+          onClick={() => props.onCite!()}
+        >
+          <CiteIcon />
+        </button>
+      </Show>
       <Show when={props.onToggle && props.href}>
         <button
           type="button"
@@ -82,7 +97,7 @@ export function Head(props: {
       {mark()}
     </>
   );
-  const hasButtons = () => Boolean(props.onFold || (props.onToggle && props.href));
+  const hasButtons = () => Boolean(props.onCite || props.onFold || (props.onToggle && props.href));
   return (
     <Show
       when={props.href}

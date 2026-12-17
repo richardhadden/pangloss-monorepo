@@ -64,6 +64,7 @@ async def test_a_citation_is_written_and_read_over_the_api(db_driver, api):  # n
             "citation": citation["id"],
             "target": str(w.birth.id),
             "targetLabel": "Ann is born",
+            "citedVersion": 1,
             "changed": False,
             "id": made.json()["id"],
             "type": "SameAs",
@@ -248,6 +249,8 @@ async def test_a_citation_in_an_unpublished_document_is_hidden_from_who_cannot_s
             "citation": None,
             "target": str(w.birth.id),
             "targetLabel": "Ann is born",
+            # (the version of what is cited, which the reader sees: not of the document that cites it)
+            "citedVersion": 1,
             "changed": False,
             "id": None,
             "type": None,

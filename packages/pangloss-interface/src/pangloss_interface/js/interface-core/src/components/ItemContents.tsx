@@ -23,6 +23,7 @@ import type {
   ModelDefinition,
 } from "../types";
 import { CITED_BASIS, CitationChips, CitedBasisChips, isCitation } from "./Citation";
+import { CiteIcon, CiteProvider, useCitePart } from "./Cite";
 import { Customised, PartActions } from "./Customised";
 import { IncomingRelations } from "./IncomingRelations";
 import { holdsId, NestingProvider, RevealProvider, startsFolded, useInIncoming, useNesting, useRevealed } from "./nesting";
@@ -298,6 +299,8 @@ function ObjectValue(props: {
   const partId = () =>
     !props.asChip && typeof props.value.id === "string" ? props.value.id : undefined;
   const onFold = () => (collapsed() ? () => setWhole(false) : undefined);
+  // (a part of a class some `Cites` field may cite, on a page that offers it: a Cite button on its head)
+  const onCite = useCitePart(type, partId, label);
   const plain = (value: unknown): string =>
     Array.isArray(value)
       ? value.map(plain).join(", ")
@@ -356,6 +359,7 @@ function ObjectValue(props: {
                     // (something of another document that refers to the item: what its path says of it, if not that it is so)
                     mark={<AssertionMark path={props.asChip ? storedPath() : undefined} class="flex shrink-0 items-center pr-2" />}
                     onFold={onFold()}
+                    onCite={props.asChip ? undefined : onCite()}
                     open={open()}
                     onToggle={onToggle}
                     href={
@@ -439,6 +443,22 @@ function ObjectValue(props: {
               </For>
               {/* (what an interface module adds beside the part: a button to confirm it, say) */}
               <PartActions type={type() ?? ""} item={props.value} page="item" place="inline" />
+              <Show when={onCite()}>
+                {(cite) => (
+                  <button
+                    type="button"
+                    class={[
+                      "flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-xs border-[0.5px] border-slate-400/70 text-slate-500 select-none hover:bg-slate-400/30",
+                    ]}
+                    data-cite={type()}
+                    aria-label={t("cite_item", "Cite {name}", { name: label() || modelName(type() ?? "") })}
+                    title={t("cite_item", "Cite {name}", { name: label() || modelName(type() ?? "") })}
+                    onClick={() => cite()()}
+                  >
+                    <CiteIcon />
+                  </button>
+                )}
+              </Show>
             </span>
           </Match>
           <Match when={isReified() && headless()}>
@@ -463,6 +483,7 @@ function ObjectValue(props: {
                 rule={rule()}
                 label={label()}
                 onFold={onFold()}
+                onCite={onCite()}
                 open={open()}
                 onToggle={onToggle}
                 // (what an interface module adds to the part's bar: a button to confirm it, say)
@@ -631,6 +652,7 @@ export function ItemContents(props: ItemContentsProps) {
     // (what the rows of the fields measure themselves by: see `fieldGridClass`)
     <div class="@container w-full min-w-0">
       <RevealProvider value={() => props.show ?? null}>
+        <CiteProvider target={props.cite} item={props.item}>
         <Fields
           value={props.item}
           model={model()}
@@ -650,6 +672,7 @@ export function ItemContents(props: ItemContentsProps) {
             </Show>
           }
         />
+        </CiteProvider>
       </RevealProvider>
       <Show when={referable()}>
         {(model) => (

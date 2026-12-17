@@ -20,13 +20,16 @@ import {
   spaceFacts,
   ContextFrames,
   Spinner,
+  useClipboard,
   useComponent,
   useItemName,
   useModels,
   useModules,
   headOf,
   useTranslations,
+  useSessionKey,
   wrappingSpaces,
+  pageCiteTarget,
   PageFrame,
 } from "@pangloss/interface-core";
 import type {
@@ -251,6 +254,16 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
     const key = accordingToField(definitions, item());
     return key ? [key] : [];
   };
+  // (what "Cite" puts on the clipboard, which shows its bar here too when something is on it)
+  const clipboard = useClipboard();
+  onSettled(() => clipboard?.registerPage());
+  // (for someone logged in: the item itself in the console, if its class can be cited; its parts that can be, on the
+  // page, whatever its own class)
+  // (who is logged in read here, in the component: the target is read later too, where there is no owner to find the
+  // session from, as when a Cite button works out what it cites on a click)
+  const session = useSessionKey();
+  const cited = (shown: Shown | undefined, whole: boolean) =>
+    session() ? pageCiteTarget(definitions, shown, whole) : undefined;
   return (
     <PageFrame>
       {/* (the type is the item's own, which can be a subtype of the one in the address) */}
@@ -262,6 +275,7 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
         meta={shown()?.meta}
         editHref={editHref(shown(), definitions)}
         item={consoleItem(shown())}
+        cite={cited(shown(), true)}
         // (Delete is refused if the item has been saved since the page read it)
         version={shown()?.meta.version}
         // (a document inside another is deleted only by taking it out of the one it is in)
@@ -351,7 +365,17 @@ export default function EntityPage(props: RouteProps<"/:type/:id">) {
                     <CitedByNotice type={item().type} id={item().id} class="mb-6" />
                   </Show>
                   {/* (a head's field that "According to" says all of, under the title, is not drawn again) */}
-                  <ItemContents item={item()} show={show()} exclude={shownAbove()} />
+                  <ItemContents
+                    item={item()}
+                    show={show()}
+                    exclude={shownAbove()}
+                    cite={cited({
+                      id: item().id,
+                      type: item().type,
+                      label: itemTitle(definitions, item()),
+                      meta: item().meta,
+                    }, false)}
+                  />
                   <ItemSections item={item()} />
                 </Reveal>
                 </ContextFrames>

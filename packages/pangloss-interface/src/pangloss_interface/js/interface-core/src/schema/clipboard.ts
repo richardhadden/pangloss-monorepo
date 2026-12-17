@@ -5,7 +5,8 @@
  */
 import type { EmbeddedField, ModelDefinition, ModelDefinitions, RelationOption } from "../types";
 import { getModel } from "./lookup";
-import { envOf, optionFor, resolveOptions } from "./typeChoices";
+import { citationFits } from "./cite";
+import { envOf, isCitation, optionFor, resolveOptions } from "./typeChoices";
 import type { Env } from "./typeChoices";
 import type { FormData } from "./formValue";
 
@@ -111,6 +112,8 @@ export function fitsRelation(
 ): boolean {
   const type = typeof value.type === "string" ? value.type : undefined;
   const option = type ? optionFor(resolveOptions(options, env), type) : undefined;
+  // (a citation, "Cite" on a document's page: of a class the field cites, or one below it)
+  if (isCitation(type)) return !!option && citationFits(definitions, value, option);
   const model = type ? getModel(definitions, type) : undefined;
   if (!option || !model || option.kind === "unknown") return false;
   if (model.kind === "Entity") return option.kind === "entity" && typeof value.id === "string";

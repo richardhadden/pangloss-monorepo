@@ -11,7 +11,8 @@ What is logged follows these rules:
   model names, counts and parameter names. A secret that gets into a message anyway is replaced by
   `[redacted]` on the way out (`redact`), as a last defence; and so is the value of a secret setting
   (`Setting(..., secret=True)`, a `*_PASSWORD`, `*_KEY`...: `app_settings.hide_current_secrets`), in the message and in
-  the traceback, whoever wrote it.
+  the traceback, whoever wrote it. The lines of uvicorn's own loggers (`uvicorn.error`, `uvicorn.access`), which
+  uvicorn formats, are redacted the same way by a filter on each (`RedactFilter`, put on by `configure_logging`).
 - What comes from a client (a username) is logged with `%r`, so that it cannot make a line of its own.
 - A failure is logged once, where it is dealt with.
 - Each record has the `request_id` of the request it was made in (`request_id`), if there is one.
@@ -120,11 +121,53 @@ class StderrHandler(logging.StreamHandler):
         return sys.stderr
 
 
+# The loggers of the server (uvicorn's own), whose lines Pangloss does not format: each record is redacted by a filter
+# on the logger, before the server's own formatter reads it
+SERVER_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
+
+
+def _redacted_value(value: Any) -> Any:
+    return redact(value) if isinstance(value, str) else value
+
+
+class RedactFilter(logging.Filter):
+    """Redacts a record in place (`redact`) for a handler or formatter that is not Pangloss's: its message and each of
+    its arguments one by one (uvicorn's access formatter reads them by position: client, method, path...), and its
+    traceback, put in `exc_text` for the formatter to use as it is"""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.msg, str):
+            record.msg = redact(record.msg)
+        if isinstance(record.args, tuple):
+            record.args = tuple(_redacted_value(arg) for arg in record.args)
+        elif isinstance(record.args, dict):
+            record.args = {
+                key: _redacted_value(value) for key, value in record.args.items()
+            }
+        if record.exc_info and record.exc_info[0] is not None and not record.exc_text:
+            record.exc_text = redact(
+                logging.Formatter().formatException(record.exc_info)
+            )
+        if record.stack_info:
+            record.stack_info = redact(record.stack_info)
+        return True
+
+
+def redact_server_loggers() -> None:
+    """A `RedactFilter` on each of uvicorn's loggers (once). A logger's filters outlive `logging.config.dictConfig`,
+    which uvicorn configures its loggers with, so it holds whichever is done first"""
+    for name in SERVER_LOGGERS:
+        logger = logging.getLogger(name)
+        if not any(isinstance(each, RedactFilter) for each in logger.filters):
+            logger.addFilter(RedactFilter())
+
+
 def configure_logging(
     level: str = "INFO", format: Literal["text", "json"] = "text", stream: Any = None
 ) -> None:
     """Put the handler on `pangloss` (once: calling it again changes the level, the format and
-    where it goes)"""
+    where it goes), and redact the lines of the server's own loggers (`redact_server_loggers`)"""
+    redact_server_loggers()
     logger = logging.getLogger(ROOT_LOGGER)
     for handler in list(logger.handlers):
         if getattr(handler, HANDLER_MARKER, False):

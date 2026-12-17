@@ -26,6 +26,7 @@ export * from "./ItemContents";
 export * from "./IncomingRelations";
 export * from "./ItemSections";
 export * from "./Citation";
+export { CiteIcon, pageCiteTarget, useCiteAction } from "./Cite";
 // (rows lined up, each cell marked against the one before it: history's compare page, comparison's page of two)
 export * from "./AlignedCell";
 export * from "./VirtualRows";

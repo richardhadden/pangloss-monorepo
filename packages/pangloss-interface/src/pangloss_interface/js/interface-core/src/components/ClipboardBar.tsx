@@ -8,7 +8,8 @@ import { ClipLabel, CutIcon, CopyIcon, StashIcon } from "./form/Clip";
 /**
  * Fixed along the bottom of the page, inset as the console bar is at the top, and glassy as it is: what has been cut
  * or copied, and what is stashed, side by side, each a section of the same height. It slides in when there is
- * something to show: the clipboard on a page with a form (making an item, or changing one), the stashed items on a
+ * something to show: the clipboard on a page with a form (making an item, or changing one) or on an item's read page (where
+ * "Cite" puts a citation on it: `Clipboard.registerPage`), the stashed items on a
  * page about their type (its list, or the form for a new one: `Stash.showFor`). The arrow at the left folds it to its
  * head line; clicking the name of a section shows all of it (it takes most of the width, and is taller), and the other
  * stays beside it. Each thing is a card: its type and label, and what is inside it, two levels down (all of it when

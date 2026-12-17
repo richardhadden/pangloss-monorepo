@@ -77,7 +77,7 @@ See the [migrations guide](migrations/README.md).
 | … `--check` | Applies nothing; fails if there are migrations to apply |
 | … `--backup` / `--no-backup` | Takes a snapshot first (Memgraph only: refused on Neo4j), or says you have your own. A migration that loses data needs one of the two |
 | … `--yes`, `-y` | Does not ask before changes that lose data |
-| … `--acknowledge-citations` | Deletes a class whose nodes are cited: each citation then cites nothing, and says "removed since cited". Without it such a migration is refused, and so is one that deletes a class while a merge of its entities stands (undo the merge first) |
+| … `--acknowledge-citations` | Deletes a class whose nodes are cited: each citation then cites nothing, and says "removed since cited". Without it such a migration is refused, and so is one that deletes a class, or makes an entity class another kind, while a merge of its entities stands (undo the merge first) |
 | … `--batch-size N` | In batches of N nodes, each its own transaction; one that stops goes on from there the next time |
 | … `--fake` | Records the migrations as applied without running them (with `TARGET` going back, removes the records without touching the data) |
 | … `--no-check`, `--check-all` | Does not read the data afterwards; reads all of it |

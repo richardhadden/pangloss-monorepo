@@ -3739,6 +3739,131 @@ def enum_value_changed(ref: str, values: str) -> str:
     return f"coalesce(head([pg_e IN ${values} WHERE pg_e[0] = {ref} | pg_e[1]]), {ref})"
 
 
+def kept_as_text(descriptor: dict, enum: str) -> bool:
+    """Whether the backend keeps a part of a value of the type `descriptor` that holds a value of `enum` as text (Neo4j
+    keeps a list of maps, of `TypedDict`s or annotated values, as JSON text), which Cypher cannot change a part of:
+    the values of such a property are rewritten in Python, a page at a time (`rewrite_enum_in_text`)"""
+
+    def has_text(described: dict) -> bool:
+        kind = described.get("type")
+        if kind == "list":
+            item = described["item"]
+            if item.get("type") == "typedDict" and has_enum(item, enum):
+                return True
+            return has_text(item)
+        if kind == "typedDict":
+            return any(has_text(field) for field in described["fields"].values())
+        return False
+
+    if not has_text(descriptor):
+        return False
+    # (the backend's own way of writing such a list: only then is the database's dialect asked)
+    probe = dialect().encode_properties({"p": [{"v": 0}]}, node=False)
+    return any(key.endswith("#json") for key in probe)
+
+
+def enum_rewritten(
+    value: Any, descriptor: dict, enum: str, mapping: dict
+) -> tuple[Any, bool]:
+    """`value` (of the type `descriptor`, as read) with the values of `enum` that are keys of `mapping` changed to what
+    it gives (by value, as `enum_value_changed`), and whether it had any"""
+    if value is None:
+        return value, False
+    kind = descriptor.get("type")
+    if kind == "enum":
+        if descriptor["enum"] != enum or isinstance(value, bool):
+            return value, False
+        for old, new in mapping.items():
+            if value == old and not isinstance(old, bool):
+                return new, True
+        return value, False
+    if kind == "list" and isinstance(value, list):
+        items = [enum_rewritten(v, descriptor["item"], enum, mapping) for v in value]
+        return [item for item, _ in items], any(had for _, had in items)
+    if kind == "typedDict" and isinstance(value, dict):
+        changed = {
+            name: enum_rewritten(value[name], field, enum, mapping)
+            for name, field in descriptor["fields"].items()
+            if name in value
+        }
+        return (
+            {**value, **{name: item for name, (item, _) in changed.items()}},
+            any(had for _, had in changed.values()),
+        )
+    return value, False
+
+
+async def rewrite_enum_in_text(
+    tx: Transaction,
+    holder: dict,
+    enum: str,
+    mapping: dict[Any, Any],
+    limit: int | None,
+    write: bool,
+) -> int:
+    """The values of a holder (`enum_holders`) that the backend keeps as text (`kept_as_text`) with the values of `enum`
+    changed as `mapping` says, read and written a page at a time in the order of the database's ids: how many nodes (or
+    edges) have one to change (at most `limit`), changed unless not `write`. What is written is what the backend
+    writes of the value (`Dialect.encode_properties`), and only for those that change"""
+    name, descriptor = holder["property"], holder["type"]
+    # (a list is one property, which has to be there; a `TypedDict` is kept flat, a property for each of its fields)
+    there = "true"
+    if descriptor.get("type") == "list":
+        key = next(iter(dialect().encode_properties({name: [{}]}, node=False)))
+        if not STORED_NAME.match(key):
+            raise PanglossMigrationError(f"'{key}' cannot be used as a name in a query")
+        there = "{var}.`" + key + "` IS NOT NULL"
+    label = ident(holder["label"])
+    matches: list[tuple[str, str]] = []
+    if "edges" in holder:
+        forward = [pair[0] for pair in holder["edges"]]
+        reverse = [pair[1] for pair in holder["edges"]]
+        matches = [
+            (f"MATCH (n:{label})-[e]->() WHERE type(e) IN {forward!r}", "e"),
+            (f"MATCH ()-[e]->(n:{label}) WHERE type(e) IN {reverse!r}", "e"),
+        ]
+    else:
+        matches = [(f"MATCH (n:{label}) WHERE true", "n")]
+    done = 0
+    for match, var in matches:
+        tie = dialect().tie_break(var)
+        after: Any = None
+        found = 0
+        while limit is None or found < limit:
+            rows = await read_decoded(
+                tx,
+                f"{match} AND {there.format(var=var)} AND ($_after IS NULL OR {tie} > $_after) "
+                f"WITH {var} ORDER BY {tie} LIMIT $_size RETURN {tie} AS key, properties({var}) AS properties",
+                _after=after,
+                _size=ANNOTATED_PAGE,
+            )
+            written = []
+            for row in rows:
+                before = row["properties"].get(name)
+                after_value, had = enum_rewritten(before, descriptor, enum, mapping)
+                if not had:
+                    continue
+                if limit is not None and found >= limit:
+                    break
+                found += 1
+                old = dialect().encode_properties({name: before}, node=False)
+                new = dialect().encode_properties({name: after_value}, node=False)
+                gone = {prop: None for prop in old if prop not in new}
+                written.append({"key": row["key"], "props": {**gone, **new}})
+            if write and written:
+                await run(
+                    tx,
+                    f"UNWIND $_rows AS row MATCH {'()-[e]->()' if var == 'e' else '(n)'} "
+                    f"WHERE {tie} = row.key SET {var} += row.props",
+                    _rows=written,
+                )
+            if len(rows) < ANNOTATED_PAGE:
+                break
+            after = rows[-1]["key"]
+        done = max(done, found)
+    return done
+
+
 async def rewrite_enum_values(
     tx: Transaction,
     state: dict,
@@ -3757,8 +3882,12 @@ async def rewrite_enum_values(
     pairs = [[old, new] for old, new in mapping.items()]
     holders = enum_holders(state, enum)
     queries: list[tuple[str, str, str]] = []  # (where, count query, change query)
+    # (what the backend keeps as text: rewritten in Python, `rewrite_enum_in_text`)
+    in_text = [holder for holder in holders if kept_as_text(holder["type"], enum)]
     formats = migration_dialect()
     for holder in holders:
+        if holder in in_text:
+            continue
         label, prop, descriptor = (
             ident(holder["label"]),
             ident(holder["property"]),
@@ -3810,11 +3939,29 @@ async def rewrite_enum_values(
             count = (await run(tx, count_query, keys=keys, values=pairs))[0]["count"]
             if count:
                 refuse(where, count)
+        for holder in in_text:
+            count = await rewrite_enum_in_text(
+                tx, holder, enum, mapping, None, write=False
+            )
+            if count:
+                refuse(text_holder_name(holder), count)
     done = 0
     for _, _, change_query in queries:
         rows = await run(tx, change_query, keys=keys, values=pairs)
         done = max(done, rows[0]["done"] if rows else 0)
+    for holder in in_text:
+        done = max(
+            done,
+            await rewrite_enum_in_text(tx, holder, enum, mapping, limit, write=True),
+        )
     return done
+
+
+def text_holder_name(holder: dict) -> str:
+    """How a holder is named to the user, as `rewrite_enum_values` names the others"""
+    if "edges" in holder:
+        return f"the edges of {holder['label']}.{holder['edges'][0][0]} ({holder['property']})"
+    return f"{holder['label']}.{holder['property']}"
 
 
 def member_of(state: dict, enum: str, name: str) -> dict:

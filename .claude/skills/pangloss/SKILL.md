@@ -96,7 +96,7 @@ These are the facts that most mistakes come from not knowing.
    with `core_setting(name, settings)`; never `getattr` with a default of its own); they are read from the environment
    and `.env`, and checked against their types, at `initialise()`. No message shows a secret's value: quote a value
    with `X.quote(value)` (`implementation_docs/settings.md`, "An app's settings", "Secret settings"; `pangloss
-   settings` lists them); as a last guard a log line (`logs.redact`) and an API error response (`HideSecrets`) hide
+   settings` lists them); as a last guard a log line (`logs.redact`, uvicorn's by `RedactFilter`) and an API error response (`HideSecrets`) hide
    any secret's value whatever raised.
 10. **A changed model with data behind it is a migration** (`pangloss makemigrations`, then `pangloss migrate`). The
     API will not start with migrations pending. What is not data (field bindings, markers, interface settings) is not

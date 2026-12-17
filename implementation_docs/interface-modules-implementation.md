@@ -576,7 +576,9 @@ Done afterwards (2026-10-29):
   type whether to draw anything: `PartActionProps` (`type`, `item`, `page`: `"item"` or `"edit"`,
   `place` (`"bar"`, `"inline"`, or in a form `"body"`: a row first among the part's fields, for what is shown and not edited, as the library does with an identification's URIs; it draws the row with the `Row` it is given, the form's `FieldRow`, and does not import it: `partActions` are loaded for every reader, and the import would bring the form's code to someone logged out, which `e2e/test_code_splitting.py` refuses), and in a form `changed` and `replace(next)`, which puts something in the place of the part as an edit of the form, saved with the rest: what a person does to a part while working through a document is done so, not by a request that changes the saved document under the form). It is drawn among the buttons of the part's head bar (`place: "bar"`: a button of `headButtonClass`), or in a line with what the part holds where it has no bar (`place: "inline"`, collapsed to one line). A citation (`PGCitation`) marked "changed since cited" draws them `inline` after its mark too (`CitationMarks`; history's `CitedVersions` links to the versions since: 2026-12-17). `useModules().partActions()`; `Manifest.part_actions` in Python,
   checked and disabled like the other keys. A model's `edit_card` is now used where a relation holds a document of
-  that type (`EditCardProps` with `onRemove` and `option`, the relation's option it was chosen from). A relation's
+  that type (`EditCardProps` with `onRemove` and `option`, the relation's option it was chosen from; since 2026-12-17
+  also `cited`, who cites the part as evidence, and `locked`, why it cannot be removed: a card of a cited part, or of
+  what holds one, is given no `onRemove`, so it is locked without doing anything, and may say why). A relation's
   document option that is there only as a stand-in for entity types (`pangloss_models.hooks.stand_ins`) is exported
   with `standsInFor: [...]`. `pangloss_review` uses the three for the Confirm button, the form row of a mention and
   the chip of an `Unreconciled`.

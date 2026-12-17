@@ -173,6 +173,7 @@ function Block(
     contents?: LabelledContent[];
   }>,
 ) {
+  const citedParts = useCitedParts();
   const { t, modelName, fieldName } = useTranslations();
   const ReferenceChip = useComponent("ReferenceChip");
   // (a block this deep starts folded, and what it holds is made when it is unfolded: see `nesting.ts`)
@@ -244,7 +245,11 @@ function Block(
           </Show>
           {/* (cited by other documents: who, on a press) */}
           <Show when={(props.cited?.length ?? 0) > 0}>
-            <CitedLock by={props.cited!} class={[headButtonClass, "text-slate-600 hover:bg-slate-400/30"].join(" ")} />
+            <CitedLock
+              by={props.cited!}
+              head={citedParts.head}
+              class={[headButtonClass, "text-slate-600 hover:bg-slate-400/30"].join(" ")}
+            />
           </Show>
           {/* (cut, copy, remove) */}
           <Show when={props.clip}>
@@ -1362,6 +1367,9 @@ function RelationItem(props: {
     const id = value()?.id;
     return typeof id === "string" && id !== "" ? cited.of(id) : [];
   };
+  // (as an edit card is told it: the citing documents, by id, class and label)
+  const citedCard = () =>
+    citedHere().map((row) => ({ id: row.id!, type: row.type!, label: row.label ?? "", changed: row.changed }));
   const locked = () =>
     cited.within(value())
       ? t("cited_locked", "Cited as evidence: it cannot be removed while it is cited")
@@ -1650,7 +1658,17 @@ function RelationItem(props: {
               return value() ?? {};
             },
             onChange: (next) => form.set(props.path(), next),
-            onRemove: props.onRemove,
+            // (what published documents cite, or what holds it, is not removed: the card is given no way to, and is
+            // told why, and by whom, as the built-in block shows it)
+            get onRemove() {
+              return locked() === undefined ? props.onRemove : undefined;
+            },
+            get cited() {
+              return citedCard();
+            },
+            get locked() {
+              return locked();
+            },
             get option() {
               return option();
             },
@@ -1711,7 +1729,17 @@ function RelationItem(props: {
               return value() ?? {};
             },
             onChange: (next) => form.set(props.path(), next),
-            onRemove: props.onRemove,
+            // (what published documents cite, or what holds it, is not removed: the card is given no way to, and is
+            // told why, and by whom, as the built-in block shows it)
+            get onRemove() {
+              return locked() === undefined ? props.onRemove : undefined;
+            },
+            get cited() {
+              return citedCard();
+            },
+            get locked() {
+              return locked();
+            },
             get option() {
               return option();
             },

@@ -1074,6 +1074,11 @@ def memgraph() -> Iterator[None]:
 
 @pytest.fixture(scope="session")
 def stack(tmp_path_factory, memgraph) -> Iterator[Stack]:
+    # (the database is claimed before it is emptied, as the package tests claim theirs: a run of database tests on the
+    # same port, or a second e2e run, stops at once with `DatabaseInUse` instead of emptying it under the other)
+    from pangloss_testing.backends import claim_database
+
+    claim_database(MEMGRAPH)
     try:
         wipe_database()
     except (

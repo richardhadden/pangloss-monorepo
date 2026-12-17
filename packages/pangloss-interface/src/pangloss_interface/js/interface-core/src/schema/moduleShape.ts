@@ -361,8 +361,10 @@ const nearly = (known: string, name: string) =>
  * What cannot be checked so: what the component draws (that a part of `nav` is a `NavPartLink` under a
  * `NavPartSection`, so that the bar's filter and keys reach it), and whom it shows to. A name a part imports that
  * the file it imports from does not export is not seen by loading (Vite's loader gives it as `undefined`): the type
- * check finds it, and `read-manifests.mjs` looks for it in what Vite's loader has loaded. Nor which module reads a place: `useModules().slot(name)` does not know its caller, so the development build warns
- * only of a place that no module declares at all.
+ * check finds it, and `read-manifests.mjs` looks for it in what Vite's loader has loaded. Nor which module reads a
+ * place: `useModules().slot(name)` does not know its caller, so the development build warns only of a place that no
+ * module declares at all; `read-manifests.mjs` finds, in the loaded files of a module, a place read by a name written
+ * out (`.slot("admin")`) that the module does not declare (`placesRead`).
  */
 export async function checkSlots(manifest: unknown, places?: ReadonlyMap<string, readonly string[]>): Promise<ManifestProblem[]> {
   if (!isObject(manifest)) return [];

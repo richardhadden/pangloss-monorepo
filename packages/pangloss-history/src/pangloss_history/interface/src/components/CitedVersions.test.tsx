@@ -1,9 +1,18 @@
 // @vitest-environment happy-dom
-import { CitationChips, ComponentsProvider, defaultComponents, ModelsProvider, ModulesProvider } from "@pangloss/interface-core";
-import type { PartActionProps } from "@pangloss/interface-core";
+import {
+  ApiProvider,
+  CitationChips,
+  CitedByNotice,
+  ComponentsProvider,
+  defaultComponents,
+  ModelsProvider,
+  ModulesProvider,
+  SessionProvider,
+} from "@pangloss/interface-core";
+import type { ApiClient, CitedBy, PartActionProps } from "@pangloss/interface-core";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { DEFINITIONS } from "../fixtures";
 import history from "../index";
 import CitedVersions from "./CitedVersions";
@@ -90,5 +99,44 @@ test("core's citation, with this module installed, has the link after its mark; 
   expect(with_.querySelector('[data-testid="citation-changes"]')!.getAttribute("href")).toBe("/Factoid/f1/history?from=4");
   const without = drawn([]);
   expect(without.textContent).toContain("changed since cited");
+  expect(without.querySelector('[data-testid="citation-changes"]')).toBeNull();
+});
+
+test("on the page of what is cited, the notice links a citer marked changed to the versions since the one it cited", async () => {
+  const rows: CitedBy[] = [
+    { citation: "c1", target: "s1", targetLabel: "The coronation", changed: true, id: "g1", type: "Gloss", label: "A gloss", published: true, hidden: false, citedVersion: 2 },
+    // (no version given by the API: no link)
+    { citation: "c2", target: "s1", targetLabel: "The coronation", changed: true, id: "g2", type: "Gloss", label: "Another", published: true, hidden: false },
+  ];
+  const drawn = (modules: typeof history[]) => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    dispose?.();
+    dispose = render(
+      () => (
+        <ComponentsProvider components={defaultComponents}>
+          <SessionProvider user={() => undefined}>
+            <ApiProvider client={{ baseUrl: "/api" } as unknown as ApiClient}>
+              <ModelsProvider definitions={DEFINITIONS}>
+                <ModulesProvider modules={modules}>
+                  <CitedByNotice type="Factoid" id="f1" rows={() => rows} />
+                </ModulesProvider>
+              </ModelsProvider>
+            </ApiProvider>
+          </SessionProvider>
+        </ComponentsProvider>
+      ),
+      container,
+    );
+    flush();
+    return container;
+  };
+  const with_ = drawn([history]);
+  await vi.waitFor(() => expect(with_.querySelector("[data-cited-by]")).not.toBeNull());
+  expect([...with_.querySelectorAll('[data-testid="citation-changes"]')].map((link) => link.getAttribute("href"))).toEqual([
+    "/Factoid/f1/history?from=2",
+  ]);
+  const without = drawn([]);
+  await vi.waitFor(() => expect(without.querySelector("[data-cited-by]")).not.toBeNull());
   expect(without.querySelector('[data-testid="citation-changes"]')).toBeNull();
 });

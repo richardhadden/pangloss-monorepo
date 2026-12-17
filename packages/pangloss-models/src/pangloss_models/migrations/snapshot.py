@@ -75,6 +75,8 @@ KEYS: dict[str, dict[str, str | None]] = {
         "globalSearch": 'whether "search everything" finds it',
         "companions": "documents offered with a new entity, and written with it as documents of their own",
         "labelTemplate": "how a label is worked out when it is written: the label is stored as given",
+        "citedWith": "which of a head's fields are part of what is cited when one of its parts is: read when a "
+        "citation is written or checked, no node's shape",
         "searchText": "worked out from the markers of fields (`Searchable`), which are not data",
         "ground": "what a head class says of what it holds outside any space: of the class, not stored",
         # (what a semantic space says of its contents, `export.export_space`: of the class, not stored on its nodes)

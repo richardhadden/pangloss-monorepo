@@ -201,6 +201,11 @@ export interface ConsoleProps extends ConsoleSearchProps {
   item?: { type: string; id: string };
   page?: "item" | "edit";
   /**
+   * (an item's read page, for someone logged in) The item as something to cite: a Cite button, which puts a citation
+   * of it on the clipboard. Given only for an item of a class some `Cites` field may cite
+   */
+  cite?: CiteTarget;
+  /**
    * (a list) What narrows the list beyond its search: the values of the parameters the interface modules' controls
    * set (`listFilters`), and what a control calls to set them. With `onFilter`, the controls are drawn after the search
    */
@@ -362,6 +367,21 @@ export interface ItemContentsProps {
   /** The keys of fields of the item that the page shows some other way (whose claim it holds, under the title): their
    * rows are not drawn */
   exclude?: readonly string[];
+  /**
+   * The item as something to cite (what it is part of, and the semantic spaces round it), given by a read page for
+   * someone logged in: each part of a class some `Cites` field may cite has a Cite button, which puts a citation of
+   * it on the clipboard (`CiteProvider`). Without it, none
+   */
+  cite?: CiteTarget;
+}
+
+/**
+ * What a citation cites, as "Cite" on a read page makes one: a document (`head`), or a part of it (`part`, which is
+ * the head itself for the whole document), with the semantic spaces round the part, outermost first
+ */
+export interface CiteTarget {
+  head: { type: string; id: string; label: string };
+  part: { type: string; id: string; label: string; spaces: string[] };
 }
 
 export interface NavBarProps {

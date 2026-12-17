@@ -462,8 +462,8 @@ export function nodeWithId(definitions: ModelDefinitions, value: unknown, id: st
 /**
  * What of a part is compared to tell whether a save changes it, as near as the form can tell to the server's normal
  * form: what would be sent (`comparableItem`), without the ids of the nodes in it and their `meta` (an entity is kept
- * as it is: by its id). The server decides in the end: what the form misses (a field of the head the class is
- * `cited_with`) is refused by the save, and asked about then
+ * as it is: by its id). The head's fields the class is `cited_with` are compared apart (`citedChanges`). The server
+ * decides in the end: what the form misses is refused by the save, and asked about then
  */
 function citedContent(definitions: ModelDefinitions, part: FormData): unknown {
   const strip = (value: unknown): unknown => {
@@ -482,6 +482,26 @@ function citedContent(definitions: ModelDefinitions, part: FormData): unknown {
 }
 
 /**
+ * The key of a model's definition in the export that names the head's fields a citation of one of its parts covers
+ * too (`Document.Meta(cited_with=[...])`): a list of field names. **Assumed** (2026-12-17, written before the export
+ * had it): check it against what `pangloss_interface.meta` exports, and change it here only
+ */
+export const CITED_WITH_KEY = "citedWith";
+
+/**
+ * The keys (in the form's data) of the fields of the head `type` that a citation of one of its parts covers too (its
+ * `cited_with`, in the export under `CITED_WITH_KEY`); none where the export says nothing
+ */
+export function citedWithOf(definitions: ModelDefinitions, type: string): string[] {
+  const model = getModel(definitions, type);
+  const named = model ? (model as unknown as Record<string, unknown>)[CITED_WITH_KEY] : undefined;
+  if (!Array.isArray(named)) return [];
+  return named
+    .filter((name): name is string => typeof name === "string")
+    .map((name) => model!.fields.find((field) => field.name === name || field.key === name)?.key ?? name);
+}
+
+/**
  * What a save of `now` would change or remove of what published documents cite, from `base` (the saved version the
  * form is based on), by the citations `rows` (`citedBy` of the head `headId`): each citing document of each such part,
  * as the API names them when it refuses (`citedRefusal`). A part `base` has not is not compared
@@ -492,9 +512,15 @@ export function citedChanges(
   now: FormData,
   rows: readonly CitedBy[],
   headId: string,
+  /** The head's class: a change of the head's fields it says a citation covers (`citedWithOf`) changes every part */
+  headType?: string,
 ): { changed: CitingDocument[]; removed: CitingDocument[] } {
   const changed: CitingDocument[] = [];
   const removed: CitingDocument[] = [];
+  const withKeys = headType ? citedWithOf(definitions, headType) : [];
+  const headOf = (data: FormData) => (withKeys.length > 0 ? (citedContent(definitions, data) as Data) : {});
+  const [headBefore, headAfter] = [headOf(base), headOf(now)];
+  const headChanged = withKeys.some((key) => !sameValue(headBefore[key] ?? null, headAfter[key] ?? null));
   for (const part of byPart(protecting(rows))) {
     const before = part.target === headId ? base : nodeWithId(definitions, base, part.target);
     if (!before) continue;
@@ -507,7 +533,8 @@ export function citedChanges(
       label: row.label ?? "",
     }));
     if (!after) removed.push(...citing);
-    else if (!sameValue(citedContent(definitions, before), citedContent(definitions, after))) changed.push(...citing);
+    else if (headChanged || !sameValue(citedContent(definitions, before), citedContent(definitions, after)))
+      changed.push(...citing);
   }
   return { changed, removed };
 }
@@ -517,6 +544,8 @@ export function citedChanges(
  * whether something holds a cited part (it is not removed, cut, or put elsewhere then: the save would be refused)
  */
 export interface CitedParts {
+  /** The document whose parts these are, where it is known: what a link to its versions is of (`CitedRowActions`) */
+  head?: { type: string; id: string };
   /** The published documents that cite the part with this id (reactive; none until they are read) */
   of: (id: string) => CitedBy[];
   /** Whether `value` is, or holds, a part that a published document cites (reactive) */
@@ -529,9 +558,14 @@ export const useCitedParts = () => useContext(CitedPartsContext);
 export const CitedPartsProvider = CitedPartsContext;
 
 /** The `CitedParts` of the citations `rows` of the head `headId` (the head itself is not a part: it is not removed in a form) */
-export function citedPartsOf(rows: Accessor<readonly CitedBy[]>, headId: string | undefined): CitedParts {
+export function citedPartsOf(
+  rows: Accessor<readonly CitedBy[]>,
+  headId: string | undefined,
+  headType?: string,
+): CitedParts {
   const parts = createMemo(() => byPart(protecting(rows())).filter((part) => part.target !== headId));
   return {
+    head: headId !== undefined && headType ? { type: headType, id: headId } : undefined,
     of: (id) => parts().find((part) => part.target === id)?.by ?? [],
     within: (value) => parts().some((part) => holdsId(value, part.target)),
   };
@@ -542,7 +576,7 @@ export function citedPartsOf(rows: Accessor<readonly CitedBy[]>, headId: string 
  * confirmed when the form is saved. Its title says how many; pressed, it shows who, as chips, until it is pressed
  * again, a click lands elsewhere, or Escape
  */
-export function CitedLock(props: { by: CitedBy[]; class: string }) {
+export function CitedLock(props: { by: CitedBy[]; class: string; head?: { type: string; id: string } }) {
   const ReferenceChip = useComponent("ReferenceChip");
   const { t } = useTranslations();
   const [open, setOpen] = createSignal(false);
@@ -601,6 +635,7 @@ export function CitedLock(props: { by: CitedBy[]; class: string }) {
                     <span class={`${badgeClass} border-amber-700/60 text-amber-900`}>
                       {t("citation_changed", "changed since cited")}
                     </span>
+                    <Show when={props.head}>{(head) => <CitedRowActions row={row} head={head()} page="edit" />}</Show>
                   </Show>
                 </li>
               )}
@@ -616,6 +651,28 @@ export function CitedLock(props: { by: CitedBy[]; class: string }) {
       </Show>
     </div>
   );
+}
+
+/**
+ * Beside a citing document marked "changed since cited", on the side of what is cited (the notice "Cited as
+ * evidence", the lock's list): what the interface modules add beside a citation (`partActions` of `PGCitation` at
+ * `inline`, history's link to the versions since), given the citation as the citing side has it: the head cited, the
+ * version cited (`citedVersion` of the row: nothing without it)
+ */
+export function CitedRowActions(props: { row: CitedBy; head: { type: string; id: string }; page: "item" | "edit" }) {
+  const item = () =>
+    typeof props.row.citedVersion === "number"
+      ? {
+          type: CITATION,
+          changedSinceCited: true,
+          targetState: "there",
+          target: props.row.target,
+          targetHeadType: props.head.type,
+          targetHeadId: props.head.id,
+          citedVersion: props.row.citedVersion,
+        }
+      : undefined;
+  return <Show when={item()}>{(given) => <PartActions type={CITATION} item={given()} page={props.page} place="inline" />}</Show>;
 }
 
 /**
@@ -686,6 +743,11 @@ export function CitedByNotice(props: {
                           <span class={`${badgeClass} border-amber-700/60 text-amber-900`}>
                             {t("citation_changed", "changed since cited")}
                           </span>
+                          <CitedRowActions
+                            row={row}
+                            head={{ type: props.type, id: props.id }}
+                            page={props.editing ? "edit" : "item"}
+                          />
                         </Show>
                       </Show>
                     )}

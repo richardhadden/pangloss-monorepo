@@ -30,6 +30,23 @@ def same(read, given):
     assert read.isoformat() == given.isoformat(), (read, given)
 
 
+def null_offsets(db_driver, label: str) -> list[str]:
+    """Offsets kept as null (in a map of Memgraph's, which keeps a key whose value is null), which there should never be"""
+    rows = run(db_driver, f"MATCH (n:{label}) RETURN properties(n) AS p")
+    found = []
+    for row in rows:
+        for name, value in row["p"].items():
+            if name.endswith("#offset") and value is None:
+                found.append(name)
+            if isinstance(value, dict):
+                found += [
+                    f"{name}.{k}"
+                    for k, v in value.items()
+                    if k.endswith("#offset") and v is None
+                ]
+    return found
+
+
 def offsets_of(db_driver, label: str) -> list[str]:
     """The names of the offsets beside the values of the nodes of a class"""
     rows = run(db_driver, f"MATCH (n:{label}) RETURN properties(n) AS p")
@@ -224,6 +241,8 @@ async def test_a_value_moved_into_an_annotated_value_and_out_takes_its_offset(
     same((await new_models.Person.get(id=ann.id)).born.value, WRITTEN)
     same((await new_models.Person.get(id=bob.id)).born.value, UTC)
     assert offsets_of(db_driver, "Person") in ([], ["born.value#offset"])
+    # (an offset that is none is no key: not a key whose value is null, in Memgraph's map)
+    assert null_offsets(db_driver, "Person") == []
 
     await migrate(new, old)
     same((await old_models.Person.get(id=ann.id)).born, WRITTEN)
@@ -348,3 +367,152 @@ async def test_a_field_of_an_edge_model_renamed_or_removed_takes_its_offsets(
     same((await new_models.Record.get(id=saved.id)).seen[0].edge_properties.at, WRITTEN)
     for row in run(db_driver, "MATCH ()-[e:seen]-() RETURN properties(e) AS e"):
         assert sorted(k for k in row["e"] if k.endswith("#offset")) == ["at#offset"]
+
+
+@no_type_check
+@pytest.mark.parametrize("batch_size", [None, 1])
+async def test_values_moved_into_an_embedded_object_and_out_take_their_offsets(
+    db_driver, clear_database, batch_size
+):
+    """`LiteralsToEmbedded` and `EmbeddedToLiterals`: the fields become those of an embedded node, and back"""
+    from pangloss_models import Embedded
+
+    def literals():
+        class Statement(Document):
+            when: datetime.datetime
+            whens: list[datetime.datetime] = []
+            text: str
+
+        return ns(Statement=Statement)
+
+    def embedded():
+        class Dating(Embedded):
+            when: datetime.datetime
+            whens: list[datetime.datetime] = []
+
+        class Statement(Document):
+            dating: Dating
+            text: str
+
+        return ns(Statement=Statement)
+
+    old_models, old = declare(literals)
+    one = await old_models.Statement.Create(
+        label="S", when=WRITTEN, whens=[OLD, UTC], text="t"
+    ).save()
+    two = await old_models.Statement.Create(label="T", when=UTC, text="u").save()
+    new_models, new = declare(embedded)
+
+    changes = await migrate(old, new, batch_size=batch_size)
+    assert "LiteralsToEmbedded" in [c.kind for c in changes]
+    read = await new_models.Statement.get(id=one.id)
+    same(read.dating.when, WRITTEN)
+    for got, given in zip(read.dating.whens, [OLD, UTC], strict=True):
+        same(got, given)
+    same((await new_models.Statement.get(id=two.id)).dating.when, UTC)
+    assert offsets_of(db_driver, "Statement") == []
+    assert offsets_of(db_driver, "Dating") == ["when#offset", "whens#offset"]
+
+    changes = await migrate(new, old, batch_size=batch_size)
+    assert "EmbeddedToLiterals" in [c.kind for c in changes]
+    read = await old_models.Statement.get(id=one.id)
+    same(read.when, WRITTEN)
+    for got, given in zip(read.whens, [OLD, UTC], strict=True):
+        same(got, given)
+    same((await old_models.Statement.get(id=two.id)).when, UTC)
+    assert offsets_of(db_driver, "Statement") == ["when#offset", "whens#offset"]
+    assert null_offsets(db_driver, "Statement") == []
+
+
+def wrapped(kind: str):
+    """`about` to a person through the edge model `Seen` (a datetime and a list of them): on the edge (`plain`), on
+    the edge into an `Identification` (`outer`), on the edges of an `Identification` (`inner`) or an `Attested`
+    (`attested inner`)"""
+
+    def version():
+        from pangloss_models import ReifiedRelation
+
+        class Seen(EdgeModel):
+            when: datetime.datetime
+            whens: list[datetime.datetime] = []
+
+        class Person(Entity):
+            pass
+
+        class Identification[T](ReifiedRelation[T]):
+            pass
+
+        class Attested[T](ReifiedRelation[T]):
+            pass
+
+        annotation = {
+            "plain": lambda: ViaEdge[Person, Seen],
+            "outer": lambda: ViaEdge[Identification[Person], Seen],
+            "inner": lambda: Identification[ViaEdge[Person, Seen]],
+            "attested inner": lambda: Attested[ViaEdge[Person, Seen]],
+            "attested outer": lambda: ViaEdge[Attested[Person], Seen],
+        }[kind]()
+
+        class Statement(Document):
+            about: annotation  # ty: ignore[invalid-type-form]
+
+        return ns(Person=Person, Statement=Statement)
+
+    return version
+
+
+def seen_values(read, kind: str):
+    """The edge model's values of `about`, wherever the models of `kind` keep them"""
+    about = read.about
+    if kind == "plain" or "outer" in kind:
+        return about.edge_properties
+    (target,) = about.target
+    return target.edge_properties
+
+
+@no_type_check
+@pytest.mark.parametrize(
+    "before, after",
+    [
+        ("plain", "inner"),
+        ("inner", "plain"),
+        ("outer", "attested inner"),
+        ("inner", "attested outer"),
+    ],
+)
+async def test_values_of_an_edge_model_moved_by_a_wrapper_take_their_offsets(
+    db_driver, clear_database, before, after
+):
+    """A relation wrapped and unwrapped (`WrapRelation`, `UnwrapRelation`), and one wrapper made another with the
+    values changing their place (`ChangeWrapper`: from the edge into the wrapper to its edges to what it holds, and
+    back)"""
+    old_models, old = declare(wrapped(before))
+    person = await old_models.Person.Create(label="Ann").save()
+    values = {"when": WRITTEN, "whens": [OLD, UTC]}
+    to = {"type": "Person", "id": person.id}
+    wrapper = "Attested" if before.startswith("attested") else "Identification"
+    about = (
+        {**to, "edge_properties": values}
+        if before == "plain"
+        else (
+            {"type": wrapper, "target": [to], "edge_properties": values}
+            if "outer" in before
+            else {"type": wrapper, "target": [{**to, "edge_properties": values}]}
+        )
+    )
+    saved = await old_models.Statement.Create(label="S", about=about).save()
+    new_models, new = declare(wrapped(after))
+
+    await migrate(old, new)
+    moved = seen_values(await new_models.Statement.get(id=saved.id), after)
+    same(moved.when, WRITTEN)
+    for got, given in zip(moved.whens, [OLD, UTC], strict=True):
+        same(got, given)
+    # (every edge that has a value has its offsets beside it, and none that has not)
+    rows = run(
+        db_driver,
+        "MATCH ()-[e]->() RETURN e.when IS NOT NULL AS has, properties(e) AS p",
+    )
+    for row in rows:
+        offsets = sorted(k for k in row["p"] if k.endswith("#offset"))
+        assert offsets == (["when#offset", "whens#offset"] if row["has"] else []), row

@@ -443,6 +443,9 @@
   "cut_item": { "en": "Cut {name}", "de": "{name} ausschneiden", "fr": "Couper : {name}" },
   "paste_item": { "en": "Paste {name}", "de": "{name} einfügen", "fr": "Coller : {name}" },
   "paste_here": { "en": "Paste here", "de": "Hier einfügen", "fr": "Coller ici" },
+  // "Cite" on a read page: a citation of the document, or of a part of it, put on the clipboard
+  "cite_item": { "en": "Cite {name}", "de": "{name} zitieren", "fr": "Citer : {name}" },
+  "cite_copied": { "en": "A citation of {name} is on the clipboard: paste it into a form", "de": "Ein Zitat von {name} liegt in der Zwischenablage: in ein Formular einfügen", "fr": "Une citation de {name} est dans le presse-papiers : collez-la dans un formulaire" },
 
   // The navigation bar: the filter of the types
   "nav_filter": { "en": "Filter types", "de": "Typen filtern", "fr": "Filtrer les types" },

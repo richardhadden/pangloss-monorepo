@@ -829,6 +829,14 @@ def checked_value(base: Any, kind: str, value: Any, where: str) -> Any:
     return literals.to_storage(converted)
 
 
+def zones_not_mixed(values: list, where: str) -> list:
+    """The checked values of a list (`in`, `between`, `contains_any`, `contains_all`), refused if some are datetimes
+    with an offset and some without (`literals.mixes_zones`): the two are never equal, nor ordered against each other"""
+    if literals.mixes_zones(values):
+        raise PanglossSearchError(literals.mixed_zones_message(where))
+    return values
+
+
 def many(values: list, label: str, where: str) -> list:
     if not values:
         raise PanglossSearchError(f"{where}: '{label}' needs at least one value")
@@ -2013,10 +2021,13 @@ def check_operand(kind: str, base: Any, operator: str, value: Any, where: str) -
         return value.lower()
     if kind == "list":
         if operator in ("contains_any", "contains_all"):
-            return [
-                checked_value(base, kind_of(base) or "", item, where)
-                for item in many(value, operator, where)
-            ]
+            return zones_not_mixed(
+                [
+                    checked_value(base, kind_of(base) or "", item, where)
+                    for item in many(value, operator, where)
+                ],
+                where,
+            )
         return checked_value(base, kind_of(base) or "", value, where)
     if operator == "contains":  # (text)
         if not isinstance(value, str) or not value:
@@ -2025,12 +2036,17 @@ def check_operand(kind: str, base: Any, operator: str, value: Any, where: str) -
     if operator == "between":
         if not isinstance(value, list) or len(value) != 2:
             raise PanglossSearchError(f"{where}: needs a list of two values")
-        return [checked_value(base, kind, item, where) for item in value]
+        return zones_not_mixed(
+            [checked_value(base, kind, item, where) for item in value], where
+        )
     if operator == "in":
-        return [
-            checked_value(base, kind, item, where)
-            for item in many(value, operator, where)
-        ]
+        return zones_not_mixed(
+            [
+                checked_value(base, kind, item, where)
+                for item in many(value, operator, where)
+            ],
+            where,
+        )
     return checked_value(base, kind, value, where)
 
 

@@ -3,7 +3,7 @@ import type { Accessor } from "solid-js";
 import { useClipboard, useItemForm, useModels, useTranslations } from "../../context";
 import type { ClipEntry } from "../../context";
 import { kindTint } from "../../primitives";
-import { clipValue, fitEdge, fitsEmbedded, fitsRelation, forPaste, getModel, nodeIds } from "../../schema";
+import { clipValue, fitEdge, fitsEmbedded, fitsRelation, forPaste, getModel, isCitation, nodeIds } from "../../schema";
 import type { Env, FormData, Path } from "../../schema";
 import type { EmbeddedField, RelationOption } from "../../types";
 import { plainTint } from "./styles";
@@ -100,12 +100,13 @@ export function useClipActions(
   };
 }
 
-/** The label of something on the clipboard: its own, or the name of its type */
+/** The label of something on the clipboard: its own (a citation's, what it cites), or the name of its type */
 export function ClipLabel(props: { value: FormData; class?: string }) {
   const definitions = useModels();
   const { modelName } = useTranslations();
   const type = () => String(props.value.type ?? "");
   const model = () => getModel(definitions, type());
+  const label = () => (isCitation(type()) ? props.value.targetLabel : props.value.label);
   return (
     <span class={["inline-flex min-w-0 items-stretch overflow-hidden rounded-xs", props.class]}>
       <span
@@ -117,8 +118,8 @@ export function ClipLabel(props: { value: FormData; class?: string }) {
       >
         {modelName(type())}
       </span>
-      <Show when={typeof props.value.label === "string" && props.value.label !== ""}>
-        <span class="min-w-0 truncate px-1.5 py-0.5 text-xs normal-case">{String(props.value.label)}</span>
+      <Show when={typeof label() === "string" && label() !== ""}>
+        <span class="min-w-0 truncate px-1.5 py-0.5 text-xs normal-case">{String(label())}</span>
       </Show>
     </span>
   );
@@ -159,7 +160,12 @@ function PasteSlot(props: {
               type="button"
               class="flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-xs border-[0.5px] border-slate-300 opacity-60 hover:border-slate-500 hover:opacity-100 focus:border-slate-500 focus:opacity-100 focus:outline-none"
               title={t("paste_item", "Paste {name}", {
-                name: typeof entry.value.label === "string" ? String(entry.value.label) : String(entry.value.type),
+                name:
+                  typeof entry.value.label === "string"
+                    ? String(entry.value.label)
+                    : typeof entry.value.targetLabel === "string"
+                      ? String(entry.value.targetLabel)
+                      : String(entry.value.type),
               })}
               onClick={() => paste(entry)}
             >

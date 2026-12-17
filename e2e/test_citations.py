@@ -109,6 +109,36 @@ def test_a_citation_is_made_by_finding_the_document_and_choosing_a_part(logged_i
     )
 
 
+def test_a_citation_is_made_by_cite_on_the_cited_documents_page_and_pasted_into_a_form(logged_in: Page, deed):
+    page = logged_in
+    page.goto(f"/Deed/{deed.deed}")
+    hydrated(page)
+    main = page.locator("main")
+    # Each provision has Cite on its head (a Gloss cites provisions); the deed, which nothing cites, has none
+    expect(main.get_by_role("button", name=re.compile("^Cite "))).to_have_count(2)
+    expect(page.get_by_test_id("console-actions").get_by_role("button", name=re.compile("^Cite "))).to_have_count(0)
+    main.get_by_role("button", name="Cite The toll is owed").click()
+    # (it is on the clipboard, whose bar shows on the page too)
+    expect(page.get_by_role("status")).to_contain_text("A citation of The toll is owed is on the clipboard")
+    expect(page.locator('section[aria-label="Clipboard"]')).to_contain_text("The toll is owed")
+
+    page.goto("/Gloss/new")
+    hydrated(page)
+    page.get_by_role("textbox", name="Label").fill("A gloss by Cite")
+    slot = page.get_by_role("group", name="Paste here")
+    expect(slot.get_by_role("button")).to_have_count(1)
+    slot.get_by_role("button").click()
+    expect(citation(page, deed.owed)).to_contain_text("The toll is owed")
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page).to_have_url(re.compile(r"/Gloss/[0-9a-f-]{36}$"))
+    # The citation as a chip that goes to its place in the deed, inside its space
+    made = citation(page.locator("main"), deed.owed)
+    expect(made.get_by_role("link", name=re.compile("The toll is owed"))).to_have_attribute(
+        "href", f"/Deed/{deed.deed}?show={deed.owed}"
+    )
+    expect(made).to_contain_text("Denied")
+
+
 def test_a_change_to_what_is_cited_is_asked_about_and_marks_the_citation(logged_in: Page, deed):
     page = logged_in
     page.goto(f"/Deed/{deed.deed}/edit")

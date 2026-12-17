@@ -22,13 +22,14 @@ from pangloss_models import (
     Entity,
     Items,
     OrderBy,
+    PanglossSearchError,
     PanglossVersionConflictError,
     ViaEdge,
     create_validator,
     initialise,
     update_validator,
 )
-from pangloss_models.literals import OffsetInSecondsError
+from pangloss_models.literals import MixedZonesError, OffsetInSecondsError
 from pangloss_testing.backends import under_test
 from pydantic import ValidationError
 
@@ -463,3 +464,86 @@ async def test_a_bulk_load_stores_and_reads_what_a_write_does(
         (await Person.get(person.id)).born,
         datetime.datetime(1956, 5, 7, 3, 48, 18, 250000, tzinfo=MINUS_FIVE_THIRTY),
     )
+
+
+@no_type_check
+async def test_a_list_of_datetimes_with_and_without_a_zone_together_is_refused(
+    db_driver, clear_database
+):
+    """Neo4j cannot store such a list (a property's list is of one type), and neither database compares or orders the
+    one against the other: refused when validated, at every place a list of datetimes can be, in a create, an update and
+    a bulk load (which validates each record as `Create` does), and in a search's lists (QUESTIONS.md 27)"""
+    from pangloss_models import bulk_upload
+
+    Person, Record = declare()
+    person = await Person.Create(label="P").save()
+    aware = datetime.datetime(2024, 7, 1, 3, 4, 5, tzinfo=PLUS_TWO)
+    naive = datetime.datetime(2024, 7, 1, 3, 4, 5)
+    mixed = [aware, naive]
+    fine = everywhere(aware, person)
+    saved = await record(Record, **fine).save()
+    for name, given in (
+        ("ats", {"ats": mixed}),
+        ("stamped", {"stamped": {"at": aware, "times": mixed}}),
+        ("stamp", {"stamp": {"type": "Stamp", "at": aware, "times": mixed}}),
+        (
+            "seen",
+            {
+                "seen": [
+                    {
+                        "type": "Person",
+                        "id": person.id,
+                        "edge_properties": {"when": aware, "whens": mixed},
+                    }
+                ]
+            },
+        ),
+    ):
+        for fields in ({**fine, **given}, {"id": saved.id, **fine, **given}):
+            with pytest.raises(ValidationError, match="not some of each") as refused:
+                record(Record, **fields)
+            assert any(
+                isinstance(error.get("ctx", {}).get("error"), MixedZonesError)
+                for error in refused.value.errors()
+            ), name
+    # (all of one kind is taken: naive, or aware at any offsets)
+    record(Record, **{**fine, "ats": [naive, naive]})
+    record(Record, **{**fine, "ats": [aware, aware.astimezone(UTC)]})
+
+    # (a bulk load's record is refused before anything is written)
+    with pytest.raises(bulk_upload.PanglossBulkRecordError, match="not some of each"):
+        bulk_upload.validate(
+            [
+                (
+                    1,
+                    {
+                        "type": "Record",
+                        "label": "r",
+                        "ats": ["2024-07-01T03:04:05+02:00", "2024-07-01T03:04:05"],
+                        "parts": [],
+                        "seen": [],
+                        "notedOften": [],
+                    },
+                )
+            ]
+        )
+
+    # (and a search's list)
+    for where in (
+        Record.Where(at=Compare(in_=mixed)),
+        Record.Where(at=Compare(between=(naive, aware))),
+        Record.Where(ats=Items(contains_any=mixed)),
+        Record.Where(ats=Items(contains_all=mixed)),
+    ):
+        with pytest.raises(PanglossSearchError, match="not some of each"):
+            await Record.search(where)
+    # (a list of one kind is searched)
+    assert [
+        item.id
+        for item in (
+            await Record.search(
+                Record.Where(at=Compare(in_=[aware.astimezone(UTC), aware]))
+            )
+        ).results
+    ] == [saved.id]
+    assert len(run(db_driver, "MATCH (n:Record) RETURN n")) == 1

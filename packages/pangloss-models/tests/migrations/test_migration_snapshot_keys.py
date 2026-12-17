@@ -67,7 +67,7 @@ STRUCTURE = {
 @no_type_check
 def declare_extras() -> None:
     """What the kitchen sink has not: a class people do not write, a label template, an attribution, a stand-in, a
-    citation, one that does not protect, a typed dict whose fields are named as keys that are not data"""
+    citation, one that does not protect, head fields cited with the parts, a typed dict whose fields are named as keys that are not data"""
     from typing import TypedDict
 
     class Shape(TypedDict):
@@ -90,7 +90,7 @@ def declare_extras() -> None:
         text: str
 
     class Statement(Document):
-        _meta = Document.Meta(label_template="{text}")
+        _meta = Document.Meta(label_template="{text}", cited_with=["text"])
         text: str
         who: Person
         ordered_by: Person | None = None

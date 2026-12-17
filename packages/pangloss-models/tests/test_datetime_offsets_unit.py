@@ -163,4 +163,18 @@ def test_the_fields_with_times_include_datetimes():
     assert literals.fields_with_times(Held) == ("at", "ats", "moments")
     # (an offset of whole minutes is let through, at any place)
     literals.refuse_unstorable_times({"at": AT}, Held, "moments")
-    literals.refuse_unstorable_times([AT, NAIVE], Held, "ats")
+    literals.refuse_unstorable_times([AT, IN_UTC], Held, "ats")
+    literals.refuse_unstorable_times([NAIVE, NAIVE], Held, "ats")
+
+
+def test_a_list_with_datetimes_with_and_without_a_zone_is_refused():
+    assert literals.mixes_zones([AT, NAIVE])
+    assert literals.mixes_zones((NAIVE, IN_UTC, "text"))
+    assert not literals.mixes_zones([AT, IN_UTC])
+    assert not literals.mixes_zones([NAIVE, "text", 1])
+    assert not literals.mixes_zones(AT)
+    with pytest.raises(literals.MixedZonesError, match="Held.ats"):
+        literals.refuse_unstorable_times([AT, NAIVE], Held, "ats")
+    # (inside a map too: a `TypedDict`'s list)
+    with pytest.raises(literals.MixedZonesError, match="Held.moments"):
+        literals.refuse_unstorable_times({"at": [NAIVE, AT]}, Held, "moments")

@@ -315,7 +315,8 @@ What it costs: the scan is linear, about 7 µs a vector on Memgraph and some ten
 (190 ms at 20,000 in the trial, against 1.4 ms through the index). **What is still open** (`TODO.md`): above the
 size the index is asked and leaves out what it leaves out, and a project of several hundred thousand vectors chooses
 between a search of seconds (a larger `VECTORS_EXACT_UP_TO`) and one that misses items whose vectors repeat; Neo4j's
-index was not put to the same trial; the fault is not reported to Memgraph.
+index was not put to the same trial; the fault is not reported to Memgraph. Still so on Memgraph 3.15.0 (the same trial at 2,000 nodes, 2026-12-17: 16 and 48 in 300 with half
+sharing one vector, 29 and 53 with none; [memgraph.md](memgraph.md#vector-indexes-and-query-modules--2026-11-20)).
 
 ### Through the index
 

@@ -279,7 +279,14 @@ manifest first) and core's:
   what the type check passes over (a part loaded with `any`, a `// @ts-ignore`). Loading every part and looking for
   names takes reading the repository's 18 modules from 0.95–1.1 s to 1.38–1.45 s (three runs each, 2026-12-17,
   `read_manifests` alone).
-Not checked: which module reads a place (`slot(name)` does not know its caller; in Solid's development build it warns in
+- ✅ (2026-12-17) **a place a module reads that it does not declare.** In what Vite's loader compiled of each file of a
+  module that its parts load, `read-manifests.mjs` looks for a place read by a name written out (`.slot("admin")`,
+  `placesRead`): one the module does not declare in `places`, nor core, is a problem ("src/components/X.tsx: reads
+  the place "admin", which its manifest does not declare: add it to `places`"), or a warning if another module
+  declares it (a place is declared by the module that draws it). A name worked out as the code runs is not seen, nor a
+  file no part loads. It adds nothing measurable to reading the repository's modules (1.60–1.65 s with it, 1.60–1.61 s
+  without, the test that reads them all, three runs each).
+Not checked: a place read by a name worked out as the code runs (in Solid's development build `slot(name)` warns in
 the console, once a place, when no installed module declares the place read, nor core), what a part draws (that a part of
 `nav` draws `NavPartLink` under `NavPartSection`, so that the bar's filter and keys reach it, is only seen in a browser),
 and whom it shows to. Spec and what is built: [interface-modules-implementation.md](interface-modules-implementation.md).

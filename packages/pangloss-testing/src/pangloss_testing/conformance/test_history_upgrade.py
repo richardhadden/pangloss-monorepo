@@ -811,3 +811,46 @@ async def test_an_annotated_value_changed_is_the_same_in_the_database_and_in_a_v
     assert [(p.kind, p.old_value, p.blocking) for p in result.problems] == [
         ("removed-field", "so", False)
     ]
+
+
+@no_type_check
+async def test_enum_values_in_lists_of_maps_are_the_same_in_the_database_and_in_a_version(
+    db_driver, clear_database, written
+):
+    """A list of annotated values and a list of `TypedDict`s (JSON text on Neo4j, rewritten in Python there,
+    `operations.rewrite_enum_in_text`)"""
+    from .test_migrations_enums import in_lists
+
+    old_enum = shade(RED="red", GREEN="green", BLUE="blue")
+    new_enum = shade(RED="red", BLUE="blue")
+    old_models, old = declare(in_lists(old_enum))
+    saved = await old_models.Item.Create(
+        label="i",
+        notes=[{"value": "green", "shade": old_enum.GREEN}],
+        sizes=[
+            {
+                "shade": old_enum.BLUE,
+                "shades": [old_enum.GREEN, old_enum.BLUE],
+                "other": "green",
+            }
+        ],
+        about=[],
+    ).save()
+    new_models, new = declare(in_lists(new_enum))
+    changes = await migrate(
+        old, new, answer=with_answers(RemoveEnumMember={"replacement": "RED"})
+    )
+    result = apply_migrations(
+        written[str(saved.id)],
+        data_view(old),
+        [Migration(app="t", name="0002_change", changes=tuple(changes))],
+    )
+    read = await new_models.Item.get(id=saved.id)
+    upgraded = new_models.Item.Update.model_validate(result.data)
+    assert [n.model_dump(exclude={"type"}) for n in upgraded.notes] == [
+        n.model_dump(exclude={"type"}) for n in read.notes
+    ]
+    assert upgraded.sizes == read.sizes
+    assert read.notes[0].shade is new_enum.RED
+    assert read.sizes[0]["shades"] == [new_enum.RED, new_enum.BLUE]
+    assert result.problems == []

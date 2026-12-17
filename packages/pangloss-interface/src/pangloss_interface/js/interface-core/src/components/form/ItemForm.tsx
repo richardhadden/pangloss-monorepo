@@ -181,7 +181,7 @@ export function ItemForm(props: ItemFormProps) {
           ),
     { loadingValue: [] as CitedBy[] },
   );
-  const citedParts = citedPartsOf(citing, headId);
+  const citedParts = citedPartsOf(citing, headId, untrack(() => props.type));
   // (the saved version the form is based on, which a save is compared with: the one it was opened at, then each it
   // took in. In a room, the one it was opened at while the room is still based on it: after another's save the form
   // does not have it, and the save's refusal asks instead)
@@ -390,7 +390,7 @@ export function ItemForm(props: ItemFormProps) {
     // cannot tell is refused by the save, and asked then)
     const base = acknowledge === undefined && headId !== undefined ? basedOn() : undefined;
     if (base) {
-      const found = citedChanges(definitions, base, state.plain(), untrack(citing), headId!);
+      const found = citedChanges(definitions, base, state.plain(), untrack(citing), headId!, props.type);
       if (found.changed.length > 0 || found.removed.length > 0) {
         setCited(found);
         return;

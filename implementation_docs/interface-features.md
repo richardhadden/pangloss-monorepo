@@ -234,8 +234,8 @@ opens the form on the result (`restoreStashed`). What is gone is shown above the
 
 ### The bar at the bottom
 
-`ClipboardBar` holds two sections side by side, of one height: the clipboard (where a form is on the page and there
-is something on it, as before) and the stash (where the page has said what type it is about with
+`ClipboardBar` holds two sections side by side, of one height: the clipboard (where a form is on the page, or a read page,
+whose "Cite" puts citations on it: `registerPage`, 2026-12-17; and there is something on it) and the stash (where the page has said what type it is about with
 `stash.showFor(type)` — the list page and the New page — and there are stashed items of that type or its subtypes).
 The arrow at the left folds the whole bar to its head line. Clicking a section's name shows all of it (it takes most
 of the width, and grows taller); the other stays beside it.

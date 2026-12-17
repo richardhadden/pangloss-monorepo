@@ -130,6 +130,48 @@ def is_reference(value: Any, state: dict[str, Any]) -> bool:
     return is_node(value, state) and state["models"][value["type"]]["kind"] == "Entity"
 
 
+def field_descriptor(entry: dict[str, Any]) -> dict[str, Any] | None:
+    """The type of a literal or list field, as a descriptor of the snapshot"""
+    if entry["kind"] == "literal":
+        return entry["type"]
+    if entry["kind"] == "list":
+        return {"type": "list", "item": entry["item"]}
+    return None
+
+
+def holds_enum(descriptor: dict[str, Any], enum: str) -> bool:
+    """Whether a value of the type `descriptor` can have a value of `enum` in it"""
+    kind = descriptor.get("type")
+    if kind == "enum":
+        return descriptor.get("enum") == enum
+    if kind == "list":
+        return holds_enum(descriptor["item"], enum)
+    if kind == "typedDict":
+        return any(holds_enum(f, enum) for f in descriptor["fields"].values())
+    return False
+
+
+def enum_mapped(value: Any, descriptor: dict[str, Any], enum: str, swap: Any) -> Any:
+    """`value` (of the type `descriptor`) with `swap` applied to each value of `enum` in it, wherever it is"""
+    if value is None:
+        return value
+    kind = descriptor.get("type")
+    if kind == "enum":
+        return swap(value) if descriptor.get("enum") == enum else value
+    if kind == "list" and isinstance(value, list):
+        return [enum_mapped(v, descriptor["item"], enum, swap) for v in value]
+    if kind == "typedDict" and isinstance(value, dict):
+        return {
+            key: (
+                enum_mapped(item, descriptor["fields"][key], enum, swap)
+                if key in descriptor["fields"]
+                else item
+            )
+            for key, item in value.items()
+        }
+    return value
+
+
 class Upgrader:
     def __init__(self, data: Any, state: dict[str, Any]):
         self.data = copy.deepcopy(data)
@@ -563,30 +605,43 @@ class Upgrader:
 
     def enum_fields(
         self, enum: str
-    ) -> Iterable[tuple[str, dict[str, Any], dict[str, Any]]]:
-        """The fields of the enum, of nodes and of edges, with what holds each and its path"""
+    ) -> Iterable[tuple[str, dict[str, Any], dict[str, Any], dict[str, Any]]]:
+        """The fields with a value of the enum in them, of nodes and of edges, with what holds each, its path and the
+        type of its value as a descriptor: a literal, a list, a `TypedDict` (or a list of them), an annotated value (a
+        map of its value and its own fields) or a list of them, as the database's migration has them
+        (`pangloss_cypher.migrations.operations.enum_holders`)"""
+        models = self.state["models"]
         for path, node, type_name in self.value_holders():
-            for entry in self.state["models"][type_name]["fields"]:
+            for entry in models[type_name]["fields"]:
                 if entry["name"] not in node:
                     continue
-                kind = (
-                    entry.get("type")
-                    if entry["kind"] == "literal"
-                    else (entry.get("item") if entry["kind"] == "list" else None)
-                )
-                if kind and kind.get("type") == "enum" and kind.get("enum") == enum:
-                    yield path, node, entry
+                descriptor = field_descriptor(entry)
+                if entry["kind"] == "annotatedValue":
+                    own = models.get(entry.get("model"), {}).get("fields", [])
+                    one = {
+                        "type": "typedDict",
+                        "fields": {
+                            "value": entry["valueType"],
+                            **{
+                                f["name"]: field_descriptor(f) or {}
+                                for f in own
+                                if f["name"] != "value"
+                            },
+                        },
+                    }
+                    descriptor = (
+                        {"type": "list", "item": one} if entry.get("many") else one
+                    )
+                if descriptor and holds_enum(descriptor, enum):
+                    yield path, node, entry, descriptor
 
     def alter_enum_member_value(self, change: c.AlterEnumMemberValue) -> None:
-        def swap(value: Any) -> Any:
-            return change.new if value == change.old else value
-
-        for _, node, entry in self.enum_fields(change.enum):
-            current = node[entry["name"]]
-            node[entry["name"]] = (
-                [swap(v) for v in current]
-                if isinstance(current, list)
-                else swap(current)
+        for _, node, entry, descriptor in self.enum_fields(change.enum):
+            node[entry["name"]] = enum_mapped(
+                node[entry["name"]],
+                descriptor,
+                change.enum,
+                lambda v: change.new if v == change.old else v,
             )
 
     def remove_enum_member(self, change: c.RemoveEnumMember) -> None:
@@ -595,11 +650,18 @@ class Upgrader:
         }
         gone = members.get(change.member)
         replacement = members.get(change.replacement) if change.replacement else None
-        for path, node, entry in self.enum_fields(change.enum):
+        for path, node, entry, descriptor in self.enum_fields(change.enum):
             name = entry["name"]
-            current = node[name]
-            items = current if isinstance(current, list) else [current]
-            if gone not in items:
+            found: list[Any] = []
+
+            def swap(value: Any, found: list[Any] = found) -> Any:
+                if value != gone:
+                    return value
+                found.append(value)
+                return replacement if replacement is not None else value
+
+            swapped = enum_mapped(node[name], descriptor, change.enum, swap)
+            if not found:
                 continue
             if replacement is None:
                 self.problem(
@@ -609,8 +671,7 @@ class Upgrader:
                     old_value=gone,
                 )
                 continue
-            swapped = [replacement if v == gone else v for v in items]
-            node[name] = swapped if isinstance(current, list) else swapped[0]
+            node[name] = swapped
 
     def alter_relation_target(self, change: c.AlterRelationTarget) -> None:
         if not change.removed:

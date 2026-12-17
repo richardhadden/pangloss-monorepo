@@ -226,6 +226,8 @@ export interface CitedBy {
   label: string | null;
   published: boolean;
   hidden: boolean;
+  /** The version of the cited document that was cited (absent where the API does not say it, or none was recorded) */
+  citedVersion?: number | null;
 }
 
 /** Who cites a document and its parts. Empty for one nothing cites */

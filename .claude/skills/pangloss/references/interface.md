@@ -148,7 +148,7 @@ production build lets through.
   accessor): read it in a memo.
 - **Text that is stored and read by everyone** (a label made for the reader, as comparison makes a judgement's) is in
   the project's default language, `tDefault` of `useTranslations()`, not the reader's `t`.
-- Decide what a logged-in user sees with `userIsLoggedIn()`.
+- Decide what a logged-in user sees with `userIsLoggedIn()`. It reads a context each time it is called: call it in JSX or a memo, never in what a click may read (a prop getter passed down and read in a handler throws "Context can only be accessed under a reactive root"); for a value read later, take `useSessionKey()` in the component.
 - A page that shows an `ItemForm` gives it `guardLeaving={useLeaveGuard()}` (`interface-app/src/leaving.ts`), so a
   form with changes asks before it is left (implementation_docs/interface-features.md#unsaved-changes-and-stashed-items).
 
@@ -314,7 +314,7 @@ export default defineModule({
 | To delete an item from a row of its own (not the console) | `DeleteItemDialog` (lazy: draw it inside a `Loading`), which asks `/deletable` first, as the console's Delete does; give it as `label` what to call the item (`itemTitle`: an item with none is "this {type}"); give it the item's `version` (`meta.version`) and the delete is refused, and says so, if the item was saved since (`If-Match`, as the console's and the form's Delete send it) |
 | A class whose items are never changed once made (a judgement) | `pangloss_models.hooks.not_updated` (a function of the class): exported as `updatable: false`; core's `canUpdate` then gives the item page no Edit (Delete stays), its `/edit` a line, and history's drawer no Restore (anything else that would update: ask `canUpdate`). Refusing the update is the package's own (`@before_update`) |
 | Something a reader should see first, above an item's contents (a merge that waits on it) | `itemNotices` (the same props; most show nothing) |
-| A button in the head bar of a part of a document, on the page and in the form (review's Confirm tick) | `partActions: { Name: Component }` (`PartActionProps`: it is offered every part and decides by `type`; `place` says bar, inline, or in a form `body`: a `FieldRow` first among the part's fields, for what is shown and not edited; `replace` edits the part in the form). Also drawn `inline` after a citation's "changed since cited" (type `PGCitation`): history's link to the versions since |
+| A button in the head bar of a part of a document, on the page and in the form (review's Confirm tick) | `partActions: { Name: Component }` (`PartActionProps`: it is offered every part and decides by `type`; `place` says bar, inline, or in a form `body`: a `FieldRow` first among the part's fields, for what is shown and not edited; `replace` edits the part in the form). Also drawn `inline` after a citation's "changed since cited" (type `PGCitation`), and beside a citer marked so in the notice "Cited by" and the form's lock (`CitedRowActions`, from the row's `citedVersion`): history's link to the versions since |
 | Its own form row for a document, reified relation or conjunction that a relation holds | the model's `edit_card` (`EditCardProps`: `onRemove`, `option`); the `view_card` replaces its block on the item page (and is told `incoming` where it is part of a document listed among what refers to the page's entity). A card that keeps state of its own (what a dialog found) writes the parts at `path` (`useItemForm().set([...path, key])`), not a new whole by `onChange`: a new object in a list is a new item, and the card is drawn again without its state |
 | The search form of a type in a dialog of its own (and `TypeGrid` to choose the type first) | `SearchFields` from core (`type`, `initial`, `onChange`, `order={false}`, `control`, `invalid`: the names of root rows shown in red); `compileSearch` makes the pattern, `whereToForm` reads a pattern back into the form (`null`: the form cannot show it), `pickedIds` / `withLabels` with `/api/references` |
 | Another way to show what refers to an item (a timeline) | `incomingViews` (`takes` chooses the items; the rest stay by field) |
@@ -362,8 +362,9 @@ declares is a **warning** (`shapeWarnings`, printed yellow by `pangloss interfac
 its module may simply not be installed, and so is a part that throws something else as it runs. `whyNotLoaded` tells
 these apart; what app code throws outside the app (a `live()` feed or server function at the top of its file,
 `OUTSIDE_THE_APP`) is passed over. In the development build `slot(name)` warns in the console of a place no module
-declares; which module reads a place is not known, nor what a part draws (that a `nav` part uses `NavPartLink` under
-`NavPartSection`). Every other part (a component, a console action's `load`...) is loaded and checked as a place's is
+declares; `read-manifests.mjs` finds a place a module's loaded files read by a name written out (`.slot("admin")`)
+that the module does not declare (`placesRead`: a problem, a warning if another module declares it); not what a part
+draws (that a `nav` part uses `NavPartLink` under `NavPartSection`). Every other part (a component, a console action's `load`...) is loaded and checked as a place's is
 (`checkParts`, `loadersOf`), and `read-manifests.mjs` finds a name a module's file imports that the file it imports
 from does not export (`missingNames`: Vite's loader gives it as `undefined`). A module that draws a new place declares it in `places`.
 `pangloss interface modules` lists what is installed.

@@ -80,14 +80,17 @@ def holds_enum(
 
 
 def refuse_enum_in_json(descriptor: dict, enum: str, path: str) -> None:
-    """A list of `TypedDict`s is stored as JSON text, which Cypher cannot change a part of"""
+    """A list of `TypedDict`s (or of annotated values) is stored as JSON text, which Cypher cannot change a part of: the
+    operations rewrite such a value in Python, a page at a time (`pangloss_cypher.migrations.operations.
+    rewrite_enum_in_text`, chosen by `kept_as_text`), and never ask this dialect for a statement of it. This is a guard
+    that they did not"""
     if any(
         holds_enum("v", "f", field, enum, "k") is not None
         for field in descriptor["fields"].values()
     ):
         raise PanglossMigrationNotSupported(
-            f"{path} is a list of TypedDicts with a value of {enum} in them, which Neo4j keeps as JSON text: "
-            "changing the values of an enum inside it is not supported by this backend"
+            f"{path} is a list of maps with a value of {enum} in them, which Neo4j keeps as JSON text: it is "
+            "rewritten in Python (`operations.rewrite_enum_in_text`), not by a statement of this dialect"
         )
 
 

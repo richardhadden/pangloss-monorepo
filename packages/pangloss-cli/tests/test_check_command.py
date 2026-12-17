@@ -781,3 +781,25 @@ def test_an_unknown_meta_option_close_to_nothing_is_underlined_with_no_fix(
     (error,) = report()["diagnostics"]
     assert (error["line"], error["column"], error["end_column"]) == (6, 24, 31)
     assert error["fixes"] == []
+
+
+def test_a_second_class_of_a_name_is_reported_where_it_is_declared(project: Path):
+    write(
+        project,
+        "fakeapp/models.py",
+        """
+        from pangloss_models import EdgeModel, Entity
+
+
+        class Likelihood(EdgeModel):
+            weight: float
+
+
+        class Likelihood(Entity):
+            pass
+        """,
+    )
+
+    (error,) = report()["diagnostics"]
+    assert "Two classes are named Likelihood" in error["message"]
+    assert error["line"] == 9

@@ -9,6 +9,7 @@ import {
   userIsLoggedIn,
 } from "../context";
 import { DeleteButton } from "./form/DeleteButton";
+import { CiteIcon, useCiteAction } from "./Cite";
 import { ConsoleButton, kindRule, kindTint, spaceBand } from "../primitives";
 import { ConsoleSearch } from "./ConsoleSearch";
 import { canCreate, companionHref, companionsForExisting, getModel, pluralNameOf, readableTime } from "../schema";
@@ -293,6 +294,8 @@ export function Console(props: ConsoleProps) {
   const wrapped = () => (props.spaces ?? []).length > 0;
   let newButton: HTMLElement | undefined;
   let editButton: HTMLElement | undefined;
+  // (an item's page: "Cite", which puts a citation of it on the clipboard)
+  const cite = useCiteAction();
   // (tells the bar there is something to show, for as long as the page has this)
   onSettled(() => register());
   return (
@@ -430,6 +433,16 @@ export function Console(props: ConsoleProps) {
               {/* An item can be deleted and edited by someone who is logged in; and an entity whose class has
                   companions be given a new one */}
               <Loading fallback={null}>
+                <Show when={props.page === "item" && cite && userIsLoggedIn() && props.cite}>
+                  {(target) => (
+                    <ConsoleButton
+                      label={t("cite_item", "Cite {name}", { name: target().part.label || modelName(target().part.type) })}
+                      onClick={() => cite!(target())}
+                    >
+                      <CiteIcon class="size-5" />
+                    </ConsoleButton>
+                  )}
+                </Show>
                 <Show when={props.page === "item" && userIsLoggedIn() && props.item}>
                   {(item) => <CompanionActions item={item()} />}
                 </Show>

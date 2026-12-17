@@ -29,7 +29,11 @@ One area can be turned up alone: `logging.getLogger("pangloss.memgraph.queries")
   like a secret (a JWT, a `pgl_` token, `Bearer ...`, `password=...`) with `[redacted]`, including in tracebacks, and
   (2026-12-17) the value of every secret setting of the settings in use with `<NAME: (a secret, not shown)>`
   (`app_settings.hide_current_secrets`; [settings](settings.md#secret-settings)). The answer to a request that failed
-  is hidden the same way (`pangloss_api.errors.HideSecrets`).
+  is hidden the same way (`pangloss_api.errors.HideSecrets`), and so are the lines of uvicorn's own loggers
+  (`uvicorn`, `uvicorn.error`, `uvicorn.access`: an access line's path and query, an error's traceback), which uvicorn
+  formats itself: `configure_logging` puts a `logs.RedactFilter` on each, which redacts the record's message, each of
+  its arguments and its traceback before uvicorn's formatter reads them (a logger's filters outlive the `dictConfig`
+  uvicorn configures them with, so the order of the two does not matter).
 - A username from a client is logged with `%r`, so it cannot make a line of its own.
 - A failure is logged once, where it is dealt with.
 - A request has a **request id**: the `X-Request-ID` the client sent (if it is short and plain: letters, digits, `.`, `_`, `-`),

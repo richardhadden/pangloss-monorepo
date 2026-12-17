@@ -76,7 +76,12 @@ Indexes and constraints cannot be changed inside a transaction, so each statemen
 `structure.INDEXES`: [migrations](migrations.md), "indexes and constraints are changes"). Memgraph 3.14 makes nothing,
 and says nothing, when `CREATE VECTOR INDEX` is given a name or a label and property that has one already, whatever
 differs, and does not list a vector index in `SHOW INDEX INFO`: so `AddIndex` reads `SHOW VECTOR INDEX INFO` before
-and after, and refuses, by name, an index of the name with other settings or one that was not made. `capacity` is where
+and after, and refuses, by name, an index of the name with other settings or one that was not made. (Memgraph 3.15.0, checked
+2026-12-17: a second `CREATE VECTOR INDEX` of the same name with another dimension, or of another name on the same label
+and property, still makes nothing and says nothing; a vector index is now listed in `SHOW INDEX INFO` too, as
+`label+property_vector`, without its settings. Every reader of that list in Pangloss asks for its own types, `label`,
+`label+property` or `label_text`, so the new rows change nothing; `AddIndex` still reads `SHOW VECTOR INDEX INFO`,
+which has the settings, and must.) `capacity` is where
 the index starts (1,024 if not given), not a limit: it grows as nodes are added. `pangloss memgraph info` lists the
 vector indexes too.
 
@@ -87,7 +92,13 @@ from a deleted object"): the hit is matched again by its id (`MATCH (node) WHERE
 `ScanAllById` in the plan), which drops it. Such a node takes one of the `k` places, so fewer than `k` come, or none
 when many were deleted (a test that deletes its nodes runs `FREE MEMORY` first); an index made after nodes were
 deleted takes them in too. And its `similarity` is the size of the cosine (a vector pointing the opposite way has
-`similarity` 1), so the score is `1 - distance`, which is the cosine.
+`similarity` 1), so the score is `1 - distance`, which is the cosine. Both still so on 3.15.0 (2026-12-17: a node deleted is
+given, its `id` read and its property not, "Trying to get a property from a deleted object"; the opposite vector has
+`similarity` 1.0 and `distance` 2.0), so the match by id and the score stay. **Its index does not find items whose
+vectors repeat** ([vectors.md](vectors.md)): still so on 3.15.0, measured the same way (`lost_in_index_sized.py`,
+2,000 nodes, 2026-12-17): with half sharing one vector the index gave a node among the 21 nearest its own vector 16
+times in 300 written once and 48 written twice (3.14: 16 and 43); with none shared, 29 and 53 (3.14: 31 and 66); an
+exact scan 300 every time. The exact scan below `VECTORS_EXACT_UP_TO` stays.
 
 **Query modules**: `backend.install_query_module(name, source, expects=(), library=False)` (only on this backend:
 `Capabilities.query_modules`) puts the Python text `source` into the database as the module `name` (no `.py`), with
@@ -275,7 +286,7 @@ rows where there is none. Memgraph 3.15.0 has both faults still (the smallest ca
 - `initialise_database` is run by `pangloss setup-database` (see [Command line](cli.md)), or can be called from code.
 - Nothing yet removes deleted nodes for good.
 - The process has one database in use: `install(database)` sets it (the server and the command line do, through `setup.create_database(settings)`), `current()` gives it, and `using(database)` uses another for a while. The transactions of `exposed_functions` find it when they are called, so the module can be imported before there is a database. `Database(settings)` itself has no side effects; its driver is made on first use (`ensure_driver()`).
-- **Limits of the text index** (Tantivy), found by the smoke test and handled since 2026-11-06: a search gives 1,000 hits unless told (`text_search(..., "{limit: $limit}")`: every search passes `SEARCH_HIT_LIMIT`); a pattern for a very long word is refused by the index ("Compiled regex exceeds size limit"), so `MemgraphDialect` cuts a word at `LONGEST_WORD`, 40 characters; and the index **keeps no word of 40 bytes or more**, so an entity cannot be found by such a word in its label at all (not fixed: it is the index's tokeniser).
+- **Limits of the text index** (Tantivy), found by the smoke test and handled since 2026-11-06: a search gives 1,000 hits unless told (`text_search(..., "{limit: $limit}")`: every search passes `SEARCH_HIT_LIMIT`); a pattern for a very long word is refused by the index ("Compiled regex exceeds size limit"), so `MemgraphDialect` cuts a word at `LONGEST_WORD`, 40 characters; and the index **keeps no word of 40 bytes or more**, so an entity cannot be found by such a word in its label at all (not fixed: it is the index's tokeniser). All three still so on Memgraph 3.15.0 (run 2026-12-17 on a text index of its own: 1,500 nodes with a word gave 1,000 hits without a `limit` and 1,500 with `{limit: 5000}`; a word of 39 bytes was found by itself, of 40 or 41 not; a pattern of 2,000 characters was refused, "Unable to create regex search query"), so the limit, the cut and the note stay.
 - Search folds accents (since 2026-11-01): `zurich`, `ZURICH` and `Zürich` find "Zürich", and `strasse` finds "Straße", as on Neo4j. Memgraph's text index does not fold, so it is on `label_folded`, which the models write beside every `label` (`MemgraphDialect.encode_properties`, with `pangloss_models.text.fold`); the words of a search are folded the same way. The shipped migration `0006` moves the index and fills `label_folded` for what was there (`initialise_database` does the same for an index left on `label`). A migration writes the folded copies again after a change that may have set labels, a `RunCypher` or `RunPython` too (since phase 10 of the abstraction plan: `MemgraphMigrations.rederive`). Only a label set by a query of your own, outside the models and the migrations, has no folded copy until `pangloss memgraph refold` (deprecated) is run.
 - **A pattern from a node named by a list predicate gives a wrong answer, silently** (Memgraph 3.14, found
   2026-11-20 by the conformance tests of [`via`](structured-search.md#the-way-in-order-via-built-2026-11-20)): inside
@@ -284,6 +295,11 @@ rows where there is none. Memgraph 3.15.0 has both faults still (the smallest ca
   *index* of a list predicate is an error ("Expected to generate all filters"). What is right on both backends: name
   the place by `UNWIND` inside one subquery, `EXISTS { UNWIND range(1, size(nodes(p)) - 2) AS i WITH nodes(p)[i] AS
   nd WHERE … EXISTS { MATCH (nd)-[:role]->(w) WHERE … } RETURN 1 AS found }` (`Compiler.step_with_relations`,
-  `Compiler.way_test`). The compiler uses it only where a wrapper's own relation is asked.
+  `Compiler.way_test`). The compiler uses it only where a wrapper's own relation is asked. Still so on Memgraph 3.15.0 (2026-12-17), the smallest case: a path `(:S)-[:t]->(a:W)-[:t]->(:E)`, `a` with a
+  role to an `R` that is not `ok`, and another `W` off the path with one that is; `MATCH p=(s:S)-[:t*2]->(e:E) WHERE
+  any(i IN range(1, size(nodes(p)) - 2) WHERE any(nd IN [nodes(p)[i]] WHERE EXISTS { MATCH (nd)-[:role]->(r:R) WHERE
+  r.ok = true })) RETURN count(p)` gives 1, where the answer is 0; so do `exists((nd)-[:role]->(:R {ok: true}))` and
+  a pattern comprehension in its place; with the index (`WHERE x = nodes(p)[i]`) it is still "Expected to generate all
+  filters"; the `UNWIND` form gives 0. The `UNWIND` form stays.
 
 The same layer for Neo4j is `pangloss-neo4j`: see [Neo4j backend](neo4j-implementation.md).

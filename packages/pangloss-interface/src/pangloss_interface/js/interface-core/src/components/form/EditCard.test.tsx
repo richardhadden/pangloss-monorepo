@@ -86,6 +86,9 @@ const people = defineModule({
             <span data-path>{props.path.join(".")}</span>
             <span data-role>{String(props.value.role ?? "")}</span>
             <span data-option>{props.option && "type" in props.option ? props.option.type : ""}</span>
+            <span data-can-remove>{props.onRemove ? "yes" : "no"}</span>
+            <span data-locked>{props.locked ?? ""}</span>
+            <span data-cited>{(props.cited ?? []).map((each) => `${each.type}/${each.id}/${each.label}`).join(",")}</span>
             <button type="button" onClick={() => props.onChange({ ...props.value, role: "chair" })}>
               set role
             </button>
@@ -115,7 +118,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function show(initial: Record<string, unknown>) {
+function show(initial: Record<string, unknown>, given: { client?: ApiClient; version?: number } = {}) {
   const container = document.createElement("div");
   document.body.append(container);
   dispose = render(
@@ -124,12 +127,18 @@ function show(initial: Record<string, unknown>) {
         <SessionProvider user={() => undefined}>
           <ModelsProvider definitions={definitions}>
             <ModulesProvider modules={[people]}>
-              <ApiProvider client={client}>
+              <ApiProvider client={given.client ?? client}>
                 <NavExpandedProvider>
                   <ConsoleMountProvider>
                     <ClipboardProvider>
                       <ToastsProvider>
-                        <ItemForm type="Meeting" initial={initial} onSaved={() => {}} onCancel={() => {}} />
+                        <ItemForm
+                          type="Meeting"
+                          initial={initial}
+                          version={given.version}
+                          onSaved={() => {}}
+                          onCancel={() => {}}
+                        />
                       </ToastsProvider>
                     </ClipboardProvider>
                   </ConsoleMountProvider>
@@ -174,4 +183,37 @@ test("a reified relation whose model names an edit card is edited by it, in plac
   await settle();
   expect(document.body.querySelector("[data-edit-card]")).toBeNull();
   expect(document.body.querySelectorAll('[aria-label="role"]')).toHaveLength(1);
+});
+
+test("an edit card of a part that published documents cite is given no way to remove it, and told why and by whom", async () => {
+  const cited = {
+    ...client,
+    get: async (path: string) =>
+      path === "/Meeting/m1/cited"
+        ? [
+            { citation: "c1", target: "d1", targetLabel: "", changed: true, id: "x1", type: "Gloss", label: "Why", published: true, hidden: false },
+          ]
+        : { results: [], count: 0 },
+  } as unknown as ApiClient;
+  show(
+    {
+      type: "Meeting",
+      id: "m1",
+      label: "A meeting",
+      attendees: [
+        { type: "Described", id: "d1", role: "guest", target: [] },
+        { type: "Described", id: "d2", role: "host", target: [] },
+      ],
+    },
+    { client: cited, version: 2 },
+  );
+  await settle(20);
+  const [citedCard, other] = [...document.body.querySelectorAll("[data-edit-card]")];
+  expect(citedCard!.querySelector("[data-can-remove]")!.textContent).toBe("no");
+  expect(citedCard!.querySelector("[data-locked]")!.textContent).toBe("Cited as evidence: it cannot be removed while it is cited");
+  expect(citedCard!.querySelector("[data-cited]")!.textContent).toBe("Gloss/x1/Why");
+  // (one nothing cites: as before)
+  expect(other!.querySelector("[data-can-remove]")!.textContent).toBe("yes");
+  expect(other!.querySelector("[data-locked]")!.textContent).toBe("");
+  expect(other!.querySelector("[data-cited]")!.textContent).toBe("");
 });

@@ -18,7 +18,6 @@ from pangloss_models import (
 )
 from pangloss_models.migrations import PossibleRename
 
-from ..backends import under_test
 from .helpers import run
 from .migration_support import declare, migrate, with_answers
 
@@ -413,48 +412,157 @@ async def test_an_enum_of_floats_becomes_text_as_python_writes_it(
     assert (await new_models.Item.get(id=huge.id)).kind == "1e+20"
 
 
-def many_annotated(enum: type[Enum]):
-    """A list of annotated values with the enum in each"""
+def in_lists(enum: type[Enum]):
+    """The enum in lists of maps: of annotated values and of `TypedDict`s, on a node and on an edge (Neo4j keeps each
+    as JSON text, Memgraph as a list of maps)"""
 
     def declare_models():
+        class Sized(TypedDict):
+            shade: enum
+            shades: list[enum]
+            other: str
+
         class Weighted[T](AnnotatedValue[T]):
             shade: enum
 
+        class Kept(EdgeModel):
+            sizes: list[Sized] = []
+
+        class Person(Entity):
+            pass
+
         class Item(Entity):
             notes: list[Weighted[str]]
+            sizes: list[Sized] = []
+            about: list[ViaEdge[Person, Kept]] = []
 
-        return ns(Item=Item)
+        return ns(Item=Item, Person=Person)
 
     return declare_models
 
 
 @no_type_check
-async def test_a_value_that_changes_is_changed_in_each_of_a_list_of_annotated_values(
+async def write_in_lists(m, first, second, count=2):
+    person = await m.Person.Create(label="P").save()
+    saved = []
+    for n in range(count):
+        saved.append(
+            await m.Item.Create(
+                label=f"i{n}",
+                notes=[
+                    {"value": "green", "shade": first},
+                    {"value": "x", "shade": second},
+                ],
+                sizes=[{"shade": second, "shades": [first, second], "other": "green"}],
+                about=[
+                    {
+                        "type": "Person",
+                        "id": person.id,
+                        "edge_properties": {
+                            "sizes": [{"shade": first, "shades": [], "other": "o"}]
+                        },
+                    }
+                ],
+            ).save()
+        )
+    # (and one with none of it)
+    await m.Item.Create(label="empty", notes=[], about=[]).save()
+    return saved
+
+
+@no_type_check
+async def read_in_lists(m, saved):
+    out = []
+    for one in saved:
+        read = await m.Item.get(id=one.id)
+        out.append(
+            (
+                [(n.value, n.shade.name) for n in read.notes],
+                [
+                    (s["shade"].name, [x.name for x in s["shades"]], s["other"])
+                    for s in read.sizes
+                ],
+                [
+                    [s["shade"].name for s in edge.edge_properties.sizes]
+                    for edge in read.about
+                ],
+            )
+        )
+    return out
+
+
+@no_type_check
+@pytest.mark.parametrize("batch_size", [None, 1])
+async def test_a_value_that_changes_is_changed_in_lists_of_maps_and_back(
+    db_driver, clear_database, batch_size
+):
+    """On Neo4j the lists are JSON text, rewritten in Python a page at a time (`operations.rewrite_enum_in_text`); on
+    Memgraph in Cypher. The same values, the same dry run, and going back gives the values back"""
+    from pangloss_cypher.migrations import dry_run
+    from pangloss_models.migrations import data_view, diff
+    from pangloss_models.migrations.reverse import reverse_changes
+    from pangloss_testing.under_test.database import current
+
+    from pangloss_cypher.migrations import apply_changes
+
+    old_enum, new_enum = shade(**V1), shade(**{**V1, "GREEN": "verde"})
+    old_models, old = declare(in_lists(old_enum))
+    saved = await write_in_lists(old_models, old_enum.GREEN, old_enum.BLUE)
+    before = await read_in_lists(old_models, saved)
+    new_models, new = declare(in_lists(new_enum))
+
+    # (a dry run counts what would be set, and sets nothing: a property of each of the two items, and of each of their
+    # four edges, forward and reverse, for the list on the edges)
+    reports, _ = await dry_run(current(), old, diff(old, new).changes)
+    (report,) = reports
+    assert report.status == "counted", report
+    assert report.counts.get("properties_set") == 2 + 2 + 4, report
+    assert await read_in_lists(old_models, saved) == before
+
+    changes = await migrate(old, new, batch_size=batch_size)
+    assert [c.kind for c in changes] == ["AlterEnumMemberValue"]
+    assert (
+        await read_in_lists(new_models, saved)
+        == [
+            (
+                [("green", "GREEN"), ("x", "BLUE")],
+                [("BLUE", ["GREEN", "BLUE"], "green")],
+                [["GREEN"]],
+            )
+        ]
+        * 2
+    )
+    # (what is stored is the new value, and the text "green" that is not the enum is not touched)
+    stored = run(db_driver, "MATCH (n:Item) WHERE n.label = 'i0' RETURN n")[0]["n"]
+    text = str(stored)
+    assert "verde" in text and "green" in text
+
+    # (and back)
+    reversal = reverse_changes(list(changes), data_view(old))
+    await apply_changes(current(), new, reversal.changes)
+    old_again, _ = declare(in_lists(old_enum))
+    assert await read_in_lists(old_again, saved) == before
+
+
+@no_type_check
+async def test_values_taken_off_a_member_in_lists_of_maps_are_counted_and_moved(
     db_driver, clear_database
 ):
-    old_enum, new_enum = shade(**V1), shade(**{**V1, "GREEN": "verde"})
-    old_models, old = declare(many_annotated(old_enum))
-    saved = await old_models.Item.Create(
-        label="a",
-        notes=[
-            {"value": "green", "shade": old_enum.GREEN},
-            {"value": "x", "shade": old_enum.BLUE},
-            {"value": "y", "shade": old_enum.GREEN},
-        ],
-    ).save()
-    new_models, new = declare(many_annotated(new_enum))
+    old_enum, new_enum = shade(**V1), shade(RED="red", BLUE="blue")
+    old_models, old = declare(in_lists(old_enum))
+    saved = await write_in_lists(old_models, old_enum.GREEN, old_enum.BLUE, count=1)
+    new_models, new = declare(in_lists(new_enum))
 
-    if under_test().name == "neo4j":
-        # (Neo4j keeps a list of maps as JSON text, which Cypher cannot change a part of: refused, as for a list of
-        # `TypedDict`s, and nothing is changed)
-        with pytest.raises(PanglossMigrationNotSupported, match="JSON text"):
-            await migrate(old, new)
-        return
-    changes = await migrate(old, new)
-    assert [c.kind for c in changes] == ["AlterEnumMemberValue"]
-    read = await new_models.Item.get(id=saved.id)
-    assert [(n.value, n.shade) for n in read.notes] == [
-        ("green", new_enum.GREEN),
-        ("x", new_enum.BLUE),
-        ("y", new_enum.GREEN),
+    # (where they are, and how many, are said before anything changes)
+    with pytest.raises(PanglossMigrationAnswerNeeded, match=r"1 Item\.notes"):
+        await migrate(old, new)
+    await migrate(
+        old, new, answer=with_answers(RemoveEnumMember={"replacement": "RED"})
+    )
+    assert await read_in_lists(new_models, saved) == [
+        (
+            [("green", "RED"), ("x", "BLUE")],
+            [("BLUE", ["RED", "BLUE"], "green")],
+            [["RED"]],
+        )
     ]

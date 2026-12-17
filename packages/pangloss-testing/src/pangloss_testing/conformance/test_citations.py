@@ -542,6 +542,43 @@ async def test_citations_from_deleted_documents_do_not_count(db_driver, clear_da
 
 
 @no_type_check
+async def test_the_citations_of_a_class_are_found_by_its_label_until_the_citing_document_is_deleted(
+    db_driver, clear_database
+):
+    """`citations_of_classes`: what `pangloss migrate` says a migration that deletes the classes would leave citing
+    nothing (beside `merges_of_classes`, `test_merge_check_data.py`)"""
+    m = models()
+    w = await world(m)
+    citing = await same_as(m, w, w.birth, w.naming, see=cite(w.factoid))
+    of = storage_of().operations.citations_of_classes
+
+    def found(rows):
+        return sorted(
+            (row["target"], row["target_type"], row["id"], row["type"], row["label"])
+            for row in rows
+        )
+
+    held = (str(citing.id), "SameAs", "Ann is Bob")
+    assert found(await of(["Birth"])) == [(str(w.birth.id), "Birth", *held)]
+    # (by label: an abstract parent finds its subclasses' nodes)
+    assert found(await of(["Statement"])) == sorted(
+        [(str(w.birth.id), "Birth", *held), (str(w.naming.id), "Naming", *held)]
+    )
+    assert found(await of(["Factoid", "Naming"])) == sorted(
+        [(str(w.factoid.id), "Factoid", *held), (str(w.naming.id), "Naming", *held)]
+    )
+    assert all(row["citation"] for row in await of(["Birth"]))
+    # (what is not cited, and no classes, find nothing)
+    assert await of(["Person"]) == []
+    assert await of(["Note"]) == []
+    assert await of([]) == []
+
+    # (a deleted document's citations do not count)
+    await m.SameAs.delete(citing.id)
+    assert await of(["Birth", "Naming", "Factoid"]) == []
+
+
+@no_type_check
 async def test_citations_from_unpublished_documents_do_not_refuse_but_are_marked(
     db_driver, clear_database
 ):
@@ -583,6 +620,33 @@ async def test_who_cites_a_document_and_its_parts(db_driver, clear_database):
     assert {row["id"] for row in by} == {str(first.id), str(second.id)}
     assert all(not row["hidden"] and not row["changed"] for row in by)
     assert await storage_of().operations.cited_by(first.id) == []
+
+
+@no_type_check
+async def test_who_cites_a_document_says_the_version_each_citation_cited(
+    db_driver, clear_database
+):
+    """(for a link to history from that version: what has changed since it was cited)"""
+    m = models()
+    w = await world(m)
+    early = await same_as(m, w, w.birth, label="Early")
+    statements = as_update(m, w.factoid)["statements"]
+    statements[0]["year"] = 1801
+    await update(m, w.factoid, acknowledge=True, statements=statements)
+    late = await same_as(m, w, w.birth, label="Late")
+
+    by = await storage_of().operations.cited_by(w.factoid.id)
+    assert {row["id"]: row["cited_version"] for row in by} == {
+        str(early.id): 1,
+        str(late.id): 2,
+    }
+    assert {row["id"]: row["changed"] for row in by} == {
+        str(early.id): True,
+        str(late.id): False,
+    }
+    # (of a part, the same)
+    by_part = await storage_of().operations.cited_by(w.birth.id)
+    assert sorted(row["cited_version"] for row in by_part) == [1, 2]
 
 
 # --- what must not make a citation look changed -----------------------------------------------------------------------

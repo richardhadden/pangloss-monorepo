@@ -10,7 +10,7 @@ export function Toasts() {
   const toasts = useToasts();
   const clipboard = useClipboard();
   const { t } = useTranslations();
-  const barShown = () => (clipboard?.entries().length ?? 0) > 0 && !!clipboard?.formShown();
+  const barShown = () => (clipboard?.entries().length ?? 0) > 0 && !!clipboard?.barWanted();
   return (
     <div
       role="status"

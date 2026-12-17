@@ -86,8 +86,14 @@ embedded object, an edge model, an annotated value). `conformance/test_temporal_
     it: it reads back as it was, but a search compares it by its wall time against an instant in UTC. Write each such
     value again through the models (read the item, give the same values to its `Update` and save), or reset the
     database (nothing but the demo has data: no data migration is shipped). (Not tried on the demo.)
-  - **A list with naive and aware datetimes together** is stored by Memgraph and refused by Neo4j (a `CypherTypeError`:
-    a property's list must be of one type); this was so before the offsets were kept apart.
+  - **A list with naive and aware datetimes together is refused** when the model is validated, on every backend
+    (since 2026-12-17, QUESTIONS.md 27): `literals.MixedZonesError`, a `ValidationError` naming the field, at every
+    place a list can be (a field, a `TypedDict`'s list, an embedded object's, an edge model's), in a create, an update,
+    a bulk load (each record is validated as `Create` is) and through the SDK (its `Create` is the same model). A
+    search's list (`in`, `between`, `contains_any`, `contains_all`) with both is refused too (`PanglossSearchError`,
+    `search.zones_not_mixed`). Neo4j cannot store such a list (a property's list is of one type), and neither database
+    compares or orders the one against the other. Give them all with an offset (in UTC, say) or all without.
+    `conformance/test_datetime_offsets.py`, `pangloss-sdk/tests/test_sdk_mixed_zones.py`.
 - **A `time`** is a local time. A `time` with a `tzinfo` is refused when the model is validated (a `ValidationError`
   naming the field: `literals.AwareTimeError`, by a validator every model has, `_BaseObject._no_time_that_cannot_be_stored`,
   which looks only at fields whose type has a `time` or a `datetime`, `literals.fields_with_times`): Memgraph has no time with an offset, and the driver cannot send

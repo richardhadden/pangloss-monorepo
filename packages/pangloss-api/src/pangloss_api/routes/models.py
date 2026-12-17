@@ -138,6 +138,28 @@ class Contribution(BaseModel):
     expires: datetime.datetime
 
 
+class CitedByRow(BaseModel):
+    """A citation of a document or one of its parts (`GET /api/NAME/{id}/cited`): what it cites, and the document it is
+    in. One in a document the reader may not see is `hidden`, with no `citation`, `id`, `type` or `label`"""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    citation: str | None = None
+    # (the node cited: the head, or one of its parts)
+    target: str
+    # (what it was called when it was cited)
+    target_label: str | None = None
+    # (the version of the cited head when it was cited: history from there shows what has changed since)
+    cited_version: int | None = None
+    # (marked changed since it was cited, until the citing document is saved again)
+    changed: bool = False
+    id: str | None = None
+    type: str | None = None
+    label: str | None = None
+    published: bool = False
+    hidden: bool = False
+
+
 class IncomingPage(BaseModel):
     """Some of what refers to an entity by one relation (`GET /api/NAME/{id}/incoming/{field}`)"""
 
@@ -1030,7 +1052,12 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
 
     if not is_entity and hasattr(storage_of().operations, "cited_by"):
 
-        @router.get(f"{item}/cited", operation_id=f"cited_{name}")
+        @router.get(
+            f"{item}/cited",
+            response_model=list[CitedByRow],
+            response_model_by_alias=True,
+            operation_id=f"cited_{name}",
+        )
         async def cited_by(
             id: ChangeId,  # type: ignore[valid-type]
             unprotected: Annotated[
@@ -1041,14 +1068,13 @@ def build_router(model: type[Document | Entity]) -> APIRouter:
             ] = False,
         ):
             """Who cites the document and its parts (`Cites[...]`): a row for each citation in a document that is
-            not deleted, with what it cites (`target`, `targetLabel`), whether it is marked `changed` since, and the
-            document it is in (`id`, `type`, `label`, `published`). A citation in a document the reader may not see
-            is `hidden`, and without its document. Empty for a document nothing cites"""
+            not deleted, with what it cites (`target`, `targetLabel`), the version of the cited document when it was
+            cited (`citedVersion`), whether it is marked `changed` since, and the document it is in (`id`, `type`,
+            `label`, `published`). A citation in a document the reader may not see is `hidden`, and without its
+            document. Empty for a document nothing cites"""
             operation = storage_of().operations.cited_by
             rows = await called(operation(id, True) if unprotected else operation(id))
-            return [
-                {to_camel(key): value for key, value in row.items()} for row in rows
-            ]
+            return [CitedByRow.model_validate(row) for row in rows]
 
     @router.get(item, response_model=get_response, operation_id=f"get_{name}")
     async def get_item(

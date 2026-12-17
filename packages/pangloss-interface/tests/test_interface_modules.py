@@ -764,3 +764,41 @@ def test_every_part_of_a_module_is_loaded_and_a_name_it_imports_that_is_not_expo
         'src/parts/Misnamed.tsx: imports "noSuchThingInCore" from "'
     ) and core.endswith('interface-core/src/index.ts", which does not export it')
     assert found.shape_warnings == ()
+
+
+def test_a_place_a_module_reads_by_name_that_it_does_not_declare_is_found(
+    apps, tmp_path
+):
+    """`useModules().slot("name")` with the name written out, in a file a part loads: a place no module declares is a
+    problem; one another module declares is a warning; one the module declares, or core's, is nothing"""
+    from pangloss_interface.modules import read_manifests
+
+    make_module(apps)
+    source = apps / "withmod" / "interface" / "src"
+    (source / "parts").mkdir(exist_ok=True)
+    (source / "parts" / "Reads.tsx").write_text(
+        "import { useModules } from '@pangloss/interface-core';\n"
+        "export default function Reads() {\n"
+        "  const modules = useModules();\n"
+        '  const parts = [...modules.slot("undeclaredPlace"), ...modules.slot("ownPlace"), ...modules.slot("nav")];\n'
+        '  const again = modules.slot("undeclaredPlace");\n'
+        "  return <a>{parts.length + again.length}</a>;\n"
+        "}\n"
+    )
+    index = source / "index.ts"
+    index.write_text(
+        index.read_text()
+        .replace(
+            "components: {",
+            "components: {\n    Reads: () => import('./parts/Reads'),",
+        )
+        .replace("  routes: [", '  places: ["ownPlace"],\n  routes: [')
+    )
+    modules = discover(["withmod"])
+    directory = node_workspace(tmp_path, modules)
+    found = read_manifests(find_runtime(), directory, modules)["withmod"]
+    assert found.shape_problems == (
+        'src/parts/Reads.tsx: reads the place "undeclaredPlace", which its manifest does not declare: add it to '
+        "`places`",
+    )
+    assert found.shape_warnings == ()

@@ -2,9 +2,10 @@
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
 import { expect, test, vi } from "vitest";
-import { ComponentsProvider, ModelsProvider, ModulesProvider } from "../context";
+import { ApiProvider, ComponentsProvider, ModelsProvider, ModulesProvider, SessionProvider } from "../context";
+import type { ApiClient, CitedBy } from "../api";
 import type { ComponentMap, ModelDefinitions, ModuleManifest, PartActionProps } from "../types";
-import { CitationChips, CitationMarks } from "./Citation";
+import { CitationChips, CitationMarks, CitedByNotice, CitedLock } from "./Citation";
 import { ReferenceChip } from "./ReferenceChip";
 
 const citation = (extra: Record<string, unknown> = {}) => ({
@@ -98,4 +99,84 @@ test("after changed since cited, what the modules add beside a citation as a par
   // (nothing beside a citation of what is as it was cited, or removed since)
   expect(marked(citation()).querySelector('a[href="/beside"]')).toBeNull();
   expect(marked(citation({ targetState: "removed", changedSinceCited: true })).querySelector('a[href="/beside"]')).toBeNull();
+});
+
+// (on the side of what is cited: a citing document marked "changed since cited", in the notice and in the lock's list,
+// has beside it what the modules add beside a citation, given the head cited and the version the row says was cited)
+const row = (extra: Partial<CitedBy> = {}): CitedBy => ({
+  citation: "c1",
+  target: "a1",
+  targetLabel: "Meeting",
+  changed: true,
+  id: "x1",
+  type: "Argument",
+  label: "Why",
+  published: true,
+  hidden: false,
+  ...extra,
+});
+
+function besides(view: () => unknown) {
+  const given: PartActionProps[] = [];
+  const Beside = (props: PartActionProps) => {
+    given.push({ ...props });
+    return <a href="/beside">beside</a>;
+  };
+  const modules = [{ name: "app", partActions: { Beside } } as unknown as ModuleManifest];
+  const root = document.createElement("div");
+  document.body.append(root);
+  render(
+    () => (
+      <ComponentsProvider components={{ ReferenceChip } as ComponentMap}>
+        <SessionProvider user={() => undefined}>
+          <ApiProvider client={{ baseUrl: "/api", get: async () => [] } as unknown as ApiClient}>
+            <ModelsProvider definitions={{ models: {}, enums: {} } as unknown as ModelDefinitions}>
+              <ModulesProvider modules={modules}>{view() as never}</ModulesProvider>
+            </ModelsProvider>
+          </ApiProvider>
+        </SessionProvider>
+      </ComponentsProvider>
+    ),
+    root,
+  );
+  flush();
+  return { root, given };
+}
+
+test("the notice of what is cited: beside a citer marked changed, the modules' part actions, given the version cited", async () => {
+  const rows = [row({ citedVersion: 3 }), row({ id: "x2", label: "Because", citedVersion: null }), row({ id: "x3", changed: false, citedVersion: 1 })];
+  const { root, given } = besides(() => <CitedByNotice type="Factoid" id="f1" rows={() => rows} />);
+  await vi.waitFor(() => expect(root.querySelector("[data-cited-by]")).not.toBeNull());
+  // (one: the changed citer whose version is known; not the one with none, nor the one not changed)
+  expect(root.querySelectorAll('a[href="/beside"]')).toHaveLength(1);
+  expect(given).toHaveLength(1);
+  expect(given[0]).toMatchObject({
+    type: "PGCitation",
+    page: "item",
+    place: "inline",
+    item: { changedSinceCited: true, targetState: "there", targetHeadType: "Factoid", targetHeadId: "f1", citedVersion: 3 },
+  });
+});
+
+test("the lock's list: the same beside a citer marked changed, of the head the form is of; nothing without the head", () => {
+  const { root, given } = besides(() => (
+    <>
+      <div data-with>
+        <CitedLock by={[row({ citedVersion: 5 })]} head={{ type: "Factoid", id: "f1" }} class="" />
+      </div>
+      <div data-without>
+        <CitedLock by={[row({ citedVersion: 5 })]} class="" />
+      </div>
+    </>
+  ));
+  // (one open at a time: a click elsewhere closes the other)
+  root.querySelector<HTMLButtonElement>("[data-with] [data-cited-lock] > button")!.click();
+  flush();
+  expect(root.querySelector('[data-with] a[href="/beside"]')).not.toBeNull();
+  root.querySelector<HTMLButtonElement>("[data-without] [data-cited-lock] > button")!.click();
+  flush();
+  expect(root.querySelector("[data-without] [data-cited-lock-by]")).not.toBeNull();
+  expect(root.querySelector('[data-without] a[href="/beside"]')).toBeNull();
+  expect(given).toHaveLength(1);
+  expect(given[0]).toMatchObject({ page: "edit", item: { targetHeadType: "Factoid", targetHeadId: "f1", citedVersion: 5 } });
 });

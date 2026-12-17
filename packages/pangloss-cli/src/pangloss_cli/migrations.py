@@ -695,12 +695,14 @@ def go_backwards(
     # (as going forwards: what is cited and would be removed, said before anything is asked; the citations that point
     # at nothing afterwards that did not before, said after)
     lost_before: set[str] | None = None
-    if lossy and not fake:
+    if not fake:
         refuse_removing_what_stands(
             project,
             deleted_classes(undoing),
             acknowledge_citations=acknowledge_citations,
+            other_kind=entity_kind_changes(undoing),
         )
+    if lossy and not fake:
         lost_before = citations_lost(project)
     if lossy and not fake and backup is None:
         fail(
@@ -944,10 +946,14 @@ def migrate(
     # (what is cited and would be removed: said before anything is asked, and the citations that point at nothing
     # afterwards that did not before, said after)
     lost_before: set[str] | None = None
-    if lossy and not fake:
+    if not fake:
         refuse_removing_what_stands(
-            project, deleted_classes(todo), acknowledge_citations=acknowledge_citations
+            project,
+            deleted_classes(todo),
+            acknowledge_citations=acknowledge_citations,
+            other_kind=entity_kind_changes(todo),
         )
+    if lossy and not fake:
         lost_before = citations_lost(project)
     if lossy and not fake and backup is None:
         fail(
@@ -1428,19 +1434,46 @@ def _say_citations(rows: list, heading: str) -> None:
         typer.secho(f"  ... and {len(rows) - 20} more", fg="yellow", err=True)
 
 
+def entity_kind_changes(migrations: list[Migration]) -> list[str]:
+    """The classes the migrations make an entity of another kind, or another kind an entity (`AlterModelKind`, which
+    only a migration written by hand has, in a `StateOnly` beside the `RunCypher` that moves the data), by name"""
+
+    def changes_in(changes) -> typing.Iterator[c.Change]:
+        for change in changes:
+            yield change
+            if isinstance(change, c.StateOnly):
+                yield from changes_in(change.changes)
+
+    return sorted(
+        {
+            change.model
+            for migration in migrations
+            for change in changes_in(migration.changes)
+            if isinstance(change, c.AlterModelKind)
+            and "Entity" in (change.old, change.new)
+        }
+    )
+
+
 def refuse_removing_what_stands(
-    project: Project, classes: list[str], *, acknowledge_citations: bool
+    project: Project,
+    classes: list[str],
+    *,
+    acknowledge_citations: bool,
+    other_kind: list[str] | None = None,
 ) -> None:
-    """Before a migration that deletes classes: refused while a merge of entities of them stands (its undo would
-    have nothing to put back), and while citations cite nodes of them, unless `--acknowledge-citations` (as an
-    admin's delete of what is cited takes `acknowledge_citations`), each citation then saying "removed since
-    cited" """
-    if not classes:
+    """Before a migration that deletes classes (or makes an entity class another kind, `other_kind`): refused while
+    a merge of entities of them stands (its undo would have nothing to put back), and while citations cite nodes of
+    the classes deleted, unless `--acknowledge-citations` (as an admin's delete of what is cited takes
+    `acknowledge_citations`), each citation then saying "removed since cited" """
+    merged = sorted({*classes, *(other_kind or ())})
+    if not merged:
         return
-    merges = _citation_operation(project, "merges_of_classes", classes) or []
+    merges = _citation_operation(project, "merges_of_classes", merged) or []
     if merges:
         typer.secho(
-            f"{len(merges)} merges of entities of {', '.join(classes)}, which these migrations delete, stand:",
+            f"{len(merges)} merges of entities of {', '.join(merged)}, which these migrations delete or make "
+            "another kind, stand:",
             fg="red",
             err=True,
         )
@@ -1457,6 +1490,8 @@ def refuse_removing_what_stands(
             "Undo each first (`pangloss unmerge MERGE_ID --user U`), then migrate. A merge that is still "
             "running can be gone on with instead (`pangloss merge ... --large`) and then undone"
         )
+    if not classes:
+        return
     cited = _citation_operation(project, "citations_of_classes", classes) or []
     if not cited:
         return

@@ -422,3 +422,51 @@ def test_the_orders_of_a_list_are_the_same_in_python_and_typescript():
     # (and the type's own order is the same rule on both sides)
     schema = (MODELS_TS.parent.parent / "schema/listOrder.ts").read_text()
     assert 'return kind === "Entity" ? "label" : "newest";' in schema
+
+
+def test_the_head_fields_cited_with_its_parts_have_the_keys_of_their_type(
+    exported, typescript
+):
+    """`Document.Meta(cited_with=[...])`: the kitchen sink has none (it would change the stored snapshot of its
+    generated models), so a few models of its own are declared, and the kitchen sink is put back after"""
+    from pangloss_models import Cites, Document, Entity
+
+    source, types = typescript
+    # (optional: written only for a class that names some)
+    assert "citedWith" in optional_keys(source)["ModelDefinition"]
+    assert re.search(r"  citedWith\?: CompanionField\[\];", source)
+    assert "citedWith" not in exported["models"]["Person"]
+    ModelRegistry._reset()
+    try:
+
+        class Person(Entity):
+            pass
+
+        class Birth(Document):
+            person: Person
+
+        class Factoid(Document):
+            source_text: str | None = None
+            statements: list[Birth]
+
+            _meta = Document.Meta(cited_with=["source_text"])
+
+        class SameAs(Document):
+            evidence: list[Cites[Birth]]
+
+        initialise()
+        models = export_definitions()["models"]
+    finally:
+        import kitchen_sink
+
+        ModelRegistry._reset()
+        kitchen_sink.declare()
+        initialise()
+    assert models["Factoid"]["citedWith"] == [
+        {"name": "source_text", "key": "sourceText"}
+    ]
+    for named in models["Factoid"]["citedWith"]:
+        assert set(named) == types["CompanionField"]
+    assert "citedWith" not in models["SameAs"]
+    for model in models.values():
+        assert set(model) <= types["ModelDefinition"], model["name"]

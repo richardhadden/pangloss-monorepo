@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { ModelDefinition, ModelDefinitions } from "../types";
-import { compileSearch, edgeModelsOf, extraRowsOf, searchFieldsOf, widensOf } from "./searchForm";
+import { compileSearch, extraRowsOf, searchFieldsOf, widensOf } from "./searchForm";
 import type { NodeSearch } from "./searchForm";
 import { pickedIds, whereToForm, withLabels } from "./whereToForm";
 
@@ -615,44 +615,4 @@ test("a relation to entities is offered what its targets are widened by, and one
   expect(widensOf(withWidens, field("Letter", "statements"))).toEqual([]);
   expect(widensOf(withWidens, field("Letter", "year"))).toEqual([]);
   expect(widensOf(withEdges, field("Letter", "sender"))).toEqual([]);
-});
-
-// (an edge model below the one on the way: `class FirmCertainty(Certainty)`, and one below that; another edge model
-// apart; an edge model with no search pattern is not offered)
-const withSubEdges = {
-  ...withEdges,
-  models: {
-    ...withEdges.models,
-    FirmCertainty: model("FirmCertainty", { kind: "EdgeModel", parent: "Certainty" }),
-    AbsoluteCertainty: model("AbsoluteCertainty", { kind: "EdgeModel", parent: "FirmCertainty" }),
-    BareCertainty: model("BareCertainty", { kind: "EdgeModel", parent: "Certainty" }),
-    Apart: model("Apart", { kind: "EdgeModel" }),
-  },
-  edgePatterns: {
-    ...withEdges.edgePatterns,
-    FirmCertainty: { fields: { value: { operators: "compare", value: { type: "int" } }, firm: { operators: "text", value: { type: "str" } } } },
-    AbsoluteCertainty: { fields: { value: { operators: "compare", value: { type: "int" } } } },
-    Apart: { fields: {} },
-  },
-} as unknown as ModelDefinitions;
-
-test("an item of a `via` can be an edge model on the way or one below it, each after its parent", () => {
-  const sender = searchFieldsOf(withSubEdges, "Letter").find((field) => field.name === "sender")!;
-  expect(edgeModelsOf(withSubEdges, sender)).toEqual(["Certainty", "FirmCertainty", "AbsoluteCertainty"]);
-  const statements = searchFieldsOf(withSubEdges, "Letter").find((field) => field.name === "statements")!;
-  expect(edgeModelsOf(withSubEdges, statements)).toEqual(["Certainty", "FirmCertainty", "AbsoluteCertainty", "Weight"]);
-  // (a field with no edges has none)
-  expect(edgeModelsOf(withSubEdges, { name: "year", operators: "compare" })).toEqual([]);
-});
-
-test("a `via` of an edge model below the one on the way is read back into the form", () => {
-  const form: NodeSearch = {
-    type: "Letter",
-    fields: { sender: { op: "exists", via: [{ type: "FirmCertainty", fields: { firm: { op: "contains", value: "x" } } }] } },
-  };
-  const where = compileSearch(form)!;
-  expect(where).toEqual({ sender: { exists: true, via: [{ type: "FirmCertainty", where: { firm: { contains: "x" } } }] } });
-  expect(whereToForm(withSubEdges, "Letter", where)).toEqual(form);
-  // (an edge model apart from the way's is still no form)
-  expect(whereToForm(withSubEdges, "Letter", { sender: { exists: true, via: [{ type: "Apart" }] } })).toBeNull();
 });

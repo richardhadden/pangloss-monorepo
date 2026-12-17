@@ -28,6 +28,10 @@ and an entity with companions (implementation_docs/companion-documents.md) has `
 parts (type, entityField), entityField, copies (field, to), offered (`within`: heads, fields, holders; `standalone`),
 a field being `{name, key}`.
 
+and a document whose class names head fields that are part of what is cited when one of its parts is
+(`Document.Meta(cited_with=[...])`, implementation_docs/entity-identity.md part 3) has `citedWith`, a list of
+`{name, key}` (left out when it names none). Not data: the snapshot leaves it out (`migrations.snapshot.KEYS`).
+
 and each field has a `kind`:
 
     literal         type (see below), validators
@@ -446,6 +450,13 @@ class Exporter:
             ),
             "useInSemanticSpaceLabel": bool(
                 getattr(meta, "use_in_semantic_space_label", True)
+            ),
+            # (implementation_docs/entity-identity.md part 3: the head's fields that are part of what is cited when one
+            # of its parts is, `Document.Meta(cited_with=[...])`, each `{name, key}`; none, and it is left out)
+            **(
+                {"citedWith": [{"name": n, "key": to_camel(n)} for n in cited_with]}
+                if (cited_with := getattr(meta, "cited_with", None))
+                else {}
             ),
             # (what a semantic space says of its contents; only a space has them)
             **(export_space(meta) if isinstance(meta, SemanticSpaceMeta) else {}),

@@ -88,14 +88,13 @@ spaces, so Contains, through and Inside are tested only in Vitest.
   asked of only by Through, by name: a `via` with a wrapper in it, or `edge` (the last edge alone), is not made, and a
   stored pattern with one is not read back (`whereToForm` gives `null`). Tests: `whereToForm.test.ts` (the `via`
   cases, compiled and read back), `SearchFields.test.tsx`, `e2e/test_search_form.py::test_a_relation_is_searched_by_the_values_on_its_edges`.
-  **The menu lists the edge models on the way and the classes below them** (2026-12-17; `edgeModelsOf` in
-  `schema/searchForm.ts`, used by the menu and by `whereToForm`, so that a stored `via` of a class below is read back):
-  each declared one, then the classes below it that have search patterns (`edgePatterns`), A–Z, each followed by its
-  own. The search API takes a class below on the way. An edge holds only the fields of the edge model its relation
-  declares (a value of a class below is refused before it is written: `base_models.refuse_edge_models_below`), so a
-  class below finds what a relation whose way declares that class holds (`ViaEdge[Person, Strong]`), where a search
-  reaches it. Tests: `whereToForm.test.ts`, `SearchFields.test.tsx` (the menu offers `FirmCertainty` below `Certainty`
-  and compiles its `via`).
+  **The menu lists the edge models on the way, not the classes below them, and that is right** (checked 2026-12-16; tried the other way on 2026-12-17 and taken back, the user's answer to QUESTIONS.md 24: they could never match):
+  an edge holds only the fields of the edge model its relation declares. A value of a class below it is refused
+  before it is written (`base_models.refuse_edge_models_below`, from the `Create`/`Update` and the SDK, since
+  2026-12-15; a payload with such a class's own fields is refused when it is read, `known_edge_properties`), so no
+  edge stores one, and there is nothing of a class below to search for. A class below that a field means to hold is
+  declared on that field's way (`ViaEdge[Person, Strong]`), and is then one of the field's `edges` and in the menu
+  (tests: `packages/pangloss-models/tests/test_edge_models_below.py`, conformance `test_edge_model_types_live.py`).
 - **Saved searches**, in this browser (local storage, `pangloss.savedSearches.<type>`, the user's choice): Save… asks
   for a name (the same name replaces the one before); a menu at the foot loads one into the form; ✕ deletes it.
 

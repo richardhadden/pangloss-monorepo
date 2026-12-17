@@ -173,15 +173,16 @@ def test_the_list_of_shared_descriptions_knows_a_class_by_how_its_criteria_are_s
 def test_a_class_of_the_project_named_description_is_refused_naming_both():
     importlib.reload(pangloss_criteria.models)
 
-    class Description(Document):
-        text: str
-
+    # (as it is declared: no two classes may have one name, `model_registry.refuse_a_second_class_of_one_name`)
     with pytest.raises(PanglossModelError) as refused:
-        initialise()
+
+        class Description(Document):
+            text: str
+
     message = str(refused.value)
     assert f"{__name__}.test_a_class_of_the_project_named_description_is_refused_naming_both.<locals>.Description" in message  # fmt: skip
     assert "pangloss_criteria.models.Description" in message
-    assert "Rename the project's class" in message
+    assert "rename one of them" in message
 
 
 @no_type_check

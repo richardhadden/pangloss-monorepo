@@ -800,7 +800,7 @@ CITING_QUERY = f"""
     MATCH (holder:HeadNode {{id: coalesce(citation.head_node_id, citation.id)}})
     WHERE {fragments.not_deleted("holder")} AND holder.id <> $id
     RETURN citation.id AS citation, citation.target_id AS target, citation.cited_label AS target_label,
-           coalesce(citation.changed_since_cited, false) AS changed,
+           citation.cited_version AS cited_version, coalesce(citation.changed_since_cited, false) AS changed,
            holder.id AS id, holder.type AS type, holder.label AS label,
            {fragments.published("holder")} AS published
     ORDER BY label, id, target, citation
@@ -1127,6 +1127,7 @@ async def cited_by(
                     "citation": None,
                     "target": row["target"],
                     "target_label": row["target_label"],
+                    "cited_version": row["cited_version"],
                     "changed": row["changed"],
                     "id": None,
                     "type": None,

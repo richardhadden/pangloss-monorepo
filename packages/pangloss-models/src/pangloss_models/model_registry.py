@@ -1,4 +1,6 @@
 import functools
+import os
+import sys
 import heapq
 from collections.abc import Callable
 import logging
@@ -203,6 +205,52 @@ def refusing_edge_models_below(write: Callable) -> Callable:
     return save
 
 
+def _source_of(model: type) -> str | None:
+    """The file a class was declared in, if it can be told (its module may be gone from `sys.modules`)"""
+    module = sys.modules.get(model.__module__)
+    found = getattr(module, "__file__", None)
+    return os.path.realpath(found) if found else None
+
+
+def _same_declaration(one: type, other: type) -> bool:
+    """Whether two classes are the one declaration made again: the same name at the same line of the same file (a
+    module imported twice, under two names, or run again; a test's class declared again; a parametrisation of a
+    generic made again)"""
+    if one.__qualname__ != other.__qualname__:
+        return False
+    # (a parametrisation, made by pydantic, has the line of its generic or none)
+    if getattr(one, "__firstlineno__", None) != getattr(other, "__firstlineno__", None):
+        return False
+    if one.__module__ == other.__module__:
+        return True
+    sources = _source_of(one), _source_of(other)
+    return None not in sources and sources[0] == sources[1]
+
+
+def refuse_a_second_class_of_one_name(
+    registered: type | None, model: type[_DeclaredClass]
+) -> None:
+    """A class of a name that another declared class has (of any kind: a document, an entity, an edge model...) is
+    refused as it is declared: a class's name is what its nodes are stored and found by, and its route, its key in the
+    export and its RDF name. The one declaration made again (`_same_declaration`) is not a second class"""
+    if (
+        registered is None
+        or registered is model
+        or _same_declaration(registered, model)
+    ):
+        return
+
+    def where(each: type) -> str:
+        kind = getattr(each, "__metatype__", "class")
+        return f"{kind} {each.__module__}.{each.__qualname__}"
+
+    raise PanglossModelError(
+        f"Two classes are named {model.__name__}: the {where(registered)} and the {where(model)}. A class's name "
+        "is what its nodes are stored and found by (and its route, and its name in the export and in RDF): rename "
+        "one of them, or, if one is an installed app's, use that one"
+    )
+
+
 class ModelRegistry:
     """
     Deterministic model registry + dependency resolver.
@@ -273,6 +321,9 @@ class ModelRegistry:
     def register(cls, model: type[_DeclaredClass]) -> None:
 
         if model not in cls._model_set:
+            refuse_a_second_class_of_one_name(
+                cls._model_dict.get(model.__name__), model
+            )
             if cls._models:
                 # (what was worked out of the models' computed fields and search text is of the models before this one)
                 from pangloss_models import computed, search_text

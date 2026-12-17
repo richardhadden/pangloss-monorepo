@@ -178,3 +178,90 @@ def test_the_value_of_a_secret_setting_is_hidden_in_a_line_and_its_traceback(
     assert made_up not in stream.getvalue()
     assert entry["message"] == "calling with <SERVICE_KEY: (a secret, not shown)>"
     assert "RuntimeError: the service refused <SERVICE_KEY" in entry["exception"]
+
+
+def test_the_lines_of_uvicorns_own_loggers_hide_a_secret_setting_in_a_path_and_a_traceback(
+    stream, monkeypatch, tmp_path
+):
+    """uvicorn formats its own lines (an access line's path, an error's traceback): a filter on its loggers redacts each
+    record before, and outlives the configuration uvicorn gives its loggers (`dictConfig`), whichever comes first"""
+    uvicorn_config = pytest.importorskip("uvicorn.config")
+    import logging.config
+
+    from uvicorn.logging import AccessFormatter, DefaultFormatter
+
+    monkeypatch.chdir(tmp_path)  # (no `.env`)
+    from pangloss_core import settings as core_settings
+    from pydantic import AnyHttpUrl
+
+    made_up = "made-up-api-token-7d41b9"
+
+    class Project(core_settings.BaseSettings[core_settings.DatabaseSettings]):
+        PROJECT_NAME: str = "Test"
+        BACKEND_CORS_ORIGINS: list = []
+        INSTALLED_APPS: list[str] = []
+        STORAGE: str | None = "somewhere:storage"
+        DATABASE: core_settings.DatabaseSettings = core_settings.DatabaseSettings()
+        AUTHJWT_SECRET_KEY: str = "a secret for the tests, of a decent length"
+        ENTITY_BASE_URL: AnyHttpUrl = AnyHttpUrl("http://test.com/")
+        SERVICE_TOKEN: str = made_up
+
+    saved = core_settings.__dict__.get("SETTINGS")
+    names = ("uvicorn", "uvicorn.error", "uvicorn.access")
+    before = {
+        name: (
+            list(logging.getLogger(name).filters),
+            list(logging.getLogger(name).handlers),
+            logging.getLogger(name).propagate,
+            logging.getLogger(name).level,
+        )
+        for name in names
+    }
+    access, error = io.StringIO(), io.StringIO()
+    try:
+        Project()
+        logs.configure_logging("INFO", "text", stream=stream)
+        # (as uvicorn does when it starts, after the app's logging or before it)
+        logging.config.dictConfig(uvicorn_config.LOGGING_CONFIG)
+        access_handler = logging.StreamHandler(access)
+        access_handler.setFormatter(
+            AccessFormatter(
+                '%(client_addr)s - "%(request_line)s" %(status_code)s', use_colors=False
+            )
+        )
+        logging.getLogger("uvicorn.access").handlers = [access_handler]
+        error_handler = logging.StreamHandler(error)
+        error_handler.setFormatter(
+            DefaultFormatter("%(levelname)s %(message)s", use_colors=False)
+        )
+        logging.getLogger("uvicorn.error").handlers = [error_handler]
+
+        logging.getLogger("uvicorn.access").info(
+            '%s - "%s %s HTTP/%s" %d',
+            "127.0.0.1:5000",
+            "GET",
+            f"/api/things?key={made_up}",
+            "1.1",
+            200,
+        )
+        try:
+            raise RuntimeError(f"the service refused {made_up}")
+        except RuntimeError as exc:
+            logging.getLogger("uvicorn.error").error(
+                "Exception in ASGI application", exc_info=exc
+            )
+    finally:
+        if saved is None:
+            core_settings.__dict__.pop("SETTINGS", None)
+        else:
+            core_settings.SETTINGS = saved
+        for name, (filters, handlers, propagate, level) in before.items():
+            logger = logging.getLogger(name)
+            logger.filters, logger.handlers = filters, handlers
+            logger.propagate, logger.level = propagate, level
+
+    assert made_up not in access.getvalue() and made_up not in error.getvalue()
+    assert '"GET /api/things?key=<SERVICE_TOKEN' in access.getvalue()
+    assert access.getvalue().rstrip().endswith("200 OK")
+    assert "RuntimeError: the service refused <SERVICE_TOKEN" in error.getvalue()
+    assert "Exception in ASGI application" in error.getvalue()

@@ -372,9 +372,7 @@ def test_the_zotero_row_is_only_on_the_classes_an_item_can_be_made_into(
     logged_in: Page, items
 ):
     page = logged_in
-    # (which classes those are the export says: the API is not asked, on either form)
-    fetched: list[str] = []
-    page.on("request", lambda request: fetched.append(request.url))
+    # (which classes those are the export says)
     page.goto("/Statement/new")
     hydrated(page)
     expect(page.get_by_label("Label", exact=True)).to_be_visible()
@@ -382,13 +380,12 @@ def test_the_zotero_row_is_only_on_the_classes_an_item_can_be_made_into(
     page.goto("/Book/new")
     hydrated(page)
     expect(page.get_by_role("button", name="Find in the library")).to_be_visible()
-    assert [url for url in fetched if "/api/zotero/classes" in url] == []
 
 
 def test_the_link_action_is_not_loaded_on_the_page_of_a_class_that_is_no_target(logged_in: Page, items):
     """*Link to Zotero* applies only to the classes the export marks as targets (`extras.zoteroTarget`, the manifest's
-    `applies`): on the page of an item of the library (the fallback class) its code is not fetched, and neither the
-    classes nor the item are asked for by it (the page's own read of the item has `incoming_limit`). On a Book's page
+    `applies`): on the page of an item of the library (the fallback class) its code is not fetched, and the item is
+    not asked for by it (the page's own read of the item has `incoming_limit`). On a Book's page
     it is"""
     page = logged_in
     fetched: list[str] = []
@@ -401,7 +398,6 @@ def test_the_link_action_is_not_loaded_on_the_page_of_a_class_that_is_no_target(
     assert fetched, "nothing was seen being fetched"
     expect(page.get_by_role("button", name="Link to Zotero")).to_have_count(0)
     assert [url for url in fetched if "/ZoteroLinkAction-" in url] == []
-    assert [url for url in fetched if "/api/zotero/classes" in url] == []
     assert [url for url in fetched if url.split("?")[0].endswith(f"/api/ZoteroObject/{item}") and "?" not in url] == []
 
     book = items.api.ok("POST", "/api/Book", {"label": "A book of my own", "pages": 3})["id"]
@@ -410,7 +406,6 @@ def test_the_link_action_is_not_loaded_on_the_page_of_a_class_that_is_no_target(
     hydrated(page)
     expect(page.get_by_role("button", name="Link to Zotero")).to_be_visible()
     assert [url for url in fetched if "/ZoteroLinkAction-" in url]
-    assert [url for url in fetched if "/api/zotero/classes" in url] == []
 
 
 LONG = (

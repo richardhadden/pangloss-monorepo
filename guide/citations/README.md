@@ -78,12 +78,17 @@ The mark stays until the citing document is saved with `changed_since_cited` fal
 looked at the change. A citation whose target an admin removed reads `target_state: "removed"`; `pangloss check-data`
 lists these.
 
-`await Factoid.cited_by(id)` and `GET /api/Factoid/{id}/cited` say who cites a document and its parts.
+`await Factoid.cited_by(id)` and `GET /api/Factoid/{id}/cited` say who cites a document and its parts, and the
+version of the document each citation cited (`citedVersion`).
 
 ## In the web interface
 
 - A citation shows as the cited document's chip, linked to its place, with the document it is in beside it.
 - In a form, **Add** opens a search: find the document, then choose which part of it to cite.
+- Or start from the document you want to cite: on its page, each part that some `Cites` field can cite has a **Cite**
+  button on its head (the console has one for the page's own document, when its class can be cited). It puts the
+  citation on the clipboard; in the citing document's form it is offered under each `Cites` field that allows its
+  class, and nowhere else. Click it there to paste it.
 - A document that others cite says so above its contents ("Cited as evidence"), and in its form.
 - In the form, a part that a published document cites has a lock in its bar, "Cited as evidence by …"; click it to see
   the documents that cite it. It cannot be removed or cut there (nor what holds it), even by an admin.
@@ -91,7 +96,8 @@ lists these.
   citations "changed since cited". A removal is not saved (an admin who must remove one does it over the API, with
   `?acknowledge_citations=removals`).
 - With history installed, a citation marked "changed since cited" has **What changed** beside the mark: the cited
-  document's versions from the one that was cited.
+  document's versions from the one that was cited. The notice "Cited as evidence" and the lock's list have it too,
+  beside each citing document marked "changed since cited".
 - In the citing document's form, **Seen** on a marked citation takes the mark off when you save.
 - A cited [derived document](../derived/README.md) shows as its own chip with "derived by the rule …, from:" and,
   under it, the citations of the documents it rests on. If the derivation changes or stops holding it says so; in the

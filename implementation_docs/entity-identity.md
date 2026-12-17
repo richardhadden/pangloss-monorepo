@@ -455,7 +455,7 @@ of codec cannot make a citation look changed; `cited_hash` is kept as a record o
   as it is; `pangloss check-data` and the admin job list such citations (as a note, not an error).
 - **A restore** (history) is an update: the same refusal, and `?acknowledge_citations=` on its route.
 
-**Who cites what**: `Document.cited_by(id)`, `GET /api/NAME/{id}/cited` (of a head, or of a part), in the SDK too.
+**Who cites what**: `Document.cited_by(id)`, `GET /api/NAME/{id}/cited` (of a head, or of a part), in the SDK too. Each row gives what is cited (`target`, `targetLabel`), the version of the cited head when it was cited (`citedVersion`: history from there shows what has changed since), `changed`, and the citing document (`id`, `type`, `label`, `published`; none of these but `hidden` for one the reader may not see); the route's OpenAPI shape is `CitedByRow`.
 
 **The interface** (in the core: `Citation.tsx`). A citation is shown as the cited document's chip, in the bands of
 its spaces, linked to its place (`?show=`), with its document as a second chip, and "changed since cited" or "removed
@@ -478,8 +478,15 @@ and put in or out of a "not" toggle: at **Save**, the form compares each cited p
 was opened (or last took in a saved version), as the server does (without `id` and `meta`, an entity by its id), and
 if one has changed it asks first, with the same dialog the server's refusal opens, naming the citers; **Save anyway**
 sends `?acknowledge_citations=changes`. In a room the comparison is made only while the room is at the version the
-form was opened at; after that, and for a head's `cited_with` fields (which the export does not say), the server's
-refusal still asks. Module edit cards (`editCard`) are not locked.
+form was opened at; after that the server's refusal still asks. A head's `cited_with` fields are in the export
+(`citedWith` on the model, a list of `{name, key}`, left out when there are none; not data for the migrations'
+snapshot), so the form can compare them too: a change of one of them changes every cited part (`citedChanges`; the
+key is one constant, `CITED_WITH_KEY` in `Citation.tsx`, read by `citedWithOf`). A module's edit card (`editCard`) of a
+cited part, or of what holds one, is locked as the core's head is: it is given no `onRemove`, and is told `locked` (the
+reason) and `cited` (who cites it: id, type, label, changed), for a card that wants to say so
+([interface-modules-implementation.md](interface-modules-implementation.md)). The lock's popover and the notice "Cited
+by" draw the same part actions for a citer marked "changed since cited", from the row's `citedVersion`: with history
+installed, **What changed** beside it.
 
 **The demo** has `Inference(Statement)` with `evidence: list[Cites[Statement]]`, and `Factoid` is `cited_with` its
 source (`demo_app` 0019: the demo database needs `pangloss migrate`, the user's to run). Since 2026-11-13 it also has
@@ -494,8 +501,17 @@ evidence").
 columns from version N on, with a link back to all of them). The core names no module; without history there is no
 link.
 
-**Not built**: "Cite…" from the cited document's own page, through the clipboard; ↧/↥ refused beforehand (the save
-asks); the versions in the notice "Cited by" and in the lock's popover (`/cited` does not give `citedVersion`);
+**Cite from the cited document's page** (2026-12-17, QUESTIONS.md 25, through the clipboard: `components/Cite.tsx`,
+`schema/cite.ts`). On a read page, for someone logged in, each part of a class some `Cites` field of the models may
+cite (`citeTargets`: the classes the fields' `cites` name, with those below them) has a **Cite** button on its head
+(a folded part, beside it); the console has one for the page's own item when its class is one. It puts on the
+clipboard a citation as the picker makes one (`citationOf`: what it cites, its document, the semantic spaces round it)
+and says so in a toast; the clipboard's bar shows on a read page too (`Clipboard.registerPage`). In a form the
+citation is offered where it can be pasted, in a `Cites` field whose `cites` allows its class or a class above it, as
+the server checks (`citationFits`, in `fitsRelation`), and nowhere else. Not checked before the save: that the part of
+the form cites it already, or that it is a part of the document being edited (the save refuses both).
+
+**Not built**: ↧/↥ refused beforehand (the save asks);
 an between the two documents (a citation is exported as the nested document it is); a
 derived rule that follows citations to what is cited (`evidence={"target_id": …}` works, as for any nested document).
 A search follows them: since 2026-12-10 an `is`/`is_any` on a `Cites` field names the cited document, and since
@@ -1292,8 +1308,9 @@ so an undo brings back an entity that does not validate.
   that class ("undo the merge, or finish it", the second meaning to make it permanent: its `PGMerge` is closed and can
   no longer be undone). **Built in part** (2026-12-17): a migration that deletes a class is refused while a merge
   (done or running) recorded with that class as the survivor's or the absorbed entity's stands, and says to undo it.
-  Finishing a merge (making it permanent) is not built, so undoing is the only way on; a change of `Entity` to
-  another kind is not checked.
+  Finishing a merge (making it permanent) is not built, so undoing is the only way on. A change of an entity class
+  to another kind (or of another kind to an entity: `AlterModelKind`, which only a migration written by hand has, in
+  a `StateOnly`) is refused the same way (`entity_kind_changes`, 2026-12-17).
 
 ### 3. A write that skips the resolution hides data
 

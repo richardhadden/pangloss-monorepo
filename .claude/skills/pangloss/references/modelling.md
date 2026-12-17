@@ -47,7 +47,7 @@ initialisation and each use gets its own generated models. Docstrings of classes
 
 | Annotation | Kind | Stored as |
 |---|---|---|
-| `str`, `int`, `float`, `bool`, `date`, `datetime`, `time`, `timedelta`, `Decimal`, `UUID`, the URL, email, IP and path types, `re.Pattern`, `Fraction`, an `Enum`, a `Literal[...]`, a `TypedDict`; `list`/`set`/`tuple` of these; any as `X \| None` | literal | A property of the node. `Decimal`, `UUID`, a URL and the like are strings (the export says the format). An enum is the member's *value* (so renaming a member changes nothing; changing its value is a migration). An aware `datetime` is stored in UTC with the offset it was written at beside it (`name#offset`, also in maps, lists and on edges), given back at that offset (not its zone's name), and searched and ordered by its instant; an offset with seconds and a `time` with an offset are refused (`implementation_docs/relations.md`, "Dates and times"). `None` is not written; falsy values (`0`, `""`, `[]`) are. The list of types is `pangloss_models.literals`; a package may add a codec |
+| `str`, `int`, `float`, `bool`, `date`, `datetime`, `time`, `timedelta`, `Decimal`, `UUID`, the URL, email, IP and path types, `re.Pattern`, `Fraction`, an `Enum`, a `Literal[...]`, a `TypedDict`; `list`/`set`/`tuple` of these; any as `X \| None` | literal | A property of the node. `Decimal`, `UUID`, a URL and the like are strings (the export says the format). An enum is the member's *value* (so renaming a member changes nothing; changing its value is a migration). An aware `datetime` is stored in UTC with the offset it was written at beside it (`name#offset`, also in maps, lists and on edges), given back at that offset (not its zone's name), and searched and ordered by its instant; an offset with seconds, a list mixing datetimes with and without a zone, and a `time` with an offset are refused (`implementation_docs/relations.md`, "Dates and times"). `None` is not written; falsy values (`0`, `""`, `[]`) are. The list of types is `pangloss_models.literals`; a package may add a codec |
 | Another declared class, a union, a `list[...]` of them, a trait, a generic wrapper | relation | Nodes and edge pairs (below) |
 | An `Embedded` class, or a union of them | embedded | A node, joined like a relation |
 | An `AnnotatedValue[...]`, a `list[...]` of them; a single one as `X \| None` | annotated value | A map property (a list of maps; `None`: no property) |
@@ -133,6 +133,8 @@ that changes a cited part raises `PanglossCitedError` (409) unless it says `ackn
 query parameter, or `with pangloss_models.citations.acknowledging("changes")`); one that removes it, or deletes its
 document, is refused unless an admin says `"removals"`. `Document.Meta(cited_with=["source"])` names fields of the
 head that count as part of each cited part. `Model.cited_by(id)` and `GET /api/NAME/{id}/cited` say who cites it.
+In the interface a citation is made in the form (a search, then a part), or by **Cite** on the cited document's read
+page (each part of a class some `Cites` field may cite), which puts it on the clipboard to paste into such a field.
 A subclass with `bases = False` (`CitesShared[T]` of `pangloss-criteria`) never takes a cited basis, so its field is the same in every project.
 A subclass of `Cites` with `protect = False` (`DerivedFrom[T]` of `pangloss-derived`) is a citation that protects
 nothing and is never marked: its nodes are `PGUnprotectedCitation`s, listed with `/cited?unprotected=true`.
@@ -161,7 +163,9 @@ Each of these raises at `initialise()`:
   give one certainty to a whole list, `WithCertainty[list[str]]`);
 - a plain `dict` (use a `TypedDict`), `bytes`, `complex`, a pydantic model or dataclass (use an `Embedded` or a
   `TypedDict`), a `Flag` enum, a union of literal types, `list[X | None]`;
-- a model called `users`, `docs`, `redoc`, `openapi.json` or `sdk`, in any case (the API uses those paths).
+- a model called `users`, `docs`, `redoc`, `openapi.json` or `sdk`, in any case (the API uses those paths);
+- (refused earlier, as it is declared) a second class of a name another declared class has, of any kind, an installed
+  app's included (the same declaration imported twice or reloaded is not a second class).
 
 Check `implementation_docs/status.md` ("Not implemented") before telling a user that something cannot be done: this list shrinks.
 

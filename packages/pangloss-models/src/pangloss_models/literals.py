@@ -257,6 +257,9 @@ def to_storage(value: Any) -> Any:
 # beside the key of the value (`value#offset`). An offset with seconds in it (a zone's local mean time before 1900,
 # `+00:19:32`) is refused when the model is validated (`OffsetInSecondsError`): the JSON of a datetime (pydantic's, what
 # the API, the SDK and history give) keeps only its minutes, and cannot be read with seconds.
+# A list with datetimes with and without an offset together is refused when the model is validated
+# (`MixedZonesError`), and in a search (`zones_not_mixed`): Neo4j cannot store such a list (a property's list is of one
+# type), and neither database compares or orders the two (QUESTIONS.md 27, 2026-12-17).
 
 OFFSET_SUFFIX = "#offset"
 
@@ -266,6 +269,33 @@ class OffsetInSecondsError(ValueError):
     when the model is validated (a pydantic `ValidationError` names it). Pydantic's JSON of a datetime, which the API,
     the SDK and history give, keeps only the minutes of an offset, and refuses to read one with seconds, so the value
     could not be given back as it was written; and the database driver refuses one too"""
+
+
+class MixedZonesError(ValueError):
+    """A list (a set, a tuple) given for a field with datetimes with and without an offset in it together: refused when
+    the model is validated (a pydantic `ValidationError` names it). Neo4j cannot store such a list (the items of a
+    property's list are of one type: `CypherTypeError`), and neither database compares or orders one against the
+    other, so a list of them could not be searched by its items"""
+
+
+def mixes_zones(values: Any) -> bool:
+    """Whether the items of a list (a set, a tuple) are datetimes some with an offset and some without"""
+    if not isinstance(values, (list, tuple, set, frozenset)):
+        return False
+    kinds = {
+        item.tzinfo is not None and item.utcoffset() is not None
+        for item in values
+        if isinstance(item, datetime.datetime)
+    }
+    return len(kinds) == 2
+
+
+def mixed_zones_message(where: str) -> str:
+    return (
+        f"{where}: a list of datetimes is all with an offset (a zone) or all without one, not some of each (Neo4j "
+        "cannot store such a list, and a datetime with an offset is never equal to one without, nor ordered against "
+        "it). Give them all in UTC, say, or all without a zone"
+    )
 
 
 def offset_name(name: str) -> str:
@@ -410,7 +440,8 @@ def fields_with_times(model: type[pydantic.BaseModel]) -> tuple[str, ...]:
 
 def refuse_unstorable_times(value: Any, model: type, name: str) -> None:
     """Raise `AwareTimeError` if the value of the field `name` has a `time` with an offset in it (in a list, a set, a
-    tuple or a `TypedDict`'s map), and `OffsetInSecondsError` if it has a datetime at an offset with seconds"""
+    tuple or a `TypedDict`'s map), `OffsetInSecondsError` if it has a datetime at an offset with seconds, and
+    `MixedZonesError` if it has a list of datetimes some with an offset and some without"""
     if isinstance(value, datetime.datetime):
         try:
             _offset_seconds(value)
@@ -427,6 +458,8 @@ def refuse_unstorable_times(value: Any, model: type, name: str) -> None:
         for item in value.values():
             refuse_unstorable_times(item, model, name)
     elif isinstance(value, (list, tuple, set, frozenset)):
+        if mixes_zones(value):
+            raise MixedZonesError(mixed_zones_message(f"{model.__name__}.{name}"))
         for item in value:
             refuse_unstorable_times(item, model, name)
 

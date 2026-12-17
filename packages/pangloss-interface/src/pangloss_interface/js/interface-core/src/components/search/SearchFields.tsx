@@ -8,7 +8,6 @@ import { buttonClass, CloseIcon, kindRule, kindSolid, kindTint, segmentClass, se
 import {
   getModel,
   documentTypesOf,
-  edgeModelsOf,
   extraRowsOf,
   flagsOf,
   flagWords,
@@ -696,7 +695,7 @@ function ConditionLine(props: {
         </div>
       </Show>
       <Show when={(props.field.edges ?? []).length > 0 && op() !== "missing"}>
-        <EdgeConditions name={props.name} field={props.field} path={() => [...props.path(), "via"]} write={write} />
+        <EdgeConditions name={props.name} edges={props.field.edges ?? []} path={() => [...props.path(), "via"]} write={write} />
       </Show>
       <Show when={op() === "match" && search()?.node?.type}>
         <NestedNode
@@ -747,11 +746,11 @@ function WidenChoice(props: {
 /**
  * What the edges of a relation's way must be (`via`): a box for each edge model added, in the order added (the order
  * of the way), with conditions on its fields as a node's are; and a menu that adds one, of the edge models the way can
- * have (`edges`) and those below them (`edgeModelsOf`)
+ * have (`edges`)
  */
 function EdgeConditions(props: {
   name: string;
-  field: SearchField;
+  edges: string[];
   path: Accessor<Path>;
   write: (key: keyof FieldSearch, value: unknown) => void;
 }) {
@@ -787,7 +786,7 @@ function EdgeConditions(props: {
         look="add"
         label={t("search_add_edge_named", "Add a condition on the relation itself, for {name}", { name: props.name })}
         placeholder={t("search_add_edge", "On the relation itself")}
-        options={edgeModelsOf(definitions, props.field).map((edge) => ({ value: edge, label: modelName(edge) }))}
+        options={props.edges.map((edge) => ({ value: edge, label: modelName(edge) }))}
         onChoose={(edge) => props.write("via", [...items(), { type: edge }])}
       />
     </div>

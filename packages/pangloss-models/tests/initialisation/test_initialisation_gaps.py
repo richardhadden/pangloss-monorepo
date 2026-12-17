@@ -664,10 +664,6 @@ def test_bindings_reach_what_a_generic_holds_but_not_its_own_fields():
 # --- Field bindings --------------------------------------------------------------------------------
 
 
-class Date(Embedded):
-    when: datetime.date
-
-
 @pytest.mark.parametrize("model", ["Create", "Update", "View"])
 @no_type_check
 def test_a_binding_makes_an_embedded_field_of_the_child_optional(model):

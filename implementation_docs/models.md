@@ -1,6 +1,6 @@
 # Defining models
 
-All declarable classes live in `pangloss_models.model_bases` and are Pydantic models. Subclassing one registers the class with `ModelRegistry`; nothing is generated until you call `pangloss_models.initialise()` after all classes are defined.
+All declarable classes live in `pangloss_models.model_bases` and are Pydantic models. Subclassing one registers the class with `ModelRegistry`; nothing is generated until you call `pangloss_models.initialise()` after all classes are defined. A class's name is what its nodes are stored and found by (and its route, its key in the export, its RDF name), so a second class of a name already registered, of any kind, is refused as it is declared (`PanglossModelError` naming both classes and their modules; `pangloss check` reports it at the second class); the one declaration made again (the same qualified name at the same line of the same file: a module imported twice under two names, or reloaded, a test's class declared again) is not a second class.
 
 Per-class options are given through a `_meta` attribute, e.g. `_meta = Document.Meta(create_with_id=True)`. Options marked *accumulates* are merged with the parent's; options marked *not inherited* reset on each subclass; the rest are inherited. (This is implemented by `pangloss_models.meta_kit`.)
 

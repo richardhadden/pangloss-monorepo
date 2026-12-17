@@ -367,6 +367,11 @@ export interface ModelDefinition {
    * (`Entity.Meta(companions=...)`, implementation_docs/companion-documents.md). None if absent
    */
   companions?: CompanionDefinition[];
+  /**
+   * (a document) Its fields that are part of what is cited when one of its parts is (`Document.Meta(cited_with=[...])`,
+   * implementation_docs/entity-identity.md part 3): a change of one is a change of each cited part. None if absent
+   */
+  citedWith?: CompanionField[];
   /** Whether a document of it is shown in the trail round what it holds (`contextPath`); off, it is left out */
   useInSemanticSpaceLabel: boolean;
   /**

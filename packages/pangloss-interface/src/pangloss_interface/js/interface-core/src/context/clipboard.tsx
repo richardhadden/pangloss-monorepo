@@ -26,10 +26,17 @@ interface Clipboard {
   /** Whether the bar that shows it is folded to its head line (remembered, for every user) */
   collapsed: Accessor<boolean>;
   setCollapsed: (collapsed: boolean) => void;
-  /** Whether a form is on the page (the bar is shown only then: it is where things are pasted) */
+  /** Whether a form is on the page (where things are pasted) */
   formShown: Accessor<boolean>;
   /** A form calls this when it is shown; the function it returns, when it is gone */
   registerForm: () => () => void;
+  /**
+   * Whether the bar that shows what is on the clipboard is wanted on the page: where there is a form, or a page that
+   * puts things there (a read page, with its "Cite" buttons: `registerPage`)
+   */
+  barWanted: Accessor<boolean>;
+  /** A page that puts things on the clipboard calls this when it is shown; the function it returns, when it is gone */
+  registerPage: () => () => void;
 }
 
 const PREFIX = "pangloss.clipboard";
@@ -52,6 +59,7 @@ export function ClipboardProvider(props: ParentProps<{ owner?: Accessor<string |
   });
   const [collapsed, setCollapsedSignal] = createSignal(false);
   const [forms, setForms] = createSignal(0);
+  const [pages, setPages] = createSignal(0);
   const load = (storageKey: string) => {
     try {
       const stored = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
@@ -96,6 +104,11 @@ export function ClipboardProvider(props: ParentProps<{ owner?: Accessor<string |
     registerForm: () => {
       setForms((n) => n + 1);
       return () => setForms((n) => n - 1);
+    },
+    barWanted: () => forms() > 0 || pages() > 0,
+    registerPage: () => {
+      setPages((n) => n + 1);
+      return () => setPages((n) => n - 1);
     },
     collapsed,
     setCollapsed: (next) => {

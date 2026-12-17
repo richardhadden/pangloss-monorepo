@@ -44,7 +44,8 @@ request, with its traceback; a database that cannot be reached; a migration that
 
 **Never a secret, never your data.** No password, token or `Authorization` header is logged, nor the content of a
 document or entity: ids, model names, counts, and the *names* of a query's parameters. As a last defence, anything that
-looks like a token or a password in a message or traceback is written as `[redacted]`.
+looks like a token or a password in a message or traceback is written as `[redacted]`, and the value of a secret
+setting is never shown, in Pangloss's lines or in the server's own (uvicorn's access and error lines).
 
 ## Slow queries and slow requests
 

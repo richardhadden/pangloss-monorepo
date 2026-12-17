@@ -2068,7 +2068,7 @@ showed them only on an entity's chip; since 2026-12-17 the read view (`ItemConte
 whatever else is at the end of such a relation (a description's card, a document, a reified relation), as the form
 does (`data-edge-of`), only where something is said on the edge. Browser test since 2026-12-17:
 `e2e/test_criteria.py::test_a_description_on_an_edge_with_properties_has_them_in_the_form_and_on_its_page` (the e2e
-project's `Rumour.heard_of: list[ViaEdge[Person | MatchesCriteria[Person], Likelihood]]`); Vitest
+project's `Rumour.heard_of: list[ViaEdge[Person | MatchesCriteria[Person], Credence]]`); Vitest
 `ItemContents.test.tsx`.
 
 **And on the server (2026-11-20, the same day, the same cause):** a save of such criteria was refused with

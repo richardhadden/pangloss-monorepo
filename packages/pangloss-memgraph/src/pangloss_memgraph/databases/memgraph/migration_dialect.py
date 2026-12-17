@@ -16,7 +16,7 @@ from pangloss_cypher.migrations.operations import (
 )
 from pangloss_cypher import Transaction
 from pangloss_cypher import folded_label as folding
-from pangloss_models import PanglossMigrationError
+from pangloss_models import PanglossMigrationError, literals
 from pangloss_models.migrations import changes as c
 
 
@@ -175,9 +175,17 @@ class MemgraphMigrations:
     # --- maps -----------------------------------------------------------------------------------------------------
 
     def set_map(self, node: str, name: str, entries: dict[str, str]) -> str:
-        # (a key may be the offsets beside a datetime, `value#offset`: `map_key`)
-        fields = ", ".join(f"{map_key(key)}: {value}" for key, value in entries.items())
-        return f"SET {node}.{ident(name)} = {{{fields}}}"
+        # (a key may be the offsets beside a datetime, `value#offset`: `map_key`. A map of Memgraph's keeps a key whose
+        # value is null, and an offset that is none is no key: such a key is put in only when it has a value)
+        plain = {k: v for k, v in entries.items() if not literals.is_offset_name(k)}
+        built = "{" + ", ".join(f"{map_key(k)}: {v}" for k, v in plain.items()) + "}"
+        for key, value in entries.items():
+            if key not in plain:
+                built = (
+                    f"CASE WHEN {value} IS NULL THEN {built} "
+                    f"ELSE map.set_key({built}, '{key}', {value}) END"
+                )
+        return f"SET {node}.{ident(name)} = {built}"
 
     def map_value(self, node: str, name: str, key: str) -> str:
         return f"{node}.{ident(name)}.{map_key(key)}"

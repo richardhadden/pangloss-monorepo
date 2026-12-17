@@ -935,6 +935,50 @@ def test_a_migration_that_deletes_a_class_is_refused_while_a_merge_of_it_stands(
     assert backend().APPLIED == applied
 
 
+def test_a_migration_that_makes_an_entity_another_kind_is_refused_while_a_merge_of_it_stands(
+    models_project: Path, monkeypatch
+):
+    """(only a migration written by hand changes a kind: its data moved by a query, the models by `StateOnly`)"""
+    from uuid import UUID
+
+    from pangloss_models.merging import MergeRecord
+
+    assert invoke("makemigrations")[0] == 0
+    assert invoke("migrate")[0] == 0
+    assert invoke("makemigrations", "--empty", "fakeapp", "--name", "by_hand")[0] == 0
+    path = models_project / "fakeapp/migrations/0002_by_hand.py"
+    path.write_text(
+        path.read_text().replace(
+            "changes = changes_from_data([])",
+            "from pangloss_models.migrations import AlterModelKind, StateOnly\n\n"
+            "changes = changes_from_data([StateOnly(changes=(AlterModelKind(model='Person', old='Entity', "
+            "new='Document'),))])",
+        )
+    )
+    merge = MergeRecord(
+        id=UUID("01930000-0000-7000-8000-000000000011"),
+        survivor=UUID("01930000-0000-7000-8000-000000000012"),
+        absorbed=UUID("01930000-0000-7000-8000-000000000013"),
+        state="done",
+        survivor_type="Person",
+        absorbed_type="Person",
+    )
+    asked = answers(monkeypatch, merges_of_classes=[merge])
+
+    exit_code, output = invoke("migrate", "--no-backup", "--yes")
+    assert exit_code != 0
+    assert ("merges_of_classes", ["Person"]) in asked
+    assert "1 merges of entities of Person" in output and str(merge.id) in output
+    assert len(backend().APPLIED) == 1
+    # (no class is deleted: no citations are asked of)
+    assert not any(name == "citations_of_classes" for name, *_ in asked)
+
+    answers(monkeypatch)
+    exit_code, output = invoke("migrate", "--no-backup", "--yes")
+    assert exit_code == 0, output
+    assert len(backend().APPLIED) == 2
+
+
 def test_a_migration_that_deletes_a_class_nothing_cites_or_merged_goes_on(
     place_deleted: Path, monkeypatch
 ):
